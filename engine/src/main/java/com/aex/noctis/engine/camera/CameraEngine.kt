@@ -101,6 +101,8 @@ class CameraEngine(
     @Volatile
     private var activeLens: LensType = LensType.WIDE
     @Volatile
+    private var customZoomRatio: Float? = null
+    @Volatile
     private var requestedExtension: ExtensionMode = ExtensionMode.AUTO
     private var activeExtension: ExtensionMode = ExtensionMode.AUTO
     @Volatile
@@ -191,6 +193,7 @@ class CameraEngine(
             val wasFront = previousLens == LensType.FRONT
             val isNowFront = resolved == LensType.FRONT
             activeLens = resolved
+            customZoomRatio = null
             pendingAfRegion = null
             cancelPendingAfResetLocked()
 
@@ -201,6 +204,20 @@ class CameraEngine(
                 cancelAfLockLocked()
                 updateRepeatingRequestLocked()
             }
+        }
+    }
+
+    override fun setZoomRatio(zoomRatio: Float) {
+        if (!zoomRatio.isFinite()) return
+        postIfAlive {
+            if (activeLens == LensType.FRONT) return@postIfAlive
+            val caps = _capabilities.value
+            val minZ = caps.minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+            val maxZ = caps.maxZoomRatio.takeIf { it.isFinite() && it >= minZ }?.coerceAtMost(10f) ?: minZ
+            val clamped = zoomRatio.coerceIn(minZ, maxZ)
+            if (customZoomRatio == clamped) return@postIfAlive
+            customZoomRatio = clamped
+            updateRepeatingRequestLocked()
         }
     }
 
@@ -434,6 +451,7 @@ class CameraEngine(
             previewSurface = null
             previewSurfaceTexture = null
             activeLens = LensType.WIDE
+            customZoomRatio = null
             requestedExtension = ExtensionMode.AUTO
             activeExtension = ExtensionMode.AUTO
             exposureOffset = 0
@@ -805,8 +823,14 @@ class CameraEngine(
         synchronized(threadLock) { cameraHandler }?.removeCallbacks(afResetRunnable)
     }
 
-    private fun currentRequestConfig(): RequestConfigSnapshot = RequestConfigSnapshot(
-        zoomRatio = LensSelectionPolicy.resolveZoomRatio(activeLens, _capabilities.value),
+    private fun currentRequestConfig(): RequestConfigSnapshot {
+        val resolvedZoom = if (activeLens == LensType.FRONT) {
+            1.0f
+        } else {
+            customZoomRatio ?: LensSelectionPolicy.resolveZoomRatio(activeLens, _capabilities.value)
+        }
+        return RequestConfigSnapshot(
+            zoomRatio = resolvedZoom,
         exposureOffset = exposureOffset.coerceIn(activeEvRange.first, activeEvRange.last),
         supportsOis = activeSupportsOis,
         supportsEdgeOff = activeSupportsEdgeOff,
@@ -827,6 +851,7 @@ class CameraEngine(
         targetFpsRange = FpsRangeSelector.select(activeFpsRanges, targetVideoFps),
         supportedKeys = activeExtensionKeys
     )
+    }
 
     private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureProgressed(

@@ -24,10 +24,10 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
-| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
+| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `gridEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
-| `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/extension/EV/flash/focus control & JPEG capture |
+| `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`) & graceful fallback policy across 3 device tiers |
 | `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale` | Pure OpenGL aspect-ratio center-crop scaling (19.5:9 / Z Fold / 9:16) & Camera2 JPEG orientation math |
@@ -91,14 +91,17 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
 | `ui/camera/CameraUiState.kt` | `[ACTIVE]` | `CameraUiState`, `CameraFeedback` | Immutable presentation state & feedback sealed events |
 | `ui/camera/CameraViewModel.kt` | `[ACTIVE]` | `CameraViewModel` | Pure `:domain` Use Case ViewModel managing viewfinder, adaptive lenses, presets, tweaks, Smart Hints, timer & capture |
-| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Lean top-level viewfinder screen with `LifecycleEventObserver` (`ON_PAUSE`/`ON_RESUME`) & `DeviceOrientationTracker` |
-| `ui/camera/DeviceOrientationTracker.kt` | `[ACTIVE]` | `DeviceOrientationTracker` | Lifecycle-safe `OrientationEventListener` with 15° hysteresis snapping to `0/90/180/270` for upright portrait/landscape photos |
-| `ui/camera/components/CameraPermissionGate.kt` | `[ACTIVE]` | `CameraPermissionGate` | Dark Noctis runtime `CAMERA` permission gate (zero broad storage permissions) |
-| `ui/camera/components/CameraTopBar.kt` | `[ACTIVE]` | `TopMinimalBar`, `StandardModeBanner`, `FeedbackBanner` | Flash/Timer/Preset badge/Settings bar & transient status banners |
-| `ui/camera/components/AdaptiveLensPills.kt` | `[ACTIVE]` | `AdaptiveLensPills` | Dynamic multi-lens pill selector (`0.6x–10x`) |
-| `ui/camera/components/PresetCarousel.kt` | `[ACTIVE]` | `PresetCarousel` | Horizontal filmstrip preset cards with mood swatches & ★ favorite toggle |
-| `ui/camera/components/SmartHintChip.kt` | `[ACTIVE]` | `SmartHintChip` | Subtle 1-tap dismissible scene recommendation chip |
-| `ui/camera/components/CameraBottomDock.kt` | `[ACTIVE]` | `PresetTaglineBar`, `ModeToggleRow`, `BottomThumbBar` | Tagline + Atur pill, Foto/Video toggle, Leica dual-ring shutter, last-photo mini-thumbnail & flip button |
+| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Enterprise Leica LUX / Halide Framed Matte camera coordinator (animated `3:4 <-> 9:16` WYSIWYG, directional gestures, `LifecycleEventObserver`, `DeviceOrientationTracker`) |
+| `ui/camera/DeviceOrientationTracker.kt` | `[ACTIVE]` | `DeviceOrientationTracker` | Lifecycle-safe `OrientationEventListener` with 15° hysteresis snapping to `0/90/180/270` for upright portrait/landscape photos & videos |
+| `ui/camera/components/CameraPermissionGate.kt` | `[ACTIVE]` | `CameraPermissionGate` | Dark Noctis runtime `CAMERA` permission gate with Settings deep-link fallback (zero broad storage permissions) |
+| `ui/camera/components/CameraTopBar.kt` | `[ACTIVE]` | `TopMinimalBar`, `StandardModeBanner`, `FeedbackBanner` | Ultra-minimal 3-slot Matte Top Bar (`Flash` \| `3:4 · 12MP ▾` / `4K 30 ▾` \| `Settings`) & transient banners (`48dp` targets) |
+| `ui/camera/components/QuickControlTray.kt` | `[ACTIVE]` | `QuickControlTray` | Contextual drop-down matte tray (`Timer`, `Grid 3×3`, `Frame` in Foto / `Kualitas` in Video, `Mode Pro`) |
+| `ui/camera/components/ViewfinderOverlay.kt` | `[ACTIVE]` | `ViewfinderHudOverlays`, `detectViewfinderGestures` | Smart directional gestures (pinch zoom, tap focus + vertical EV drag, horizontal preset swipe), 3×3 Rule-of-Thirds grid, focus/EV reticle & readouts |
+| `ui/camera/components/AdaptiveLensPills.kt` | `[ACTIVE]` | `AdaptiveLensPills` | Translucent floating multi-lens pill selector (`0.6x–10x`) with `48x48dp` touch zones |
+| `ui/camera/components/PresetCarousel.kt` | `[ACTIVE]` | `PresetCarousel` | Refined monochrome hairline Leica preset strip (`2.5dp` tonal bar, Amber active border, `40dp` ★ favorite hitbox) |
+| `ui/camera/components/LookDrawer.kt` | `[ACTIVE]` | `LookDrawer` | Collapsible inline dark matte Look Drawer right above Shutter (live viewfinder unobstructed, inline `Kekuatan` slider, `Atur Halus`, `PresetCarousel`) |
+| `ui/camera/components/SmartHintChip.kt` | `[ACTIVE]` | `SmartHintChip` | Subtle 1-tap dismissible whisper hint pill at top edge of viewfinder (`48dp` targets) |
+| `ui/camera/components/CameraBottomDock.kt` | `[ACTIVE]` | `LookAndModeBar`, `BottomThumbBar` | Clean idle `[ ● Look ▾ ]` + segmented `[ Foto \| Video ]` bar & Leica shutter (`78dp`) + `54dp` Gallery/Flip thumb bar |
 | `ui/camera/components/SimpleTweakSheet.kt` | `[ACTIVE]` | `SimpleTweakSheet` | Jargon-free 4-slider Indonesian modal bottom sheet (`Kekuatan`, `Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) |
 | `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog` | Dialog for naming and persisting a new custom user preset |
 | `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` |

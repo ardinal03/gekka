@@ -9,9 +9,11 @@ import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.ResolvedShaderGrade
+import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.model.TimerOption
+import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 
@@ -33,9 +35,17 @@ data class CameraUiState(
     val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
     val activeLens: LensType = LensType.WIDE,
+    val currentZoomRatio: Float = 1.0f,
+    val minZoomRatio: Float = 1.0f,
+    val maxZoomRatio: Float = 10.0f,
+    val exposureOffset: Int = 0,
+    val evRange: IntRange = -2..2,
     val captureMode: CaptureMode = CaptureMode.PHOTO,
     val flashMode: FlashMode = FlashMode.OFF,
     val timerOption: TimerOption = TimerOption.OFF,
+    val gridEnabled: Boolean = false,
+    val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
+    val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
     val proModeEnabled: Boolean = false,
@@ -50,9 +60,13 @@ data class CameraUiState(
     val countdownSeconds: Int = 0,
     val lastSavedUri: MediaUri? = null,
     val lastPhotoThumbnail: Bitmap? = null,
+    val isQuickTrayOpen: Boolean = false,
+    val isLookDrawerOpen: Boolean = false,
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
     val isSettingsSheetOpen: Boolean = false,
+    val presetSwipeBannerName: String? = null,
+    val presetSwipeBannerId: Long = 0L,
     val feedback: CameraFeedback? = null,
     val feedbackId: Long = 0L
 )

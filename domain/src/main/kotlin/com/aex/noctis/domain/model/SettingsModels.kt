@@ -12,6 +12,7 @@ enum class VideoQualityOption(val width: Int, val height: Int, val fps: Int) {
 data class AppSettings(
     val lastSelectedPresetId: String = BuiltInPresets.LEICA_NATURAL.id,
     val proModeEnabled: Boolean = false,
+    val gridEnabled: Boolean = false,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val standardModeBannerDismissed: Boolean = false

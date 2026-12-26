@@ -22,6 +22,7 @@
 
     <!-- Top Bar & Quick Actions -->
     <string name="action_tweak">Atur</string>
+    <string name="action_tweak_fine">Atur Halus</string>
     <string name="action_reset">Reset</string>
     <string name="action_save_preset">Simpan Preset Baru</string>
     <string name="action_cancel">Batal</string>
@@ -30,6 +31,23 @@
     <string name="timer_off">Off</string>
     <string name="timer_3s">3d</string>
     <string name="timer_10s">10d</string>
+    <string name="telemetry_photo_3_4">3:4 · 12MP</string>
+    <string name="telemetry_video_4k_30">4K 30</string>
+    <string name="telemetry_video_4k_60">4K 60</string>
+    <string name="telemetry_video_1080_30">1080p 30</string>
+    <string name="telemetry_video_1080_60">1080p 60</string>
+    <string name="tray_timer">Timer</string>
+    <string name="tray_grid">Grid 3×3</string>
+    <string name="tray_frame">Frame</string>
+    <string name="tray_video_quality">Kualitas</string>
+    <string name="tray_pro">Mode Pro</string>
+    <string name="state_on">Nyala</string>
+    <string name="state_off">Mati</string>
+    <string name="frame_short_white">Putih</string>
+    <string name="frame_short_black">Hitam</string>
+    <string name="cd_quick_tray">Buka kontrol cepat</string>
+    <string name="cd_look_drawer">Pilih preset warna</string>
+    <string name="cd_close_drawer">Tutup panel preset</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
     <string name="tweak_sheet_title">Atur Halus — %1$s</string>
@@ -92,7 +110,6 @@
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_flash">Mode Flash</string>
-    <string name="cd_timer">Timer Jepret</string>
     <string name="cd_settings">Pengaturan</string>
     <string name="cd_flip_camera">Ganti Kamera Depan atau Belakang</string>
     <string name="cd_shutter">Tombol Jepret</string>

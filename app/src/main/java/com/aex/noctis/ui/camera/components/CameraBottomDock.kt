@@ -1,6 +1,7 @@
 package com.aex.noctis.ui.camera.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,17 +22,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cameraswitch
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -46,11 +50,26 @@ import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
+/**
+ * Clean 1-row idle Bottom Matte Deck utility bar combining:
+ * - Left: Sleek active Look Pill (`● Kyoto Night ⌃`) opening the collapsible [LookDrawer].
+ * - Right: Compact monochrome segmented `[ Foto | Video ]` switcher.
+ * All touch hitboxes meet Android 48dp minimum accessibility sizing.
+ */
 @Composable
-fun PresetTaglineBar(
-    tagline: String,
-    onOpenTweak: () -> Unit
+fun LookAndModeBar(
+    activePresetName: String,
+    isLookDrawerOpen: Boolean,
+    captureMode: CaptureMode,
+    modeSwitchEnabled: Boolean,
+    onToggleLookDrawer: () -> Unit,
+    onSelectMode: (CaptureMode) -> Unit
 ) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isLookDrawerOpen) 180f else 0f,
+        label = "look_drawer_chevron"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -58,80 +77,114 @@ fun PresetTaglineBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = tagline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = NoctisColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 76.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .weight(1f, fill = false)
+                .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
                 .clip(RoundedCornerShape(NoctisDimens.PillCorner))
-                .clickable(role = Role.Button, onClick = onOpenTweak),
-            contentAlignment = Alignment.CenterEnd
+                .clickable(role = Role.Button, onClick = onToggleLookDrawer),
+            contentAlignment = Alignment.CenterStart
         ) {
             Surface(
                 shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                color = NoctisColors.SurfacePill,
-                border = BorderStroke(1.dp, NoctisColors.DividerSubtle)
+                color = NoctisColors.SurfaceElevated,
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = if (isLookDrawerOpen) {
+                        NoctisColors.AccentAmber
+                    } else {
+                        NoctisColors.AccentAmber.copy(alpha = 0.5f)
+                    }
+                )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = stringResource(R.string.action_tweak),
-                        tint = NoctisColors.AccentAmber,
-                        modifier = Modifier.size(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(NoctisColors.AccentAmber)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.action_tweak),
+                        text = activePresetName,
                         style = MaterialTheme.typography.labelMedium,
-                        color = NoctisColors.TextPrimary
+                        color = NoctisColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.ExpandLess,
+                        contentDescription = stringResource(R.string.cd_look_drawer),
+                        tint = NoctisColors.AccentAmber,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .rotate(chevronRotation)
                     )
                 }
             }
         }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        SegmentedModeSwitch(
+            activeMode = captureMode,
+            enabled = modeSwitchEnabled,
+            onSelectMode = onSelectMode
+        )
     }
 }
 
 @Composable
-fun ModeToggleRow(
+private fun SegmentedModeSwitch(
     activeMode: CaptureMode,
-    enabled: Boolean = true,
+    enabled: Boolean,
     onSelectMode: (CaptureMode) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CaptureMode.entries.forEach { mode ->
-            val selected = mode == activeMode
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 80.dp, minHeight = NoctisDimens.MinTouchTarget)
-                    .clip(RoundedCornerShape(NoctisDimens.PillCorner))
-                    .selectable(
-                        selected = selected,
-                        enabled = enabled,
-                        role = Role.Tab,
-                        onClick = { onSelectMode(mode) }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(NoctisStringMapper.captureModeRes(mode)),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = when {
-                        selected -> NoctisColors.AccentAmber
-                        enabled -> NoctisColors.TextSecondary
-                        else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                )
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = NoctisColors.SurfaceElevated,
+        border = BorderStroke(0.75.dp, NoctisColors.DividerSubtle)
+    ) {
+        Row(
+            modifier = Modifier.padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CaptureMode.entries.forEach { mode ->
+                val selected = mode == activeMode
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 66.dp, minHeight = 42.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (selected) NoctisColors.BackgroundPure else Color.Transparent)
+                        .border(
+                            width = if (selected) 0.75.dp else 0.dp,
+                            color = if (selected) NoctisColors.AccentAmber.copy(alpha = 0.65f) else Color.Transparent,
+                            shape = RoundedCornerShape(20.dp)
+                        )
+                        .selectable(
+                            selected = selected,
+                            enabled = enabled,
+                            role = Role.Tab,
+                            onClick = { onSelectMode(mode) }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(NoctisStringMapper.captureModeRes(mode)),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = when {
+                            selected -> NoctisColors.AccentAmber
+                            enabled -> NoctisColors.TextSecondary
+                            else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
             }
         }
     }
@@ -161,7 +214,7 @@ fun BottomThumbBar(
             shape = CircleShape,
             color = NoctisColors.SurfaceElevated,
             border = BorderStroke(
-                width = 1.dp,
+                width = 0.75.dp,
                 color = if (thumbImage != null && secondaryEnabled) {
                     NoctisColors.AccentAmber.copy(alpha = 0.7f)
                 } else {
@@ -226,7 +279,7 @@ fun BottomThumbBar(
         Surface(
             shape = CircleShape,
             color = NoctisColors.SurfaceElevated,
-            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            border = BorderStroke(0.75.dp, NoctisColors.DividerSubtle),
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)

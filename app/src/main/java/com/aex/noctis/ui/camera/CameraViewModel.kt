@@ -12,6 +12,7 @@ import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHintAction
 import com.aex.noctis.domain.model.TimerOption
@@ -76,6 +77,7 @@ class CameraViewModel(
     @Volatile
     private var deviceRotationDegrees: Int = 0
     private var feedbackSeq: Long = 0L
+    private var swipeBannerSeq: Long = 0L
     private var recordingTimerJob: Job? = null
     private var captureJob: Job? = null
     private var lutLoadJob: Job? = null
@@ -120,10 +122,15 @@ class CameraViewModel(
 
     private fun probeHardwareCapabilities() {
         val caps = cameraGateway.probeCapabilities(deviceIdentity)
+        val minZ = caps.minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+        val maxZ = caps.maxZoomRatio.takeIf { it.isFinite() && it >= minZ }?.coerceAtMost(10.0f) ?: minZ
         _uiState.update { state ->
             state.copy(
                 availableBackLenses = caps.availableBackLenses,
                 hasFrontCamera = caps.hasFrontCamera,
+                minZoomRatio = minZ,
+                maxZoomRatio = maxZ,
+                evRange = caps.exposureCompRange,
                 isoRange = caps.isoRange,
                 shutterRangeNanos = caps.shutterRangeNanos,
                 maxFocusDiopters = caps.maxFocusDiopters
@@ -171,6 +178,9 @@ class CameraViewModel(
                         resolvedGrade = resolveShaderGrade(nextActive, nextTweak),
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
+                        gridEnabled = settings.gridEnabled,
+                        signatureFrame = settings.signatureFrame,
+                        videoQuality = settings.videoQuality,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
                             !settings.standardModeBannerDismissed
                     )
@@ -229,6 +239,8 @@ class CameraViewModel(
                 tweak = nextTweak,
                 resolvedGrade = nextGrade,
                 activeLens = nextLens,
+                currentZoomRatio = if (nextLens == LensType.FRONT) 1.0f else nextLens.nominalZoom,
+                exposureOffset = preset.hardware.cameraEvOffset.coerceIn(state.evRange),
                 activeHint = null
             )
         }
@@ -237,6 +249,24 @@ class CameraViewModel(
         loadActiveLutAsync(preset.lutAssetPath)
     }
 
+    fun cyclePresetBySwipe(direction: Int) {
+        val state = _uiState.value
+        if (state.presets.size <= 1) return
+        val currentIdx = state.presets.indexOfFirst { it.id == state.activePreset.id }.coerceAtLeast(0)
+        val step = if (direction >= 0) 1 else -1
+        val nextIdx = (currentIdx + step + state.presets.size) % state.presets.size
+        val nextPreset = state.presets[nextIdx]
+        selectPreset(nextPreset, respectPreferredLens = false)
+        _uiState.update {
+            it.copy(
+                presetSwipeBannerName = nextPreset.name,
+                presetSwipeBannerId = ++swipeBannerSeq
+            )
+        }
+    }
+
+    fun clearPresetSwipeBanner() = _uiState.update { it.copy(presetSwipeBannerName = null) }
+
     fun toggleFavorite(presetId: String) {
         viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
     }
@@ -244,7 +274,41 @@ class CameraViewModel(
     fun selectLens(lens: LensType) {
         if (lens != LensType.FRONT) lastBackLens = lens
         cameraGateway.setLens(lens)
-        _uiState.update { it.copy(activeLens = lens, activeHint = null) }
+        val snapZoom = if (lens == LensType.FRONT) 1.0f else lens.nominalZoom
+        _uiState.update {
+            it.copy(
+                activeLens = lens,
+                currentZoomRatio = snapZoom.coerceIn(it.minZoomRatio, it.maxZoomRatio),
+                activeHint = null
+            )
+        }
+    }
+
+    fun onPinchZoomBy(zoomFactor: Float) {
+        val state = _uiState.value
+        if (state.activeLens == LensType.FRONT || !zoomFactor.isFinite() || zoomFactor <= 0f) return
+        val nextZoom = (state.currentZoomRatio * zoomFactor).coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        val rounded = (nextZoom * 100f).toInt() / 100f
+        if (rounded == state.currentZoomRatio) return
+        cameraGateway.setZoomRatio(rounded)
+        val nearestLens = state.availableBackLenses.minByOrNull {
+            kotlin.math.abs(it.nominalZoom - rounded)
+        } ?: state.activeLens
+        lastBackLens = nearestLens
+        _uiState.update {
+            it.copy(
+                currentZoomRatio = rounded,
+                activeLens = nearestLens
+            )
+        }
+    }
+
+    fun setExposureOffsetSteps(steps: Int) {
+        val state = _uiState.value
+        val clamped = steps.coerceIn(state.evRange)
+        if (clamped == state.exposureOffset) return
+        cameraGateway.setExposureOffset(clamped)
+        _uiState.update { it.copy(exposureOffset = clamped) }
     }
 
     fun flipCamera() {
@@ -255,8 +319,62 @@ class CameraViewModel(
 
     fun setCaptureMode(mode: CaptureMode) {
         if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
-        _uiState.update { it.copy(captureMode = mode) }
+        _uiState.update { it.copy(captureMode = mode, isQuickTrayOpen = false) }
         syncCameraTargetVideoFps()
+    }
+
+    fun toggleQuickTray() {
+        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        _uiState.update {
+            it.copy(
+                isQuickTrayOpen = !it.isQuickTrayOpen,
+                isLookDrawerOpen = false
+            )
+        }
+    }
+
+    fun closeQuickTray() = _uiState.update { it.copy(isQuickTrayOpen = false) }
+
+    fun toggleLookDrawer() {
+        _uiState.update {
+            it.copy(
+                isLookDrawerOpen = !it.isLookDrawerOpen,
+                isQuickTrayOpen = false
+            )
+        }
+    }
+
+    fun closeLookDrawer() = _uiState.update { it.copy(isLookDrawerOpen = false) }
+
+    fun toggleGrid() {
+        updateAppSettings { it.copy(gridEnabled = !it.gridEnabled) }
+    }
+
+    fun toggleProModeQuick() {
+        updateAppSettings { it.copy(proModeEnabled = !it.proModeEnabled) }
+    }
+
+    fun cycleSignatureFrameQuick() {
+        updateAppSettings { settings ->
+            val current = settings.signatureFrame
+            val next = when {
+                !current.enabled -> current.copy(enabled = true, style = SignatureFrameStyle.CLEAN_WHITE)
+                current.style == SignatureFrameStyle.CLEAN_WHITE -> current.copy(
+                    enabled = true,
+                    style = SignatureFrameStyle.MATTE_BLACK
+                )
+                else -> current.copy(enabled = false)
+            }
+            settings.copy(signatureFrame = next)
+        }
+    }
+
+    fun cycleVideoQualityQuick() {
+        val entries = VideoQualityOption.entries
+        updateAppSettings { settings ->
+            val nextIdx = (entries.indexOf(settings.videoQuality) + 1) % entries.size
+            settings.copy(videoQuality = entries[nextIdx])
+        }
     }
 
     fun cycleFlashMode() {
@@ -280,13 +398,21 @@ class CameraViewModel(
         _uiState.update { it.copy(timerOption = next) }
     }
 
-    fun openTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = true) }
+    fun openTweakSheet() = _uiState.update {
+        it.copy(isTweakSheetOpen = true, isQuickTrayOpen = false)
+    }
     fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
     fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
     fun openSettingsSheet() {
         if (_uiState.value.isRecordingVideo) return
-        _uiState.update { it.copy(isSettingsSheetOpen = true) }
+        _uiState.update {
+            it.copy(
+                isSettingsSheetOpen = true,
+                isQuickTrayOpen = false,
+                isLookDrawerOpen = false
+            )
+        }
     }
     fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
     fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
@@ -484,7 +610,12 @@ class CameraViewModel(
                     return@launch
                 }
                 _uiState.update {
-                    it.copy(isRecordingVideo = true, recordingSeconds = 0, activeHint = null)
+                    it.copy(
+                        isRecordingVideo = true,
+                        recordingSeconds = 0,
+                        activeHint = null,
+                        isQuickTrayOpen = false
+                    )
                 }
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {

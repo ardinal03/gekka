@@ -21,6 +21,7 @@ interface CameraGateway {
 
     fun probeCapabilities(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities
     fun setLens(lens: LensType)
+    fun setZoomRatio(zoomRatio: Float)
     fun setExtensionMode(mode: ExtensionMode)
     fun setExposureOffset(evSteps: Int)
     fun setReduceEdgeSharpening(enabled: Boolean)

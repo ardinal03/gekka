@@ -28,22 +28,23 @@
 
 ```text
 NoctisNavHost
-├── CameraScreen (Start Destination — Instant Viewfinder)
-│   ├── TopMinimalBar
-│   │   ├── Flash / Timer quick icon
-│   │   ├── Active Preset Badge (tap -> Preset Library Sheet)
-│   │   └── Settings Gear (Device Tier badge, Import .cube, Signature Frame, Hidden Mode Pro)
-│   ├── FullBleedViewfinder (GLSurfaceView / TextureView, tap-to-focus + drag EV)
-│   │   ├── StandardModeInfoBanner (1-time dismissible chip ONLY on Tier 3 non-Galaxy devices)
-│   │   └── SmartHintChip (bottom-center above lenses, 1-tap apply or swipe dismiss)
-│   ├── AdaptiveLensPills (auto-generated from DeviceCameraProfile, e.g. `0.6x|1x|2x|3x|5x` on S25U)
-│   ├── PresetCarousel (horizontal filmstrip cards: preview swatch + English name + ★ favorite)
-│   ├── QuickTweakTrigger ("Atur" pill -> opens SimpleTweakSheet)
-│   ├── HiddenProBar (VISIBLE ONLY when `proModeEnabled == true`)
-│   └── BottomThumbBar
-│       ├── LastPhotoThumbnail (tap -> opens GalleryEditorScreen)
-│       ├── ModeToggle (`Foto` | `Video`) + Shutter / Record Button
-│       └── FlipCameraButton (`Selfie` / Back)
+├── CameraScreen (Leica LUX / Halide Framed Matte — 48dp+ MinTouchTarget)
+│   ├── TopMinimalBar (3-slot AMOLED Matte Bar)
+│   │   ├── Flash quick icon (`48dp`)
+│   │   ├── Telemetry Pill + Chevron (`3:4 · 12MP ▾` Foto / `4K 30 ▾` Video -> opens QuickControlTray)
+│   │   └── Settings Gear (`48dp`)
+│   ├── QuickControlTray (Contextual drop-down below Top Bar)
+│   │   └── `Timer` | `Grid 3×3` | `Frame` (Foto) / `Kualitas` (Video) | `Mode Pro`
+│   ├── FramedViewfinder (Single persistent NoctisViewfinderSurface — animated 3:4 Foto <-> 9:16 Video)
+│   │   ├── ViewfinderHudOverlays (3×3 Rule-of-Thirds Grid, Focus+EV Reticle, Pinch Zoom `2.4×`, Swipe Look Flash)
+│   │   ├── SmartHintChip (Whisper pill at top edge of viewfinder, auto-hides when Tray/Drawer open)
+│   │   ├── AdaptiveLensPills (Floating sleek bottom-edge pill, `48x48dp` targets, `0.6x–10x`)
+│   │   └── Gestures: 2-finger smooth pinch zoom | 1-tap focus + vertical EV drag | horizontal preset swipe
+│   └── BottomMatteDeck (Pure AMOLED `#000000`)
+│       ├── HiddenProBar (VISIBLE ONLY when `proModeEnabled == true && !isLookDrawerOpen`)
+│       ├── LookDrawer (Collapsible inline Monochrome Leica Drawer: inline `Kekuatan` + `Atur Halus` + `PresetCarousel`)
+│       ├── LookAndModeBar (Idle 1-row bar: `[ ● Active Look ⌃ ]` + segmented `[ Foto | Video ]`)
+│       └── BottomThumbBar (`54dp` Gallery Thumb | `78dp` Leica Shutter | `54dp` Flip Camera)
 ├── SimpleTweakSheet (Modal Bottom Sheet — Jargon-Free)
 │   ├── Slider: `Kekuatan` (0%..100%)
 │   ├── Slider: `Terang / Gelap` (-100..+100)
