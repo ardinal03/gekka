@@ -15,6 +15,7 @@ import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.engine.video.EglRecordingSurface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
@@ -22,9 +23,11 @@ import javax.microedition.khronos.opengles.GL10
 
 /**
  * Live OpenGL ES 3.2 viewfinder [GLSurfaceView] hosting [PresetGlRenderer].
- * - Applies true aspect-ratio center-crop matrices so 4:3/16:9 camera buffers never stretch on
- *   19.5:9 S25 Ultra screens, square Z Fold displays, or 9:16 4K video recordings.
- * - Deduplicates 3D LUT texture uploads and uses a bounded latch when detaching recording surfaces.
+ * - Keeps screen awake while visible (`keepScreenOn = true`).
+ * - Applies true aspect-ratio center-crop matrices (zero stretch on 19.5:9 S25U / Z Fold / 9:16 video).
+ * - Feeds ONLY new camera frames with monotonic `CLOCK_MONOTONIC` PTS into [EglRecordingSurface]
+ *   (zero duplicate PTS on slider tweaks and zero CLOCK_BOOTTIME/CLOCK_MONOTONIC A/V desync).
+ * - Handles EGL context loss cleanly without deleting live textures or stalling paused GL threads.
  */
 class NoctisViewfinderSurface @JvmOverloads constructor(
     context: Context,
@@ -33,11 +36,20 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     private var onSurfaceTextureReady: ((SurfaceTexture, Int, Int) -> Unit)? = null
     private var onSurfaceTextureDestroyed: (() -> Unit)? = null
+
+    @Volatile
     private var lastUploadedLut: CubeLutData? = null
+    @Volatile
     private var hasUploadedInitialLut: Boolean = false
+    @Volatile
+    private var isGlThreadPaused: Boolean = false
+    @Volatile
+    private var hasActiveRecordingSurface: Boolean = false
+
     private val renderer = ViewfinderGlRenderer()
 
     init {
+        keepScreenOn = true
         setEGLContextClientVersion(3)
         setEGLConfigChooser(RecordableEglConfigChooser())
         preserveEGLContextOnPause = true
@@ -60,6 +72,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun updateGrade(grade: ResolvedShaderGrade) {
+        if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
         requestRender()
     }
@@ -68,17 +81,39 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         if (hasUploadedInitialLut && lutData === lastUploadedLut) return
         lastUploadedLut = lutData
         hasUploadedInitialLut = true
-        queueEvent {
-            renderer.applyLutOnGlThread(lutData)
-            requestRender()
+        if (!isGlThreadPaused) {
+            queueEvent {
+                renderer.applyLutOnGlThread(lutData)
+                requestRender()
+            }
         }
     }
 
-    fun attachRecordingSurface(surface: Surface, width: Int, height: Int) {
-        queueEvent { renderer.attachRecordingOnGlThread(surface, width, height) }
+    fun attachRecordingSurfaceBlocking(surface: Surface, width: Int, height: Int): Boolean {
+        if (isGlThreadPaused) return false
+        val latch = CountDownLatch(1)
+        val attached = AtomicBoolean(false)
+        queueEvent {
+            try {
+                val ok = renderer.attachRecordingOnGlThread(surface, width, height)
+                attached.set(ok)
+                hasActiveRecordingSurface = ok
+            } finally {
+                latch.countDown()
+            }
+        }
+        try {
+            latch.await(ATTACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        return attached.get()
     }
 
     fun detachRecordingSurfaceBlocking() {
+        if (!hasActiveRecordingSurface) return
+        hasActiveRecordingSurface = false
+        if (isGlThreadPaused) return
         val latch = CountDownLatch(1)
         queueEvent {
             try {
@@ -95,6 +130,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun onHostResume() {
+        isGlThreadPaused = false
         onResume()
         renderer.reattachIfReady()
     }
@@ -102,22 +138,28 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun onHostPause() {
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke()
+        isGlThreadPaused = true
         onPause()
     }
 
     override fun onDetachedFromWindow() {
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke()
-        queueEvent { renderer.releaseOnGlThread() }
+        if (!isGlThreadPaused) {
+            queueEvent { renderer.releaseOnGlThread() }
+        }
+        isGlThreadPaused = true
         super.onDetachedFromWindow()
     }
 
     private inner class ViewfinderGlRenderer : Renderer {
         private val glRenderer = PresetGlRenderer()
         private var recordingSurface: EglRecordingSurface? = null
+        private var lastVideoPtsNs: Long = 0L
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
+        private val hasNewCameraFrame = AtomicBoolean(false)
         private val rawTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
         private val cropMatrix = FloatArray(16)
         private val finalTexMatrix = FloatArray(16)
@@ -136,9 +178,19 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         var activeGrade: ResolvedShaderGrade = SliderMapper.resolveGrade(BuiltInPresets.LEICA_NATURAL)
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
+            recordingSurface = null
+            hasActiveRecordingSurface = false
+            surfaceTexture?.setOnFrameAvailableListener(null)
+            surfaceTexture?.release()
+            surfaceTexture = null
+
             val oesTexId = glRenderer.onGlContextCreated()
             val st = SurfaceTexture(oesTexId).apply {
-                setOnFrameAvailableListener { requestRender() }
+                setOnFrameAvailableListener {
+                    hasNewCameraFrame.set(true)
+                    requestRender()
+                }
             }
             surfaceTexture = st
             lastUploadedLut?.let { glRenderer.setActiveLut(it) }
@@ -156,14 +208,16 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         override fun onDrawFrame(gl: GL10?) {
             val st = surfaceTexture ?: return
-            var timestampNs = System.nanoTime()
-            try {
-                st.updateTexImage()
-                st.getTransformMatrix(rawTexMatrix)
-                val ts = st.timestamp
-                if (ts > 0L) timestampNs = ts
-            } catch (_: Exception) {
-                // Skip transient SurfaceTexture frame update error during surface teardown
+            val consumedNewFrame = hasNewCameraFrame.getAndSet(false)
+            var frameUpdated = false
+            if (consumedNewFrame) {
+                try {
+                    st.updateTexImage()
+                    st.getTransformMatrix(rawTexMatrix)
+                    frameUpdated = true
+                } catch (_: Exception) {
+                    // Skip transient SurfaceTexture frame update error during surface teardown
+                }
             }
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val grade = activeGrade
@@ -180,11 +234,20 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 timeSec = elapsedSec
             )
 
-            // 2. Center-cropped 9:16 MediaRecorder frame when recording
+            // 2. Feed MediaRecorder ONLY when a real new camera frame arrived, using monotonic
+            // CLOCK_MONOTONIC timestamps aligned with AudioRecord (zero boottime A/V desync or duplicate PTS)
             val rec = recordingSurface
-            if (rec != null) {
+            if (rec != null && frameUpdated) {
+                val nowMono = System.nanoTime()
+                val pts = if (lastVideoPtsNs > 0L && nowMono <= lastVideoPtsNs) {
+                    lastVideoPtsNs + 1_000L
+                } else {
+                    nowMono
+                }
+                lastVideoPtsNs = pts
+
                 computeCroppedTexMatrix(targetW = rec.width, targetH = rec.height)
-                rec.renderFrameOnGlThread(timestampNs) {
+                rec.renderFrameOnGlThread(pts) {
                     glRenderer.drawFrame(
                         texMatrix = finalTexMatrix,
                         grade = grade,
@@ -210,15 +273,23 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             Matrix.multiplyMM(finalTexMatrix, 0, rawTexMatrix, 0, cropMatrix, 0)
         }
 
-        fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int) {
+        fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int): Boolean {
             recordingSurface?.releaseOnGlThread()
+            lastVideoPtsNs = 0L
             val next = EglRecordingSurface(surface, width, height)
-            recordingSurface = if (next.initOnGlThread()) next else null
+            return if (next.initOnGlThread()) {
+                recordingSurface = next
+                true
+            } else {
+                recordingSurface = null
+                false
+            }
         }
 
         fun detachRecordingOnGlThread() {
             recordingSurface?.releaseOnGlThread()
             recordingSurface = null
+            lastVideoPtsNs = 0L
         }
 
         fun reattachIfReady() {
@@ -242,16 +313,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     companion object {
+        private const val ATTACH_TIMEOUT_MS = 600L
         private const val DETACH_TIMEOUT_MS = 400L
         private const val EGL_OPENGL_ES3_BIT_KHR = 0x0040
         private const val EGL_OPENGL_ES2_BIT = 0x0004
         private const val EGL_RECORDABLE_ANDROID = 0x3142
     }
 
-    /**
-     * Chooses an RGBA8 EGLConfig with [EGL_RECORDABLE_ANDROID] enabled so the live viewfinder
-     * context can directly render into a [MediaRecorder] input surface without EGL_BAD_MATCH.
-     */
     private class RecordableEglConfigChooser : EGLConfigChooser {
         override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
             val candidates = listOf(

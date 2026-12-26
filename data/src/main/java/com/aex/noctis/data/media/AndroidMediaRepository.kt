@@ -70,23 +70,33 @@ class AndroidMediaRepository(
         var finalBitmap: Bitmap? = null
         return try {
             graded = bitmapGrader.grade(decoded, grade, lutData)
+            // Eagerly release decoded bitmap before framing (~50MB peak RAM reduction on 4K exports)
+            if (graded !== decoded && !decoded.isRecycled) {
+                decoded.recycle()
+            }
             finalBitmap = SignatureFrameRenderer.applyIfEnabled(
                 source = graded,
                 config = frameConfig,
                 deviceMarketingName = deviceMarketingName,
                 presetName = presetName
             )
+            // Eagerly release pre-frame bitmap before JPEG compression
+            if (finalBitmap !== graded && !graded.isRecycled) {
+                graded.recycle()
+            }
             saver.saveJpeg(bitmap = finalBitmap, presetSlug = presetName)?.let { MediaUri(it.toString()) }
         } catch (_: Throwable) {
             null
         } finally {
-            if (finalBitmap != null && finalBitmap != graded && finalBitmap != decoded) {
+            if (finalBitmap != null && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {
                 finalBitmap.recycle()
             }
-            if (graded != null && graded != decoded) {
+            if (graded != null && graded !== decoded && !graded.isRecycled) {
                 graded.recycle()
             }
-            decoded.recycle()
+            if (!decoded.isRecycled) {
+                decoded.recycle()
+            }
         }
     }
 }

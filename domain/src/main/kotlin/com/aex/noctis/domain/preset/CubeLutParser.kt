@@ -4,6 +4,7 @@ import com.aex.noctis.domain.model.NoctisConstants.Lut
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.util.Locale
 
 data class CubeLutData(
     val title: String?,
@@ -67,11 +68,15 @@ object CubeLutParser {
 
         for (rawLine in lines) {
             lineNumber++
-            val line = rawLine.trim()
+            val stripped = if (lineNumber == 1) rawLine.removePrefix("\uFEFF") else rawLine
+            val line = stripped.trim()
             if (line.isEmpty() || line.startsWith("#")) continue
 
-            val tokens = line.split(WHITESPACE_REGEX)
-            val keyword = tokens.firstOrNull()?.uppercase().orEmpty()
+            val rawTokens = line.split(WHITESPACE_REGEX)
+            val keyword = rawTokens.firstOrNull()?.uppercase(Locale.ROOT).orEmpty()
+            val effectiveLine = if (keyword == "TITLE") line else line.substringBefore('#').trim()
+            if (effectiveLine.isEmpty()) continue
+            val tokens = effectiveLine.split(WHITESPACE_REGEX)
 
             when (keyword) {
                 "TITLE" -> {
@@ -133,8 +138,9 @@ object CubeLutParser {
         }
 
         for (i in 0 until Lut.CHANNELS_RGB) {
-            if (domainMax[i] <= domainMin[i]) {
-                throw CubeLutParseException("DOMAIN_MAX must be greater than DOMAIN_MIN on channel $i.")
+            val span = domainMax[i] - domainMin[i]
+            if (!span.isFinite() || span <= 0f) {
+                throw CubeLutParseException("DOMAIN_MAX must be finite and greater than DOMAIN_MIN on channel $i.")
             }
         }
 
@@ -148,8 +154,8 @@ object CubeLutParser {
     }
 
     private fun parseTriplet(tokens: List<String>, lineNumber: Int, label: String): FloatArray {
-        if (tokens.size < Lut.CHANNELS_RGB) {
-            throw CubeLutParseException("Line $lineNumber: $label must contain 3 float values.")
+        if (tokens.size != Lut.CHANNELS_RGB) {
+            throw CubeLutParseException("Line $lineNumber: $label must contain exactly 3 float values.")
         }
         val r = tokens[0].toFloatOrNull()
         val g = tokens[1].toFloatOrNull()

@@ -61,7 +61,9 @@ object LensSelectionPolicy {
         capabilities: DeviceCameraCapabilities
     ): Float {
         if (lens == LensType.FRONT) return 1.0f
-        return lens.nominalZoom.coerceIn(capabilities.minZoomRatio, capabilities.maxZoomRatio)
+        val safeMin = capabilities.minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+        val safeMax = capabilities.maxZoomRatio.takeIf { it.isFinite() && it >= safeMin } ?: safeMin
+        return lens.nominalZoom.coerceIn(safeMin, safeMax)
     }
 
     fun resolveExtension(

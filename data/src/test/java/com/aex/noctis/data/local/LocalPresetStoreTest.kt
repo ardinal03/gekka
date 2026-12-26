@@ -162,15 +162,41 @@ class LocalPresetStoreTest {
             )
             assertEquals("Tokyo Teal", imported.name)
             assertNotNull(imported.lutAssetPath)
-            val lutFile = File(imported.lutAssetPath!!)
+            val lutFile = File(File(dir, Storage.LUTS_SUBDIR), imported.lutAssetPath!!)
             assertTrue(lutFile.exists())
 
             val loadedLut = repo.loadLut(imported.lutAssetPath!!)
             assertNotNull(loadedLut)
             assertEquals(2, loadedLut?.size)
 
+            // Derived custom preset sharing the same LUT protects file until last owner is deleted
+            val derived = repo.saveCustomPreset(
+                name = "Tokyo Teal Soft",
+                taglineId = "",
+                grade = ColorGradeParams(contrast = 0.95f),
+                lutAssetPath = imported.lutAssetPath
+            )
             assertTrue(repo.deleteCustomPreset(imported.id))
+            assertTrue(lutFile.exists())
+            assertTrue(repo.deleteCustomPreset(derived.id))
             assertFalse(lutFile.exists())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `survives schema-drifted JSON with null entries and unknown enums without startup crash`() {
+        val dir = tempFolder.newFolder("noctis_drifted")
+        File(dir, Storage.PRESET_CATALOG_FILE).writeText(
+            """{"favorites":[null,"leica_natural"],"customPresets":[null,{"id":"c1","name":"Safe","category":"REMOVED_CAT","grade":{"contrast":null},"hardware":{"preferredExtension":"UNKNOWN_EXT"}}]}""",
+            Charsets.UTF_8
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = NoctisSettingsDataStore.createForFile(File(dir, "drift_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            assertTrue(repo.presets.value.any { it.id == "c1" && it.name == "Safe" })
         } finally {
             scope.cancel()
         }

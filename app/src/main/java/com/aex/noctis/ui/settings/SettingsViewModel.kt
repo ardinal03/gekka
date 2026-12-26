@@ -78,12 +78,22 @@ class SettingsViewModel(
 
     fun confirmRenamePreset(newName: String) {
         val target = _uiState.value.renamingPreset ?: return
-        renameCustomPreset(target.id, newName)
+        val clean = newName.trim()
+        if (clean.isEmpty()) return
         _uiState.update { it.copy(renamingPreset = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            renameCustomPreset(target.id, clean)
+        }
     }
 
     fun deletePreset(presetId: String) {
-        deleteCustomPreset(presetId)
+        viewModelScope.launch(Dispatchers.IO) {
+            deleteCustomPreset(presetId)
+        }
+    }
+
+    fun onSheetDismissed() {
+        _uiState.update { it.copy(renamingPreset = null, feedback = null) }
     }
 
     fun importCubeLutFromUri(uriString: String) {

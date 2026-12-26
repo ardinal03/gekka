@@ -2,6 +2,7 @@ package com.aex.noctis.ui.editor.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
@@ -26,18 +29,18 @@ fun EditorTopBar(
     onCancel: () -> Unit,
     onExport: () -> Unit
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm)
+            .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = stringResource(R.string.action_cancel),
             style = MaterialTheme.typography.titleMedium,
-            color = NoctisColors.TextPrimary,
+            color = if (isExporting) NoctisColors.TextSecondary else NoctisColors.TextPrimary,
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .clickable(onClick = onCancel)
+                .clickable(enabled = !isExporting, onClick = onCancel)
                 .padding(horizontal = 6.dp, vertical = 6.dp)
         )
 
@@ -45,16 +48,19 @@ fun EditorTopBar(
             text = stringResource(R.string.editor_hold_compare),
             style = MaterialTheme.typography.bodyMedium,
             color = NoctisColors.TextSecondary,
-            modifier = Modifier.align(Alignment.Center)
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
         )
 
         val saveEnabled = canExport && !isExporting
         Surface(
             shape = RoundedCornerShape(NoctisDimens.PillCorner),
             color = if (saveEnabled) NoctisColors.AccentAmber else NoctisColors.DividerSubtle,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .clickable(enabled = saveEnabled, onClick = onExport)
+            modifier = Modifier.clickable(enabled = saveEnabled, onClick = onExport)
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
@@ -70,7 +76,8 @@ fun EditorTopBar(
                     Text(
                         text = stringResource(R.string.action_save),
                         style = MaterialTheme.typography.labelMedium,
-                        color = NoctisColors.BackgroundPure
+                        color = NoctisColors.BackgroundPure,
+                        maxLines = 1
                     )
                 }
             }

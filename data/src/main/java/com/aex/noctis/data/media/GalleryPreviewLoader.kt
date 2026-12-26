@@ -7,6 +7,7 @@ import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.preset.CubeLutData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -31,18 +32,27 @@ class GalleryPreviewLoader(
         presetName: String
     ): Bitmap? = withContext(Dispatchers.Default) {
         if (original.isRecycled) return@withContext null
+        var graded: Bitmap? = null
         runCatching {
-            val graded = bitmapGrader.grade(original, grade, lutData)
+            val safeGraded = bitmapGrader.grade(original, grade, lutData)
+            graded = safeGraded
+            if (!isActive) {
+                if (safeGraded !== original && !safeGraded.isRecycled) safeGraded.recycle()
+                return@runCatching null
+            }
             val framed = SignatureFrameRenderer.applyIfEnabled(
-                source = graded,
+                source = safeGraded,
                 config = frameConfig,
                 deviceMarketingName = deviceMarketingName,
                 presetName = presetName
             )
-            if (framed != graded && graded != original) {
-                graded.recycle()
+            if (framed !== safeGraded && safeGraded !== original && !safeGraded.isRecycled) {
+                safeGraded.recycle()
             }
             framed
+        }.onFailure {
+            val g = graded
+            if (g != null && g !== original && !g.isRecycled) g.recycle()
         }.getOrNull()
     }
 

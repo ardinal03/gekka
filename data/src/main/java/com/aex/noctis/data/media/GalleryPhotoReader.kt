@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import com.aex.noctis.domain.model.GalleryPhotoItem
@@ -15,8 +16,9 @@ import java.io.ByteArrayInputStream
 
 /**
  * Play Store compliant media reader:
- * - Reads Noctis's own DCIM/Noctis captures permission-free on Android 12+.
- * - Decodes any System Photo Picker URI or captured JPEG bytes with full 8-way EXIF orientation support.
+ * - Reads Noctis's own committed `DCIM/Noctis/` captures permission-free on Android 12+ using
+ *   scoped `Bundle` query args (`IS_PENDING = 0`, `IS_TRASHED = 0`, `QUERY_ARG_LIMIT`).
+ * - Decodes 50MP/200MP S25 Ultra photos safely without OOM spikes + full 8-way EXIF orientation.
  */
 class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
@@ -26,36 +28,57 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
             MediaStore.Images.Media.DATE_TAKEN,
+            MediaStore.Images.Media.DATE_ADDED,
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT
         )
-        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-        val selectionArgs = arrayOf("${MediaStoreSaver.NOCTIS_RELATIVE_PATH}%")
-        val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        val queryArgs = Bundle().apply {
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SELECTION,
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                    "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
+                    "${MediaStore.MediaColumns.IS_TRASHED} = 0"
+            )
+            putStringArray(
+                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                arrayOf(MediaStoreSaver.NOCTIS_RELATIVE_PATH)
+            )
+            putStringArray(
+                ContentResolver.QUERY_ARG_SORT_COLUMNS,
+                arrayOf(MediaStore.Images.Media.DATE_ADDED)
+            )
+            putInt(
+                ContentResolver.QUERY_ARG_SORT_DIRECTION,
+                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
+            )
+            putInt(ContentResolver.QUERY_ARG_LIMIT, safeLimit)
+        }
         val items = mutableListOf<GalleryPhotoItem>()
 
         try {
             contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection,
-                selection,
-                selectionArgs,
-                sortOrder
+                queryArgs,
+                null
             )?.use { cursor ->
                 val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
                 val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
-                val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+                val dateTakenIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+                val dateAddedIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
                 val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
                 val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
 
                 while (cursor.moveToNext() && items.size < safeLimit) {
                     val id = cursor.getLong(idIdx)
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    val rawTaken = cursor.getLong(dateTakenIdx)
+                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else cursor.getLong(dateAddedIdx) * 1_000L
                     items += GalleryPhotoItem(
                         id = id,
                         uri = MediaUri(uri.toString()),
                         displayName = cursor.getString(nameIdx) ?: "IMG_$id",
-                        dateTakenMs = cursor.getLong(dateIdx),
+                        dateTakenMs = resolvedDateMs,
                         width = cursor.getInt(widthIdx),
                         height = cursor.getInt(heightIdx)
                     )
@@ -117,8 +140,11 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         }.getOrNull()
 
     private fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
+        // Halve aggressively so 50MP (8160x6120) uses sampleSize=2 and 200MP (16320x12240) uses sampleSize=4
+        // keeping decoded ARGB_8888 memory around ~50MB instead of ~190-250MB peak spikes.
         var sampleSize = 1
-        while (maxOf(width / sampleSize, height / sampleSize) > maxEdgePx * 2) {
+        val longest = maxOf(width, height)
+        while ((longest / (sampleSize * 2)) >= maxEdgePx) {
             sampleSize *= 2
         }
         return sampleSize
@@ -133,9 +159,14 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         val matrix = buildExifMatrix(orientation = orientation, scale = scale)
         if (matrix.isIdentity) return raw
 
-        val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-        if (transformed != raw) raw.recycle()
-        return transformed
+        return try {
+            val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            if (transformed != raw) raw.recycle()
+            transformed
+        } catch (t: Throwable) {
+            raw.recycle()
+            throw t
+        }
     }
 
     private fun buildExifMatrix(orientation: Int, scale: Float): Matrix = Matrix().apply {

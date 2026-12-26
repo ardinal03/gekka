@@ -15,7 +15,9 @@ import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.domain.repository.MediaRepository
 import com.aex.noctis.domain.repository.PresetRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 class GetDeviceIdentityUseCase {
     operator fun invoke(manufacturer: String, model: String): DeviceIdentity =
@@ -61,7 +63,9 @@ class ExportGradedPhotoUseCase(
         deviceMarketingName: String
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
-        val lutData = preset.lutAssetPath?.let { presetRepository.loadLut(it) }
+        val lutData = preset.lutAssetPath?.let { path ->
+            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+        }
         return mediaRepository.exportGradedPhoto(
             sourceUri = sourceUri,
             grade = resolvedGrade,

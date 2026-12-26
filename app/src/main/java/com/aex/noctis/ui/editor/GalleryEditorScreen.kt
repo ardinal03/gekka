@@ -1,5 +1,6 @@
 package com.aex.noctis.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -36,6 +37,9 @@ fun GalleryEditorScreen(
     onNavigateBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    // Prevent predictive back / hardware back from cancelling an active full-res MediaStore export
+    BackHandler(enabled = state.isExporting) { /* Wait for export to finish */ }
 
     val cubePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()

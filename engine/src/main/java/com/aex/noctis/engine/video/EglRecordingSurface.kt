@@ -24,18 +24,22 @@ internal class EglRecordingSurface(
         val context = EGL14.eglGetCurrentContext()
         if (display == EGL14.EGL_NO_DISPLAY || context == EGL14.EGL_NO_CONTEXT) return false
 
-        // Prefer the EXACT EGLConfig of the active GLSurfaceView context so eglMakeCurrent never hits EGL_BAD_MATCH.
-        val config = chooseMatchingContextConfig(display, context)
-            ?: chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR)
-            ?: chooseRecordableConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
-            ?: return false
-
+        // Try exact matching context config first (prevents EGL_BAD_MATCH), then fall back to recordable configs.
+        val candidateConfigs = listOfNotNull(
+            chooseMatchingContextConfig(display, context),
+            chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR),
+            chooseRecordableConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
+        )
         val attribs = intArrayOf(EGL14.EGL_NONE)
-        val surface = EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
-        if (surface == EGL14.EGL_NO_SURFACE) return false
-        eglDisplay = display
-        eglSurface = surface
-        return true
+        for (config in candidateConfigs) {
+            val surface = EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
+            if (surface != EGL14.EGL_NO_SURFACE) {
+                eglDisplay = display
+                eglSurface = surface
+                return true
+            }
+        }
+        return false
     }
 
     fun renderFrameOnGlThread(presentationTimeNs: Long, drawBlock: () -> Unit) {

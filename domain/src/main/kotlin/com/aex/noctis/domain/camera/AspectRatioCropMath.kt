@@ -41,19 +41,21 @@ object AspectRatioCropMath {
     }
 
     /**
-     * Computes upright JPEG orientation degrees from sensor mount angle and display rotation (0/90/180/270).
+     * Computes upright JPEG orientation degrees from sensor mount angle and clockwise physical
+     * device orientation degrees (as emitted by Android's `OrientationEventListener`).
      */
     fun computeJpegOrientation(
         sensorOrientationDegrees: Int,
         deviceRotationDegrees: Int,
         isFrontFacing: Boolean
     ): Int {
+        val normalizedSensor = ((sensorOrientationDegrees % 360) + 360) % 360
         val normalizedDevice = ((deviceRotationDegrees % 360) + 360) % 360
         val raw = if (isFrontFacing) {
-            (sensorOrientationDegrees - normalizedDevice + 360) % 360
+            (normalizedSensor - normalizedDevice + 360) % 360
         } else {
-            (sensorOrientationDegrees + normalizedDevice) % 360
+            (normalizedSensor + normalizedDevice) % 360
         }
-        return (raw / 90) * 90
+        return (((raw + 45) / 90) * 90) % 360
     }
 }

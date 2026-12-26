@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup>
-        <include domain="file" path="noctis_store/" />
-        <include domain="file" path="datastore/" />
+    <!-- Honors Noctis 100% offline privacy and avoids blowing the 25MB quota with 12MB .cube LUTs -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="." />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="noctis_store/" />
+        <exclude domain="file" path="noctis_store/luts/" />
         <include domain="file" path="datastore/" />
     </device-transfer>
 </data-extraction-rules>

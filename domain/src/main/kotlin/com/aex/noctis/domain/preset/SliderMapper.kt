@@ -28,36 +28,41 @@ object SliderMapper {
     ): ResolvedShaderGrade {
         val safeTweak = tweak.clamped()
 
-        val finalExposure = (base.exposureBias + safeTweak.brightness * Slider.EXPOSURE_SCALE)
-            .coerceIn(Slider.EXPOSURE_MIN, Slider.EXPOSURE_MAX)
+        val finalExposure = (base.exposureBias.finiteOr(0f) + safeTweak.brightness * Slider.EXPOSURE_SCALE)
+            .safeClamp(Slider.EXPOSURE_MIN, Slider.EXPOSURE_MAX, 0f)
         val shadowRecoveryDelta = if (safeTweak.brightness > 0f) {
             safeTweak.brightness * Slider.SHADOW_RECOVERY_SCALE
         } else {
             0f
         }
-        val finalShadows = (base.shadows + shadowRecoveryDelta)
-            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
-        val finalWarmth = (base.warmth + safeTweak.warmth * Slider.WARMTH_SCALE)
-            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
-        val finalClarity = (base.clarity + safeTweak.clarity * Slider.CLARITY_SCALE)
-            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
+        val finalShadows = (base.shadows.finiteOr(0f) + shadowRecoveryDelta)
+            .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
+        val finalWarmth = (base.warmth.finiteOr(0f) + safeTweak.warmth * Slider.WARMTH_SCALE)
+            .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
+        val finalClarity = (base.clarity.finiteOr(0f) + safeTweak.clarity * Slider.CLARITY_SCALE)
+            .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
 
         return ResolvedShaderGrade(
             intensity = safeTweak.intensity,
             exposure = finalExposure,
-            contrast = base.contrast.coerceIn(Slider.CONTRAST_MIN, Slider.CONTRAST_MAX),
-            highlights = base.highlights.coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX),
+            contrast = base.contrast.safeClamp(Slider.CONTRAST_MIN, Slider.CONTRAST_MAX, 1.0f),
+            highlights = base.highlights.safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f),
             shadows = finalShadows,
             warmth = finalWarmth,
-            tint = base.tint.coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX),
-            saturation = base.saturation.coerceIn(Slider.SATURATION_MIN, Slider.SATURATION_MAX),
-            vibrance = base.vibrance.coerceIn(Slider.VIBRANCE_MIN, Slider.VIBRANCE_MAX),
+            tint = base.tint.safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f),
+            saturation = base.saturation.safeClamp(Slider.SATURATION_MIN, Slider.SATURATION_MAX, 1.0f),
+            vibrance = base.vibrance.safeClamp(Slider.VIBRANCE_MIN, Slider.VIBRANCE_MAX, 0f),
             clarity = finalClarity,
-            grain = base.grainAmount.coerceIn(0.0f, Slider.GRAIN_MAX),
-            halation = base.halationAmount.coerceIn(0.0f, Slider.HALATION_MAX),
-            vignette = base.vignetteAmount.coerceIn(0.0f, Slider.VIGNETTE_MAX),
-            fadeBlack = base.fadeBlack.coerceIn(0.0f, Slider.FADE_BLACK_MAX),
+            grain = base.grainAmount.safeClamp(0.0f, Slider.GRAIN_MAX, 0f),
+            halation = base.halationAmount.safeClamp(0.0f, Slider.HALATION_MAX, 0f),
+            vignette = base.vignetteAmount.safeClamp(0.0f, Slider.VIGNETTE_MAX, 0f),
+            fadeBlack = base.fadeBlack.safeClamp(0.0f, Slider.FADE_BLACK_MAX, 0f),
             lutAssetPath = lutAssetPath
         )
     }
+
+    private fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
+
+    private fun Float.safeClamp(min: Float, max: Float, fallback: Float): Float =
+        if (isFinite()) coerceIn(min, max) else fallback
 }

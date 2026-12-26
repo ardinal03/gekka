@@ -18,13 +18,24 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
     fun probe(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = runCatching {
         val cameraIds = cameraManager.cameraIdList
         var backId: String? = null
+        var bestBackScore = -1f
         var frontId: String? = null
 
         for (id in cameraIds) {
             val chars = cameraManager.getCameraCharacteristics(id)
             val facing = chars.get(CameraCharacteristics.LENS_FACING)
-            if (facing == CameraCharacteristics.LENS_FACING_BACK && backId == null) {
-                backId = id
+            if (facing == CameraCharacteristics.LENS_FACING_BACK) {
+                val caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                val isLogicalMulti = caps?.contains(
+                    CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA
+                ) == true
+                val zr = chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+                val zoomSpan = if (zr != null) (zr.upper - zr.lower).coerceAtLeast(0f) else 0f
+                val score = (if (isLogicalMulti) 1000f else 0f) + zoomSpan
+                if (score > bestBackScore) {
+                    bestBackScore = score
+                    backId = id
+                }
             } else if (facing == CameraCharacteristics.LENS_FACING_FRONT && frontId == null) {
                 frontId = id
             }

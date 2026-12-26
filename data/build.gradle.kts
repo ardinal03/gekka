@@ -14,6 +14,7 @@ android {
 
     defaultConfig {
         minSdk = 31
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     compileOptions {
@@ -23,7 +24,7 @@ android {
 
     lint {
         warningsAsErrors = false
-        abortOnError = false
+        abortOnError = true
     }
 }
 

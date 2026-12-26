@@ -9,6 +9,7 @@ import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.repository.PresetRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,23 +24,29 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Thread-safe, non-blocking implementation of [PresetRepository] delegating catalog I/O to
- * [PresetCatalogDiskStore] and preferences persistence to [NoctisSettingsDataStore].
+ * Thread-safe, crash-resilient implementation of [PresetRepository]:
+ * - Routes settings mutations through atomic `NoctisSettingsDataStore.update` (zero cold-start clobber or lost updates).
+ * - Reference-counts shared `.cube` LUT files before deletion.
+ * - Guards all disk writes against `IOException` / storage-full crashes.
  */
 class LocalPresetRepository(
     rootDir: File,
     private val settingsDataStore: NoctisSettingsDataStore = NoctisSettingsDataStore.createForFile(
         File(rootDir, Storage.SETTINGS_DATASTORE_FILE)
     ),
-    private val ioScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ioScope: CoroutineScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
+    )
 ) : PresetRepository {
 
     private val diskStore = PresetCatalogDiskStore(rootDir)
     private val catalogLock = Any()
     private val settingsLock = Any()
     private val settingsWriteMutex = Mutex()
+    private val pendingSettingsWrites = AtomicInteger(0)
     @Volatile
     private var lastSettingsWriteJob: Job? = null
 
@@ -59,7 +66,11 @@ class LocalPresetRepository(
         }
         ioScope.launch {
             settingsDataStore.settingsFlow.collect { latest ->
-                _settings.value = latest
+                synchronized(settingsLock) {
+                    if (pendingSettingsWrites.get() == 0) {
+                        _settings.value = latest
+                    }
+                }
             }
         }
     }
@@ -108,19 +119,27 @@ class LocalPresetRepository(
     }
 
     override fun deleteCustomPreset(presetId: String): Boolean {
-        var resetSelected = false
         val deleted = synchronized(catalogLock) {
             val index = customPresets.indexOfFirst { it.id == presetId }
             if (index < 0) return@synchronized false
             val removed = customPresets.removeAt(index)
             favoriteIds.remove(presetId)
-            diskStore.deleteOwnedLutIfPresent(removed.lutAssetPath)
-            resetSelected = (_settings.value.lastSelectedPresetId == presetId)
+            // Only delete internal .cube LUT if no surviving derived custom preset still references it
+            val lutPath = removed.lutAssetPath
+            if (lutPath != null && customPresets.none { it.lutAssetPath == lutPath }) {
+                diskStore.deleteOwnedLutIfPresent(lutPath)
+            }
             persistAndEmitLocked()
             true
         }
-        if (deleted && resetSelected) {
-            updateSettings { it.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id) }
+        if (deleted) {
+            updateSettings { current ->
+                if (current.lastSelectedPresetId == presetId) {
+                    current.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id)
+                } else {
+                    current
+                }
+            }
         }
         return deleted
     }
@@ -143,20 +162,34 @@ class LocalPresetRepository(
     override fun loadLut(lutAssetPath: String): CubeLutData? = diskStore.loadCubeLut(lutAssetPath)
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        pendingSettingsWrites.incrementAndGet()
         synchronized(settingsLock) {
             _settings.value = transform(_settings.value)
         }
         lastSettingsWriteJob = ioScope.launch {
-            settingsWriteMutex.withLock {
-                val latestSnapshot = synchronized(settingsLock) { _settings.value }
-                settingsDataStore.write(latestSnapshot)
+            try {
+                settingsWriteMutex.withLock {
+                    val persisted = runCatching { settingsDataStore.update(transform) }.getOrNull()
+                    if (persisted != null) {
+                        synchronized(settingsLock) {
+                            if (pendingSettingsWrites.get() == 1) {
+                                _settings.value = persisted
+                            }
+                        }
+                    }
+                }
+            } finally {
+                pendingSettingsWrites.decrementAndGet()
             }
         }
     }
 
     internal suspend fun awaitSettingsSync() {
         lastSettingsWriteJob?.join()
-        _settings.value = settingsDataStore.settingsFlow.first()
+        val latest = settingsDataStore.settingsFlow.first()
+        synchronized(settingsLock) {
+            _settings.value = latest
+        }
     }
 
     private fun hydrateCatalogLocked() {
@@ -168,15 +201,17 @@ class LocalPresetRepository(
             return
         }
         favoriteIds.clear()
-        snapshot.favorites?.let { favoriteIds.addAll(it) }
+        favoriteIds.addAll(snapshot.favorites)
         customPresets.clear()
-        snapshot.customPresets?.let { list ->
-            customPresets.addAll(list.map { it.copy(isBuiltIn = false) })
-        }
+        customPresets.addAll(snapshot.customPresets)
     }
 
     private fun persistAndEmitLocked() {
-        diskStore.writeSnapshot(favoriteIds.toList(), customPresets.toList())
+        try {
+            diskStore.writeSnapshot(favoriteIds.toList(), customPresets.toList())
+        } catch (_: Exception) {
+            // Best-effort persistence on storage-full (ENOSPC); keep in-memory state consistent
+        }
         emitPresetsLocked()
     }
 

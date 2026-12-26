@@ -11,7 +11,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | :--- | :--- | :--- |
 | `AGENTS.md` | `[ACTIVE]` | Always-on workspace rules (token-saving protocol, mandatory doc sync, no premature deployment) |
 | `.agents/skills/*` | `[ACTIVE]` | 4 domain skills (`token-efficient-dev`, `preset-pipeline-authoring`, `s25u-camera2-engine`, `doc-sync-guardian`) + `refresh_tree.sh` |
-| `docs/*.md` | `[ACTIVE]` | Token-saving living documentation (`INDEX`, `PROJECT_BRIEF`, `ARCHITECTURE`, `CODEBASE_MAP`, `PRESET_SPEC`, `CAMERA2_S25U_SPEC`, `UI_UX_SPEC`, `WORKFLOW`, `PROGRESS`, `DECISIONS`) |
+| `docs/*.md` | `[ACTIVE]` | Token-saving living documentation (`INDEX`, `PROJECT_BRIEF`, `ARCHITECTURE`, `CODEBASE_MAP`, `PRESET_SPEC`, `CAMERA2_S25U_SPEC`, `UI_UX_SPEC`, `WORKFLOW`, `PROGRESS`, `DECISIONS`, `AUDIT_REPORT`) |
 | `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 9.9.4 + Daemon Toolchain (JDK 21 + Foojay 1.0.0) + AGP 9.5.3 (Built-in Kotlin) + Kotlin 2.5.0 + Gson 2.15.0 + Android 17 (`compileSdk 37.1`, `targetSdk 37`) (`:domain`, `:data`, `:engine`, `:app`) |
 
 ## `:domain` — Pure Kotlin JVM Module (`domain/src/main/kotlin/com/aex/noctis/domain/...`)
@@ -47,9 +47,10 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
-| `local/NoctisSettingsDataStore.kt` | `[ACTIVE]` | `NoctisSettingsDataStore` | Jetpack DataStore Preferences adapter with `ReplaceFileCorruptionHandler` |
-| `local/PresetCatalogDiskStore.kt` | `[ACTIVE]` | `PresetCatalogDiskStore` | Atomic Gson catalog disk I/O + 12 MB bounded `.cube` LUT storage & canonical delete |
-| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Thread-safe non-blocking `PresetRepository` orchestrator (`catalogLock` + async DataStore) |
+| `local/NoctisSettingsDataStore.kt` | `[ACTIVE]` | `NoctisSettingsDataStore` | Jetpack DataStore Preferences adapter (`applicationContext`, `ReplaceFileCorruptionHandler`, atomic `update(transform)`) |
+| `local/PresetCatalogDiskStore.kt` | `[ACTIVE]` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog I/O + portable relative 12 MB bounded `.cube` LUT storage & canonical containment |
+| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, `CoroutineExceptionHandler`, ref-counted shared LUT delete, race-free DataStore sync) |
+| `data/consumer-rules.pro` | `[ACTIVE]` | Consumer R8 rules | Protects nullable Gson catalog DTOs under `:app:minifyReleaseWithR8` |
 | `media/BitmapGrader.kt` | `[ACTIVE]` | `BitmapGrader` | Decoupled functional port injected by `:app/di` so `:data` never depends on `:engine` |
 | `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
 | `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Noctis` JPEG/MP4 MediaStore writer (zero storage permissions) |
@@ -65,15 +66,15 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/LutTextureLoader.kt` | `[ACTIVE]` | `LutTextureLoader` | Uploads parsed `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` with linear filtering |
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
-| `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with `RecordableEglConfigChooser`, aspect-ratio center-crop, LUT dedup, `onHostPause`/`onHostResume` & blocking `detachRecordingSurfaceBlocking()` |
-| `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching active context `EGL_CONFIG_ID` (preventing Adreno `EGL_BAD_MATCH`) to render live-LUT frames into `MediaRecorder.surface` |
-| `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Android 12+ `MediaRecorder` impl of `VideoRecorderGateway` (H264/AAC MP4, synchronous GL detach before `stop()`) |
+| `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader (hardware-bitmap safe, `GL_MAX_TEXTURE_SIZE` validated) |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` (`keepScreenOn`, monotonic `System.nanoTime()` video PTS, `RecordableEglConfigChooser`, `attachRecordingSurfaceBlocking()`, `isGlThreadPaused` fast detach) |
+| `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching context `EGL_CONFIG_ID` with ES3->ES2 fallback for `MediaRecorder.surface` |
+| `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`"rwt"` retry, `OnErrorListener`, silent mic fallback, `unbindGlSurfaceHooks()`) |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
 | `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |
 | `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
-| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` orchestrator (`openGeneration` stale-camera guard, Extensions auto-fallback, AF trigger, JPEG capture) |
+| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, `sessionGeneration`, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel, per-camera capability probing) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/noctis/...`)
 

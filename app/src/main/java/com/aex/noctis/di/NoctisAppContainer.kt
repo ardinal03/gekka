@@ -41,6 +41,10 @@ import com.aex.noctis.engine.video.LiveLutVideoRecorder
 import com.aex.noctis.ui.camera.CameraViewModel
 import com.aex.noctis.ui.editor.GalleryEditorViewModel
 import com.aex.noctis.ui.settings.SettingsViewModel
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 
 /**
@@ -49,9 +53,15 @@ import java.io.File
  */
 class NoctisAppContainer(private val appContext: Context) {
 
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
+    )
     private val offscreenBitmapProcessor = OffscreenBitmapProcessor()
     private val galleryPhotoReader by lazy { GalleryPhotoReader(appContext.contentResolver) }
     private val settingsDataStore by lazy { NoctisSettingsDataStore.create(appContext) }
+    private val surfaceLock = Any()
+    private var activeViewfinder: NoctisViewfinderSurface? = null
+    private var activeSurfaceTexture: android.graphics.SurfaceTexture? = null
 
     private val cameraEngineImpl by lazy {
         val manager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -114,20 +124,42 @@ class NoctisAppContainer(private val appContext: Context) {
 
     fun createViewfinderSurface(context: Context): NoctisViewfinderSurface =
         NoctisViewfinderSurface(context).apply {
+            val surfaceRef = this
+            synchronized(surfaceLock) {
+                activeViewfinder = surfaceRef
+            }
             setSurfaceCallbacks(
                 onReady = { surfaceTexture, width, height ->
+                    synchronized(surfaceLock) {
+                        if (activeViewfinder !== surfaceRef) return@setSurfaceCallbacks
+                        activeSurfaceTexture = surfaceTexture
+                    }
                     cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
                         updateCameraBufferSize(uprightW, uprightH)
                     }
                     cameraEngineImpl.attachPreviewSurface(surfaceTexture, width, height)
                 },
                 onDestroyed = {
-                    cameraEngineImpl.setPreviewBufferListener(null)
-                    cameraEngineImpl.detachPreviewSurface()
+                    val expectedTexture: android.graphics.SurfaceTexture?
+                    val isStillActive = synchronized(surfaceLock) {
+                        val active = activeViewfinder === surfaceRef
+                        expectedTexture = if (active) activeSurfaceTexture else null
+                        if (active) {
+                            activeViewfinder = null
+                            activeSurfaceTexture = null
+                        }
+                        active
+                    }
+                    // Only tear down Camera2 & unbind recorder if this surface is still the active owner
+                    if (isStillActive) {
+                        videoRecorderImpl.unbindGlSurfaceHooks()
+                        cameraEngineImpl.setPreviewBufferListener(null)
+                        cameraEngineImpl.detachPreviewSurface(expectedTexture)
+                    }
                 }
             )
             videoRecorderImpl.bindGlSurfaceHooks(
-                onAttach = { surface, w, h -> attachRecordingSurface(surface, w, h) },
+                onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
                 onDetachBlocking = { detachRecordingSurfaceBlocking() }
             )
         }
@@ -148,7 +180,8 @@ class NoctisAppContainer(private val appContext: Context) {
         stopVideoRecording = stopVideoRecording,
         listGalleryPhotos = listGalleryPhotos,
         loadLut = presetRepository::loadLut,
-        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) }
+        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
+        teardownScope = appScope
     )
 
     fun createGalleryEditorViewModel(sourceUri: MediaUri): GalleryEditorViewModel =
@@ -199,9 +232,13 @@ class NoctisAppContainer(private val appContext: Context) {
             val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (idx < 0) return@use null
             cursor.getString(idx)
-                ?.removeSuffix(Storage.LUT_FILE_EXT)
+                ?.replace(CUBE_EXT_REGEX, "")
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
         }
     }.getOrNull()
+
+    companion object {
+        private val CUBE_EXT_REGEX = Regex("\\.cube$", RegexOption.IGNORE_CASE)
+    }
 }

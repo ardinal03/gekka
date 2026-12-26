@@ -7,18 +7,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
+
+private const val MAX_PRESET_NAME_LENGTH = 40
 
 @Composable
 fun SaveCustomPresetDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    val trimmed = name.trim()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -32,7 +35,7 @@ fun SaveCustomPresetDialog(
         text = {
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { if (it.length <= MAX_PRESET_NAME_LENGTH) name = it },
                 singleLine = true,
                 placeholder = {
                     Text(
@@ -43,8 +46,14 @@ fun SaveCustomPresetDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }) {
-                Text(text = stringResource(R.string.action_save), color = NoctisColors.AccentAmber)
+            TextButton(
+                onClick = { onConfirm(trimmed) },
+                enabled = trimmed.isNotEmpty()
+            ) {
+                Text(
+                    text = stringResource(R.string.action_save),
+                    color = if (trimmed.isNotEmpty()) NoctisColors.AccentAmber else NoctisColors.TextSecondary
+                )
             }
         },
         dismissButton = {

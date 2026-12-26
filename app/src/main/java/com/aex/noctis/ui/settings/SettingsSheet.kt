@@ -22,6 +22,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +58,10 @@ fun SettingsSheet(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         uri?.let { viewModel.importCubeLutFromUri(it.toString()) }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.onSheetDismissed() }
     }
 
     LaunchedEffect(state.feedback) {

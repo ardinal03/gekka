@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,7 +22,11 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 @Composable
-fun CameraPermissionGate(onRequestPermission: () -> Unit) {
+fun CameraPermissionGate(
+    showSettingsFallback: Boolean = false,
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -63,6 +68,15 @@ fun CameraPermissionGate(onRequestPermission: () -> Unit) {
             )
         ) {
             Text(text = stringResource(R.string.permission_camera_button))
+        }
+        if (showSettingsFallback) {
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+            OutlinedButton(onClick = onOpenSettings) {
+                Text(
+                    text = stringResource(R.string.permission_camera_settings_button),
+                    color = NoctisColors.AccentAmber
+                )
+            }
         }
     }
 }

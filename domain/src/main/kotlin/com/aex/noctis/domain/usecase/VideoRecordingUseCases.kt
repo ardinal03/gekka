@@ -17,14 +17,18 @@ class StartVideoRecordingUseCase(
         withAudio: Boolean
     ): MediaUri? {
         val pendingUri = mediaRepository.createPendingVideoUri(presetName) ?: return null
-        val targetFps = preferredPresetFps ?: quality.fps
+        val targetFps = preferredPresetFps?.takeIf { it > 0 } ?: quality.fps
         val config = VideoRecordingConfig(
             width = quality.width,
             height = quality.height,
             fps = targetFps,
             withAudio = withAudio
         )
-        val started = videoRecorder.startRecording(pendingUri, config)
+        val started = try {
+            videoRecorder.startRecording(pendingUri, config)
+        } catch (_: Throwable) {
+            false
+        }
         if (!started) {
             mediaRepository.discardPendingVideo(pendingUri)
             return null

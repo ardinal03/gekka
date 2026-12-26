@@ -15,12 +15,14 @@ import com.aex.noctis.domain.preset.BuiltInPresets
  * Emits typed [SmartHintType] keys so `:app` resolves localized copy from `strings.xml`.
  */
 class SmartHintEvaluator(
-    private val dwellMs: Long = HintConfig.DEFAULT_DWELL_MS,
-    private val cooldownMs: Long = HintConfig.DEFAULT_COOLDOWN_MS
+    dwellMs: Long = HintConfig.DEFAULT_DWELL_MS,
+    cooldownMs: Long = HintConfig.DEFAULT_COOLDOWN_MS
 ) {
+    private val safeDwellMs = dwellMs.coerceAtLeast(0L)
+    private val safeCooldownMs = cooldownMs.coerceAtLeast(0L)
     private var pendingCandidateId: String? = null
     private var candidateFirstSeenMs: Long = 0L
-    private var lastEmittedMs: Long = Long.MIN_VALUE
+    private var lastEmittedMs: Long? = null
     private val dismissedHintIds = mutableSetOf<String>()
 
     @Synchronized
@@ -36,8 +38,16 @@ class SmartHintEvaluator(
             return null
         }
 
-        if (lastEmittedMs != Long.MIN_VALUE && nowMs >= lastEmittedMs && (nowMs - lastEmittedMs) < cooldownMs) {
-            return null
+        val lastEmitted = lastEmittedMs
+        if (lastEmitted != null) {
+            if (nowMs < lastEmitted) {
+                // Backward clock jump: reset anchor instead of bypassing cooldown
+                lastEmittedMs = nowMs
+                return null
+            }
+            if ((nowMs - lastEmitted) < safeCooldownMs) {
+                return null
+            }
         }
 
         if (pendingCandidateId != candidate.id || nowMs < candidateFirstSeenMs) {
@@ -46,7 +56,7 @@ class SmartHintEvaluator(
             return null
         }
 
-        if ((nowMs - candidateFirstSeenMs) >= dwellMs) {
+        if ((nowMs - candidateFirstSeenMs) >= safeDwellMs) {
             lastEmittedMs = nowMs
             pendingCandidateId = null
             return candidate
@@ -66,7 +76,7 @@ class SmartHintEvaluator(
     fun resetSession() {
         pendingCandidateId = null
         candidateFirstSeenMs = 0L
-        lastEmittedMs = Long.MIN_VALUE
+        lastEmittedMs = null
         dismissedHintIds.clear()
     }
 

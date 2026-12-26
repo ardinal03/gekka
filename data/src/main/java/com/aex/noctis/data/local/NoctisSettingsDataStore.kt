@@ -3,6 +3,7 @@ package com.aex.noctis.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -27,7 +28,7 @@ import java.io.IOException
 
 /**
  * Jetpack DataStore Preferences adapter for Noctis [AppSettings].
- * Protected by [ReplaceFileCorruptionHandler] so corrupted protobuf files recover cleanly instead of crashing.
+ * Protected by [ReplaceFileCorruptionHandler] and provides atomic read-modify-write [update].
  */
 class NoctisSettingsDataStore(
     private val dataStore: DataStore<Preferences>
@@ -36,44 +37,58 @@ class NoctisSettingsDataStore(
         .catch { cause ->
             if (cause is IOException) emit(emptyPreferences()) else throw cause
         }
-        .map { prefs ->
-            val frameStyle = runCatching {
-                SignatureFrameStyle.valueOf(
-                    prefs[KEY_FRAME_STYLE] ?: SignatureFrameStyle.CLEAN_WHITE.name
-                )
-            }.getOrDefault(SignatureFrameStyle.CLEAN_WHITE)
+        .map(::decode)
 
-            val videoQuality = runCatching {
-                VideoQualityOption.valueOf(
-                    prefs[KEY_VIDEO_QUALITY] ?: VideoQualityOption.UHD_4K_30.name
-                )
-            }.getOrDefault(VideoQualityOption.UHD_4K_30)
-
-            AppSettings(
-                lastSelectedPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.LEICA_NATURAL.id,
-                proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
-                signatureFrame = SignatureFrameConfig(
-                    enabled = prefs[KEY_FRAME_ENABLED] ?: false,
-                    style = frameStyle,
-                    showDeviceName = prefs[KEY_FRAME_SHOW_DEVICE] ?: true,
-                    showPresetName = prefs[KEY_FRAME_SHOW_PRESET] ?: true
-                ),
-                videoQuality = videoQuality,
-                standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false
-            )
+    suspend fun update(transform: (AppSettings) -> AppSettings): AppSettings {
+        var result = AppSettings()
+        dataStore.edit { prefs ->
+            val next = transform(decode(prefs))
+            encode(prefs, next)
+            result = next
         }
+        return result
+    }
 
     suspend fun write(settings: AppSettings) {
-        dataStore.edit { prefs ->
-            prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
-            prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
-            prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
-            prefs[KEY_FRAME_STYLE] = settings.signatureFrame.style.name
-            prefs[KEY_FRAME_SHOW_DEVICE] = settings.signatureFrame.showDeviceName
-            prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
-            prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
-            prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
-        }
+        dataStore.edit { prefs -> encode(prefs, settings) }
+    }
+
+    private fun decode(prefs: Preferences): AppSettings {
+        val frameStyle = runCatching {
+            SignatureFrameStyle.valueOf(
+                prefs[KEY_FRAME_STYLE] ?: SignatureFrameStyle.CLEAN_WHITE.name
+            )
+        }.getOrDefault(SignatureFrameStyle.CLEAN_WHITE)
+
+        val videoQuality = runCatching {
+            VideoQualityOption.valueOf(
+                prefs[KEY_VIDEO_QUALITY] ?: VideoQualityOption.UHD_4K_30.name
+            )
+        }.getOrDefault(VideoQualityOption.UHD_4K_30)
+
+        return AppSettings(
+            lastSelectedPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.LEICA_NATURAL.id,
+            proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
+            signatureFrame = SignatureFrameConfig(
+                enabled = prefs[KEY_FRAME_ENABLED] ?: false,
+                style = frameStyle,
+                showDeviceName = prefs[KEY_FRAME_SHOW_DEVICE] ?: true,
+                showPresetName = prefs[KEY_FRAME_SHOW_PRESET] ?: true
+            ),
+            videoQuality = videoQuality,
+            standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false
+        )
+    }
+
+    private fun encode(prefs: MutablePreferences, settings: AppSettings) {
+        prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
+        prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
+        prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
+        prefs[KEY_FRAME_STYLE] = settings.signatureFrame.style.name
+        prefs[KEY_FRAME_SHOW_DEVICE] = settings.signatureFrame.showDeviceName
+        prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
+        prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
+        prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
     }
 
     companion object {
@@ -92,10 +107,11 @@ class NoctisSettingsDataStore(
             context: Context,
             scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         ): NoctisSettingsDataStore {
+            val appContext = context.applicationContext
             val ds = PreferenceDataStoreFactory.create(
                 corruptionHandler = corruptionHandler,
                 scope = scope,
-                produceFile = { context.preferencesDataStoreFile(Storage.SETTINGS_DATASTORE_NAME) }
+                produceFile = { appContext.preferencesDataStoreFile(Storage.SETTINGS_DATASTORE_NAME) }
             )
             return NoctisSettingsDataStore(ds)
         }

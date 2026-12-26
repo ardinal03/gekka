@@ -3,6 +3,7 @@ package com.aex.noctis.domain.device
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.DeviceTier
 import com.aex.noctis.domain.model.NoctisConstants
+import java.util.Locale
 
 /**
  * Pure 3-Tier Device Compatibility classifier for Noctis:
@@ -40,7 +41,7 @@ object DeviceTierClassifier {
 
     fun classify(manufacturer: String, model: String): DeviceIdentity {
         val cleanManufacturer = manufacturer.trim()
-        val normalizedModel = model.trim().uppercase()
+        val normalizedModel = model.trim().uppercase(Locale.ROOT)
         val isSamsung = cleanManufacturer.equals(NoctisConstants.Device.SAMSUNG_MANUFACTURER, ignoreCase = true)
 
         if (isSamsung) {

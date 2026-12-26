@@ -26,20 +26,22 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
         tweak: SimpleTweak
     ): CameraPreset {
         val resolved = SliderMapper.resolveGrade(basePreset, tweak)
+        val alpha = resolved.intensity.coerceIn(0f, 1f)
+        // Bake user's "Kekuatan" (intensity) slider linearly from neutral identity into ColorGradeParams
         val bakedGrade = ColorGradeParams(
-            exposureBias = resolved.exposure,
-            contrast = resolved.contrast,
-            highlights = resolved.highlights,
-            shadows = resolved.shadows,
-            warmth = resolved.warmth,
-            tint = resolved.tint,
-            saturation = resolved.saturation,
-            vibrance = resolved.vibrance,
-            clarity = resolved.clarity,
-            grainAmount = resolved.grain,
-            halationAmount = resolved.halation,
-            vignetteAmount = resolved.vignette,
-            fadeBlack = resolved.fadeBlack
+            exposureBias = resolved.exposure * alpha,
+            contrast = 1.0f + (resolved.contrast - 1.0f) * alpha,
+            highlights = resolved.highlights * alpha,
+            shadows = resolved.shadows * alpha,
+            warmth = resolved.warmth * alpha,
+            tint = resolved.tint * alpha,
+            saturation = 1.0f + (resolved.saturation - 1.0f) * alpha,
+            vibrance = resolved.vibrance * alpha,
+            clarity = resolved.clarity * alpha,
+            grainAmount = resolved.grain * alpha,
+            halationAmount = resolved.halation * alpha,
+            vignetteAmount = resolved.vignette * alpha,
+            fadeBlack = resolved.fadeBlack * alpha
         )
         return repository.saveCustomPreset(
             name = name,

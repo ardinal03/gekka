@@ -3,6 +3,8 @@ package com.aex.noctis.ui.theme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +15,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,11 +39,14 @@ fun NoctisSlider(
     modifier: Modifier = Modifier
 ) {
     val clamped = value.coerceIn(valueRange.start, valueRange.endInclusive)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDragged by interactionSource.collectIsDraggedAsState()
     val state = remember(valueRange) {
         SliderState(clamped, 0, valueRange)
     }
-    LaunchedEffect(clamped, state) {
-        if (abs(state.value - clamped) > 1e-4f) {
+    LaunchedEffect(clamped, state, isDragged) {
+        // Never fight the user's finger mid-drag; sync external resets only when idle
+        if (!isDragged && abs(state.value - clamped) > 1e-4f) {
             state.value = clamped
         }
     }
@@ -55,6 +61,7 @@ fun NoctisSlider(
             onValueChange(next)
         },
         modifier = modifier,
+        interactionSource = interactionSource,
         thumb = {
             Box(
                 modifier = Modifier

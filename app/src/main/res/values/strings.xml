@@ -14,6 +14,7 @@
     <string name="permission_camera_title">Izinkan Akses Kamera</string>
     <string name="permission_camera_body">Noctis butuh izin kamera untuk menampilkan preset warna secara real-time. Sepenuhnya offline, tanpa izin galeri luas.</string>
     <string name="permission_camera_button">Aktifkan Kamera</string>
+    <string name="permission_camera_settings_button">Buka Pengaturan</string>
 
     <!-- Capture Modes -->
     <string name="mode_photo">Foto</string>
@@ -71,6 +72,9 @@
     <string name="settings_custom_presets_empty">Belum ada preset pribadi. Simpan lewat menu Atur atau impor file .cube.</string>
     <string name="settings_rename_title">Ubah Nama Preset</string>
     <string name="settings_rename_hint">Nama baru preset</string>
+    <string name="settings_delete_confirm_title">Hapus Preset?</string>
+    <string name="settings_delete_confirm_body">Preset \"%1$s\" dan file LUT terkait akan dihapus permanen.</string>
+    <string name="action_delete">Hapus</string>
     <string name="cd_rename_preset">Ubah nama preset</string>
     <string name="cd_delete_preset">Hapus preset</string>
 
@@ -92,8 +96,11 @@
     <string name="cd_settings">Pengaturan</string>
     <string name="cd_flip_camera">Ganti Kamera Depan atau Belakang</string>
     <string name="cd_shutter">Tombol Jepret</string>
+    <string name="cd_shutter_video_start">Mulai Rekam Video</string>
+    <string name="cd_shutter_video_stop">Hentikan Rekaman Video</string>
     <string name="cd_gallery">Buka Editor Galeri</string>
     <string name="cd_favorite">Tandai Favorit</string>
+    <string name="cd_unfavorite">Hapus dari Favorit</string>
     <string name="cd_dismiss">Tutup</string>
 
     <!-- Preset Categories -->

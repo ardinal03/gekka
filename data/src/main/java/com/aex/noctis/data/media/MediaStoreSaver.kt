@@ -12,8 +12,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Scoped MediaStore writer for Android 12+ storing Noctis photos & videos into DCIM/Noctis
- * with ZERO broad storage permissions (Play Store compliant).
+ * Scoped MediaStore writer for Android 12+ storing Noctis photos & videos into `DCIM/Noctis/`
+ * with ZERO broad storage permissions, validated `IS_PENDING` commits, `DATE_TAKEN` metadata,
+ * and bounded filename length (ext4/f2fs `NAME_MAX` safe).
  */
 class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
@@ -34,10 +35,14 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, Storage.MIME_JPEG)
             put(MediaStore.MediaColumns.RELATIVE_PATH, NOCTIS_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.DATE_TAKEN, timestampMs)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
 
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        val uri = runCatching {
+            contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        }.getOrNull() ?: return null
+
         return try {
             contentResolver.openOutputStream(uri)?.use { stream ->
                 val ok = bitmap.compress(
@@ -49,14 +54,11 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             } ?: error("MediaStore OutputStream unavailable.")
 
             val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            contentResolver.update(uri, committed, null, null)
+            val updatedRows = contentResolver.update(uri, committed, null, null)
+            if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore photo.")
             uri
         } catch (_: Throwable) {
-            try {
-                contentResolver.delete(uri, null, null)
-            } catch (_: Exception) {
-                // Best-effort cleanup of failed pending row
-            }
+            discardPendingUri(uri)
             null
         }
     }
@@ -75,6 +77,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, Storage.MIME_MP4)
             put(MediaStore.MediaColumns.RELATIVE_PATH, NOCTIS_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.DATE_TAKEN, timestampMs)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         return runCatching {
@@ -85,9 +88,12 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
     fun commitPendingVideo(uri: Uri) {
         try {
             val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            contentResolver.update(uri, values, null, null)
+            val updatedRows = contentResolver.update(uri, values, null, null)
+            if (updatedRows <= 0) {
+                discardPendingUri(uri)
+            }
         } catch (_: Exception) {
-            // Best-effort commit
+            discardPendingUri(uri)
         }
     }
 
@@ -100,15 +106,20 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
     }
 
     companion object {
-        val NOCTIS_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}"
+        val NOCTIS_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/"
+        private val SAFE_SLUG_REGEX = Regex("[^a-z0-9]+")
+        private const val MAX_SLUG_LENGTH = 48
 
         fun buildFileName(prefix: String, slug: String, ext: String, timestampMs: Long): String {
             val stamp = SimpleDateFormat(Storage.FILE_TIMESTAMP_PATTERN, Locale.US).format(Date(timestampMs))
+            val ms = String.format(Locale.US, "%03d", (timestampMs % 1_000L).coerceAtLeast(0L))
             val safeSlug = slug.lowercase(Locale.US)
-                .replace(Regex("[^a-z0-9]+"), "_")
+                .replace(SAFE_SLUG_REGEX, "_")
+                .trim('_')
+                .take(MAX_SLUG_LENGTH)
                 .trim('_')
                 .ifEmpty { Storage.DEFAULT_SLUG }
-            return "${prefix}_${stamp}_${safeSlug}.$ext"
+            return "${prefix}_${stamp}_${ms}_${safeSlug}.$ext"
         }
     }
 }

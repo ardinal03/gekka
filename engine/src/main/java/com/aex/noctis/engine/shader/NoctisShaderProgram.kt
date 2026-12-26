@@ -41,13 +41,26 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
     private var uTimeSecLoc = -1
     private var uTexelSizeLoc = -1
 
+    fun onContextLost() {
+        programId = 0
+        dummyLutTexId = 0
+    }
+
     fun compile() {
+        if (programId != 0 || dummyLutTexId != 0) {
+            release()
+        }
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, ShaderSources.VERTEX_SHADER_QUAD)
         val fragmentShader = compileShader(
             GLES30.GL_FRAGMENT_SHADER,
             ShaderSources.buildFragmentShader(isExternalOes)
         )
         programId = GLES30.glCreateProgram()
+        if (programId == 0) {
+            GLES30.glDeleteShader(vertexShader)
+            GLES30.glDeleteShader(fragmentShader)
+            error("Failed to create Noctis GLSL program (no active EGL context?).")
+        }
         GLES30.glAttachShader(programId, vertexShader)
         GLES30.glAttachShader(programId, fragmentShader)
         GLES30.glLinkProgram(programId)
@@ -221,6 +234,9 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
 
     private fun compileShader(type: Int, source: String): Int {
         val shader = GLES30.glCreateShader(type)
+        if (shader == 0) {
+            error("Failed to allocate GLSL shader object ($type).")
+        }
         GLES30.glShaderSource(shader, source)
         GLES30.glCompileShader(shader)
         val status = IntArray(1)

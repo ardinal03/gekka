@@ -17,6 +17,11 @@ class PresetGlRenderer {
     private var lutDomainMax = floatArrayOf(1f, 1f, 1f)
 
     fun onGlContextCreated(): Int {
+        // Previous EGL context (if any) is already destroyed; zero stale handles without glDelete*
+        oesProgram.onContextLost()
+        oesTextureId = 0
+        lutTextureId = 0
+        lutSize = 0
         oesProgram.compile()
         val textures = IntArray(1)
         GLES30.glGenTextures(1, textures, 0)
@@ -35,10 +40,13 @@ class PresetGlRenderer {
         lutTextureId = 0
         lutSize = 0
         if (lutData != null) {
-            lutTextureId = LutTextureLoader.upload3dLut(lutData)
-            lutSize = lutData.size
-            lutDomainMin = lutData.domainMin.copyOf()
-            lutDomainMax = lutData.domainMax.copyOf()
+            val uploadedId = LutTextureLoader.upload3dLut(lutData)
+            if (uploadedId != 0) {
+                lutTextureId = uploadedId
+                lutSize = lutData.size
+                lutDomainMin = lutData.domainMin.copyOf()
+                lutDomainMax = lutData.domainMax.copyOf()
+            }
         }
     }
 

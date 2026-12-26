@@ -93,7 +93,9 @@ fun PresetCarousel(
                         ) {
                             Icon(
                                 imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                contentDescription = stringResource(R.string.cd_favorite),
+                                contentDescription = stringResource(
+                                    if (preset.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
+                                ),
                                 tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
                                 modifier = Modifier.size(13.dp)
                             )

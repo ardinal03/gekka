@@ -15,10 +15,12 @@ import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.preset.CubeLutData
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Headless EGL14 offscreen OpenGL ES 3.2 processor for still photos and Gallery Re-Preset Editor.
- * Executes the exact same [NoctisShaderProgram] math as the live viewfinder with strict EGL/GL validation.
+ * Uses a tiny `1x1` pbuffer + full-resolution FBO (`GL_FRAMEBUFFER`) color attachment so high-MP
+ * S25 Ultra photos work up to `GL_MAX_TEXTURE_SIZE` without hitting driver `EGL_MAX_PBUFFER` limits.
  */
 class OffscreenBitmapProcessor {
 
@@ -30,21 +32,29 @@ class OffscreenBitmapProcessor {
         lutData: CubeLutData? = null
     ): Bitmap = synchronized(renderLock) {
         require(!source.isRecycled) { "Cannot grade a recycled source bitmap." }
-        val width = source.width.coerceAtLeast(1)
-        val height = source.height.coerceAtLeast(1)
+
+        // Ensure GLUtils.texImage2D receives a software ARGB_8888 bitmap (HARDWARE bitmaps throw)
+        val tempSoftwareCopy: Bitmap? = if (source.config != Bitmap.Config.ARGB_8888) {
+            source.copy(Bitmap.Config.ARGB_8888, false)
+                ?: error("Failed to convert source bitmap (${source.config}) to software ARGB_8888.")
+        } else {
+            null
+        }
+        val uploadBitmap = tempSoftwareCopy ?: source
+        val width = uploadBitmap.width.coerceAtLeast(1)
+        val height = uploadBitmap.height.coerceAtLeast(1)
 
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         check(display != EGL14.EGL_NO_DISPLAY) { "EGL display is unavailable." }
-
-        val version = IntArray(2)
-        check(EGL14.eglInitialize(display, version, 0, version, 1)) {
-            "Failed to initialize EGL14 display."
-        }
+        ensureDisplayInitialized(display)
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+        var madeCurrent = false
         val program = NoctisShaderProgram(isExternalOes = false)
         var srcTexId = 0
+        var fboTexId = 0
+        var fboId = 0
         var lutTexId = 0
 
         try {
@@ -58,19 +68,21 @@ class OffscreenBitmapProcessor {
                 "Failed to create OpenGL ES 3 EGLContext (err=0x${EGL14.eglGetError().toString(16)})."
             }
 
+            // Tiny 1x1 pbuffer purely to make the EGLContext current; actual rendering uses an FBO.
             val surfaceAttribs = intArrayOf(
-                EGL14.EGL_WIDTH, width,
-                EGL14.EGL_HEIGHT, height,
+                EGL14.EGL_WIDTH, 1,
+                EGL14.EGL_HEIGHT, 1,
                 EGL14.EGL_NONE
             )
             surface = EGL14.eglCreatePbufferSurface(display, config, surfaceAttribs, 0)
             check(surface != EGL14.EGL_NO_SURFACE) {
-                "Failed to allocate ${width}x${height} EGL pbuffer surface (err=0x${EGL14.eglGetError().toString(16)})."
+                "Failed to allocate 1x1 EGL pbuffer surface (err=0x${EGL14.eglGetError().toString(16)})."
             }
 
             check(EGL14.eglMakeCurrent(display, surface, surface, context)) {
                 "Failed to bind offscreen EGLContext (err=0x${EGL14.eglGetError().toString(16)})."
             }
+            madeCurrent = true
 
             val maxTexSize = IntArray(1)
             GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexSize, 0)
@@ -78,19 +90,58 @@ class OffscreenBitmapProcessor {
                 "Bitmap ${width}x${height} exceeds GPU GL_MAX_TEXTURE_SIZE (${maxTexSize[0]})."
             }
 
+            GLES30.glGetError()
             program.compile()
 
-            val textures = IntArray(1)
-            GLES30.glGenTextures(1, textures, 0)
+            val textures = IntArray(2)
+            GLES30.glGenTextures(2, textures, 0)
             srcTexId = textures[0]
-            check(srcTexId != 0) { "Failed to allocate GL input texture." }
+            fboTexId = textures[1]
+            check(srcTexId != 0 && fboTexId != 0) { "Failed to allocate GL textures." }
 
+            // 1. Upload input bitmap texture
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTexId)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, source, 0)
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, uploadBitmap, 0)
+
+            // 2. Allocate full-resolution FBO color attachment
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fboTexId)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D,
+                0,
+                GLES30.GL_RGBA8,
+                width,
+                height,
+                0,
+                GLES30.GL_RGBA,
+                GLES30.GL_UNSIGNED_BYTE,
+                null
+            )
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+
+            val fbos = IntArray(1)
+            GLES30.glGenFramebuffers(1, fbos, 0)
+            fboId = fbos[0]
+            check(fboId != 0) { "Failed to allocate GL framebuffer." }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
+            GLES30.glFramebufferTexture2D(
+                GLES30.GL_FRAMEBUFFER,
+                GLES30.GL_COLOR_ATTACHMENT0,
+                GLES30.GL_TEXTURE_2D,
+                fboTexId,
+                0
+            )
+            val fbStatus = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+            check(fbStatus == GLES30.GL_FRAMEBUFFER_COMPLETE) {
+                "Offscreen FBO incomplete (status=0x${fbStatus.toString(16)})."
+            }
 
             if (lutData != null) {
                 lutTexId = LutTextureLoader.upload3dLut(lutData)
@@ -104,7 +155,7 @@ class OffscreenBitmapProcessor {
                 viewportWidth = width,
                 viewportHeight = height,
                 lutTextureId = lutTexId,
-                lutSize = lutData?.size ?: 0,
+                lutSize = if (lutTexId != 0) lutData?.size ?: 0 else 0,
                 lutDomainMin = lutData?.domainMin ?: floatArrayOf(0f, 0f, 0f),
                 lutDomainMax = lutData?.domainMax ?: floatArrayOf(1f, 1f, 1f),
                 timeSec = 0.42f
@@ -113,19 +164,30 @@ class OffscreenBitmapProcessor {
 
             val pixelBuffer = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
             GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixelBuffer)
+            val glErr = GLES30.glGetError()
+            check(glErr == GLES30.GL_NO_ERROR) {
+                "OpenGL ES offscreen render failed (err=0x${glErr.toString(16)})."
+            }
             pixelBuffer.rewind()
 
             val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             output.copyPixelsFromBuffer(pixelBuffer)
             output
         } finally {
-            LutTextureLoader.deleteTexture(lutTexId)
-            if (srcTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(srcTexId), 0)
-            program.release()
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            if (madeCurrent) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                if (fboId != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(fboId), 0)
+                LutTextureLoader.deleteTexture(lutTexId)
+                if (srcTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(srcTexId), 0)
+                if (fboTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(fboTexId), 0)
+                program.release()
+                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            }
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            // Never call eglTerminate(EGL_DEFAULT_DISPLAY): it is process-shared with GLSurfaceView & HWUI.
+            if (tempSoftwareCopy != null && !tempSoftwareCopy.isRecycled) {
+                tempSoftwareCopy.recycle()
+            }
         }
     }
 
@@ -143,5 +205,18 @@ class OffscreenBitmapProcessor {
         val numConfigs = IntArray(1)
         val ok = EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfigs, 0)
         return if (ok && numConfigs[0] > 0) configs[0] else null
+    }
+
+    companion object {
+        private val displayInitialized = AtomicBoolean(false)
+
+        private fun ensureDisplayInitialized(display: EGLDisplay) {
+            if (displayInitialized.get()) return
+            val version = IntArray(2)
+            check(EGL14.eglInitialize(display, version, 0, version, 1)) {
+                "Failed to initialize EGL14 display."
+            }
+            displayInitialized.set(true)
+        }
     }
 }

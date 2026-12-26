@@ -11,6 +11,8 @@ import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.repository.MediaRepository
 import com.aex.noctis.domain.repository.PresetRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
     operator fun invoke(
@@ -50,7 +52,9 @@ class CaptureGradedPhotoUseCase(
     ): MediaUri? {
         val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
-        val lutData = preset.lutAssetPath?.let { presetRepository.loadLut(it) }
+        val lutData = preset.lutAssetPath?.let { path ->
+            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+        }
         return mediaRepository.saveCapturedJpeg(
             jpegBytes = rawJpeg,
             grade = resolvedGrade,

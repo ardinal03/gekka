@@ -2,6 +2,7 @@ package com.aex.noctis.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,7 +75,11 @@ fun NoctisNavHost(
             )
             GalleryEditorScreen(
                 viewModel = editorViewModel,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = {
+                    if (navController.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) {
+                        navController.popBackStack()
+                    }
+                }
             )
         }
     }

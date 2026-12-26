@@ -94,16 +94,23 @@ fun PresetTaglineBar(
 @Composable
 fun ModeToggleRow(
     activeMode: CaptureMode,
+    enabled: Boolean = true,
     onSelectMode: (CaptureMode) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         CaptureMode.entries.forEach { mode ->
             val selected = mode == activeMode
             Text(
                 text = stringResource(NoctisStringMapper.captureModeRes(mode)),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (selected) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
-                modifier = Modifier.clickable { onSelectMode(mode) }
+                color = when {
+                    selected -> NoctisColors.AccentAmber
+                    enabled -> NoctisColors.TextSecondary
+                    else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
+                },
+                modifier = Modifier
+                    .clickable(enabled = enabled) { onSelectMode(mode) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             )
         }
     }
@@ -120,6 +127,7 @@ fun BottomThumbBar(
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit
 ) {
+    val secondaryEnabled = !isRecordingVideo && !isCapturing
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,11 +141,15 @@ fun BottomThumbBar(
             color = NoctisColors.SurfaceElevated,
             border = BorderStroke(
                 width = 1.dp,
-                color = if (thumbImage != null) NoctisColors.AccentAmber.copy(alpha = 0.7f) else NoctisColors.DividerSubtle
+                color = if (thumbImage != null && secondaryEnabled) {
+                    NoctisColors.AccentAmber.copy(alpha = 0.7f)
+                } else {
+                    NoctisColors.DividerSubtle
+                }
             ),
             modifier = Modifier
                 .size(48.dp)
-                .clickable(onClick = onGalleryClick)
+                .clickable(enabled = secondaryEnabled, onClick = onGalleryClick)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (thumbImage != null) {
@@ -153,13 +165,17 @@ fun BottomThumbBar(
                     Icon(
                         imageVector = Icons.Outlined.PhotoLibrary,
                         contentDescription = stringResource(R.string.cd_gallery),
-                        tint = NoctisColors.TextPrimary
+                        tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
                     )
                 }
             }
         }
 
-        val shutterCd = stringResource(R.string.cd_shutter)
+        val shutterCd = when {
+            captureMode == CaptureMode.VIDEO && isRecordingVideo -> stringResource(R.string.cd_shutter_video_stop)
+            captureMode == CaptureMode.VIDEO -> stringResource(R.string.cd_shutter_video_start)
+            else -> stringResource(R.string.cd_shutter)
+        }
         Box(
             modifier = Modifier
                 .size(NoctisDimens.ShutterOuterSize)
@@ -184,19 +200,20 @@ fun BottomThumbBar(
             )
         }
 
+        val flipEnabled = hasFrontCamera && secondaryEnabled
         Surface(
             shape = CircleShape,
             color = NoctisColors.SurfaceElevated,
             border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
             modifier = Modifier
                 .size(48.dp)
-                .clickable(enabled = hasFrontCamera, onClick = onFlipClick)
+                .clickable(enabled = flipEnabled, onClick = onFlipClick)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Outlined.Cameraswitch,
                     contentDescription = stringResource(R.string.cd_flip_camera),
-                    tint = if (hasFrontCamera) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                    tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
                 )
             }
         }

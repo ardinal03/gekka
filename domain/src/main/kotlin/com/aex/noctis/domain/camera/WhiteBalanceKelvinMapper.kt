@@ -40,10 +40,16 @@ object WhiteBalanceKelvinMapper {
             else -> (138.5177312231 * ln(temp - 10.0) - 305.0447927307).coerceIn(0.0, 255.0)
         }
 
-        // Convert illuminant color into camera channel gain multipliers (normalized around green = 1.0)
-        val safeG = g.coerceAtLeast(1.0)
-        val redGain = (r / safeG).toFloat().coerceIn(0.6f, 2.8f)
-        val blueGain = (b / safeG).toFloat().coerceIn(0.6f, 2.8f)
+        // Linearize Tanner sRGB illuminant color (gamma ~2.2) and compute INVERSE camera
+        // compensation gains normalized around green = 1.0:
+        // - Low Kelvin (2800K tungsten) -> higher blue gain to neutralize orange light (cooler)
+        // - High Kelvin (7800K shade)   -> higher red gain to neutralize blue light (warmer)
+        val linR = (r / 255.0).coerceAtLeast(0.05).pow(2.2)
+        val linG = (g / 255.0).coerceAtLeast(0.05).pow(2.2)
+        val linB = (b / 255.0).coerceAtLeast(0.05).pow(2.2)
+
+        val redGain = (linG / linR).toFloat().coerceIn(0.6f, 2.8f)
+        val blueGain = (linG / linB).toFloat().coerceIn(0.6f, 2.8f)
 
         return RggbGains(
             red = redGain,

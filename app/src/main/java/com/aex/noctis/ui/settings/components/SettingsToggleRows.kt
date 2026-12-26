@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SignatureFrameConfig
@@ -105,6 +106,8 @@ fun VideoQualitySelectorRow(
                         style = MaterialTheme.typography.labelMedium,
                         color = if (active) NoctisColors.BackgroundPure else NoctisColors.TextPrimary,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 9.dp, horizontal = 4.dp)

@@ -14,6 +14,7 @@
 | Brand identity, Compose screens, Leica dark theme, Signature Frame, ID/EN copy | [UI_UX_SPEC.md](./UI_UX_SPEC.md) |
 | Dev loop, milestones, verification, deployment gate | [WORKFLOW.md](./WORKFLOW.md) |
 | What is done, what is next, recent changes | [PROGRESS.md](./PROGRESS.md) |
+| Full 4-module audit & hardening findings (58 items) | [AUDIT_REPORT.md](./AUDIT_REPORT.md) |
 | Why a technical/product decision was made (ADRs) | [DECISIONS.md](./DECISIONS.md) |
 
 ## Workspace Customizations

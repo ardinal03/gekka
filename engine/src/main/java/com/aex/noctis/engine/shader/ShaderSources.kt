@@ -134,18 +134,23 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = mix(vec3(uFadeBlack), vec3(1.0), c);
     }
 
-    // 10. Subtle film grain (evaluated in stable screenUv space)
+    // 10. Subtle film grain (quantized discrete grain grid prevents banding on 12MP photos)
     if (uGrain > 0.001) {
-        float n = hash12(screenUv * 913.7 + fract(uTimeSec * 17.3) * 100.0) - 0.5;
+        vec2 grainCell = floor(screenUv * vec2(1200.0, 1600.0));
+        float frameSeed = floor(uTimeSec * 24.0);
+        float n = hash12(grainCell + vec2(frameSeed * 17.3, frameSeed * 31.7)) - 0.5;
         float midWeight = 1.0 - abs(luma(c) - 0.5) * 1.4;
         c += n * uGrain * 0.22 * clamp(midWeight, 0.25, 1.0);
     }
 
-    // 11. Smooth radial vignette (evaluated in screenUv so it stays centered under OES crop/rotation)
+    // 11. Smooth aspect-balanced radial vignette (stays circular across 19.5:9 viewfinder & 4:3 photos)
     if (uVignette > 0.001) {
         vec2 centered = screenUv - 0.5;
-        float dist = dot(centered, centered) * 2.2;
-        float vig = 1.0 - smoothstep(0.28, 1.15, dist) * uVignette;
+        float aspect = uTexelSize.y / max(uTexelSize.x, 0.00001);
+        centered.x *= min(aspect, 1.0);
+        centered.y *= min(1.0 / max(aspect, 0.00001), 1.0);
+        float dist = dot(centered, centered) * 2.6;
+        float vig = 1.0 - smoothstep(0.24, 1.15, dist) * uVignette;
         c *= vig;
     }
 

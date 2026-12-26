@@ -42,19 +42,21 @@ fun TopMinimalBar(
     activePresetName: String,
     flashMode: FlashMode,
     timerOption: TimerOption,
+    controlsEnabled: Boolean = true,
     onFlashClick: () -> Unit,
     onTimerClick: () -> Unit,
     onPresetBadgeClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    Box(
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.align(Alignment.CenterStart),
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onFlashClick) {
+            IconButton(onClick = onFlashClick, enabled = controlsEnabled) {
                 Icon(
                     imageVector = when (flashMode) {
                         FlashMode.OFF -> Icons.Outlined.FlashOff
@@ -62,13 +64,17 @@ fun TopMinimalBar(
                         FlashMode.ON -> Icons.Outlined.FlashOn
                     },
                     contentDescription = stringResource(R.string.cd_flash),
-                    tint = if (flashMode == FlashMode.OFF) NoctisColors.TextPrimary else NoctisColors.AccentAmber
+                    tint = when {
+                        !controlsEnabled -> NoctisColors.TextSecondary
+                        flashMode == FlashMode.OFF -> NoctisColors.TextPrimary
+                        else -> NoctisColors.AccentAmber
+                    }
                 )
             }
             Surface(
                 shape = RoundedCornerShape(NoctisDimens.PillCorner),
                 color = NoctisColors.SurfacePill,
-                modifier = Modifier.clickable(onClick = onTimerClick)
+                modifier = Modifier.clickable(enabled = controlsEnabled, onClick = onTimerClick)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -77,7 +83,11 @@ fun TopMinimalBar(
                     Icon(
                         imageVector = Icons.Outlined.Timer,
                         contentDescription = stringResource(R.string.cd_timer),
-                        tint = if (timerOption == TimerOption.OFF) NoctisColors.TextSecondary else NoctisColors.AccentAmber,
+                        tint = if (timerOption == TimerOption.OFF || !controlsEnabled) {
+                            NoctisColors.TextSecondary
+                        } else {
+                            NoctisColors.AccentAmber
+                        },
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
@@ -88,50 +98,56 @@ fun TopMinimalBar(
                             TimerOption.TEN_SEC -> stringResource(R.string.timer_10s)
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        color = NoctisColors.TextPrimary
+                        color = if (controlsEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
+                        maxLines = 1
                     )
                 }
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(NoctisDimens.PillCorner),
-            color = NoctisColors.SurfacePill,
-            border = BorderStroke(1.dp, NoctisColors.AccentAmber.copy(alpha = 0.45f)),
-            modifier = Modifier
-                .align(Alignment.Center)
-                .clickable(onClick = onPresetBadgeClick)
+        Box(
+            modifier = Modifier.padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(NoctisDimens.PillCorner),
+                color = NoctisColors.SurfacePill,
+                border = BorderStroke(1.dp, NoctisColors.AccentAmber.copy(alpha = 0.45f)),
+                modifier = Modifier.clickable(onClick = onPresetBadgeClick)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(NoctisColors.AccentAmber)
-                )
-                Spacer(modifier = Modifier.width(7.dp))
-                Text(
-                    text = activePresetName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NoctisColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(NoctisColors.AccentAmber)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = activePresetName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NoctisColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
-        IconButton(
-            onClick = onSettingsClick,
-            modifier = Modifier.align(Alignment.CenterEnd)
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Settings,
-                contentDescription = stringResource(R.string.cd_settings),
-                tint = NoctisColors.TextPrimary
-            )
+            IconButton(onClick = onSettingsClick, enabled = controlsEnabled) {
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_settings),
+                    tint = if (controlsEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                )
+            }
         }
     }
 }

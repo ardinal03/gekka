@@ -7,15 +7,18 @@ import org.junit.Test
 class WhiteBalanceKelvinMapperTest {
 
     @Test
-    fun `warmer Kelvin boosts red relative to blue and cooler Kelvin boosts blue relative to red`() {
-        val warm = WhiteBalanceKelvinMapper.toRggbGains(2800)
-        val neutral = WhiteBalanceKelvinMapper.toRggbGains(5600)
-        val cool = WhiteBalanceKelvinMapper.toRggbGains(7800)
+    fun `low Kelvin boosts blue compensation and high Kelvin boosts red compensation`() {
+        val tungsten = WhiteBalanceKelvinMapper.toRggbGains(2800)
+        val neutral = WhiteBalanceKelvinMapper.toRggbGains(6500)
+        val shade = WhiteBalanceKelvinMapper.toRggbGains(7800)
 
         assertEquals(1.0f, neutral.greenEven, 0.001f)
         assertEquals(1.0f, neutral.greenOdd, 0.001f)
-        assertTrue(warm.red > warm.blue)
-        assertTrue(cool.blue > cool.red)
+        // Standard physical camera WB compensation:
+        // 2800K (tungsten) neutralizes orange light -> blue gain > red gain
+        assertTrue(tungsten.blue > tungsten.red)
+        // 7800K (shade) neutralizes blue light -> red gain > blue gain
+        assertTrue(shade.red > shade.blue)
     }
 
     @Test

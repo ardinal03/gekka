@@ -2,7 +2,10 @@ package com.aex.noctis.ui.camera
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +18,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,8 +86,8 @@ import kotlin.math.roundToInt
 /**
  * Lean top-level Noctis Viewfinder screen coordinator.
  * - Play Store compliant: uses Android System Photo Picker (`PickVisualMedia`) with zero storage permissions.
- * - Gracefully requests `RECORD_AUDIO` only when starting video recording (records silent video if denied).
- * - Observes [Lifecycle] ON_PAUSE/ON_RESUME to cleanly release & re-attach Camera2 + GLSurfaceView.
+ * - Re-checks `CAMERA` permission on `ON_RESUME` and provides Android Settings deep-link on denial.
+ * - Defers video start after `RECORD_AUDIO` prompt until `ON_RESUME` finishes re-attaching GL surface.
  */
 @Composable
 fun CameraScreen(
@@ -102,20 +107,43 @@ fun CameraScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasDeniedCameraOnce by rememberSaveable { mutableStateOf(false) }
+    var audioDeclinedThisSession by rememberSaveable { mutableStateOf(false) }
+    var pendingVideoWithAudio by remember { mutableStateOf<Boolean?>(null) }
+    var isHostResumed by remember { mutableStateOf(true) }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { granted -> hasCameraPermission = granted }
+    ) { granted ->
+        hasCameraPermission = granted
+        if (granted) {
+            viewModel.onCameraPermissionGranted()
+        } else {
+            hasDeniedCameraOnce = true
+        }
+    }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        viewModel.toggleVideoRecording(hasAudioPermission = granted)
+        if (!granted) audioDeclinedThisSession = true
+        // Wait for ON_RESUME to re-attach GL surface before starting MediaRecorder
+        pendingVideoWithAudio = granted
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         uri?.let { onOpenGalleryEditor(MediaUri(it.toString())) }
+    }
+
+    LaunchedEffect(pendingVideoWithAudio, isHostResumed) {
+        val withAudio = pendingVideoWithAudio
+        if (withAudio != null && isHostResumed) {
+            pendingVideoWithAudio = null
+            delay(250L)
+            viewModel.toggleVideoRecording(hasAudioPermission = withAudio)
+        }
     }
 
     LaunchedEffect(state.feedback) {
@@ -125,29 +153,34 @@ fun CameraScreen(
         }
     }
 
-    if (!hasCameraPermission) {
-        CameraPermissionGate(
-            onRequestPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
-        )
-        return
-    }
-
-    var viewfinderRef by remember { mutableStateOf<NoctisViewfinderSurface?>(null) }
-    DisposableEffect(lifecycleOwner, viewfinderRef) {
+    // Always observe lifecycle even while CameraPermissionGate is shown so returning from Settings recovers
+    val viewfinderHolder = remember { arrayOfNulls<NoctisViewfinderSurface>(1) }
+    DisposableEffect(lifecycleOwner) {
         val orientationTracker = DeviceOrientationTracker(context, viewModel::onDeviceRotationChanged)
-        if (orientationTracker.canDetectOrientation()) {
-            orientationTracker.enable()
-        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
-                    if (orientationTracker.canDetectOrientation()) orientationTracker.enable()
-                    viewfinderRef?.onHostResume()
+                    isHostResumed = true
+                    val nowGranted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (nowGranted && !hasCameraPermission) {
+                        hasCameraPermission = true
+                        viewModel.onCameraPermissionGranted()
+                    } else if (nowGranted) {
+                        viewModel.onHostResumed()
+                    }
+                    if (nowGranted && orientationTracker.canDetectOrientation()) {
+                        orientationTracker.enable()
+                    }
+                    viewfinderHolder[0]?.onHostResume()
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    isHostResumed = false
                     orientationTracker.disable()
                     viewModel.onHostPaused()
-                    viewfinderRef?.onHostPause()
+                    viewfinderHolder[0]?.onHostPause()
                 }
                 else -> Unit
             }
@@ -157,6 +190,21 @@ fun CameraScreen(
             orientationTracker.disable()
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+    if (!hasCameraPermission) {
+        CameraPermissionGate(
+            showSettingsFallback = hasDeniedCameraOnce,
+            onRequestPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+            onOpenSettings = {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                )
+                context.startActivity(intent)
+            }
+        )
+        return
     }
 
     var focusIndicatorOffset by remember { mutableStateOf<Offset?>(null) }
@@ -187,7 +235,7 @@ fun CameraScreen(
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
-                    createViewfinderSurface(ctx).also { viewfinderRef = it }
+                    createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
                 },
                 update = { surface ->
                     surface.updateGrade(state.resolvedGrade)
@@ -198,7 +246,10 @@ fun CameraScreen(
             focusIndicatorOffset?.let { pt ->
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((pt.x - 36f).roundToInt(), (pt.y - 36f).roundToInt()) }
+                        .offset {
+                            val halfPx = 36.dp.toPx()
+                            IntOffset((pt.x - halfPx).roundToInt(), (pt.y - halfPx).roundToInt())
+                        }
                         .size(72.dp)
                         .border(1.5.dp, NoctisColors.AccentAmber, CircleShape)
                 )
@@ -220,6 +271,7 @@ fun CameraScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
+                .displayCutoutPadding()
                 .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -227,6 +279,7 @@ fun CameraScreen(
                 activePresetName = state.activePreset.name,
                 flashMode = state.flashMode,
                 timerOption = state.timerOption,
+                controlsEnabled = !state.isRecordingVideo && !state.isCapturing,
                 onFlashClick = viewModel::cycleFlashMode,
                 onTimerClick = viewModel::cycleTimer,
                 onPresetBadgeClick = viewModel::openTweakSheet,
@@ -264,7 +317,9 @@ fun CameraScreen(
                         )
                     )
                 )
+                .pointerInput(Unit) { detectTapGestures { /* Consume stray chrome taps */ } }
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(bottom = NoctisDimens.SpaceMd),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -327,6 +382,7 @@ fun CameraScreen(
 
             ModeToggleRow(
                 activeMode = state.captureMode,
+                enabled = !state.isRecordingVideo && !state.isCapturing,
                 onSelectMode = viewModel::setCaptureMode
             )
 
@@ -334,14 +390,16 @@ fun CameraScreen(
 
             BottomThumbBar(
                 captureMode = state.captureMode,
-                isCapturing = state.isCapturing || state.isTransitioningVideo,
+                isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
                 isRecordingVideo = state.isRecordingVideo,
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
                 onGalleryClick = {
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
+                    if (!state.isRecordingVideo && !state.isCapturing) {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
                 },
                 onShutterClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -354,8 +412,8 @@ fun CameraScreen(
                             context,
                             Manifest.permission.RECORD_AUDIO
                         ) == PackageManager.PERMISSION_GRANTED
-                        if (hasAudio) {
-                            viewModel.toggleVideoRecording(hasAudioPermission = true)
+                        if (hasAudio || audioDeclinedThisSession) {
+                            viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
                         } else {
                             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }

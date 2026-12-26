@@ -46,10 +46,10 @@ data class SimpleTweak(
     val clarity: Float = 0f
 ) {
     fun clamped(): SimpleTweak = SimpleTweak(
-        intensity = intensity.coerceIn(0f, 1f),
-        brightness = brightness.coerceIn(-1f, 1f),
-        warmth = warmth.coerceIn(-1f, 1f),
-        clarity = clarity.coerceIn(-1f, 1f)
+        intensity = if (intensity.isFinite()) intensity.coerceIn(0f, 1f) else 1.0f,
+        brightness = if (brightness.isFinite()) brightness.coerceIn(-1f, 1f) else 0f,
+        warmth = if (warmth.isFinite()) warmth.coerceIn(-1f, 1f) else 0f,
+        clarity = if (clarity.isFinite()) clarity.coerceIn(-1f, 1f) else 0f
     )
 
     companion object {

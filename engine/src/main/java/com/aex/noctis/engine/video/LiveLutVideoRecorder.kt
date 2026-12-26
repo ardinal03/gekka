@@ -14,15 +14,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Android 12+ (`minSdk 31`) MediaRecorder controller wired to [NoctisViewfinderSurface]'s
- * GPU shader pipeline for real-time live-LUT MP4 recording into scoped `DCIM/Noctis`.
- * Synchronously detaches the GL recording surface before stopping MediaRecorder to prevent native crashes.
+ * Thread-safe Android 12+ (`minSdk 31`) MediaRecorder controller wired to [NoctisViewfinderSurface]'s
+ * GPU shader pipeline for real-time live-LUT MP4 recording into scoped `DCIM/Noctis/`.
+ * - Verifies synchronous EGL surface attach before starting encoding.
+ * - Falls back to truncated silent recording if microphone is busy.
+ * - Synchronously detaches the GL recording surface before stopping MediaRecorder.
  */
 class LiveLutVideoRecorder(
-    private val context: Context
+    context: Context
 ) : VideoRecorderGateway {
 
-    private var surfaceAttachCallback: ((Surface, Int, Int) -> Unit)? = null
+    private val appContext = context.applicationContext
+    private val recorderLock = Any()
+
+    @Volatile
+    private var surfaceAttachBlockingCallback: ((Surface, Int, Int) -> Boolean)? = null
+    @Volatile
     private var surfaceDetachBlockingCallback: (() -> Unit)? = null
 
     private var mediaRecorder: MediaRecorder? = null
@@ -33,43 +40,66 @@ class LiveLutVideoRecorder(
     override val recordingState: StateFlow<VideoRecordingState> = _recordingState.asStateFlow()
 
     fun bindGlSurfaceHooks(
-        onAttach: (Surface, Int, Int) -> Unit,
+        onAttachBlocking: (Surface, Int, Int) -> Boolean,
         onDetachBlocking: () -> Unit
     ) {
-        surfaceAttachCallback = onAttach
-        surfaceDetachBlockingCallback = onDetachBlocking
+        synchronized(recorderLock) {
+            surfaceAttachBlockingCallback = onAttachBlocking
+            surfaceDetachBlockingCallback = onDetachBlocking
+        }
     }
 
-    override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean {
-        if (mediaRecorder != null) return false
-        val attach = surfaceAttachCallback ?: return false
-
-        if (startRecorderAttempt(outputUri, config, withAudio = config.withAudio, attach = attach)) {
-            return true
+    fun unbindGlSurfaceHooks() {
+        synchronized(recorderLock) {
+            surfaceAttachBlockingCallback = null
+            surfaceDetachBlockingCallback = null
         }
-        // If microphone is held by another app (e.g., call/VOIP), gracefully fall back to silent video.
-        if (config.withAudio) {
-            return startRecorderAttempt(outputUri, config, withAudio = false, attach = attach)
-        }
-        return false
     }
 
-    private fun startRecorderAttempt(
+    override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean =
+        synchronized(recorderLock) {
+            if (mediaRecorder != null) return false
+            val attach = surfaceAttachBlockingCallback ?: return false
+
+            var lastError: String? = null
+            if (startRecorderAttemptLocked(outputUri, config, withAudio = config.withAudio, attach = attach) {
+                    lastError = it
+                }
+            ) {
+                return true
+            }
+            // If microphone is held by another app (e.g., call/VOIP), gracefully retry silent video.
+            if (config.withAudio &&
+                startRecorderAttemptLocked(outputUri, config, withAudio = false, attach = attach) {
+                    lastError = it
+                }
+            ) {
+                return true
+            }
+            _recordingState.value = VideoRecordingState.Error(lastError ?: "Failed to start video recorder.")
+            false
+        }
+
+    private fun startRecorderAttemptLocked(
         outputUri: MediaUri,
         config: VideoRecordingConfig,
         withAudio: Boolean,
-        attach: (Surface, Int, Int) -> Unit
+        attach: (Surface, Int, Int) -> Boolean,
+        onErrorMsg: (String) -> Unit
     ): Boolean {
         val pfd = runCatching {
-            context.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rw")
+            appContext.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rwt")
         }.getOrNull() ?: return false
 
         val videoW = minOf(config.width, config.height)
         val videoH = maxOf(config.width, config.height)
         val bitrate = computeBitrate(videoW, videoH, config.fps)
 
-        val recorder = MediaRecorder(context)
+        val recorder = MediaRecorder(appContext)
         return try {
+            recorder.setOnErrorListener { _, what, extra ->
+                _recordingState.value = VideoRecordingState.Error("Encoder error ($what/$extra)")
+            }
             if (withAudio) {
                 recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER)
             }
@@ -88,7 +118,9 @@ class LiveLutVideoRecorder(
             recorder.prepare()
 
             val inputSurface = recorder.surface
-            attach(inputSurface, videoW, videoH)
+            if (!attach(inputSurface, videoW, videoH)) {
+                error("Failed to attach EGL recording surface on GL thread.")
+            }
             recorder.start()
 
             mediaRecorder = recorder
@@ -101,12 +133,12 @@ class LiveLutVideoRecorder(
             safeCleanup { recorder.reset() }
             safeCleanup { recorder.release() }
             safeCleanup { pfd.close() }
-            _recordingState.value = VideoRecordingState.Error(err.message ?: "Failed to start video recorder.")
+            onErrorMsg(err.message ?: "Failed to start video recorder.")
             false
         }
     }
 
-    override fun stopRecording(): Pair<MediaUri?, Boolean> {
+    override fun stopRecording(): Pair<MediaUri?, Boolean> = synchronized(recorderLock) {
         val recorder = mediaRecorder ?: return null to false
         val uri = activeUri
         mediaRecorder = null
@@ -124,13 +156,12 @@ class LiveLutVideoRecorder(
         safeCleanup { activePfd?.close() }
         activePfd = null
         _recordingState.value = VideoRecordingState.Idle
-        return uri to stoppedCleanly
+        uri to stoppedCleanly
     }
 
     override fun release() {
         stopRecording()
-        surfaceAttachCallback = null
-        surfaceDetachBlockingCallback = null
+        unbindGlSurfaceHooks()
     }
 
     private inline fun safeCleanup(action: () -> Unit) {

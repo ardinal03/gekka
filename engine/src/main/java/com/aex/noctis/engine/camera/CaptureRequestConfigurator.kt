@@ -13,15 +13,23 @@ internal data class RequestConfigSnapshot(
     val zoomRatio: Float,
     val exposureOffset: Int,
     val supportsOis: Boolean,
+    val supportsEdgeOff: Boolean,
     val reduceEdgeSharpening: Boolean,
+    val maxAfRegions: Int,
+    val maxAeRegions: Int,
+    val isoRange: IntRange,
+    val shutterRangeNanos: LongRange,
+    val maxFocusDiopters: Float,
     val flashMode: FlashMode,
     val proOverrides: ProOverrides,
     val afRegion: MeteringRectangle?,
-    val jpegOrientationDegrees: Int
+    val jpegOrientationDegrees: Int,
+    val supportedKeys: Set<CaptureRequest.Key<*>>? = null
 )
 
 /**
- * Configures Camera2 [CaptureRequest.Builder] for preview, AF trigger, and upright still JPEG captures.
+ * Configures Camera2 [CaptureRequest.Builder] for standard & Extension preview, AF metering,
+ * and upright still JPEG captures while respecting active camera & Extension key bounds.
  */
 internal object CaptureRequestConfigurator {
 
@@ -30,30 +38,37 @@ internal object CaptureRequestConfigurator {
     private const val FALLBACK_MANUAL_SHUTTER_NANOS = 16_666_666L
 
     fun applyPreviewParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
-        builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, config.zoomRatio)
-        builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-        builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)
+        val allowed = config.supportedKeys
+        fun <T> setIfSupported(key: CaptureRequest.Key<T>, value: T) {
+            if (allowed == null || key in allowed) {
+                builder.set(key, value)
+            }
+        }
+
+        setIfSupported(CaptureRequest.CONTROL_ZOOM_RATIO, config.zoomRatio)
+        setIfSupported(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+        setIfSupported(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)
 
         if (config.supportsOis) {
-            builder.set(
+            setIfSupported(
                 CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
                 CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
             )
         }
-        if (config.reduceEdgeSharpening) {
-            builder.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
+        if (config.reduceEdgeSharpening && config.supportsEdgeOff) {
+            setIfSupported(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
         }
 
         when (config.flashMode) {
             FlashMode.OFF -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                setIfSupported(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
             }
             FlashMode.AUTO -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH)
+                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH)
             }
             FlashMode.ON -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
             }
         }
 
@@ -62,44 +77,53 @@ internal object CaptureRequestConfigurator {
 
         if (!manualFocusActive) {
             config.afRegion?.let { region ->
-                builder.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
-                builder.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                if (config.maxAfRegions > 0) {
+                    setIfSupported(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                }
+                if (config.maxAeRegions > 0) {
+                    setIfSupported(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                }
             }
         }
 
         if (manualWbKelvin != null) {
             val gains = WhiteBalanceKelvinMapper.toRggbGains(manualWbKelvin)
-            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
-            builder.set(
+            setIfSupported(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
+            setIfSupported(
                 CaptureRequest.COLOR_CORRECTION_MODE,
                 CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
             )
-            builder.set(
+            setIfSupported(
                 CaptureRequest.COLOR_CORRECTION_GAINS,
                 RggbChannelVector(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
             )
         } else {
-            // Explicitly restore Auto White Balance when returning from manual Kelvin to AUTO
-            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
-            builder.set(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_FAST)
+            setIfSupported(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
+            setIfSupported(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_FAST)
         }
 
-        if (config.proOverrides.enabled) {
+        if (config.proOverrides.enabled && allowed == null) {
             val iso = config.proOverrides.iso
             val shutter = config.proOverrides.shutterTimeNanos
             if (iso != null || shutter != null) {
-                // Samsung Camera2 HAL requires both ISO & Shutter when AE is disabled to avoid frozen exposure
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                builder.set(CaptureRequest.SENSOR_SENSITIVITY, iso ?: FALLBACK_MANUAL_ISO)
-                builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, shutter ?: FALLBACK_MANUAL_SHUTTER_NANOS)
+                val safeIso = (iso ?: FALLBACK_MANUAL_ISO).coerceIn(config.isoRange.first, config.isoRange.last)
+                val safeShutter = (shutter ?: FALLBACK_MANUAL_SHUTTER_NANOS)
+                    .coerceIn(config.shutterRangeNanos.first, config.shutterRangeNanos.last)
+                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+                setIfSupported(CaptureRequest.SENSOR_SENSITIVITY, safeIso)
+                setIfSupported(CaptureRequest.SENSOR_EXPOSURE_TIME, safeShutter)
             }
             config.proOverrides.manualFocusDiopters?.let { focus ->
-                builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
-                builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+                val safeFocus = focus.coerceIn(0f, config.maxFocusDiopters)
+                setIfSupported(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                setIfSupported(CaptureRequest.LENS_FOCUS_DISTANCE, safeFocus)
             }
         }
 
-        builder.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE)
+        setIfSupported(
+            CaptureRequest.STATISTICS_FACE_DETECT_MODE,
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
+        )
     }
 
     fun applyStillCaptureParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
@@ -108,9 +132,28 @@ internal object CaptureRequestConfigurator {
         builder.set(CaptureRequest.JPEG_QUALITY, STILL_JPEG_QUALITY)
     }
 
-    fun buildMeteringRectangle(sensorActiveArray: Rect, normalizedX: Float, normalizedY: Float): MeteringRectangle {
-        val cx = (normalizedX.coerceIn(0f, 1f) * sensorActiveArray.width()).toInt()
-        val cy = (normalizedY.coerceIn(0f, 1f) * sensorActiveArray.height()).toInt()
+    /**
+     * Maps portrait screen coordinates `(normalizedX, normalizedY)` into landscape Camera2 sensor
+     * coordinates accounting for `sensorOrientationDegrees` (90° back / 270° + X-mirror front).
+     */
+    fun buildMeteringRectangle(
+        sensorActiveArray: Rect,
+        normalizedX: Float,
+        normalizedY: Float,
+        sensorOrientationDegrees: Int,
+        isFrontFacing: Boolean
+    ): MeteringRectangle {
+        val sx = normalizedX.coerceIn(0f, 1f).let { if (isFrontFacing) 1f - it else it }
+        val sy = normalizedY.coerceIn(0f, 1f)
+        val (sensorNormX, sensorNormY) = when (((sensorOrientationDegrees % 360) + 360) % 360) {
+            90 -> sy to (1f - sx)
+            180 -> (1f - sx) to (1f - sy)
+            270 -> (1f - sy) to sx
+            else -> sx to sy
+        }
+
+        val cx = (sensorNormX * sensorActiveArray.width()).toInt()
+        val cy = (sensorNormY * sensorActiveArray.height()).toInt()
         val half = (minOf(sensorActiveArray.width(), sensorActiveArray.height()) * 0.08f).toInt().coerceAtLeast(64)
         val rect = Rect(
             (cx - half).coerceIn(0, sensorActiveArray.width() - 1),
