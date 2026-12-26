@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -44,6 +45,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -225,11 +227,11 @@ fun AdaptiveLensPills(
                             modifier = Modifier
                                 .width(60.dp)
                                 .defaultMinSize(minHeight = 38.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .combinedClickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(
-                                        bounded = false,
-                                        radius = 22.dp,
+                                        bounded = true,
                                         color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                                     ),
                                     role = Role.Tab,

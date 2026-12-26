@@ -279,9 +279,10 @@ private fun InlineEvRulerBar(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 52.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false, radius = 26.dp, color = NoctisColors.AccentAmber.copy(alpha = 0.28f)),
+                    indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.28f)),
                     enabled = exposureOffset != 0,
                     role = Role.Button
                 ) {
@@ -337,13 +338,12 @@ private fun QuickTrayTile(
                 scaleX = tileScale
                 scaleY = tileScale
             }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(tileBg)
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(
-                    bounded = false,
-                    radius = 30.dp,
+                    bounded = true,
                     color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                 ),
                 enabled = enabled,

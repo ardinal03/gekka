@@ -3,6 +3,7 @@ package com.aex.noctis.ui.camera.components
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -32,7 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Cameraswitch
+import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
@@ -108,17 +109,17 @@ fun BottomLookAndMenuRow(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 36.dp,
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                        bounded = true,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
                     ),
                     role = Role.Button,
                     onClick = onToggleLookDrawer
                 )
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -156,12 +157,12 @@ fun BottomLookAndMenuRow(
         Box(
             modifier = Modifier
                 .size(NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 24.dp,
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.26f)
+                        bounded = true,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                     ),
                     enabled = quickMenuEnabled,
                     role = Role.Button,
@@ -236,13 +237,13 @@ fun BottomModeRow(
             Column(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 72.dp, minHeight = NoctisDimens.MinTouchTarget)
+                    .clip(RoundedCornerShape(10.dp))
                     .selectable(
                         selected = selected,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(
-                            bounded = false,
-                            radius = 30.dp,
-                            color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                            bounded = true,
+                            color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
                         ),
                         enabled = enabled,
                         role = Role.Tab,
@@ -328,11 +329,11 @@ fun BottomThumbBar(
         label = "shutter_inner_color"
     )
 
-    // Full 360° spring spin on Flip Camera tap so the camera glyph ALWAYS lands upright
+    // Restrained, classy 180° turn on symmetric dual-arc arrows (clean & subtle, zero camera-inside-arrows clutter)
     var flipTargetRotation by remember { mutableFloatStateOf(0f) }
     val flipRotation by animateFloatAsState(
         targetValue = flipTargetRotation,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "flip_camera_spin"
     )
 
@@ -351,12 +352,12 @@ fun BottomThumbBar(
                     scaleX = thumbPopScale.value
                     scaleY = thumbPopScale.value
                 }
+                .clip(CircleShape)
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 28.dp,
-                        color = Color.White.copy(alpha = 0.24f)
+                        bounded = true,
+                        color = Color.White.copy(alpha = 0.22f)
                     ),
                     enabled = secondaryEnabled,
                     role = Role.Button,
@@ -420,24 +421,24 @@ fun BottomThumbBar(
         Box(
             modifier = Modifier
                 .size(54.dp)
+                .clip(CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 28.dp,
-                        color = Color.White.copy(alpha = 0.24f)
+                        bounded = true,
+                        color = Color.White.copy(alpha = 0.22f)
                     ),
                     enabled = flipEnabled,
                     role = Role.Button,
                     onClick = {
-                        flipTargetRotation += 360f
+                        flipTargetRotation += 180f
                         onFlipClick()
                     }
                 ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.Cameraswitch,
+                imageVector = Icons.Outlined.Cached,
                 contentDescription = stringResource(R.string.cd_flip_camera),
                 tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
                 modifier = Modifier

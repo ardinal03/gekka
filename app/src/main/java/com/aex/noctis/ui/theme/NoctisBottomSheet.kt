@@ -169,11 +169,11 @@ fun NoctisBottomSheet(
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 64.dp, minHeight = NoctisDimens.MinTouchTarget)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(
-                                        bounded = false,
-                                        radius = 28.dp,
+                                        bounded = true,
                                         color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                                     ),
                                     role = Role.Button,

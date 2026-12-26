@@ -147,13 +147,12 @@ private fun EditorFlatAction(
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(if (highlighted) Color.White.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(
-                    bounded = false,
-                    radius = 30.dp,
+                    bounded = true,
                     color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                 ),
                 role = Role.Button,

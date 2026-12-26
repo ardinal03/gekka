@@ -94,11 +94,11 @@ fun WhisperTopStatusStrip(
     ) {
         Row(
             modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 32.dp,
+                        bounded = true,
                         color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                     ),
                     enabled = controlsEnabled,

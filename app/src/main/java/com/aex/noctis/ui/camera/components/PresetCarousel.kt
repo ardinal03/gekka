@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
@@ -105,7 +106,7 @@ fun PresetCarousel(
             Box(
                 modifier = Modifier
                     .width(124.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(cardTint)
                     .selectable(
                         selected = isSelected,
@@ -152,16 +153,16 @@ fun PresetCarousel(
                     )
                 }
 
-                // Generous 40dp touch zone with radial ripple for favorite toggle
+                // Generous 40dp touch zone with bounded circular ripple for favorite toggle
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(40.dp)
+                        .clip(CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(
-                                bounded = false,
-                                radius = 20.dp,
+                                bounded = true,
                                 color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                             ),
                             role = Role.Checkbox

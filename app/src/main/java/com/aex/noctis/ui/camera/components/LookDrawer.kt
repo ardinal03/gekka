@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -35,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
@@ -55,10 +58,9 @@ private enum class InlineTweakTab {
 
 /**
  * Seamless Full-Width Zero-Pill Inline Filter Studio:
- * - Zero redundant `×` button (tap viewfinder or press Back to dismiss).
- * - Dead-center symmetrical [NoctisSlider] with centered value readout and zero horizontal divider
- *   between the slider and [PresetCarousel].
- * - Preserves scroll offset cleanly via hoisted [presetListState].
+ * - Strictly aligned on a single `16dp` left/right architectural grid matching Header, Parameter
+ *   Tabs, Slider + right-aligned `100%` value readout, and [PresetCarousel] cards.
+ * - Zero redundant `×` button and zero horizontal divider above the preset cards.
  */
 @Composable
 fun LookDrawer(
@@ -79,14 +81,13 @@ fun LookDrawer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(top = 4.dp, bottom = 6.dp)
     ) {
-        // Clean Header: Active Look name + tagline | Reset (if tweaked) | Save Preset
+        // Header aligned to 16dp grid (start = 16dp, trailing icon visually aligned to 16dp right)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NoctisDimens.SpaceMd, end = 6.dp),
+                .padding(start = NoctisDimens.SpaceMd, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -133,12 +134,12 @@ fun LookDrawer(
             }
         }
 
-        // Borderless 4-Parameter Tabs (Kekuatan | Terang | Hangat | Tajam) with radial ripples
+        // 4-Parameter Tabs aligned symmetrically to 16dp outer grid with bounded container ripples
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = NoctisDimens.SpaceMd),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             TweakParamTab(
                 label = stringResource(R.string.tweak_tab_strength),
@@ -193,28 +194,36 @@ fun LookDrawer(
             )
         }
 
-        // Centered readout + 100% horizontally symmetrical edge-to-edge slider (zero divider below)
-        Text(
-            text = displayVal,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = NoctisColors.AccentAmber
-        )
-
-        NoctisSlider(
-            value = sliderVal,
-            onValueChange = { next ->
-                when (activeTab) {
-                    InlineTweakTab.STRENGTH -> onUpdateTweak { it.copy(intensity = next) }
-                    InlineTweakTab.BRIGHTNESS -> onUpdateTweak { it.copy(brightness = next) }
-                    InlineTweakTab.WARMTH -> onUpdateTweak { it.copy(warmth = next) }
-                    InlineTweakTab.CLARITY -> onUpdateTweak { it.copy(clarity = next) }
-                }
-            },
-            valueRange = sliderRange,
+        // Precision slider flush-aligned to the 16dp grid + right-aligned fixed-width value readout
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = NoctisDimens.SpaceMd)
-        )
+                .padding(start = 6.dp, end = NoctisDimens.SpaceMd),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NoctisSlider(
+                value = sliderVal,
+                onValueChange = { next ->
+                    when (activeTab) {
+                        InlineTweakTab.STRENGTH -> onUpdateTweak { it.copy(intensity = next) }
+                        InlineTweakTab.BRIGHTNESS -> onUpdateTweak { it.copy(brightness = next) }
+                        InlineTweakTab.WARMTH -> onUpdateTweak { it.copy(warmth = next) }
+                        InlineTweakTab.CLARITY -> onUpdateTweak { it.copy(clarity = next) }
+                    }
+                },
+                valueRange = sliderRange,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = displayVal,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = NoctisColors.AccentAmber,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.width(42.dp)
+            )
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
 
@@ -254,13 +263,13 @@ private fun TweakParamTab(
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 40.dp)
+            .clip(RoundedCornerShape(10.dp))
             .selectable(
                 selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(
-                    bounded = false,
-                    radius = 28.dp,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                    bounded = true,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
                 ),
                 role = Role.Tab,
                 onClick = onClick

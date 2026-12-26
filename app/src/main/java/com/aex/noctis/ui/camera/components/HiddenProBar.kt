@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -124,11 +125,11 @@ fun HiddenProBar(
             Box(
                 modifier = Modifier
                     .size(NoctisDimens.MinTouchTarget)
+                    .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(
-                            bounded = false,
-                            radius = 22.dp,
+                            bounded = true,
                             color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                         ),
                         role = Role.Button,
@@ -159,13 +160,12 @@ private fun ProColumnTab(
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(if (selected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(
-                    bounded = false,
-                    radius = 28.dp,
+                    bounded = true,
                     color = NoctisColors.AccentAmber.copy(alpha = 0.26f)
                 ),
                 role = Role.Tab,
@@ -213,7 +213,7 @@ private fun ProControlSliderStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(Color.White.copy(alpha = 0.06f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,11 +222,11 @@ private fun ProControlSliderStrip(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 26.dp,
+                        bounded = true,
                         color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                     ),
                     role = Role.Button

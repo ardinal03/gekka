@@ -65,9 +65,9 @@ fun NoctisSlider(
         modifier = modifier.heightIn(min = NoctisDimens.MinTouchTarget),
         interactionSource = interactionSource,
         thumb = {
-            // 48dp accessible touch hitbox wrapping the sleek 20dp circular Amber thumb
+            // 20dp sleek Amber thumb with comfortable vertical 48dp hitbox via Slider heightIn
             Box(
-                modifier = Modifier.size(NoctisDimens.MinTouchTarget),
+                modifier = Modifier.size(width = 20.dp, height = NoctisDimens.MinTouchTarget),
                 contentAlignment = Alignment.Center
             ) {
                 Box(

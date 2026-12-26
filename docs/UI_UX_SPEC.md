@@ -30,17 +30,17 @@
 NoctisNavHost
 ├── CameraScreen (Ultra-Airy Zero-Pill Editorial Camera — Hasselblad/Leica × One UI 7 × Pixel 9 Pro)
 │   ├── WhisperTopStatusStrip (0% background bare format label + Warm Amber override tokens over ultra-whisper `45%->0%` top fade)
-│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 170ms Leica optical shutter curtain flash)
+│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 380ms GPU 3D card-flip on camera switch + 170ms Leica optical shutter curtain flash)
 │   │   ├── ViewfinderHudOverlays (3×3 Grid + Dual-Reference Optical Waterpass, immovable Focus Ring + 1:1 EV Sun rail, 0%-bg Pinch Zoom & Look Flash)
 │   │   ├── SmartHintChip (100% background-free floating hint with breathing Amber dot & horizontal swipe-to-dismiss)
 │   │   └── Gestures: 2-finger pinch zoom | 1-tap focus + vertical EV drag | horizontal preset swipe | vertical flip camera
 │   ├── RightCenterVerticalZoomRail (100% background-free `10x..0.6x` + shadowed Vertical Precision Tick-Mark Ruler & left-floating `3.7×` readout)
 │   └── BottomOneHandedThumbDeck (Animated ultra-whisper `0%->45%` scrim in Idle, deepening smoothly to `82%` when panels open — 0px Shutter shift)
-│       ├── AnimatedContent(BottomDeckPanel — spring float-in):
+│       ├── AnimatedContent(BottomDeckPanel — spring float-in, universal outside-tap dismiss across viewfinder, letterbox & bottom-deck gradient):
 │       │   ├── IDLE: optional borderless `HiddenProBar` (hoisted slider + 1-tap `×` exit) + bare `BottomLookAndMenuRow` (`● Active Look ⌃` left & `⊞` right)
-│       │   ├── FLYING_MENU: full-width borderless `QuickControlTray` (`2×4` radial-ripple tiles + divider-free inline EV Ruler)
-│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (no `×`, centered readout, symmetrical `NoctisSlider`, hoisted steady `PresetCarousel`)
-│       ├── BottomThumbBar (Immovable: pop-in `54dp` Preview / bare icon | spring-recoil `78dp` Shutter + Video morph | upright 360° spinning bare Flip icon)
+│       │   ├── FLYING_MENU: full-width borderless `QuickControlTray` (`2×4` bounded-ripple tiles + divider-free inline EV Ruler)
+│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (no `×`, 16dp grid-aligned Header/Tabs/`NoctisSlider` + right-aligned `100%`, hoisted steady `PresetCarousel`)
+│       ├── BottomThumbBar (Immovable: pop-in `54dp` Preview / bare icon | spring-recoil `78dp` Shutter + Video morph | clean camera-free `Cached` Flip icon with crisp `180°` turn)
 │       └── BottomModeRow (Quietly anchored BELOW Shutter: borderless `FOTO     VIDEO` with spring-expanding Warm Amber underline)
 ├── SimpleTweakSheet (In-tree `NoctisBottomSheet` — deliberate `Selesai`/Back/handle dismiss, zero accidental swipe/tap close)
 │   ├── Slider: `Kekuatan` (0%..100%)

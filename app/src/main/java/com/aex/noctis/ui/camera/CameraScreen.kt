@@ -418,6 +418,15 @@ fun CameraScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    if (isAnyOverlayOpen) {
+                        activeProTab = null
+                        viewModel.closeQuickTray()
+                        viewModel.closeLookDrawer()
+                    }
+                }
+            }
             .onGloballyPositioned { coords ->
                 rootOrigin = coords.positionInRoot()
                 rootWidthPx = coords.size.width.toFloat()
@@ -514,6 +523,7 @@ fun CameraScreen(
                                 onVerticalSwipeFlip = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     focusIndicatorOffset = null
+                                    viewfinderHolder[0]?.triggerCameraFlipAnimation()
                                     viewModel.flipCamera()
                                 }
                             )
@@ -655,7 +665,15 @@ fun CameraScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(dynamicBottomVeil)
-                .pointerInput(Unit) { detectTapGestures { /* Consume stray chrome taps */ } }
+                .pointerInput(Unit) {
+                    detectTapGestures {
+                        if (isAnyOverlayOpen) {
+                            activeProTab = null
+                            viewModel.closeQuickTray()
+                            viewModel.closeLookDrawer()
+                        }
+                    }
+                }
                 .navigationBarsPadding()
                 .displayCutoutPadding()
                 .padding(top = 18.dp, bottom = NoctisDimens.SpaceSm),
@@ -796,7 +814,11 @@ fun CameraScreen(
                         }
                     }
                 },
-                onFlipClick = viewModel::flipCamera
+                onFlipClick = {
+                    focusIndicatorOffset = null
+                    viewfinderHolder[0]?.triggerCameraFlipAnimation()
+                    viewModel.flipCamera()
+                }
             )
 
             Spacer(modifier = Modifier.height(6.dp))

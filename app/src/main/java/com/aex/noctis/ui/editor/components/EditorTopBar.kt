@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -52,20 +54,21 @@ fun EditorTopBar(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false, radius = 26.dp),
+                    indication = ripple(bounded = true),
                     enabled = !isExporting,
                     role = Role.Button,
                     onClick = onCancel
-                ),
+                )
+                .padding(horizontal = 4.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
                 text = stringResource(R.string.action_cancel),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isExporting) NoctisColors.TextSecondary else NoctisColors.TextPrimary,
-                modifier = Modifier.padding(horizontal = 4.dp)
+                color = if (isExporting) NoctisColors.TextSecondary else NoctisColors.TextPrimary
             )
         }
 
@@ -100,17 +103,18 @@ fun EditorTopBar(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 68.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
-                        bounded = false,
-                        radius = 28.dp,
+                        bounded = true,
                         color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                     ),
                     enabled = saveEnabled,
                     role = Role.Button,
                     onClick = onExport
-                ),
+                )
+                .padding(horizontal = 6.dp),
             contentAlignment = Alignment.CenterEnd
         ) {
             if (isExporting) {

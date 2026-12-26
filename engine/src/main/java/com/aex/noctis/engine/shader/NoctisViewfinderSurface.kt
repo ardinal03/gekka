@@ -16,6 +16,11 @@ import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.engine.video.EglRecordingSurface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
@@ -83,6 +88,14 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         if (!isGlThreadPaused) {
             renderer.nudgeFrameDrain()
         }
+    }
+
+    /**
+     * Triggers a silky 120fps GPU-native 3D horizontal flip transition on the active viewfinder
+     * sub-viewport when switching between Back and Front cameras.
+     */
+    fun triggerCameraFlipAnimation() {
+        renderer.triggerFlipAnimation()
     }
 
     /**
@@ -223,6 +236,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         var frameWidthPx = 0
         @Volatile
         var frameHeightPx = 0
+        @Volatile
+        private var flipAnimStartMs: Long = 0L
         private val startMs = SystemClock.elapsedRealtime()
 
         @Volatile
@@ -306,29 +321,65 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
             val fw = frameWidthPx
             val fh = frameHeightPx
-            val drawW: Int
-            val drawH: Int
-            val drawX: Int
-            val drawY: Int
+            val baseW: Int
+            val baseH: Int
+            val baseX: Int
+            val baseY: Int
             if (fw > 0 && fh > 0) {
-                drawW = fw.coerceIn(1, vw)
-                drawH = fh.coerceIn(1, vh)
-                drawX = frameLeftPx.coerceIn(0, (vw - drawW).coerceAtLeast(0))
-                val clampedTop = frameTopPx.coerceIn(0, (vh - drawH).coerceAtLeast(0))
+                baseW = fw.coerceIn(1, vw)
+                baseH = fh.coerceIn(1, vh)
+                baseX = frameLeftPx.coerceIn(0, (vw - baseW).coerceAtLeast(0))
+                val clampedTop = frameTopPx.coerceIn(0, (vh - baseH).coerceAtLeast(0))
                 // Convert Android top-origin Y into OpenGL bottom-origin Y
-                drawY = (vh - (clampedTop + drawH)).coerceAtLeast(0)
+                baseY = (vh - (clampedTop + baseH)).coerceAtLeast(0)
             } else {
-                drawW = vw
-                drawH = vh
-                drawX = 0
-                drawY = 0
+                baseW = vw
+                baseH = vh
+                baseX = 0
+                baseY = 0
             }
 
-            // 1. Center-cropped onscreen viewfinder locked atomically to the animated sub-viewport
-            computeCroppedTexMatrix(targetW = drawW, targetH = drawH)
+            // Compute silky 3D GPU card-flip viewport fold when switching Back <-> Front cameras
+            val nowMs = SystemClock.elapsedRealtime()
+            val flipStart = flipAnimStartMs
+            var drawW = baseW
+            var drawH = baseH
+            var drawX = baseX
+            var drawY = baseY
+            var effectiveGrade = grade
+            if (flipStart > 0L) {
+                val elapsedFlip = nowMs - flipStart
+                if (elapsedFlip in 0L until FLIP_ANIM_DURATION_MS) {
+                    val t = elapsedFlip.toFloat() / FLIP_ANIM_DURATION_MS.toFloat()
+                    // Smooth cubic ease-in-out
+                    val eased = if (t < 0.5f) {
+                        4f * t * t * t
+                    } else {
+                        val f = -2f * t + 2f
+                        1f - (f * f * f) / 2f
+                    }
+                    val angle = eased * PI
+                    val scaleX = abs(cos(angle)).toFloat().coerceAtLeast(0.03f)
+                    val foldDepth = sin(angle).toFloat()
+                    val scaleY = 1f - 0.06f * foldDepth
+                    drawW = (baseW * scaleX).roundToInt().coerceAtLeast(2)
+                    drawH = (baseH * scaleY).roundToInt().coerceAtLeast(2)
+                    drawX = baseX + (baseW - drawW) / 2
+                    drawY = baseY + (baseH - drawH) / 2
+                    // Subtle optical darkening right at the 90° edge masks lens handoff cleanly
+                    effectiveGrade = grade.copy(
+                        exposure = (grade.exposure - foldDepth * 1.15f).coerceAtLeast(-2.0f)
+                    )
+                } else {
+                    flipAnimStartMs = 0L
+                }
+            }
+
+            // 1. Center-cropped onscreen viewfinder locked atomically to the base framing ratio
+            computeCroppedTexMatrix(targetW = baseW, targetH = baseH)
             glRenderer.drawFrame(
                 texMatrix = finalTexMatrix,
-                grade = grade,
+                grade = effectiveGrade,
                 viewportWidth = drawW,
                 viewportHeight = drawH,
                 timeSec = elapsedSec,
@@ -408,6 +459,11 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             }
         }
 
+        fun triggerFlipAnimation() {
+            flipAnimStartMs = SystemClock.elapsedRealtime()
+            requestRender()
+        }
+
         fun applyLutOnGlThread(lutData: CubeLutData?) {
             glRenderer.setActiveLut(lutData)
         }
@@ -424,6 +480,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     companion object {
         private const val ATTACH_TIMEOUT_MS = 600L
         private const val DETACH_TIMEOUT_MS = 400L
+        private const val FLIP_ANIM_DURATION_MS = 380L
         private const val EGL_OPENGL_ES3_BIT_KHR = 0x0040
         private const val EGL_OPENGL_ES2_BIT = 0x0004
         private const val EGL_RECORDABLE_ANDROID = 0x3142

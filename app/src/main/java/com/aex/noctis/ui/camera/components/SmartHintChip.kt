@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -120,11 +121,11 @@ fun SmartHintChip(
                 )
             }
             .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(
-                    bounded = false,
-                    radius = 40.dp,
+                    bounded = true,
                     color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                 ),
                 role = Role.Button,

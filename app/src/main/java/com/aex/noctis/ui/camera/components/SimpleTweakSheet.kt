@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -95,12 +97,14 @@ fun SimpleTweakSheet(
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 80.dp, minHeight = NoctisDimens.MinTouchTarget)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = false, radius = 32.dp),
+                            indication = ripple(bounded = true),
                             role = Role.Button,
                             onClick = onReset
-                        ),
+                        )
+                        .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(
@@ -113,16 +117,17 @@ fun SimpleTweakSheet(
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 120.dp, minHeight = NoctisDimens.MinTouchTarget)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(
-                                bounded = false,
-                                radius = 40.dp,
+                                bounded = true,
                                 color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                             ),
                             role = Role.Button,
                             onClick = onSaveNewPresetClick
-                        ),
+                        )
+                        .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Text(
