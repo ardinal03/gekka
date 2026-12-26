@@ -57,7 +57,8 @@ class PresetGlRenderer {
         viewportHeight: Int,
         timeSec: Float,
         viewportX: Int = 0,
-        viewportY: Int = 0
+        viewportY: Int = 0,
+        blurAmount: Float = 0f
     ) {
         if (oesTextureId == 0) return
         oesProgram.draw(
@@ -72,7 +73,8 @@ class PresetGlRenderer {
             lutDomainMax = lutDomainMax,
             timeSec = timeSec,
             viewportX = viewportX,
-            viewportY = viewportY
+            viewportY = viewportY,
+            blurAmount = blurAmount
         )
     }
 

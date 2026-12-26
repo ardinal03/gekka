@@ -59,7 +59,7 @@ Users never see raw shader parameters on the main UI. Only 4 Indonesian sliders 
 
 ## 3. Shared GLSL Shader Uniform Contract (`ShaderSources.kt`)
 Every render target (Viewfinder OES, Video Encoder Surface, Photo Capture, Gallery Editor 2D) binds identical uniforms:
-- `uIntensity`, `uExposure`, `uContrast`, `uHighlights`, `uShadows`, `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uClarity`, `uGrain`, `uHalation`, `uVignette`, `uFadeBlack`, `uHasLut`, `uLutSize`, `uLutDomainMin`, `uLutDomainMax`, `uLutTex` (`sampler3D`), `uTimeSec`, `uTexelSize`.
+- `uIntensity`, `uExposure`, `uContrast`, `uHighlights`, `uShadows`, `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uClarity`, `uGrain`, `uHalation`, `uVignette`, `uFadeBlack`, `uHasLut`, `uLutSize`, `uLutDomainMin`, `uLutDomainMax`, `uLutTex` (`sampler3D`), `uTimeSec`, `uTexelSize`, `uBlurAmount` (25-tap Vogel-spiral frosted blur active strictly during camera flip transitions; `0.0` at idle/capture/video).
 - Uses exact OpenGL half-texel 3D LUT alignment (`(uLutSize - 1) / uLutSize + 0.5 / uLutSize`), dedicated `vScreenUv` for centered vignette/grain under Camera2 OES crop matrices, and skips 4-tap neighbor sampling when clarity & halation are inactive.
 
 ## 4. `.cube` 3D LUT Import Spec (`CubeLutParser`)

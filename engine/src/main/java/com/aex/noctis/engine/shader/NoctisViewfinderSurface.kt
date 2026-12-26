@@ -238,6 +238,12 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         var frameHeightPx = 0
         @Volatile
         private var flipAnimStartMs: Long = 0L
+        @Volatile
+        private var flipSessionActivated: Boolean = false
+        @Volatile
+        private var flipNewFrameArrived: Boolean = false
+        @Volatile
+        private var blurRevealStartMs: Long = 0L
         private val startMs = SystemClock.elapsedRealtime()
 
         @Volatile
@@ -339,7 +345,11 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 baseY = 0
             }
 
-            // Compute silky vertical 3D GPU card-flip viewport fold when switching Back <-> Front cameras
+            // Synchronized 2-Phase Vertical 3D Flip + GPU Frosted Blur Reveal:
+            // 1. Folds & unfolds vertically (480ms) while ramping into a creamy frosted blur.
+            // 2. Holds frosted blur throughout Camera2 sensor/extension handoff (zero frozen-frame feel).
+            // 3. Smoothly pulls focus from frosted blur -> crystal sharp (260ms) once the NEW lens
+            //    delivers its first real frame (with a 1300ms safety watchdog).
             val nowMs = SystemClock.elapsedRealtime()
             val flipStart = flipAnimStartMs
             var drawW = baseW
@@ -347,11 +357,17 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             var drawX = baseX
             var drawY = baseY
             var effectiveGrade = grade
+            var blurAmount = 0f
+
             if (flipStart > 0L) {
-                val elapsedFlip = nowMs - flipStart
-                if (elapsedFlip in 0L until FLIP_ANIM_DURATION_MS) {
+                val elapsedFlip = (nowMs - flipStart).coerceAtLeast(0L)
+                if (frameUpdated && flipSessionActivated && !flipNewFrameArrived) {
+                    flipNewFrameArrived = true
+                }
+
+                // Phase 1: Vertical 3D card-flip fold (0 -> 480ms)
+                if (elapsedFlip < FLIP_ANIM_DURATION_MS) {
                     val t = elapsedFlip.toFloat() / FLIP_ANIM_DURATION_MS.toFloat()
-                    // Smooth cubic ease-in-out
                     val eased = if (t < 0.5f) {
                         4f * t * t * t
                     } else {
@@ -366,12 +382,42 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                     drawH = (baseH * scaleY).roundToInt().coerceAtLeast(2)
                     drawX = baseX + (baseW - drawW) / 2
                     drawY = baseY + (baseH - drawH) / 2
-                    // Subtle optical darkening right at the 90° edge masks lens handoff cleanly
                     effectiveGrade = grade.copy(
-                        exposure = (grade.exposure - foldDepth * 1.15f).coerceAtLeast(-2.0f)
+                        exposure = (grade.exposure - foldDepth * 0.72f).coerceAtLeast(-2.0f)
                     )
+                }
+
+                // Trigger smooth focus-pull reveal once the new camera's first frame arrives past 90°
+                // (or automatically after safety timeout so blur can never get stuck)
+                if (blurRevealStartMs == 0L) {
+                    val readyToReveal = (flipNewFrameArrived && elapsedFlip >= FLIP_ANIM_DURATION_MS / 2L) ||
+                        elapsedFlip >= FLIP_MAX_BLUR_HOLD_MS
+                    if (readyToReveal) {
+                        blurRevealStartMs = nowMs
+                    }
+                }
+
+                // Compute smooth frosted blur envelope
+                val revealStart = blurRevealStartMs
+                if (revealStart == 0L) {
+                    val rampT = (elapsedFlip.toFloat() / FLIP_BLUR_IN_MS.toFloat()).coerceIn(0f, 1f)
+                    val inv = 1f - rampT
+                    blurAmount = 1f - inv * inv * inv
                 } else {
-                    flipAnimStartMs = 0L
+                    val revealElapsed = (nowMs - revealStart).coerceAtLeast(0L)
+                    if (revealElapsed < FLIP_BLUR_OUT_MS) {
+                        val outT = revealElapsed.toFloat() / FLIP_BLUR_OUT_MS.toFloat()
+                        val inv = 1f - outT
+                        blurAmount = inv * inv * inv
+                    } else {
+                        blurAmount = 0f
+                        if (elapsedFlip >= FLIP_ANIM_DURATION_MS) {
+                            flipAnimStartMs = 0L
+                            flipSessionActivated = false
+                            flipNewFrameArrived = false
+                            blurRevealStartMs = 0L
+                        }
+                    }
                 }
             }
 
@@ -384,7 +430,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 viewportHeight = drawH,
                 timeSec = elapsedSec,
                 viewportX = drawX,
-                viewportY = drawY
+                viewportY = drawY,
+                blurAmount = blurAmount
             )
 
             // 2. Feed MediaRecorder ONLY when a real new camera frame arrived, using monotonic
@@ -454,6 +501,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         }
 
         fun nudgeFrameDrain() {
+            if (flipAnimStartMs > 0L) {
+                flipSessionActivated = true
+            }
             if (surfaceTexture != null && viewportWidth > 0 && viewportHeight > 0) {
                 requestRender()
             }
@@ -461,6 +511,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         fun triggerFlipAnimation() {
             flipAnimStartMs = SystemClock.elapsedRealtime()
+            flipSessionActivated = false
+            flipNewFrameArrived = false
+            blurRevealStartMs = 0L
             requestRender()
         }
 
@@ -480,7 +533,10 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     companion object {
         private const val ATTACH_TIMEOUT_MS = 600L
         private const val DETACH_TIMEOUT_MS = 400L
-        private const val FLIP_ANIM_DURATION_MS = 380L
+        private const val FLIP_ANIM_DURATION_MS = 480L
+        private const val FLIP_BLUR_IN_MS = 160L
+        private const val FLIP_BLUR_OUT_MS = 260L
+        private const val FLIP_MAX_BLUR_HOLD_MS = 1_300L
         private const val EGL_OPENGL_ES3_BIT_KHR = 0x0040
         private const val EGL_OPENGL_ES2_BIT = 0x0004
         private const val EGL_RECORDABLE_ANDROID = 0x3142

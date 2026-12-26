@@ -40,6 +40,7 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
     private var uFadeBlackLoc = -1
     private var uTimeSecLoc = -1
     private var uTexelSizeLoc = -1
+    private var uBlurAmountLoc = -1
 
     fun onContextLost() {
         programId = 0
@@ -100,6 +101,7 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         uFadeBlackLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.FADE_BLACK)
         uTimeSecLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TIME_SEC)
         uTexelSizeLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEXEL_SIZE)
+        uBlurAmountLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.BLUR_AMOUNT)
         dummyLutTexId = createDummy3dTexture()
 
         // Bind distinct texture units immediately so samplerExternalOES/sampler2D (unit 0)
@@ -122,7 +124,8 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         lutDomainMax: FloatArray = DEFAULT_MAX,
         timeSec: Float = 0f,
         viewportX: Int = 0,
-        viewportY: Int = 0
+        viewportY: Int = 0,
+        blurAmount: Float = 0f
     ) {
         if (programId == 0) return
 
@@ -150,6 +153,9 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
             1f / viewportWidth.coerceAtLeast(1),
             1f / viewportHeight.coerceAtLeast(1)
         )
+        if (uBlurAmountLoc >= 0) {
+            GLES30.glUniform1f(uBlurAmountLoc, blurAmount.coerceIn(0f, 1f))
+        }
 
         val texTarget = if (isExternalOes) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)

@@ -38,6 +38,7 @@ uniform float uVignette;
 uniform float uFadeBlack;
 uniform float uTimeSec;
 uniform vec2 uTexelSize;
+uniform float uBlurAmount;
 
 uniform int uHasLut;
 uniform float uLutSize;
@@ -180,10 +181,27 @@ out vec4 fragColor;
 $GRADE_COMMON_GLSL
 void main() {
     vec4 center = texture(uInputTex, vTexCoord);
+    vec3 baseRgb = center.rgb;
     vec3 neighborAvg = center.rgb;
 
-    // Skip 4 extra texture fetches when neither clarity nor halation is active (saves GPU bandwidth at 4K60)
-    if (abs(uClarity) > 0.001 || uHalation > 0.001) {
+    if (uBlurAmount > 0.001) {
+        // Creamy 25-tap Vogel-spiral Gaussian frosted glass blur (active strictly during camera flip)
+        float maxR = uBlurAmount * 0.034;
+        vec3 acc = baseRgb;
+        float weightSum = 1.0;
+        for (int i = 1; i <= 24; i++) {
+            float fi = float(i) / 24.0;
+            float rad = sqrt(fi) * maxR;
+            float ang = float(i) * 2.3999632;
+            float w = exp(-2.2 * fi);
+            vec2 offset = vec2(cos(ang), sin(ang)) * rad;
+            acc += texture(uInputTex, clamp(vTexCoord + offset, 0.002, 0.998)).rgb * w;
+            weightSum += w;
+        }
+        baseRgb = acc / weightSum;
+        neighborAvg = baseRgb;
+    } else if (abs(uClarity) > 0.001 || uHalation > 0.001) {
+        // Skip 4 extra texture fetches when neither clarity nor halation is active (saves GPU bandwidth at 4K60)
         vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
         vec3 n1 = texture(uInputTex, clamp(vTexCoord + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
         vec3 n2 = texture(uInputTex, clamp(vTexCoord - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
@@ -192,7 +210,7 @@ void main() {
         neighborAvg = (n1 + n2 + n3 + n4) * 0.25;
     }
 
-    vec3 graded = applyPresetGrade(center.rgb, neighborAvg, vScreenUv);
+    vec3 graded = applyPresetGrade(baseRgb, neighborAvg, vScreenUv);
     fragColor = vec4(graded, center.a);
 }
 """

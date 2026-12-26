@@ -62,12 +62,12 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
-| `shader/ShaderSources.kt` | `[ACTIVE]` | `ShaderSources.VERTEX_SHADER_QUAD`, `GRADE_COMMON_GLSL`, `buildFragmentShader(isExternalOes)` | Single-source GLSL ES 3.00 color grading + half-texel 3D LUT + `vScreenUv` vignette + 4-tap skip |
+| `shader/ShaderSources.kt` | `[ACTIVE]` | `ShaderSources.VERTEX_SHADER_QUAD`, `GRADE_COMMON_GLSL`, `buildFragmentShader(isExternalOes)` | Single-source GLSL ES 3.00 color grading + half-texel 3D LUT + `vScreenUv` vignette + 4-tap skip + conditional 25-tap Vogel-spiral `uBlurAmount` frosted glass blur |
 | `shader/LutTextureLoader.kt` | `[ACTIVE]` | `LutTextureLoader` | Uploads parsed `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` with linear filtering |
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader (hardware-bitmap safe, `GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` (`RENDERMODE_CONTINUOUSLY` while visible for zero `BokehExt` `-110` deadlocks, dynamic GPU sub-viewport `updateFramingRect()`, 380ms vertical GPU 3D card-flip `triggerCameraFlipAnimation()` on Back/Front switch, `st.timestamp`-gated monotonic video PTS & blocking attach/detach) |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` (`RENDERMODE_CONTINUOUSLY` while visible for zero `BokehExt` `-110` deadlocks, dynamic GPU sub-viewport `updateFramingRect()`, synchronized 2-phase 480ms vertical GPU 3D flip + frosted blur hold until new camera's first real frame -> 260ms focus-pull reveal, `st.timestamp`-gated monotonic video PTS & blocking attach/detach) |
 | `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching context `EGL_CONFIG_ID` with ES3->ES2 fallback for `MediaRecorder.surface` |
 | `video/VideoEncoderSelector.kt` | `[ACTIVE]` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) portrait-4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
 | `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`VideoEncoderSelector`, `orientationHint`, `"rwt"` retry, `OnErrorListener`, silent mic fallback) |

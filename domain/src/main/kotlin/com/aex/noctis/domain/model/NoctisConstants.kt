@@ -127,5 +127,6 @@ object NoctisConstants {
         const val FADE_BLACK = "uFadeBlack"
         const val TIME_SEC = "uTimeSec"
         const val TEXEL_SIZE = "uTexelSize"
+        const val BLUR_AMOUNT = "uBlurAmount"
     }
 }

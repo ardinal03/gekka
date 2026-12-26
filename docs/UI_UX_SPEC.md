@@ -30,7 +30,7 @@
 NoctisNavHost
 ├── CameraScreen (Ultra-Airy Zero-Pill Editorial Camera — Hasselblad/Leica × One UI 7 × Pixel 9 Pro)
 │   ├── WhisperTopStatusStrip (0% background bare format label + Warm Amber override tokens over ultra-whisper `45%->0%` top fade)
-│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 380ms vertical GPU 3D card-flip on camera switch + 170ms Leica optical shutter curtain flash)
+│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 2-phase vertical GPU 3D flip & frosted-blur focus-pull reveal synced to new camera frame + 170ms Leica optical shutter curtain flash)
 │   │   ├── ViewfinderHudOverlays (3×3 Grid + Dual-Reference Optical Waterpass, immovable Focus Ring + 1:1 EV Sun rail, 0%-bg Pinch Zoom & Look Flash)
 │   │   ├── SmartHintChip (100% background-free floating hint with breathing Amber dot & horizontal swipe-to-dismiss)
 │   │   └── Gestures: 2-finger pinch zoom | 1-tap focus + vertical EV drag | horizontal preset swipe | vertical flip camera
