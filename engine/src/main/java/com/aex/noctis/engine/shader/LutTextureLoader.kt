@@ -1,0 +1,54 @@
+package com.aex.noctis.engine.shader
+
+import android.opengl.GLES30
+import com.aex.noctis.domain.preset.CubeLutData
+import java.nio.ByteBuffer
+
+/**
+ * Uploads parsed [CubeLutData] into an OpenGL ES 3.0/3.2 GL_TEXTURE_3D with linear filtering.
+ */
+object LutTextureLoader {
+
+    fun upload3dLut(lut: CubeLutData): Int {
+        val textures = IntArray(1)
+        GLES30.glGenTextures(1, textures, 0)
+        val texId = textures[0]
+        if (texId == 0) return 0
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, texId)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+
+        val byteBuffer = ByteBuffer.allocateDirect(lut.rgbData.size)
+        for (value in lut.rgbData) {
+            val byteVal = (value.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
+            byteBuffer.put(byteVal.toByte())
+        }
+        byteBuffer.position(0)
+
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage3D(
+            GLES30.GL_TEXTURE_3D,
+            0,
+            GLES30.GL_RGB8,
+            lut.size,
+            lut.size,
+            lut.size,
+            0,
+            GLES30.GL_RGB,
+            GLES30.GL_UNSIGNED_BYTE,
+            byteBuffer
+        )
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
+        return texId
+    }
+
+    fun deleteTexture(texId: Int) {
+        if (texId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(texId), 0)
+        }
+    }
+}

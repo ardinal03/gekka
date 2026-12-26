@@ -1,0 +1,179 @@
+package com.aex.noctis.ui.camera.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cameraswitch
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.aex.noctis.R
+import com.aex.noctis.domain.model.CaptureMode
+import com.aex.noctis.ui.resources.NoctisStringMapper
+import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisDimens
+
+@Composable
+fun PresetTaglineBar(
+    tagline: String,
+    onOpenTweak: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NoctisDimens.SpaceMd),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = tagline,
+            style = MaterialTheme.typography.bodyMedium,
+            color = NoctisColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
+        Surface(
+            shape = RoundedCornerShape(NoctisDimens.PillCorner),
+            color = NoctisColors.SurfacePill,
+            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            modifier = Modifier.clickable(onClick = onOpenTweak)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = stringResource(R.string.action_tweak),
+                    tint = NoctisColors.AccentAmber,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = stringResource(R.string.action_tweak),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.TextPrimary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ModeToggleRow(
+    activeMode: CaptureMode,
+    onSelectMode: (CaptureMode) -> Unit
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        CaptureMode.entries.forEach { mode ->
+            val selected = mode == activeMode
+            Text(
+                text = stringResource(NoctisStringMapper.captureModeRes(mode)),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (selected) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+                modifier = Modifier.clickable { onSelectMode(mode) }
+            )
+        }
+    }
+}
+
+@Composable
+fun BottomThumbBar(
+    captureMode: CaptureMode,
+    isCapturing: Boolean,
+    hasFrontCamera: Boolean,
+    onGalleryClick: () -> Unit,
+    onShutterClick: () -> Unit,
+    onFlipClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NoctisDimens.SpaceXl),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = NoctisColors.SurfaceElevated,
+            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(onClick = onGalleryClick)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.PhotoLibrary,
+                    contentDescription = stringResource(R.string.cd_gallery),
+                    tint = NoctisColors.TextPrimary
+                )
+            }
+        }
+
+        val shutterCd = stringResource(R.string.cd_shutter)
+        Box(
+            modifier = Modifier
+                .size(NoctisDimens.ShutterOuterSize)
+                .clip(CircleShape)
+                .border(3.dp, NoctisColors.TextPrimary, CircleShape)
+                .semantics { contentDescription = shutterCd }
+                .clickable(enabled = !isCapturing, onClick = onShutterClick),
+            contentAlignment = Alignment.Center
+        ) {
+            val innerColor = when {
+                captureMode == CaptureMode.VIDEO -> NoctisColors.AccentShutterRed
+                isCapturing -> NoctisColors.AccentAmber
+                else -> NoctisColors.TextPrimary
+            }
+            Box(
+                modifier = Modifier
+                    .size(NoctisDimens.ShutterInnerSize)
+                    .clip(CircleShape)
+                    .background(innerColor)
+            )
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = NoctisColors.SurfaceElevated,
+            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(enabled = hasFrontCamera, onClick = onFlipClick)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Cameraswitch,
+                    contentDescription = stringResource(R.string.cd_flip_camera),
+                    tint = if (hasFrontCamera) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                )
+            }
+        }
+    }
+}

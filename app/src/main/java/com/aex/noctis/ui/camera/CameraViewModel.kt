@@ -7,11 +7,8 @@ import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
-import com.aex.noctis.domain.model.MediaUri
-import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
-import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.model.SmartHintAction
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.preset.BuiltInPresets
@@ -34,38 +31,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-sealed interface CameraFeedback {
-    data object PhotoSaved : CameraFeedback
-    data object CaptureFailed : CameraFeedback
-    data class PresetSaved(val name: String) : CameraFeedback
-    data object VideoComingInM4 : CameraFeedback
-    data object GalleryComingInM4 : CameraFeedback
-    data object SettingsComingInM5 : CameraFeedback
-}
-
-data class CameraUiState(
-    val deviceIdentity: DeviceIdentity,
-    val presets: List<CameraPreset> = BuiltInPresets.ALL,
-    val activePreset: CameraPreset = BuiltInPresets.LEICA_NATURAL,
-    val tweak: SimpleTweak = SimpleTweak.DEFAULT,
-    val resolvedGrade: ResolvedShaderGrade,
-    val activeLutData: CubeLutData? = null,
-    val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
-    val hasFrontCamera: Boolean = false,
-    val activeLens: LensType = LensType.WIDE,
-    val captureMode: CaptureMode = CaptureMode.PHOTO,
-    val flashMode: FlashMode = FlashMode.OFF,
-    val timerOption: TimerOption = TimerOption.OFF,
-    val activeHint: SmartHint? = null,
-    val showStandardModeBanner: Boolean = false,
-    val isCapturing: Boolean = false,
-    val countdownSeconds: Int = 0,
-    val lastSavedUri: MediaUri? = null,
-    val isTweakSheetOpen: Boolean = false,
-    val isSavePresetDialogOpen: Boolean = false,
-    val feedback: CameraFeedback? = null
-)
 
 /**
  * Pure Clean Architecture ViewModel consuming ONLY `:domain` contracts and Use Cases.
@@ -105,7 +70,11 @@ class CameraViewModel(
                 hasFrontCamera = caps.hasFrontCamera
             )
         }
+        observeCatalogAndSettings()
+        observeSceneHints()
+    }
 
+    private fun observeCatalogAndSettings() {
         viewModelScope.launch {
             observePresets().collect { presetList ->
                 val activeId = _uiState.value.activePreset.id
@@ -137,7 +106,9 @@ class CameraViewModel(
                 }
             }
         }
+    }
 
+    private fun observeSceneHints() {
         viewModelScope.launch {
             cameraGateway.sceneMetrics.collect { metrics ->
                 val state = _uiState.value
@@ -179,9 +150,7 @@ class CameraViewModel(
         loadActiveLutAsync(preset.lutAssetPath)
     }
 
-    fun toggleFavorite(presetId: String) {
-        toggleFavoritePreset(presetId)
-    }
+    fun toggleFavorite(presetId: String) = toggleFavoritePreset(presetId)
 
     fun selectLens(lens: LensType) {
         if (lens != LensType.FRONT) lastBackLens = lens
@@ -192,13 +161,10 @@ class CameraViewModel(
     fun flipCamera() {
         val state = _uiState.value
         if (!state.hasFrontCamera) return
-        val nextLens = if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT
-        selectLens(nextLens)
+        selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
     }
 
-    fun setCaptureMode(mode: CaptureMode) {
-        _uiState.update { it.copy(captureMode = mode) }
-    }
+    fun setCaptureMode(mode: CaptureMode) = _uiState.update { it.copy(captureMode = mode) }
 
     fun cycleFlashMode() {
         val next = when (_uiState.value.flashMode) {
@@ -219,13 +185,11 @@ class CameraViewModel(
         _uiState.update { it.copy(timerOption = next) }
     }
 
-    fun openTweakSheet() {
-        _uiState.update { it.copy(isTweakSheetOpen = true) }
-    }
-
-    fun closeTweakSheet() {
-        _uiState.update { it.copy(isTweakSheetOpen = false) }
-    }
+    fun openTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = true) }
+    fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
+    fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
+    fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
+    fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
         _uiState.update { state ->
@@ -237,25 +201,9 @@ class CameraViewModel(
         }
     }
 
-    fun resetTweak() {
-        updateTweak { SimpleTweak.DEFAULT }
-    }
-
-    fun openSavePresetDialog() {
-        _uiState.update { it.copy(isSavePresetDialogOpen = true) }
-    }
-
-    fun closeSavePresetDialog() {
-        _uiState.update { it.copy(isSavePresetDialogOpen = false) }
-    }
-
     fun confirmSaveCustomPreset(name: String) {
         val state = _uiState.value
-        val saved = saveCustomPreset(
-            name = name,
-            basePreset = state.activePreset,
-            tweak = state.tweak
-        )
+        val saved = saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
         _uiState.update {
             it.copy(
                 activePreset = saved,
@@ -299,29 +247,25 @@ class CameraViewModel(
         _uiState.update { it.copy(showStandardModeBanner = false) }
     }
 
-    fun onTapToFocus(normalizedX: Float, normalizedY: Float) {
+    fun onTapToFocus(normalizedX: Float, normalizedY: Float) =
         cameraGateway.triggerTapToFocus(normalizedX, normalizedY)
-    }
 
     fun onShutterClicked() {
         val state = _uiState.value
         if (state.isCapturing) return
         if (state.captureMode == CaptureMode.VIDEO) {
-            showFeedback(CameraFeedback.VideoComingInM4)
+            _uiState.update { it.copy(feedback = CameraFeedback.VideoComingInM4) }
             return
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
             try {
-                val delaySec = state.timerOption.seconds
-                if (delaySec > 0) {
-                    for (remaining in delaySec downTo 1) {
-                        _uiState.update { it.copy(countdownSeconds = remaining) }
-                        delay(1_000L)
-                    }
-                    _uiState.update { it.copy(countdownSeconds = 0) }
+                for (remaining in state.timerOption.seconds downTo 1) {
+                    _uiState.update { it.copy(countdownSeconds = remaining) }
+                    delay(1_000L)
                 }
+                _uiState.update { it.copy(countdownSeconds = 0) }
 
                 val savedUri = captureGradedPhoto(
                     preset = _uiState.value.activePreset,
@@ -341,16 +285,13 @@ class CameraViewModel(
         }
     }
 
-    fun onGalleryClicked() = showFeedback(CameraFeedback.GalleryComingInM4)
+    fun onGalleryClicked() = _uiState.update { it.copy(feedback = CameraFeedback.GalleryComingInM4) }
+    fun onSettingsClicked() = _uiState.update { it.copy(feedback = CameraFeedback.SettingsComingInM5) }
+    fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
-    fun onSettingsClicked() = showFeedback(CameraFeedback.SettingsComingInM5)
-
-    fun clearFeedback() {
-        _uiState.update { it.copy(feedback = null) }
-    }
-
-    private fun showFeedback(feedback: CameraFeedback) {
-        _uiState.update { it.copy(feedback = feedback) }
+    override fun onCleared() {
+        cameraGateway.release()
+        super.onCleared()
     }
 
     private fun loadActiveLutAsync(lutPath: String?) {

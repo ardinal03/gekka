@@ -42,19 +42,30 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
-| `local/NoctisSettingsDataStore.kt` | `[ACTIVE]` | `NoctisSettingsDataStore` | Jetpack DataStore Preferences adapter for reactive `AppSettings` storage |
-| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Gson atomic JSON custom presets/favorites + Jetpack DataStore `AppSettings` + internal `.cube` LUT manager implementing `PresetRepository` |
-| `media/MediaStoreManager.kt` | `[ACTIVE]` | `AndroidMediaRepository`, `MediaStoreSaver`, `GalleryPhotoReader`, `SignatureFrameRenderer`, `BitmapGrader` | Play Store-compliant `MediaRepository`: scoped `DCIM/Noctis` saver, app-owned photo query + Android System Photo Picker decoder (`androidx.exifinterface`), Canvas Leica frame |
+| `local/NoctisSettingsDataStore.kt` | `[ACTIVE]` | `NoctisSettingsDataStore` | Jetpack DataStore Preferences adapter with `ReplaceFileCorruptionHandler` |
+| `local/PresetCatalogDiskStore.kt` | `[ACTIVE]` | `PresetCatalogDiskStore` | Atomic Gson catalog disk I/O + 12 MB bounded `.cube` LUT storage & canonical delete |
+| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Thread-safe non-blocking `PresetRepository` orchestrator (`catalogLock` + async DataStore) |
+| `media/BitmapGrader.kt` | `[ACTIVE]` | `BitmapGrader` | Decoupled functional port injected by `:app/di` so `:data` never depends on `:engine` |
+| `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
+| `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Noctis` JPEG/MP4 MediaStore writer (zero storage permissions) |
+| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` | App-owned `DCIM/Noctis` query + Photo Picker / JPEG byte 8-way EXIF decoder (`androidx.exifinterface`) |
+| `media/AndroidMediaRepository.kt` | `[ACTIVE]` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, `BitmapGrader`, `SignatureFrameRenderer`, & saver |
 
 ## `:engine` — Android Hardware & GPU Engine (`engine/src/main/java/com/aex/noctis/engine/...`)
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
-| `shader/ShaderSources.kt` | `[ACTIVE]` | `ShaderSources.VERTEX_SHADER_QUAD`, `GRADE_COMMON_GLSL`, `buildFragmentShader(isExternalOes)` | Single-source GLSL ES 3.00 color grading + 3D LUT + clarity + halation + grain + vignette |
-| `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer`, `NoctisShaderProgram`, `LutTextureLoader`, `OffscreenBitmapProcessor` | OpenGL ES 3.2 live OES viewfinder/video renderer, `GL_TEXTURE_3D` LUT uploader & headless EGL14 bitmap grader |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live OpenGL ES 3.2 `GLSurfaceView` streaming Camera2 OES frames through `PresetGlRenderer` at 60fps |
+| `shader/ShaderSources.kt` | `[ACTIVE]` | `ShaderSources.VERTEX_SHADER_QUAD`, `GRADE_COMMON_GLSL`, `buildFragmentShader(isExternalOes)` | Single-source GLSL ES 3.00 color grading + half-texel 3D LUT + `vScreenUv` vignette + 4-tap skip |
+| `shader/LutTextureLoader.kt` | `[ACTIVE]` | `LutTextureLoader` | Uploads parsed `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` with linear filtering |
+| `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding & fullscreen quad renderer |
+| `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
+| `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with LUT upload deduplication & `onHostPause`/`onHostResume` |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
-| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Camera2 `CameraGateway` impl: multi-lens optical zoom, Extensions (`NIGHT`/`BOKEH`/`HDR`) auto-fallback, throttled 2Hz `SceneMetrics` & JPEG capture |
+| `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |
+| `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
+| `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
+| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` orchestrator (`openGeneration` stale-camera guard, Extensions auto-fallback, AF trigger, JPEG capture) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/noctis/...`)
 
@@ -66,9 +77,17 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisDimens`, `NoctisTypography` | Dark Pro-Minimalist AMOLED palette (sourced from `NoctisPalette`), spacing/dimens & typography tokens |
 | `ui/resources/NoctisStringMapper.kt` | `[ACTIVE]` | `NoctisStringMapper` | Centralized `@StringRes` mapper translating `:domain` enums/IDs to `res/values/strings.xml` |
 | `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
-| `ui/camera/CameraViewModel.kt` | `[ACTIVE]` | `CameraViewModel`, `CameraUiState`, `CameraFeedback` | Pure `:domain` Use Case ViewModel managing viewfinder, adaptive lenses, presets, tweaks, Smart Hints, timer & capture |
-| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Dark Pro-Minimalist Leica viewfinder, permission gate, TopMinimalBar, AdaptiveLensPills, PresetCarousel, SmartHintChip & BottomThumbBar |
-| `ui/camera/SimpleTweakSheet.kt` | `[ACTIVE]` | `SimpleTweakSheet`, `SaveCustomPresetDialog` | Jargon-free 4-slider Indonesian modal bottom sheet (`Kekuatan`, `Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) & custom preset saver |
+| `ui/camera/CameraUiState.kt` | `[ACTIVE]` | `CameraUiState`, `CameraFeedback` | Immutable presentation state & feedback sealed events |
+| `ui/camera/CameraViewModel.kt` | `[ACTIVE]` | `CameraViewModel` | Pure `:domain` Use Case ViewModel managing viewfinder, adaptive lenses, presets, tweaks, Smart Hints, timer & capture |
+| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Lean top-level viewfinder screen with `LifecycleEventObserver` (`ON_PAUSE`/`ON_RESUME`) |
+| `ui/camera/components/CameraPermissionGate.kt` | `[ACTIVE]` | `CameraPermissionGate` | Dark Noctis runtime `CAMERA` permission gate (zero broad storage permissions) |
+| `ui/camera/components/CameraTopBar.kt` | `[ACTIVE]` | `TopMinimalBar`, `StandardModeBanner`, `FeedbackBanner` | Flash/Timer/Preset badge/Settings bar & transient status banners |
+| `ui/camera/components/AdaptiveLensPills.kt` | `[ACTIVE]` | `AdaptiveLensPills` | Dynamic multi-lens pill selector (`0.6x–10x`) |
+| `ui/camera/components/PresetCarousel.kt` | `[ACTIVE]` | `PresetCarousel` | Horizontal filmstrip preset cards with mood swatches & ★ favorite toggle |
+| `ui/camera/components/SmartHintChip.kt` | `[ACTIVE]` | `SmartHintChip` | Subtle 1-tap dismissible scene recommendation chip |
+| `ui/camera/components/CameraBottomDock.kt` | `[ACTIVE]` | `PresetTaglineBar`, `ModeToggleRow`, `BottomThumbBar` | Tagline + Atur pill, Foto/Video toggle, Leica dual-ring shutter & flip button |
+| `ui/camera/components/SimpleTweakSheet.kt` | `[ACTIVE]` | `SimpleTweakSheet` | Jargon-free 4-slider Indonesian modal bottom sheet (`Kekuatan`, `Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) |
+| `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog` | Dialog for naming and persisting a new custom user preset |
 | `ui/editor/GalleryEditorScreen.kt` | `[PLANNED]` | `GalleryEditorScreen`, `GalleryEditorViewModel` | *(M4)* Re-preset editor for Samsung Gallery photos + before/after + Signature Frame toggle |
 | `ui/settings/SettingsSheet.kt` | `[PLANNED]` | `SettingsSheet` | *(M5)* Device Tier badge, Import `.cube` LUT, manage presets, Signature Frame, hidden Mode Pro, `Noctis by AEX` |
 

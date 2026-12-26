@@ -10,9 +10,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraExtensionSession
 import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.ExtensionSessionConfiguration
 import android.hardware.camera2.params.MeteringRectangle
@@ -21,7 +19,6 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
-import android.util.Size
 import android.view.Surface
 import com.aex.noctis.domain.camera.LensSelectionPolicy
 import com.aex.noctis.domain.model.CameraSessionState
@@ -39,15 +36,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
-import kotlin.math.abs
 
 /**
- * Adaptive Galaxy Flagship Camera2 Engine implementing `:domain`'s [CameraGateway].
- * - Runs exclusively on a dedicated background [HandlerThread].
- * - Supports multi-lens optical zoom (`0.6x..10x` + Selfie) via Android 12+ `CONTROL_ZOOM_RATIO`.
- * - Uses Camera2 Extensions (`NIGHT`, `BOKEH`, `HDR`) when available with seamless automatic fallback
- *   to standard `CameraCaptureSession`.
- * - Emits throttled (`<= 2 Hz`) [SceneMetrics] for `SmartHintEvaluator`.
+ * Adaptive Galaxy Flagship Camera2 lifecycle orchestrator implementing `:domain`'s [CameraGateway].
+ * Delegates sizing to [CameraSizeSelector], request building to [CaptureRequestConfigurator],
+ * and scene metrics extraction to [SceneMetricsExtractor].
+ * Hardened with [openGeneration] guards to prevent stale CameraDevice leaks on rapid switch/pause.
  */
 class CameraEngine(
     private val cameraManager: CameraManager,
@@ -68,6 +62,9 @@ class CameraEngine(
     private var previewHeight: Int = 1080
     private var activeCameraId: String? = null
     private var sensorActiveArray: Rect? = null
+    private var sensorOrientationDegrees: Int = 90
+    private var isSurfaceAttached: Boolean = false
+    private var openGeneration: Long = 0L
 
     private var activeLens: LensType = LensType.WIDE
     private var requestedExtension: ExtensionMode = ExtensionMode.AUTO
@@ -77,14 +74,13 @@ class CameraEngine(
     private var flashMode: FlashMode = FlashMode.OFF
     private var proOverrides: ProOverrides = ProOverrides()
     private var pendingAfRegion: MeteringRectangle? = null
-    private var lastMetricsEmitMs: Long = 0L
+
+    private val metricsExtractor = SceneMetricsExtractor()
 
     @Volatile
     private var pendingCapture: CompletableDeferred<ByteArray?>? = null
 
-    private val _capabilities = MutableStateFlow(
-        DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)
-    )
+    private val _capabilities = MutableStateFlow(DeviceCameraCapabilities(null, null))
     override val capabilities: StateFlow<DeviceCameraCapabilities> = _capabilities.asStateFlow()
 
     private val _sessionState = MutableStateFlow<CameraSessionState>(CameraSessionState.Idle)
@@ -102,15 +98,25 @@ class CameraEngine(
     fun attachPreviewSurface(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
         ensureThreadStarted()
         cameraHandler?.post {
+            val w = width.coerceAtLeast(320)
+            val h = height.coerceAtLeast(240)
+            if (isSurfaceAttached && previewSurfaceTexture === surfaceTexture &&
+                previewWidth == w && previewHeight == h && cameraDevice != null
+            ) {
+                return@post
+            }
             previewSurfaceTexture = surfaceTexture
-            previewWidth = width.coerceAtLeast(320)
-            previewHeight = height.coerceAtLeast(240)
+            previewWidth = w
+            previewHeight = h
+            isSurfaceAttached = true
             openOrReconfigureLocked()
         }
     }
 
     fun detachPreviewSurface() {
         cameraHandler?.post {
+            isSurfaceAttached = false
+            openGeneration++
             closeSessionAndDeviceLocked()
             previewSurface?.release()
             previewSurface = null
@@ -139,7 +145,7 @@ class CameraEngine(
             val resolved = LensSelectionPolicy.resolveExtension(mode, _capabilities.value)
             if (resolved != requestedExtension) {
                 requestedExtension = resolved
-                if (cameraDevice != null && previewSurfaceTexture != null) {
+                if (cameraDevice != null && isSurfaceAttached) {
                     configureCaptureSessionLocked(cameraDevice!!)
                 }
             }
@@ -178,17 +184,9 @@ class CameraEngine(
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
         cameraHandler?.post {
             val array = sensorActiveArray ?: return@post
-            val cx = (normalizedX.coerceIn(0f, 1f) * array.width()).toInt()
-            val cy = (normalizedY.coerceIn(0f, 1f) * array.height()).toInt()
-            val half = (minOf(array.width(), array.height()) * 0.08f).toInt().coerceAtLeast(64)
-            val rect = Rect(
-                (cx - half).coerceIn(0, array.width() - 1),
-                (cy - half).coerceIn(0, array.height() - 1),
-                (cx + half).coerceIn(1, array.width()),
-                (cy + half).coerceIn(1, array.height())
-            )
-            pendingAfRegion = MeteringRectangle(rect, MeteringRectangle.METERING_WEIGHT_MAX - 1)
+            pendingAfRegion = CaptureRequestConfigurator.buildMeteringRectangle(array, normalizedX, normalizedY)
             updateRepeatingRequestLocked()
+            triggerSingleAfLockLocked()
         }
     }
 
@@ -200,22 +198,21 @@ class CameraEngine(
         cameraHandler?.post {
             val device = cameraDevice
             val readerSurface = imageReader?.surface
-            if (device == null || readerSurface == null) {
+            if (device == null || readerSurface == null || !isSurfaceAttached) {
                 deferred.complete(null)
                 return@post
             }
 
             runCatching {
-                val captureBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(readerSurface)
-                    applyCommonRequestParams(this)
+                    CaptureRequestConfigurator.applyStillCaptureParams(this, currentRequestConfig())
                 }
-
                 val extSession = extensionSession
                 val stdSession = captureSession
                 when {
                     extSession != null -> extSession.capture(
-                        captureBuilder.build(),
+                        builder.build(),
                         cameraExecutor!!,
                         object : CameraExtensionSession.ExtensionCaptureCallback() {
                             override fun onCaptureFailed(session: CameraExtensionSession, request: CaptureRequest) {
@@ -223,16 +220,10 @@ class CameraEngine(
                             }
                         }
                     )
-                    stdSession != null -> stdSession.capture(
-                        captureBuilder.build(),
-                        null,
-                        cameraHandler
-                    )
+                    stdSession != null -> stdSession.capture(builder.build(), null, cameraHandler)
                     else -> deferred.complete(null)
                 }
-            }.onFailure {
-                deferred.complete(null)
-            }
+            }.onFailure { deferred.complete(null) }
         } ?: deferred.complete(null)
 
         return withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { deferred.await() }
@@ -241,6 +232,8 @@ class CameraEngine(
 
     override fun release() {
         cameraHandler?.post {
+            isSurfaceAttached = false
+            openGeneration++
             closeSessionAndDeviceLocked()
             previewSurface?.release()
             previewSurface = null
@@ -265,6 +258,7 @@ class CameraEngine(
     @SuppressLint("MissingPermission")
     private fun openOrReconfigureLocked() {
         val st = previewSurfaceTexture ?: return
+        if (!isSurfaceAttached) return
         val caps = _capabilities.value
         val targetCameraId = if (activeLens == LensType.FRONT) {
             caps.frontCameraId ?: caps.backCameraId
@@ -282,16 +276,19 @@ class CameraEngine(
 
         closeSessionAndDeviceLocked()
         activeCameraId = targetCameraId
+        val generation = ++openGeneration
         _sessionState.value = CameraSessionState.Opening
 
         val chars = runCatching { cameraManager.getCameraCharacteristics(targetCameraId) }.getOrNull()
         sensorActiveArray = chars?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
-        val previewSize = chooseOptimalSize(chars, SurfaceTexture::class.java, previewWidth, previewHeight)
+        sensorOrientationDegrees = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+
+        val previewSize = CameraSizeSelector.choosePreviewSize(chars, previewWidth, previewHeight)
         st.setDefaultBufferSize(previewSize.width, previewSize.height)
         previewSurface?.release()
         previewSurface = Surface(st)
 
-        val captureSize = chooseStillCaptureSize(chars)
+        val captureSize = CameraSizeSelector.chooseStillCaptureSize(chars)
         imageReader?.close()
         imageReader = ImageReader.newInstance(
             captureSize.width,
@@ -319,18 +316,30 @@ class CameraEngine(
                 targetCameraId,
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
+                        if (generation != openGeneration || !isSurfaceAttached) {
+                            runCatching { camera.close() }
+                            return
+                        }
                         cameraDevice = camera
                         configureCaptureSessionLocked(camera)
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
-                        closeSessionAndDeviceLocked()
-                        _sessionState.value = CameraSessionState.Idle
+                        if (cameraDevice === camera) {
+                            closeSessionAndDeviceLocked()
+                            _sessionState.value = CameraSessionState.Idle
+                        } else {
+                            runCatching { camera.close() }
+                        }
                     }
 
                     override fun onError(camera: CameraDevice, error: Int) {
-                        closeSessionAndDeviceLocked()
-                        _sessionState.value = CameraSessionState.Error("Camera2 error ($error)")
+                        if (cameraDevice === camera || generation == openGeneration) {
+                            closeSessionAndDeviceLocked()
+                            _sessionState.value = CameraSessionState.Error("Camera2 error ($error)")
+                        } else {
+                            runCatching { camera.close() }
+                        }
                     }
                 },
                 cameraHandler
@@ -359,14 +368,19 @@ class CameraEngine(
                 executor,
                 object : CameraExtensionSession.StateCallback() {
                     override fun onConfigured(session: CameraExtensionSession) {
+                        if (!isSurfaceAttached || cameraDevice !== camera) {
+                            runCatching { session.close() }
+                            return
+                        }
                         extensionSession = session
                         activeExtension = requestedExtension
                         updateRepeatingRequestLocked()
                     }
 
                     override fun onConfigureFailed(session: CameraExtensionSession) {
-                        // Graceful fallback to standard Camera2 session
-                        configureStandardSessionLocked(camera, prevSurface, stillSurface, executor)
+                        if (isSurfaceAttached && cameraDevice === camera) {
+                            configureStandardSessionLocked(camera, prevSurface, stillSurface, executor)
+                        }
                     }
                 }
             )
@@ -390,6 +404,10 @@ class CameraEngine(
             executor,
             object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
+                    if (!isSurfaceAttached || cameraDevice !== camera) {
+                        runCatching { session.close() }
+                        return
+                    }
                     captureSession = session
                     activeExtension = ExtensionMode.AUTO
                     updateRepeatingRequestLocked()
@@ -409,14 +427,14 @@ class CameraEngine(
     private fun updateRepeatingRequestLocked() {
         val device = cameraDevice ?: return
         val prevSurface = previewSurface ?: return
-        val zoomRatio = LensSelectionPolicy.resolveZoomRatio(activeLens, _capabilities.value)
+        if (!isSurfaceAttached) return
+        val config = currentRequestConfig()
 
         runCatching {
             val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(prevSurface)
-                applyCommonRequestParams(this)
+                CaptureRequestConfigurator.applyPreviewParams(this, config)
             }
-
             val extSession = extensionSession
             val stdSession = captureSession
             when {
@@ -434,62 +452,35 @@ class CameraEngine(
             _sessionState.value = CameraSessionState.Active(
                 activeLens = activeLens,
                 activeExtension = activeExtension,
-                zoomRatio = zoomRatio
+                zoomRatio = config.zoomRatio
             )
         }
     }
 
-    private fun applyCommonRequestParams(builder: CaptureRequest.Builder) {
-        val zoomRatio = LensSelectionPolicy.resolveZoomRatio(activeLens, _capabilities.value)
-        builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio)
-        builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
-        builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, exposureOffset)
-
-        if (_capabilities.value.supportsOpticalStabilization) {
-            builder.set(
-                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
-                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
-            )
-        }
-
-        if (reduceEdgeSharpening) {
-            builder.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
-        }
-
-        when (flashMode) {
-            FlashMode.OFF -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+    private fun triggerSingleAfLockLocked() {
+        val device = cameraDevice ?: return
+        val prevSurface = previewSurface ?: return
+        val stdSession = captureSession ?: return
+        runCatching {
+            val afBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                addTarget(prevSurface)
+                CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
+                set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }
-            FlashMode.AUTO -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH)
-            }
-            FlashMode.ON -> {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
-            }
+            stdSession.capture(afBuilder.build(), null, cameraHandler)
         }
-
-        pendingAfRegion?.let { region ->
-            builder.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
-            builder.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
-        }
-
-        if (proOverrides.enabled) {
-            val iso = proOverrides.iso
-            val shutter = proOverrides.shutterTimeNanos
-            if (iso != null || shutter != null) {
-                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                iso?.let { builder.set(CaptureRequest.SENSOR_SENSITIVITY, it) }
-                shutter?.let { builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, it) }
-            }
-            proOverrides.manualFocusDiopters?.let { focus ->
-                builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
-                builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
-            }
-        }
-
-        builder.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE)
     }
+
+    private fun currentRequestConfig(): RequestConfigSnapshot = RequestConfigSnapshot(
+        zoomRatio = LensSelectionPolicy.resolveZoomRatio(activeLens, _capabilities.value),
+        exposureOffset = exposureOffset,
+        supportsOis = _capabilities.value.supportsOpticalStabilization,
+        reduceEdgeSharpening = reduceEdgeSharpening,
+        flashMode = flashMode,
+        proOverrides = proOverrides,
+        afRegion = pendingAfRegion,
+        jpegOrientationDegrees = sensorOrientationDegrees
+    )
 
     private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(
@@ -497,32 +488,9 @@ class CameraEngine(
             request: CaptureRequest,
             result: TotalCaptureResult
         ) {
-            val now = System.currentTimeMillis()
-            if (now - lastMetricsEmitMs < METRICS_THROTTLE_MS) return
-            lastMetricsEmitMs = now
-
-            val iso = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100
-            val focusDiopters = result.get(CaptureResult.LENS_FOCUS_DISTANCE) ?: 0.5f
-            val zoom = result.get(CaptureResult.CONTROL_ZOOM_RATIO) ?: activeLens.nominalZoom
-            val faces = result.get(CaptureResult.STATISTICS_FACES)
-            val sensorArea = sensorActiveArray?.let { it.width().toFloat() * it.height().toFloat() } ?: 1f
-            val largestFaceRatio = faces?.maxOfOrNull { face ->
-                val bounds = face.bounds
-                ((bounds.width().toFloat() * bounds.height().toFloat()) / sensorArea).coerceIn(0f, 1f)
-            } ?: 0f
-
-            // Estimate normalized scene brightness from ISO (lower ISO = brighter scene)
-            val estBrightness = (1f - ((iso - 50f) / 3200f)).coerceIn(0.05f, 1.0f)
-
-            _sceneMetrics.value = SceneMetrics(
-                iso = iso,
-                aeBrightness = estBrightness,
-                faceCount = faces?.size ?: 0,
-                largestFaceAreaRatio = largestFaceRatio,
-                focusDistanceDiopters = focusDiopters,
-                currentZoomRatio = zoom,
-                activeLens = activeLens
-            )
+            metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
+                _sceneMetrics.value = metrics
+            }
         }
     }
 
@@ -554,37 +522,8 @@ class CameraEngine(
             extension in cameraManager.getCameraExtensionCharacteristics(cameraId).supportedExtensions
         }.getOrDefault(false)
 
-    private fun chooseOptimalSize(
-        chars: CameraCharacteristics?,
-        targetClass: Class<*>,
-        targetWidth: Int,
-        targetHeight: Int
-    ): Size {
-        val map = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val choices = map?.getOutputSizes(targetClass) ?: return Size(1920, 1440)
-        val targetRatio = maxOf(targetWidth, targetHeight).toFloat() / minOf(targetWidth, targetHeight).toFloat()
-        return choices
-            .filter { it.width <= 2560 && it.height <= 2560 }
-            .minByOrNull { size ->
-                val ratio = maxOf(size.width, size.height).toFloat() / minOf(size.width, size.height).toFloat()
-                abs(ratio - targetRatio) * 1000f + abs(size.width - maxOf(targetWidth, targetHeight)) * 0.05f
-            } ?: choices.first()
-    }
-
-    private fun chooseStillCaptureSize(chars: CameraCharacteristics?): Size {
-        val map = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val choices = map?.getOutputSizes(ImageFormat.JPEG) ?: return Size(4000, 3000)
-        // Prefer crisp 12MP (4:3) binned flagship output (<= 4096 edge) for fast GPU grading & optimal S25U dynamic range
-        return choices
-            .filter { maxOf(it.width, it.height) <= 4096 }
-            .maxByOrNull { it.width.toLong() * it.height.toLong() }
-            ?: choices.minByOrNull { abs(maxOf(it.width, it.height) - 4000) }
-            ?: Size(4000, 3000)
-    }
-
     companion object {
         private const val CAMERA_THREAD_NAME = "NoctisCameraThread"
-        private const val METRICS_THROTTLE_MS = 500L
         private const val CAPTURE_TIMEOUT_MS = 6_000L
         private const val MAX_STILL_IMAGES = 2
     }

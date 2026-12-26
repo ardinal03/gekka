@@ -15,7 +15,8 @@ import javax.microedition.khronos.opengles.GL10
 
 /**
  * Live OpenGL ES 3.2 viewfinder [GLSurfaceView] hosting [PresetGlRenderer].
- * Streams Camera2 OES frames directly through Noctis's single-source color grading shader at 60fps.
+ * - Deduplicates 3D LUT texture uploads so slider drags never thrash GPU texture memory.
+ * - Cleanly supports host Activity/Compose ON_PAUSE & ON_RESUME camera handoffs.
  */
 class NoctisViewfinderSurface @JvmOverloads constructor(
     context: Context,
@@ -24,6 +25,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     private var onSurfaceTextureReady: ((SurfaceTexture, Int, Int) -> Unit)? = null
     private var onSurfaceTextureDestroyed: (() -> Unit)? = null
+    private var lastUploadedLut: CubeLutData? = null
+    private var hasUploadedInitialLut: Boolean = false
     private val renderer = ViewfinderGlRenderer()
 
     init {
@@ -47,10 +50,23 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun updateLut(lutData: CubeLutData?) {
+        if (hasUploadedInitialLut && lutData === lastUploadedLut) return
+        lastUploadedLut = lutData
+        hasUploadedInitialLut = true
         queueEvent {
             renderer.applyLutOnGlThread(lutData)
             requestRender()
         }
+    }
+
+    fun onHostResume() {
+        onResume()
+        renderer.reattachIfReady()
+    }
+
+    fun onHostPause() {
+        onSurfaceTextureDestroyed?.invoke()
+        onPause()
     }
 
     override fun onDetachedFromWindow() {
@@ -61,10 +77,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     private inner class ViewfinderGlRenderer : Renderer {
         private val glRenderer = PresetGlRenderer()
+        @Volatile
         private var surfaceTexture: SurfaceTexture? = null
         private val texMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
-        private var viewportWidth = 1
-        private var viewportHeight = 1
+        @Volatile
+        private var viewportWidth = 0
+        @Volatile
+        private var viewportHeight = 0
         private val startMs = SystemClock.elapsedRealtime()
 
         @Volatile
@@ -76,13 +95,16 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 setOnFrameAvailableListener { requestRender() }
             }
             surfaceTexture = st
+            lastUploadedLut?.let { glRenderer.setActiveLut(it) }
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-            viewportWidth = width.coerceAtLeast(1)
-            viewportHeight = height.coerceAtLeast(1)
+            val w = width.coerceAtLeast(1)
+            val h = height.coerceAtLeast(1)
+            viewportWidth = w
+            viewportHeight = h
             surfaceTexture?.let { st ->
-                onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
+                onSurfaceTextureReady?.invoke(st, w, h)
             }
         }
 
@@ -96,10 +118,17 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             glRenderer.drawFrame(
                 texMatrix = texMatrix,
                 grade = activeGrade,
-                viewportWidth = viewportWidth,
-                viewportHeight = viewportHeight,
+                viewportWidth = viewportWidth.coerceAtLeast(1),
+                viewportHeight = viewportHeight.coerceAtLeast(1),
                 timeSec = elapsedSec
             )
+        }
+
+        fun reattachIfReady() {
+            val st = surfaceTexture ?: return
+            if (viewportWidth > 0 && viewportHeight > 0) {
+                onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
+            }
         }
 
         fun applyLutOnGlThread(lutData: CubeLutData?) {

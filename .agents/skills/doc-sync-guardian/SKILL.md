@@ -25,6 +25,7 @@ Invoke this checklist at the end of EVERY completed task before replying to the 
    - Screen/theme/copy change -> `docs/UI_UX_SPEC.md`
    - Package/layer/dependency change -> `docs/ARCHITECTURE.md`
    - New architectural choice -> append ADR to `docs/DECISIONS.md`
+6. **Auto-Commit**: Verify `git status -s` is clean of build artifacts and commit immediately with a crisp Conventional Commit message (do NOT push unless user explicitly asks).
 
 ## Compression Rules (Token Discipline)
 - Prefer Markdown tables and short bullets over paragraphs.
