@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
@@ -70,38 +72,49 @@ fun PresetCarousel(
                     color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.DividerSubtle
                 ),
                 modifier = Modifier
-                    .width(108.dp)
-                    .clickable { onSelectPreset(preset) }
+                    .width(116.dp)
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        onClick = { onSelectPreset(preset) }
+                    )
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(36.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(presetSwatchBrush(preset))
                     ) {
+                        // Generous 42dp touch zone wrapping the sleek 26dp star badge to prevent accidental card taps
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(NoctisColors.BackgroundPure.copy(alpha = 0.45f))
-                                .clickable { onToggleFavorite(preset.id) },
-                            contentAlignment = Alignment.Center
+                                .size(42.dp)
+                                .clickable(role = Role.Checkbox) { onToggleFavorite(preset.id) },
+                            contentAlignment = Alignment.TopEnd
                         ) {
-                            Icon(
-                                imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                                contentDescription = stringResource(
-                                    if (preset.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
-                                ),
-                                tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
-                                modifier = Modifier.size(13.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(4.dp)
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(NoctisColors.BackgroundPure.copy(alpha = 0.52f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                    contentDescription = stringResource(
+                                        if (preset.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
+                                    ),
+                                    tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(7.dp))
                     Text(
                         text = preset.name,
                         style = MaterialTheme.typography.labelMedium,

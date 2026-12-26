@@ -38,10 +38,11 @@ object NoctisDimens {
     val SpaceMd = 16.dp
     val SpaceLg = 20.dp
     val SpaceXl = 24.dp
+    val MinTouchTarget = 48.dp
     val PillCorner = 20.dp
     val SheetCorner = 24.dp
-    val ShutterOuterSize = 76.dp
-    val ShutterInnerSize = 62.dp
+    val ShutterOuterSize = 78.dp
+    val ShutterInnerSize = 64.dp
 }
 
 private val NoctisDarkColorScheme = darkColorScheme(

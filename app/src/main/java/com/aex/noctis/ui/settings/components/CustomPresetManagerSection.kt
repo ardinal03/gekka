@@ -85,21 +85,27 @@ fun CustomPresetManagerSection(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { onRenameClick(preset) }, modifier = Modifier.size(44.dp)) {
+                    IconButton(
+                        onClick = { onRenameClick(preset) },
+                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = stringResource(R.string.cd_rename_preset),
                             tint = NoctisColors.AccentAmber,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(2.dp))
-                    IconButton(onClick = { pendingDelete = preset }, modifier = Modifier.size(44.dp)) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(
+                        onClick = { pendingDelete = preset },
+                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
                             contentDescription = stringResource(R.string.cd_delete_preset),
                             tint = NoctisColors.AccentShutterRed,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

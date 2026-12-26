@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -105,13 +106,17 @@ fun SimpleTweakSheet(
             ) {
                 OutlinedButton(
                     onClick = onReset,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = NoctisDimens.MinTouchTarget)
                 ) {
                     Text(text = stringResource(R.string.action_reset), color = NoctisColors.TextPrimary)
                 }
                 Button(
                     onClick = onSaveNewPresetClick,
-                    modifier = Modifier.weight(1.4f),
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = NoctisDimens.MinTouchTarget),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NoctisColors.AccentAmber,
                         contentColor = NoctisColors.BackgroundPure
@@ -133,7 +138,11 @@ private fun HumanSliderRow(
     displayText: String,
     onValueChange: (Float) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = NoctisDimens.SpaceXs)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

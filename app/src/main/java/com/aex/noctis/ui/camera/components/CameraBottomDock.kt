@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,28 +67,35 @@ fun PresetTaglineBar(
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
-        Surface(
-            shape = RoundedCornerShape(NoctisDimens.PillCorner),
-            color = NoctisColors.SurfacePill,
-            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
-            modifier = Modifier.clickable(onClick = onOpenTweak)
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 76.dp, minHeight = NoctisDimens.MinTouchTarget)
+                .clip(RoundedCornerShape(NoctisDimens.PillCorner))
+                .clickable(role = Role.Button, onClick = onOpenTweak),
+            contentAlignment = Alignment.CenterEnd
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(NoctisDimens.PillCorner),
+                color = NoctisColors.SurfacePill,
+                border = BorderStroke(1.dp, NoctisColors.DividerSubtle)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Tune,
-                    contentDescription = stringResource(R.string.action_tweak),
-                    tint = NoctisColors.AccentAmber,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = stringResource(R.string.action_tweak),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NoctisColors.TextPrimary
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = stringResource(R.string.action_tweak),
+                        tint = NoctisColors.AccentAmber,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_tweak),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NoctisColors.TextPrimary
+                    )
+                }
             }
         }
     }
@@ -97,21 +107,32 @@ fun ModeToggleRow(
     enabled: Boolean = true,
     onSelectMode: (CaptureMode) -> Unit
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CaptureMode.entries.forEach { mode ->
             val selected = mode == activeMode
-            Text(
-                text = stringResource(NoctisStringMapper.captureModeRes(mode)),
-                style = MaterialTheme.typography.titleMedium,
-                color = when {
-                    selected -> NoctisColors.AccentAmber
-                    enabled -> NoctisColors.TextSecondary
-                    else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
-                },
+            Box(
                 modifier = Modifier
-                    .clickable(enabled = enabled) { onSelectMode(mode) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
+                    .defaultMinSize(minWidth = 80.dp, minHeight = NoctisDimens.MinTouchTarget)
+                    .clip(RoundedCornerShape(NoctisDimens.PillCorner))
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = { onSelectMode(mode) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(NoctisStringMapper.captureModeRes(mode)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = when {
+                        selected -> NoctisColors.AccentAmber
+                        enabled -> NoctisColors.TextSecondary
+                        else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
         }
     }
 }
@@ -148,8 +169,9 @@ fun BottomThumbBar(
                 }
             ),
             modifier = Modifier
-                .size(48.dp)
-                .clickable(enabled = secondaryEnabled, onClick = onGalleryClick)
+                .size(54.dp)
+                .clip(CircleShape)
+                .clickable(enabled = secondaryEnabled, role = Role.Button, onClick = onGalleryClick)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (thumbImage != null) {
@@ -182,7 +204,7 @@ fun BottomThumbBar(
                 .clip(CircleShape)
                 .border(3.dp, NoctisColors.TextPrimary, CircleShape)
                 .semantics { contentDescription = shutterCd }
-                .clickable(enabled = !isCapturing, onClick = onShutterClick),
+                .clickable(enabled = !isCapturing, role = Role.Button, onClick = onShutterClick),
             contentAlignment = Alignment.Center
         ) {
             val innerColor = when {
@@ -206,8 +228,9 @@ fun BottomThumbBar(
             color = NoctisColors.SurfaceElevated,
             border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
             modifier = Modifier
-                .size(48.dp)
-                .clickable(enabled = flipEnabled, onClick = onFlipClick)
+                .size(54.dp)
+                .clip(CircleShape)
+                .clickable(enabled = flipEnabled, role = Role.Button, onClick = onFlipClick)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -60,25 +62,31 @@ fun NoctisSlider(
             state.value = next
             onValueChange(next)
         },
-        modifier = modifier,
+        modifier = modifier.heightIn(min = NoctisDimens.MinTouchTarget),
         interactionSource = interactionSource,
         thumb = {
+            // 48dp accessible touch hitbox wrapping the sleek 20dp circular Amber thumb
             Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(NoctisColors.AccentAmber)
-                    .border(2.dp, NoctisColors.BackgroundPure, CircleShape)
-            )
+                modifier = Modifier.size(NoctisDimens.MinTouchTarget),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(NoctisColors.AccentAmber)
+                        .border(2.dp, NoctisColors.BackgroundPure, CircleShape)
+                )
+            }
         },
         track = { sliderState ->
             val fraction = ((sliderState.value - valueRange.start) / span).coerceIn(0f, 1f)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(16.dp)
+                    .height(32.dp)
             ) {
-                val trackHeight = 3.dp.toPx()
+                val trackHeight = 3.5.dp.toPx()
                 val centerY = size.height / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
 

@@ -3,9 +3,11 @@ package com.aex.noctis.ui.camera.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.camera.WhiteBalanceKelvinMapper
@@ -73,10 +77,13 @@ fun HiddenProBar(
         Surface(
             shape = RoundedCornerShape(NoctisDimens.PillCorner),
             color = NoctisColors.SurfaceElevated.copy(alpha = 0.92f),
-            border = BorderStroke(1.dp, NoctisColors.DividerSubtle)
+            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -85,28 +92,32 @@ fun HiddenProBar(
                     value = overrides.iso?.toString() ?: autoLabel,
                     selected = activeTab == ProControlTab.ISO,
                     isManual = overrides.iso != null,
-                    onClick = { activeTab = if (activeTab == ProControlTab.ISO) null else ProControlTab.ISO }
+                    onClick = { activeTab = if (activeTab == ProControlTab.ISO) null else ProControlTab.ISO },
+                    modifier = Modifier.weight(1f)
                 )
                 ProPill(
                     label = stringResource(R.string.pro_label_shutter),
                     value = overrides.shutterTimeNanos?.let(::formatShutter) ?: autoLabel,
                     selected = activeTab == ProControlTab.SHUTTER,
                     isManual = overrides.shutterTimeNanos != null,
-                    onClick = { activeTab = if (activeTab == ProControlTab.SHUTTER) null else ProControlTab.SHUTTER }
+                    onClick = { activeTab = if (activeTab == ProControlTab.SHUTTER) null else ProControlTab.SHUTTER },
+                    modifier = Modifier.weight(1f)
                 )
                 ProPill(
                     label = stringResource(R.string.pro_label_focus),
                     value = overrides.manualFocusDiopters?.let { String.format(Locale.US, "%.1f", it) } ?: autoLabel,
                     selected = activeTab == ProControlTab.FOCUS,
                     isManual = overrides.manualFocusDiopters != null,
-                    onClick = { activeTab = if (activeTab == ProControlTab.FOCUS) null else ProControlTab.FOCUS }
+                    onClick = { activeTab = if (activeTab == ProControlTab.FOCUS) null else ProControlTab.FOCUS },
+                    modifier = Modifier.weight(1f)
                 )
                 ProPill(
                     label = stringResource(R.string.pro_label_wb),
                     value = overrides.whiteBalanceKelvin?.let { "${it}K" } ?: autoLabel,
                     selected = activeTab == ProControlTab.WB,
                     isManual = overrides.whiteBalanceKelvin != null,
-                    onClick = { activeTab = if (activeTab == ProControlTab.WB) null else ProControlTab.WB }
+                    onClick = { activeTab = if (activeTab == ProControlTab.WB) null else ProControlTab.WB },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -119,7 +130,8 @@ private fun ProPill(
     value: String,
     selected: Boolean,
     isManual: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -132,21 +144,27 @@ private fun ProPill(
                 else -> NoctisColors.DividerSubtle
             }
         ),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = modifier
+            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Tab, onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.TextSecondary
+                color = NoctisColors.TextSecondary,
+                maxLines = 1
             )
             Text(
                 text = value,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isManual || selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary
+                color = if (isManual || selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                maxLines = 1
             )
         }
     }
@@ -176,12 +194,11 @@ private fun ProControlSliderCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = autoLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.AccentAmber,
+            Box(
                 modifier = Modifier
-                    .clickable {
+                    .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) {
                         onUpdateOverrides { current ->
                             when (tab) {
                                 ProControlTab.ISO -> current.copy(iso = null)
@@ -190,9 +207,16 @@ private fun ProControlSliderCard(
                                 ProControlTab.WB -> current.copy(whiteBalanceKelvin = null)
                             }
                         }
-                    }
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
-            )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = autoLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.AccentAmber,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
 
             when (tab) {
                 ProControlTab.ISO -> {

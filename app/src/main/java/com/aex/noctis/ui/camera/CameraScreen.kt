@@ -272,7 +272,8 @@ fun CameraScreen(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm),
+                .pointerInput(Unit) { detectTapGestures { /* Consume stray top-bar taps */ } }
+                .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceXs),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TopMinimalBar(
@@ -359,14 +360,14 @@ fun CameraScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
 
             PresetTaglineBar(
                 tagline = NoctisStringMapper.presetTagline(state.activePreset),
                 onOpenTweak = viewModel::openTweakSheet
             )
 
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
 
             PresetCarousel(
                 presets = state.presets,

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SmartHint
@@ -33,39 +35,43 @@ fun SmartHintChip(
     onDismiss: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(NoctisDimens.PillCorner),
+        shape = RoundedCornerShape(24.dp),
         color = NoctisColors.SurfaceElevated,
         border = BorderStroke(1.dp, NoctisColors.AccentAmber.copy(alpha = 0.7f)),
         modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.TextPrimary,
-                modifier = Modifier.clickable(onClick = onApply)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.action_apply),
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.AccentAmber,
+            Row(
                 modifier = Modifier
-                    .clickable(onClick = onApply)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            )
+                    .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+                    .clickable(role = Role.Button, onClick = onApply)
+                    .padding(end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.TextPrimary
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.action_apply),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.AccentAmber
+                )
+            }
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(NoctisDimens.MinTouchTarget)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
                     contentDescription = stringResource(R.string.cd_dismiss),
                     tint = NoctisColors.TextSecondary,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
