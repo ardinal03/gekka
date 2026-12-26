@@ -20,7 +20,8 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         preset: CameraPreset,
         currentLens: LensType,
         deviceIdentity: DeviceIdentity,
-        respectPreferredLens: Boolean = false
+        respectPreferredLens: Boolean = false,
+        forceAutoExtension: Boolean = false
     ): LensType {
         val caps = cameraGateway.capabilities.value
         val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
@@ -31,7 +32,12 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         if (resolvedLens != currentLens) {
             cameraGateway.setLens(resolvedLens)
         }
-        cameraGateway.setExtensionMode(resolvedExt)
+        val effectiveExt = if (forceAutoExtension) {
+            com.aex.noctis.domain.model.ExtensionMode.AUTO
+        } else {
+            resolvedExt
+        }
+        cameraGateway.setExtensionMode(effectiveExt)
         cameraGateway.setExposureOffset(preset.hardware.cameraEvOffset)
         cameraGateway.setReduceEdgeSharpening(
             preset.hardware.reduceEdgeSharpening && deviceIdentity.applySamsungOverSharpenMitigation

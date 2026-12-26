@@ -73,6 +73,16 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     /**
+     * Nudges the GL thread to drain any pending SurfaceTexture frame immediately after a Camera2
+     * session or Camera2 Extension handoff so `RENDERMODE_WHEN_DIRTY` never stalls on an edge.
+     */
+    fun nudgeFrameDrain() {
+        if (!isGlThreadPaused) {
+            renderer.nudgeFrameDrain()
+        }
+    }
+
+    /**
      * Updates the GPU optical framing sub-viewport inside the fixed full-screen GLSurfaceView.
      * Eliminates Android SurfaceView/SurfaceFlinger async resize stretching ("gepeng") during
      * smooth 3:4 <-> 1:1 <-> 9:16 <-> Full <-> Video transitions.
@@ -385,6 +395,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 hasNewCameraFrame.set(true)
                 requestRender()
                 onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
+            }
+        }
+
+        fun nudgeFrameDrain() {
+            if (surfaceTexture != null && viewportWidth > 0 && viewportHeight > 0) {
+                hasNewCameraFrame.set(true)
+                requestRender()
             }
         }
 

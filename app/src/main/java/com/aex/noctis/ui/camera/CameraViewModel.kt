@@ -194,7 +194,8 @@ class CameraViewModel(
                         preset = resolvedActive,
                         currentLens = _uiState.value.activeLens,
                         deviceIdentity = deviceIdentity,
-                        respectPreferredLens = false
+                        respectPreferredLens = false,
+                        forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
                     )
                 }
                 syncCameraTargetVideoFps()
@@ -231,7 +232,8 @@ class CameraViewModel(
             preset = preset,
             currentLens = _uiState.value.activeLens,
             deviceIdentity = deviceIdentity,
-            respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo
+            respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo,
+            forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
         )
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
 
@@ -327,7 +329,16 @@ class CameraViewModel(
 
     fun setCaptureMode(mode: CaptureMode) {
         if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        if (_uiState.value.captureMode == mode) return
         _uiState.update { it.copy(captureMode = mode, isQuickTrayOpen = false) }
+        val current = _uiState.value
+        applyPresetToCamera(
+            preset = current.activePreset,
+            currentLens = current.activeLens,
+            deviceIdentity = deviceIdentity,
+            respectPreferredLens = false,
+            forceAutoExtension = mode == CaptureMode.VIDEO
+        )
         syncCameraTargetVideoFps()
     }
 

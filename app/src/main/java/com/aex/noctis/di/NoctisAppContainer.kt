@@ -141,6 +141,9 @@ class NoctisAppContainer(private val appContext: Context) {
                     cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
                         updateCameraBufferSize(uprightW, uprightH)
                     }
+                    cameraEngineImpl.setSessionActiveListener {
+                        nudgeFrameDrain()
+                    }
                     cameraEngineImpl.attachPreviewSurface(surfaceTexture, width, height)
                 },
                 onDestroyed = { permanent ->
