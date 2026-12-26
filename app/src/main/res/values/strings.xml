@@ -5,18 +5,57 @@
     <string name="brand_wordmark">NOCTIS</string>
     <string name="brand_attribution">Noctis — by AEX</string>
 
-    <!-- Bootstrap & Device Tier Badges -->
-    <plurals name="bootstrap_presets_ready">
-        <item quantity="one">%1$d preset bawaan siap dipakai</item>
-        <item quantity="other">%1$d preset bawaan siap dipakai</item>
-    </plurals>
+    <!-- Device Tier Badges -->
     <string name="device_badge_hero">Terkalibrasi Penuh: %1$s</string>
     <string name="device_badge_verified_flagship">Verified Galaxy Flagship: %1$s</string>
     <string name="device_badge_standard_fallback">Dioptimalkan untuk Samsung Galaxy Flagship — Mode Standar</string>
 
+    <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
+    <string name="permission_camera_title">Izinkan Akses Kamera</string>
+    <string name="permission_camera_body">Noctis butuh izin kamera untuk menampilkan preset warna secara real-time. Sepenuhnya offline, tanpa izin galeri luas.</string>
+    <string name="permission_camera_button">Aktifkan Kamera</string>
+
     <!-- Capture Modes -->
     <string name="mode_photo">Foto</string>
     <string name="mode_video">Video</string>
+
+    <!-- Top Bar & Quick Actions -->
+    <string name="action_tweak">Atur</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_save_preset">Simpan Preset Baru</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_apply">Pakai</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_3s">3d</string>
+    <string name="timer_10s">10d</string>
+
+    <!-- Human-Friendly Jargon-Free Sliders -->
+    <string name="tweak_sheet_title">Atur Halus — %1$s</string>
+    <string name="slider_intensity">Kekuatan</string>
+    <string name="slider_brightness">Terang / Gelap</string>
+    <string name="slider_warmth">Hangat / Dingin</string>
+    <string name="slider_clarity">Tajam / Lembut</string>
+    <string name="dialog_save_preset_title">Simpan Preset Pribadi</string>
+    <string name="dialog_save_preset_hint">Nama preset (mis. Senja Kafe)</string>
+
+    <!-- Feedback Toasts -->
+    <string name="feedback_photo_saved">Tersimpan ke Galeri (DCIM/Noctis)</string>
+    <string name="feedback_capture_failed">Gagal mengambil foto, coba lagi</string>
+    <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
+    <string name="feedback_video_m4">Rekam Video dengan Live LUT hadir di tahap M4</string>
+    <string name="feedback_gallery_m4">Gallery Re-Preset Editor hadir di tahap M4</string>
+    <string name="feedback_settings_m5">Pengaturan &amp; Mode Pro hadir di tahap M5</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_flash">Mode Flash</string>
+    <string name="cd_timer">Timer Jepret</string>
+    <string name="cd_settings">Pengaturan</string>
+    <string name="cd_flip_camera">Ganti Kamera Depan atau Belakang</string>
+    <string name="cd_shutter">Tombol Jepret</string>
+    <string name="cd_gallery">Buka Editor Galeri</string>
+    <string name="cd_favorite">Tandai Favorit</string>
+    <string name="cd_dismiss">Tutup</string>
 
     <!-- Preset Categories -->
     <string name="category_natural">Natural</string>
@@ -41,7 +80,7 @@
     <string name="hint_portrait_soft">Foto orang? Coba Soft Portrait</string>
     <string name="hint_low_light_night">Cahaya redup — coba Kyoto Night</string>
 
-    <!-- Built-In Preset Taglines (Fallback for custom presets uses user tagline) -->
+    <!-- Built-In Preset Taglines -->
     <string name="tagline_custom_default">Preset racikan pribadi</string>
     <string name="tagline_leica_natural">Warna asli &amp; tajam pas, anti lebay</string>
     <string name="tagline_clean_daylight">Cerah bersih untuk harian</string>

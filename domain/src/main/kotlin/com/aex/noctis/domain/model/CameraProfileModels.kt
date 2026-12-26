@@ -1,0 +1,43 @@
+package com.aex.noctis.domain.model
+
+enum class FlashMode {
+    OFF,
+    AUTO,
+    ON
+}
+
+enum class TimerOption(val seconds: Int) {
+    OFF(0),
+    THREE_SEC(3),
+    TEN_SEC(10)
+}
+
+data class DeviceCameraCapabilities(
+    val backCameraId: String?,
+    val frontCameraId: String?,
+    val minZoomRatio: Float = 1.0f,
+    val maxZoomRatio: Float = 1.0f,
+    val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
+    val hasFrontCamera: Boolean = false,
+    val supportedExtensions: Set<ExtensionMode> = setOf(ExtensionMode.AUTO),
+    val supportsOpticalStabilization: Boolean = false,
+    val isoRange: IntRange = 50..3200,
+    val exposureCompRange: IntRange = -2..2
+) {
+    val allAvailableLenses: Set<LensType>
+        get() = buildSet {
+            addAll(availableBackLenses)
+            if (hasFrontCamera) add(LensType.FRONT)
+        }
+}
+
+sealed interface CameraSessionState {
+    data object Idle : CameraSessionState
+    data object Opening : CameraSessionState
+    data class Active(
+        val activeLens: LensType,
+        val activeExtension: ExtensionMode,
+        val zoomRatio: Float
+    ) : CameraSessionState
+    data class Error(val reason: String) : CameraSessionState
+}

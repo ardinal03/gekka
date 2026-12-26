@@ -1,0 +1,63 @@
+package com.aex.noctis.domain.usecase
+
+import com.aex.noctis.domain.camera.LensSelectionPolicy
+import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.domain.preset.SliderMapper
+import com.aex.noctis.domain.repository.CameraGateway
+import com.aex.noctis.domain.repository.MediaRepository
+import com.aex.noctis.domain.repository.PresetRepository
+
+class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
+    operator fun invoke(
+        preset: CameraPreset,
+        currentLens: LensType,
+        deviceIdentity: DeviceIdentity,
+        respectPreferredLens: Boolean = false
+    ): LensType {
+        val caps = cameraGateway.capabilities.value
+        val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
+            recipe = if (respectPreferredLens) preset.hardware else preset.hardware.copy(preferredLens = null),
+            currentLens = currentLens,
+            capabilities = caps
+        )
+        if (resolvedLens != currentLens) {
+            cameraGateway.setLens(resolvedLens)
+        }
+        cameraGateway.setExtensionMode(resolvedExt)
+        cameraGateway.setExposureOffset(preset.hardware.cameraEvOffset)
+        cameraGateway.setReduceEdgeSharpening(
+            preset.hardware.reduceEdgeSharpening && deviceIdentity.applySamsungOverSharpenMitigation
+        )
+        return resolvedLens
+    }
+}
+
+class CaptureGradedPhotoUseCase(
+    private val cameraGateway: CameraGateway,
+    private val presetRepository: PresetRepository,
+    private val mediaRepository: MediaRepository
+) {
+    suspend operator fun invoke(
+        preset: CameraPreset,
+        tweak: SimpleTweak,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String
+    ): MediaUri? {
+        val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
+        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
+        val lutData = preset.lutAssetPath?.let { presetRepository.loadLut(it) }
+        return mediaRepository.saveCapturedJpeg(
+            jpegBytes = rawJpeg,
+            grade = resolvedGrade,
+            lutData = lutData,
+            presetName = preset.name,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName
+        )
+    }
+}

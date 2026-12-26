@@ -1,14 +1,19 @@
 package com.aex.noctis.di
 
 import android.content.Context
+import android.hardware.camera2.CameraManager
+import android.os.Build
 import com.aex.noctis.data.local.LocalPresetRepository
 import com.aex.noctis.data.local.NoctisSettingsDataStore
 import com.aex.noctis.data.media.AndroidMediaRepository
 import com.aex.noctis.data.media.GalleryPhotoReader
 import com.aex.noctis.data.media.MediaStoreSaver
 import com.aex.noctis.domain.model.NoctisConstants.Storage
+import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.repository.MediaRepository
 import com.aex.noctis.domain.repository.PresetRepository
+import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
+import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
@@ -22,7 +27,10 @@ import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.noctis.engine.camera.CameraEngine
+import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.engine.shader.OffscreenBitmapProcessor
+import com.aex.noctis.ui.camera.CameraViewModel
 import java.io.File
 
 /**
@@ -36,6 +44,14 @@ class NoctisAppContainer(appContext: Context) {
     private val settingsDataStore by lazy {
         NoctisSettingsDataStore.create(appContext)
     }
+
+    private val cameraEngineImpl by lazy {
+        val manager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        CameraEngine(manager)
+    }
+
+    val cameraGateway: CameraGateway
+        get() = cameraEngineImpl
 
     val presetRepository: PresetRepository by lazy {
         LocalPresetRepository(
@@ -66,4 +82,35 @@ class NoctisAppContainer(appContext: Context) {
     val evaluateSmartHint by lazy { EvaluateSmartHintUseCase() }
     val listGalleryPhotos by lazy { ListGalleryPhotosUseCase(mediaRepository) }
     val exportGradedPhoto by lazy { ExportGradedPhotoUseCase(presetRepository, mediaRepository) }
+    val applyPresetToCamera by lazy { ApplyPresetToCameraUseCase(cameraGateway) }
+    val captureGradedPhoto by lazy {
+        CaptureGradedPhotoUseCase(cameraGateway, presetRepository, mediaRepository)
+    }
+
+    fun createViewfinderSurface(context: Context): NoctisViewfinderSurface =
+        NoctisViewfinderSurface(context).apply {
+            setSurfaceCallbacks(
+                onReady = { surfaceTexture, width, height ->
+                    cameraEngineImpl.attachPreviewSurface(surfaceTexture, width, height)
+                },
+                onDestroyed = {
+                    cameraEngineImpl.detachPreviewSurface()
+                }
+            )
+        }
+
+    fun createCameraViewModel(): CameraViewModel = CameraViewModel(
+        deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
+        cameraGateway = cameraGateway,
+        observePresets = observePresets,
+        observeAppSettings = observeAppSettings,
+        updateAppSettings = updateAppSettings,
+        toggleFavoritePreset = toggleFavoritePreset,
+        saveCustomPreset = saveCustomPreset,
+        resolveShaderGrade = resolveShaderGrade,
+        evaluateSmartHint = evaluateSmartHint,
+        applyPresetToCamera = applyPresetToCamera,
+        captureGradedPhoto = captureGradedPhoto,
+        loadLut = presetRepository::loadLut
+    )
 }

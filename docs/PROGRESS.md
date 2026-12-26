@@ -1,6 +1,6 @@
 # Progress Tracker — Noctis (`com.aex.noctis`)
 
-- **Current Milestone**: `M2 + Clean Architecture Refactor` (Completed) -> Ready for Feedback / `M3: Camera2 Engine & Viewfinder UI`
+- **Current Milestone**: `M3: Camera2 Engine & Viewfinder UI` (Completed) -> Ready for `M4: Video Live-LUT & Gallery Re-Preset Editor`
 - **Deployment Gate**: `PAUSED` (Feature-first mode until user triggers deployment)
 - **Last Updated**: 2026-12-26
 
@@ -27,15 +27,21 @@
 - [x] `AndroidMediaRepository` implementing `:domain`'s `MediaRepository` (`DCIM/Noctis`, EXIF Gallery reader, opt-in Leica `SignatureFrameRenderer`)
 - [x] Full multi-module unit tests (10 test suites across `:domain`, `:data`, `:engine` — BUILD SUCCESSFUL in 19s)
 
-### M3–M5: Camera2 Engine, Viewfinder, Video, Gallery Editor & Hidden Pro Mode
-- [ ] **M3 (NEXT)**: Adaptive Galaxy Flagship Camera2 engine (multi-lens + Extensions fallback) + Dark Noctis CameraScreen & SimpleTweakSheet
-- [ ] M4: Video live-LUT recording + Smart Hints + Gallery Re-Preset Editor (+ Signature Frame toggle) + `.cube` import
+### M3: Adaptive Galaxy Flagship Camera2 Engine & Viewfinder UI (DONE)
+- [x] `:domain` `CameraProfileModels`, `LensSelectionPolicy` (adaptive 3-Tier lens & extension fallback), `CameraGateway`, `ApplyPresetToCameraUseCase`, `CaptureGradedPhotoUseCase` + `LensSelectionPolicyTest`
+- [x] `:engine` `CameraCapabilityProber`, `CameraEngine` (multi-lens `0.6x–10x/Selfie`, Camera2 Extensions auto-fallback, throttled 2Hz `SceneMetrics`, JPEG capture), & `NoctisViewfinderSurface` (GLES 3.2)
+- [x] `:data` `AndroidMediaRepository.saveCapturedJpeg` (8-way EXIF -> shared `OffscreenBitmapProcessor` -> optional `SignatureFrameRenderer` -> `DCIM/Noctis`)
+- [x] `:app` Dark Pro-Minimalist `CameraScreen`, `CameraViewModel`, `PresetCarousel`, `AdaptiveLensPills`, `SmartHintChip`, `SimpleTweakSheet`, & `SaveCustomPresetDialog`
+
+### M4–M5: Video Live-LUT, Gallery Re-Preset Editor & Hidden Pro Mode
+- [ ] **M4 (NEXT)**: Video live-LUT recording + Gallery Re-Preset Editor (System Photo Picker + before/after + Signature Frame toggle) + `.cube` import UI
 - [ ] M5: Hidden optional Mode Pro + Settings sheet (Device Tier badge, `Noctis by AEX`) + final polish
 
 ### M6: Deployment & Real S25 Ultra Calibration (Gated)
 - [ ] *(Paused until user triggers deployment)*
 
 ## Changelog
+- **2026-12-26**: Completed **M3** — implemented `:domain` `LensSelectionPolicy` & `CameraGateway`, `:engine` `CameraCapabilityProber`, `CameraEngine` (multi-lens optical zoom, Camera2 Extensions auto-fallback, 2Hz `SceneMetrics`, still JPEG capture) & `NoctisViewfinderSurface`, `:data` `saveCapturedJpeg`, and `:app` Dark Pro-Minimalist `CameraScreen` + `PresetCarousel` + `SimpleTweakSheet`. All 4 modules compiled, passed 11 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed ruthless pre-M3 security/graphics/concurrency audit & hardening across all 4 modules (13 fixes): fixed 3D LUT half-texel shift (`uLutSize`), centered vignette/grain under OES crop (`vScreenUv`), skipped redundant 4-tap GPU fetches, hardened EGL3/pbuffer/`GL_MAX_TEXTURE_SIZE` checks, removed `runBlocking` ANR bombs from `LocalPresetRepository` with `catalogLock` + `Mutex`, added 12 MB LUT OOM cap + `canonicalFile` check + JSON corruption recovery + DataStore `ReplaceFileCorruptionHandler`, handled all 8 EXIF orientations (selfie flips), added Signature Frame anti-collision auto-scaling, and fixed lowercase/tab `.cube` parser bugs. All tests & Lint `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Migrated to **Gradle Daemon Toolchain** (`gradle/gradle-daemon-jvm.properties` JDK 21 + Foojay resolver) and eliminated scattered hardcoded values across all 4 modules via centralized `NoctisConstants`, `NoctisPalette`, `NoctisDimens`, `NoctisStringMapper`, `colors.xml`, and `strings.xml` (including `<plurals>`). All modules pass unit tests & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Upgraded foundation to **Jetpack DataStore Preferences + Gson + AndroidX ExifInterface + Navigation Compose + Material Icons Extended**, enforced **Google Play Photo & Video Permissions compliance** (removed `READ_MEDIA_IMAGES` & `READ_EXTERNAL_STORAGE` in favor of Android System Photo Picker + app-owned scoped MediaStore, added `data_extraction_rules.xml`, unlocked orientation for Z Fold/large screens, set `targetSdk 36`), and eliminated all `[ExifInterface]`, `[UseKtx]`, `[LockedOrientationActivity]`, `[ObsoleteSdkInt]`, and `[UnusedResources]` Lint warnings (`ZERO_CODE_WARNINGS`).

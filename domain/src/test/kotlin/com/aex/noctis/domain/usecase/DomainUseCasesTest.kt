@@ -78,6 +78,19 @@ class DomainUseCasesTest {
 
         override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> = emptyList()
 
+        override suspend fun saveCapturedJpeg(
+            jpegBytes: ByteArray,
+            grade: ResolvedShaderGrade,
+            lutData: CubeLutData?,
+            presetName: String,
+            frameConfig: SignatureFrameConfig,
+            deviceMarketingName: String
+        ): MediaUri {
+            lastExportedGrade = grade
+            lastPresetName = presetName
+            return MediaUri("content://media/external/images/media/888")
+        }
+
         override suspend fun exportGradedPhoto(
             sourceUri: MediaUri,
             grade: ResolvedShaderGrade,

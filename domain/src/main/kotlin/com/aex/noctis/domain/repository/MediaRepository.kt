@@ -13,6 +13,15 @@ import com.aex.noctis.domain.preset.CubeLutData
 interface MediaRepository {
     suspend fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem>
 
+    suspend fun saveCapturedJpeg(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String
+    ): MediaUri?
+
     suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
         grade: ResolvedShaderGrade,

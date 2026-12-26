@@ -1,0 +1,102 @@
+package com.aex.noctis.engine.camera
+
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraExtensionCharacteristics
+import android.hardware.camera2.CameraManager
+import com.aex.noctis.domain.camera.LensSelectionPolicy
+import com.aex.noctis.domain.model.DeviceCameraCapabilities
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.ExtensionMode
+
+/**
+ * Runtime Camera2 capability prober (zero hardcoded Samsung physical camera IDs).
+ * Discovers zoom ratio range, physical focal lengths, optical stabilization, ISO/EV bounds,
+ * and supported Camera2 Extensions dynamically across S25 Ultra, Galaxy Flagships, & Standard Android.
+ */
+class CameraCapabilityProber(private val cameraManager: CameraManager) {
+
+    fun probe(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = runCatching {
+        val cameraIds = cameraManager.cameraIdList
+        var backId: String? = null
+        var frontId: String? = null
+
+        for (id in cameraIds) {
+            val chars = cameraManager.getCameraCharacteristics(id)
+            val facing = chars.get(CameraCharacteristics.LENS_FACING)
+            if (facing == CameraCharacteristics.LENS_FACING_BACK && backId == null) {
+                backId = id
+            } else if (facing == CameraCharacteristics.LENS_FACING_FRONT && frontId == null) {
+                frontId = id
+            }
+        }
+
+        if (backId == null) {
+            return DeviceCameraCapabilities(
+                backCameraId = null,
+                frontCameraId = frontId,
+                hasFrontCamera = frontId != null
+            )
+        }
+
+        val backChars = cameraManager.getCameraCharacteristics(backId)
+        val zoomRange = backChars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+        val minZoom = zoomRange?.lower ?: 1.0f
+        val maxZoom = zoomRange?.upper ?: 1.0f
+
+        val focalLengths = buildList {
+            backChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.forEach { add(it) }
+            backChars.physicalCameraIds.forEach { physicalId ->
+                runCatching {
+                    cameraManager.getCameraCharacteristics(physicalId)
+                        .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+                        ?.forEach { add(it) }
+                }
+            }
+        }.distinct()
+
+        val backLenses = LensSelectionPolicy.discoverBackLenses(
+            minZoomRatio = minZoom,
+            maxZoomRatio = maxZoom,
+            physicalFocalLengthsMm = focalLengths,
+            tier = deviceIdentity.tier
+        )
+
+        val extensions = probeExtensions(backId)
+
+        val oisModes = backChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+        val supportsOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
+
+        val isoRangeRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+        val isoRange = if (isoRangeRaw != null) isoRangeRaw.lower..isoRangeRaw.upper else 50..3200
+
+        val evRangeRaw = backChars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+        val evRange = if (evRangeRaw != null) evRangeRaw.lower..evRangeRaw.upper else -2..2
+
+        DeviceCameraCapabilities(
+            backCameraId = backId,
+            frontCameraId = frontId,
+            minZoomRatio = minZoom,
+            maxZoomRatio = maxZoom,
+            availableBackLenses = backLenses,
+            hasFrontCamera = frontId != null,
+            supportedExtensions = extensions,
+            supportsOpticalStabilization = supportsOis,
+            isoRange = isoRange,
+            exposureCompRange = evRange
+        )
+    }.getOrElse {
+        DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)
+    }
+
+    private fun probeExtensions(cameraId: String): Set<ExtensionMode> {
+        val supported = mutableSetOf(ExtensionMode.AUTO)
+        runCatching {
+            val extChars = cameraManager.getCameraExtensionCharacteristics(cameraId)
+            val raw = extChars.supportedExtensions
+            if (CameraExtensionCharacteristics.EXTENSION_NIGHT in raw) supported += ExtensionMode.NIGHT
+            if (CameraExtensionCharacteristics.EXTENSION_BOKEH in raw) supported += ExtensionMode.BOKEH
+            if (CameraExtensionCharacteristics.EXTENSION_HDR in raw) supported += ExtensionMode.HDR
+        }
+        return supported
+    }
+}

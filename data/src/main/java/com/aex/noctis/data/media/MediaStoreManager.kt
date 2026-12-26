@@ -28,6 +28,7 @@ import com.aex.noctis.domain.preset.SignatureFrameLayout
 import com.aex.noctis.domain.repository.MediaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -329,6 +330,43 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             transformed
         }.getOrNull()
 
+    fun decodeOrientedBytes(jpegBytes: ByteArray, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
+        runCatching {
+            val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > safeMaxEdge * 2) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val raw = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts) ?: return null
+            val orientation = runCatching {
+                ExifInterface(ByteArrayInputStream(jpegBytes)).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+            val scale = if (maxOf(raw.width, raw.height) > safeMaxEdge) {
+                safeMaxEdge.toFloat() / maxOf(raw.width, raw.height).toFloat()
+            } else {
+                1f
+            }
+            val matrix = buildExifMatrix(orientation = orientation, scale = scale)
+            if (matrix.isIdentity) return raw
+
+            val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            if (transformed != raw) raw.recycle()
+            transformed
+        }.getOrNull()
+
     private fun buildExifMatrix(orientation: Int, scale: Float): Matrix = Matrix().apply {
         if (scale < 1f) postScale(scale, scale)
         when (orientation) {
@@ -363,6 +401,25 @@ class AndroidMediaRepository(
             reader.listAppOwnedPhotos(limit)
         }
 
+    override suspend fun saveCapturedJpeg(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        val decoded = reader.decodeOrientedBytes(jpegBytes) ?: return@withContext null
+        gradeFrameAndSave(
+            decoded = decoded,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName
+        )
+    }
+
     override suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
         grade: ResolvedShaderGrade,
@@ -372,9 +429,27 @@ class AndroidMediaRepository(
         deviceMarketingName: String
     ): MediaUri? = withContext(Dispatchers.IO) {
         val decoded = reader.decodeOrientedBitmap(sourceUri.value.toUri()) ?: return@withContext null
+        gradeFrameAndSave(
+            decoded = decoded,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName
+        )
+    }
+
+    private fun gradeFrameAndSave(
+        decoded: Bitmap,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String
+    ): MediaUri? {
         var graded: Bitmap? = null
         var finalBitmap: Bitmap? = null
-        try {
+        return try {
             graded = bitmapGrader.grade(decoded, grade, lutData)
             finalBitmap = SignatureFrameRenderer.applyIfEnabled(
                 source = graded,

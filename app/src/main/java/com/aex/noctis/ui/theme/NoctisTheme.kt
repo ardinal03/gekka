@@ -21,6 +21,15 @@ object NoctisColors {
     val TextPrimary = Color(NoctisPalette.TEXT_PRIMARY)
     val TextSecondary = Color(NoctisPalette.TEXT_SECONDARY)
     val DividerSubtle = Color(NoctisPalette.DIVIDER_SUBTLE)
+
+    val SwatchNatural = listOf(Color(0xFF2B2E34), Color(0xFF56606B))
+    val SwatchPortrait = listOf(Color(0xFF4F342A), Color(0xFFC48B6B))
+    val SwatchFilm = listOf(Color(0xFF543C26), Color(0xFFD6A461))
+    val SwatchNight = listOf(Color(0xFF0E1B33), Color(0xFF3E4A7D), AccentAmber)
+    val SwatchTravelFood = listOf(Color(0xFF6B3E26), Color(0xFFDF8D41))
+    val SwatchVideo = listOf(Color(0xFF0E3A47), Color(0xFF1F6B75), Color(0xFFD98A3C))
+    val SwatchBw = listOf(Color(0xFF0F0F10), Color(0xFF7A7A80), Color(0xFFE5E5EA))
+    val SwatchCustom = listOf(Color(0xFF2A2317), AccentAmber)
 }
 
 object NoctisDimens {
