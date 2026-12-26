@@ -73,7 +73,11 @@ class GalleryEditorViewModel(
     init {
         viewModelScope.launch {
             val initialSettings = observeAppSettings().first()
-            _uiState.update { it.copy(signatureFrame = initialSettings.signatureFrame) }
+            // Inherit user's preferred frame style (White/Black) but start OFF in Gallery Editor
+            // so re-editing a photo that already has a Signature Frame never double-frames it.
+            _uiState.update {
+                it.copy(signatureFrame = initialSettings.signatureFrame.copy(enabled = false))
+            }
         }
 
         viewModelScope.launch {

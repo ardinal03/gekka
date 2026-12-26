@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
@@ -24,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +47,16 @@ fun PresetCarousel(
     onSelectPreset: (CameraPreset) -> Unit,
     onToggleFavorite: (String) -> Unit
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(activePresetId, presets.size) {
+        val index = presets.indexOfFirst { it.id == activePresetId }
+        if (index >= 0) {
+            listState.animateScrollToItem(index)
+        }
+    }
+
     LazyRow(
+        state = listState,
         contentPadding = PaddingValues(horizontal = NoctisDimens.SpaceMd),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -58,27 +70,34 @@ fun PresetCarousel(
                     color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.DividerSubtle
                 ),
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(108.dp)
                     .clickable { onSelectPreset(preset) }
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(34.dp)
+                            .height(36.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(presetSwatchBrush(preset))
                     ) {
-                        Icon(
-                            imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                            contentDescription = stringResource(R.string.cd_favorite),
-                            tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(3.dp)
-                                .size(15.dp)
-                                .clickable { onToggleFavorite(preset.id) }
-                        )
+                                .padding(4.dp)
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(NoctisColors.BackgroundPure.copy(alpha = 0.45f))
+                                .clickable { onToggleFavorite(preset.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                                contentDescription = stringResource(R.string.cd_favorite),
+                                tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(

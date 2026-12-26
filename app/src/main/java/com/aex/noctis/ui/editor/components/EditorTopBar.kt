@@ -1,16 +1,15 @@
 package com.aex.noctis.ui.editor.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,42 +26,53 @@ fun EditorTopBar(
     onCancel: () -> Unit,
     onExport: () -> Unit
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm)
     ) {
-        TextButton(onClick = onCancel) {
-            Text(
-                text = stringResource(R.string.action_cancel),
-                color = NoctisColors.TextPrimary
-            )
-        }
+        Text(
+            text = stringResource(R.string.action_cancel),
+            style = MaterialTheme.typography.titleMedium,
+            color = NoctisColors.TextPrimary,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .clickable(onClick = onCancel)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        )
 
         Text(
             text = stringResource(R.string.editor_hold_compare),
             style = MaterialTheme.typography.bodyMedium,
-            color = NoctisColors.TextSecondary
+            color = NoctisColors.TextSecondary,
+            modifier = Modifier.align(Alignment.Center)
         )
 
-        Button(
-            onClick = onExport,
-            enabled = canExport && !isExporting,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NoctisColors.AccentAmber,
-                contentColor = NoctisColors.BackgroundPure
-            )
+        val saveEnabled = canExport && !isExporting
+        Surface(
+            shape = RoundedCornerShape(NoctisDimens.PillCorner),
+            color = if (saveEnabled) NoctisColors.AccentAmber else NoctisColors.DividerSubtle,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .clickable(enabled = saveEnabled, onClick = onExport)
         ) {
-            if (isExporting) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = NoctisColors.BackgroundPure
-                )
-            } else {
-                Text(text = stringResource(R.string.action_save))
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isExporting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = NoctisColors.BackgroundPure
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.action_save),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NoctisColors.BackgroundPure
+                    )
+                }
             }
         }
     }

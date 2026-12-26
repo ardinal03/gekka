@@ -83,7 +83,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `NoctisApplication.kt` | `[ACTIVE]` | `NoctisApplication` | Holds singleton `NoctisAppContainer` |
 | `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Entry activity consuming `:domain` Use Cases via `NoctisAppContainer` |
 | `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisDimens`, `NoctisTypography` | Dark Pro-Minimalist AMOLED palette (sourced from `NoctisPalette`), spacing/dimens & typography tokens |
-| `ui/theme/NoctisSlider.kt` | `[ACTIVE]` | `NoctisSlider` | Reusable Warm-Amber slider built on Material 3 2026 `SliderState` API |
+| `ui/theme/NoctisSlider.kt` | `[ACTIVE]` | `NoctisSlider` | Sleek Leica/Halide 3dp Warm-Amber slider (bipolar zero-tick + 18dp circular thumb) built on Material 3 `SliderState` |
 | `ui/resources/NoctisStringMapper.kt` | `[ACTIVE]` | `NoctisStringMapper` | Centralized `@StringRes` mapper translating `:domain` enums/IDs to `res/values/strings.xml` |
 | `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
 | `ui/camera/CameraUiState.kt` | `[ACTIVE]` | `CameraUiState`, `CameraFeedback` | Immutable presentation state & feedback sealed events |

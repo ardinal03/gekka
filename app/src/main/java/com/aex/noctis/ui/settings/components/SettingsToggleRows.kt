@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SignatureFrameConfig
@@ -103,7 +104,10 @@ fun VideoQualitySelectorRow(
                         text = stringResource(NoctisStringMapper.videoQualityRes(option)),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (active) NoctisColors.BackgroundPure else NoctisColors.TextPrimary,
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 9.dp, horizontal = 4.dp)
                     )
                 }
             }
@@ -201,7 +205,10 @@ private fun StyleChoiceChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = if (selected) NoctisColors.BackgroundPure else NoctisColors.TextPrimary,
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp)
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp, horizontal = 12.dp)
         )
     }
 }

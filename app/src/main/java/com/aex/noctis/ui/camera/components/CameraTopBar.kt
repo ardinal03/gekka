@@ -3,7 +3,6 @@ package com.aex.noctis.ui.camera.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.FlashMode
@@ -47,12 +47,13 @@ fun TopMinimalBar(
     onPresetBadgeClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Box(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             IconButton(onClick = onFlashClick) {
                 Icon(
                     imageVector = when (flashMode) {
@@ -70,16 +71,16 @@ fun TopMinimalBar(
                 modifier = Modifier.clickable(onClick = onTimerClick)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Timer,
                         contentDescription = stringResource(R.string.cd_timer),
                         tint = if (timerOption == TimerOption.OFF) NoctisColors.TextSecondary else NoctisColors.AccentAmber,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = when (timerOption) {
                             TimerOption.OFF -> stringResource(R.string.timer_off)
@@ -97,7 +98,9 @@ fun TopMinimalBar(
             shape = RoundedCornerShape(NoctisDimens.PillCorner),
             color = NoctisColors.SurfacePill,
             border = BorderStroke(1.dp, NoctisColors.AccentAmber.copy(alpha = 0.45f)),
-            modifier = Modifier.clickable(onClick = onPresetBadgeClick)
+            modifier = Modifier
+                .align(Alignment.Center)
+                .clickable(onClick = onPresetBadgeClick)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -113,12 +116,17 @@ fun TopMinimalBar(
                 Text(
                     text = activePresetName,
                     style = MaterialTheme.typography.labelMedium,
-                    color = NoctisColors.TextPrimary
+                    color = NoctisColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        IconButton(onClick = onSettingsClick) {
+        IconButton(
+            onClick = onSettingsClick,
+            modifier = Modifier.align(Alignment.CenterEnd)
+        ) {
             Icon(
                 imageVector = Icons.Outlined.Settings,
                 contentDescription = stringResource(R.string.cd_settings),
