@@ -66,8 +66,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with aspect-ratio center-crop, LUT dedup, `onHostPause`/`onHostResume` & blocking `detachRecordingSurfaceBlocking()` |
-| `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface (ES3->ES2 `EGL_RECORDABLE_ANDROID` fallback) rendering GPU-graded frames into `MediaRecorder.surface` |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with `RecordableEglConfigChooser`, aspect-ratio center-crop, LUT dedup, `onHostPause`/`onHostResume` & blocking `detachRecordingSurfaceBlocking()` |
+| `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching active context `EGL_CONFIG_ID` (preventing Adreno `EGL_BAD_MATCH`) to render live-LUT frames into `MediaRecorder.surface` |
 | `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Android 12+ `MediaRecorder` impl of `VideoRecorderGateway` (H264/AAC MP4, synchronous GL detach before `stop()`) |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
 | `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |

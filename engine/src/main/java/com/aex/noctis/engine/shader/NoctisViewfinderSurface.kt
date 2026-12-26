@@ -15,7 +15,9 @@ import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.engine.video.EglRecordingSurface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 
 /**
@@ -37,6 +39,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     init {
         setEGLContextClientVersion(3)
+        setEGLConfigChooser(RecordableEglConfigChooser())
         preserveEGLContextOnPause = true
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
@@ -240,5 +243,54 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     companion object {
         private const val DETACH_TIMEOUT_MS = 400L
+        private const val EGL_OPENGL_ES3_BIT_KHR = 0x0040
+        private const val EGL_OPENGL_ES2_BIT = 0x0004
+        private const val EGL_RECORDABLE_ANDROID = 0x3142
+    }
+
+    /**
+     * Chooses an RGBA8 EGLConfig with [EGL_RECORDABLE_ANDROID] enabled so the live viewfinder
+     * context can directly render into a [MediaRecorder] input surface without EGL_BAD_MATCH.
+     */
+    private class RecordableEglConfigChooser : EGLConfigChooser {
+        override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+            val candidates = listOf(
+                intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
+                    EGL_RECORDABLE_ANDROID, 1,
+                    EGL10.EGL_NONE
+                ),
+                intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+                    EGL_RECORDABLE_ANDROID, 1,
+                    EGL10.EGL_NONE
+                ),
+                intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8,
+                    EGL10.EGL_GREEN_SIZE, 8,
+                    EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_ALPHA_SIZE, 8,
+                    EGL10.EGL_NONE
+                )
+            )
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val numConfigs = IntArray(1)
+            for (spec in candidates) {
+                if (egl.eglChooseConfig(display, spec, configs, 1, numConfigs) &&
+                    numConfigs[0] > 0 && configs[0] != null
+                ) {
+                    return configs[0]!!
+                }
+            }
+            error("Unable to select a compatible RGBA8 EGLConfig for Noctis viewfinder.")
+        }
     }
 }

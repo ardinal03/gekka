@@ -21,10 +21,15 @@ internal class EglRecordingSurface(
 
     fun initOnGlThread(): Boolean {
         val display = EGL14.eglGetCurrentDisplay()
-        if (display == EGL14.EGL_NO_DISPLAY) return false
-        val config = chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR)
+        val context = EGL14.eglGetCurrentContext()
+        if (display == EGL14.EGL_NO_DISPLAY || context == EGL14.EGL_NO_CONTEXT) return false
+
+        // Prefer the EXACT EGLConfig of the active GLSurfaceView context so eglMakeCurrent never hits EGL_BAD_MATCH.
+        val config = chooseMatchingContextConfig(display, context)
+            ?: chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR)
             ?: chooseRecordableConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
             ?: return false
+
         val attribs = intArrayOf(EGL14.EGL_NONE)
         val surface = EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
         if (surface == EGL14.EGL_NO_SURFACE) return false
@@ -55,6 +60,21 @@ internal class EglRecordingSurface(
         }
         eglSurface = EGL14.EGL_NO_SURFACE
         eglDisplay = EGL14.EGL_NO_DISPLAY
+    }
+
+    private fun chooseMatchingContextConfig(display: EGLDisplay, context: android.opengl.EGLContext): EGLConfig? {
+        val configId = IntArray(1)
+        if (!EGL14.eglQueryContext(display, context, EGL14.EGL_CONFIG_ID, configId, 0) || configId[0] <= 0) {
+            return null
+        }
+        val attribs = intArrayOf(
+            EGL14.EGL_CONFIG_ID, configId[0],
+            EGL14.EGL_NONE
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val numConfigs = IntArray(1)
+        val ok = EGL14.eglChooseConfig(display, attribs, 0, configs, 0, 1, numConfigs, 0)
+        return if (ok && numConfigs[0] > 0) configs[0] else null
     }
 
     private fun chooseRecordableConfig(display: EGLDisplay, renderableType: Int): EGLConfig? {
