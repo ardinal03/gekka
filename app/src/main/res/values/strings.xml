@@ -130,8 +130,6 @@
     <string name="cd_shutter_video_start">Mulai Rekam Video</string>
     <string name="cd_shutter_video_stop">Hentikan Rekaman Video</string>
     <string name="cd_gallery">Buka Editor Galeri</string>
-    <string name="cd_favorite">Tandai Favorit</string>
-    <string name="cd_unfavorite">Hapus dari Favorit</string>
     <string name="cd_dismiss">Tutup</string>
 
     <!-- Preset Categories -->

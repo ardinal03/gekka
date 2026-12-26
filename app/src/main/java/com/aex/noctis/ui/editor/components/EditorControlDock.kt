@@ -53,7 +53,6 @@ fun EditorControlDock(
     intensity: Float,
     signatureFrame: SignatureFrameConfig,
     onSelectPreset: (CameraPreset) -> Unit,
-    onToggleFavorite: (String) -> Unit,
     onIntensityChange: (Float) -> Unit,
     onOpenTweakSheet: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
@@ -130,8 +129,7 @@ fun EditorControlDock(
         PresetCarousel(
             presets = presets,
             activePresetId = activePresetId,
-            onSelectPreset = onSelectPreset,
-            onToggleFavorite = onToggleFavorite
+            onSelectPreset = onSelectPreset
         )
     }
 }

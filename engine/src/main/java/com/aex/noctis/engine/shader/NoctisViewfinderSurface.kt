@@ -339,7 +339,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 baseY = 0
             }
 
-            // Compute silky 3D GPU card-flip viewport fold when switching Back <-> Front cameras
+            // Compute silky vertical 3D GPU card-flip viewport fold when switching Back <-> Front cameras
             val nowMs = SystemClock.elapsedRealtime()
             val flipStart = flipAnimStartMs
             var drawW = baseW
@@ -359,9 +359,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                         1f - (f * f * f) / 2f
                     }
                     val angle = eased * PI
-                    val scaleX = abs(cos(angle)).toFloat().coerceAtLeast(0.03f)
+                    val scaleY = abs(cos(angle)).toFloat().coerceAtLeast(0.03f)
                     val foldDepth = sin(angle).toFloat()
-                    val scaleY = 1f - 0.06f * foldDepth
+                    val scaleX = 1f - 0.06f * foldDepth
                     drawW = (baseW * scaleX).roundToInt().coerceAtLeast(2)
                     drawH = (baseH * scaleY).roundToInt().coerceAtLeast(2)
                     drawX = baseX + (baseW - drawW) / 2

@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -281,18 +280,6 @@ fun CameraScreen(
     var evDragContinuousValue by remember { mutableStateOf<Float?>(null) }
     var isPinchingZoom by remember { mutableStateOf(false) }
     var activeProTab by remember { mutableStateOf<ProControlTab?>(null) }
-    val presetListState = rememberLazyListState()
-    var hasInitializedPresetScroll by remember { mutableStateOf(false) }
-
-    LaunchedEffect(state.presets, state.activePreset.id) {
-        if (!hasInitializedPresetScroll && state.presets.isNotEmpty()) {
-            val idx = state.presets.indexOfFirst { it.id == state.activePreset.id }
-            if (idx >= 0) {
-                presetListState.scrollToItem(idx)
-                hasInitializedPresetScroll = true
-            }
-        }
-    }
 
     LaunchedEffect(state.proModeEnabled, state.isLookDrawerOpen, state.isQuickTrayOpen) {
         if (!state.proModeEnabled || state.isLookDrawerOpen || state.isQuickTrayOpen) {
@@ -723,11 +710,9 @@ fun CameraScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPreset(preset)
                             },
-                            onToggleFavorite = viewModel::toggleFavorite,
                             onUpdateTweak = viewModel::updateTweak,
                             onResetTweak = viewModel::resetTweak,
-                            onSaveCustomPresetClick = viewModel::openSavePresetDialog,
-                            presetListState = presetListState
+                            onSaveCustomPresetClick = viewModel::openSavePresetDialog
                         )
                     }
 

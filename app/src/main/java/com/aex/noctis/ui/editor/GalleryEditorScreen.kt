@@ -109,7 +109,6 @@ fun GalleryEditorScreen(
                 intensity = state.tweak.intensity,
                 signatureFrame = state.signatureFrame,
                 onSelectPreset = viewModel::selectPreset,
-                onToggleFavorite = viewModel::toggleFavorite,
                 onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
                 onOpenTweakSheet = viewModel::openTweakSheet,
                 onCycleSignatureFrame = viewModel::cycleSignatureFrame,

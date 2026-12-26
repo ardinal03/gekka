@@ -5,29 +5,22 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -37,92 +30,105 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
+private val PRESET_CARD_WIDTH = 124.dp
+private val PRESET_CARD_SPACING = 8.dp
+
 /**
  * Seamless Borderless Matte Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
- * - Accepts an externally hoisted [listState] so reopening [LookDrawer] stays 100% steady at the
- *   user's exact last scroll offset (never sliding/jumping from index 0 on open).
- * - Uses radial unbounded ripples on interactive targets and preserves a `40dp` ★ favorite hitbox.
+ * - Opens instantly centered on the active preset on frame 0 (zero smooth-scroll animation).
+ * - Clean star-free typography with bounded container ripple (`RoundedCornerShape(10.dp)`).
  */
 @Composable
 fun PresetCarousel(
     presets: List<CameraPreset>,
     activePresetId: String,
-    onSelectPreset: (CameraPreset) -> Unit,
-    onToggleFavorite: (String) -> Unit,
-    listState: LazyListState = rememberLazyListState()
+    onSelectPreset: (CameraPreset) -> Unit
 ) {
-    var previousPresetId by remember { mutableStateOf(activePresetId) }
-    LaunchedEffect(activePresetId) {
-        if (activePresetId != previousPresetId) {
-            previousPresetId = activePresetId
-            val index = presets.indexOfFirst { it.id == activePresetId }
-            if (index >= 0) {
-                val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == index }
-                if (!visible) {
-                    listState.animateScrollToItem(index)
-                }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val cardWidthPx = with(density) { PRESET_CARD_WIDTH.roundToPx() }
+        val gapPx = with(density) { PRESET_CARD_SPACING.roundToPx() }
+        val padPx = with(density) { NoctisDimens.SpaceMd.roundToPx() }
+        val viewportWidthPx = with(density) { maxWidth.roundToPx() }
+        val stridePx = (cardWidthPx + gapPx).coerceAtLeast(1)
+
+        val activeIndex = presets.indexOfFirst { it.id == activePresetId }.coerceAtLeast(0)
+        val targetScrollPx = (activeIndex * stridePx - (viewportWidthPx - cardWidthPx) / 2 + padPx)
+            .coerceAtLeast(0)
+        val initialIndex = if (presets.isEmpty()) {
+            0
+        } else {
+            (targetScrollPx / stridePx).coerceIn(0, presets.lastIndex)
+        }
+        val initialOffset = if (presets.isEmpty()) 0 else (targetScrollPx % stridePx).coerceAtLeast(0)
+
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = initialIndex,
+            initialFirstVisibleItemScrollOffset = initialOffset
+        )
+
+        // Handles async cold-load where presets arrive after frame 0 (instant snap, zero animation)
+        var hadInitialPresets by remember { mutableStateOf(presets.isNotEmpty()) }
+        LaunchedEffect(presets.isNotEmpty()) {
+            if (!hadInitialPresets && presets.isNotEmpty()) {
+                hadInitialPresets = true
+                listState.scrollToItem(initialIndex, initialOffset)
             }
         }
-    }
 
-    LazyRow(
-        state = listState,
-        contentPadding = PaddingValues(horizontal = NoctisDimens.SpaceMd),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(presets, key = { it.id }) { preset ->
-            val isSelected = preset.id == activePresetId
-            val cardTint by animateColorAsState(
-                targetValue = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f),
-                animationSpec = tween(180),
-                label = "preset_card_tint"
-            )
-            val barWidth by animateDpAsState(
-                targetValue = if (isSelected) 30.dp else 18.dp,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
-                label = "preset_bar_width"
-            )
-            val titleColor by animateColorAsState(
-                targetValue = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
-                animationSpec = tween(180),
-                label = "preset_title_color"
-            )
-            Box(
-                modifier = Modifier
-                    .width(124.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(cardTint)
-                    .selectable(
-                        selected = isSelected,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(
-                            bounded = true,
-                            color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
-                        ),
-                        role = Role.Tab,
-                        onClick = { onSelectPreset(preset) }
-                    )
-            ) {
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = NoctisDimens.SpaceMd),
+            horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING)
+        ) {
+            items(presets, key = { it.id }) { preset ->
+                val isSelected = preset.id == activePresetId
+                val cardTint by animateColorAsState(
+                    targetValue = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f),
+                    animationSpec = tween(180),
+                    label = "preset_card_tint"
+                )
+                val barWidth by animateDpAsState(
+                    targetValue = if (isSelected) 30.dp else 18.dp,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                    label = "preset_bar_width"
+                )
+                val titleColor by animateColorAsState(
+                    targetValue = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                    animationSpec = tween(180),
+                    label = "preset_title_color"
+                )
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 10.dp, end = 34.dp, top = 10.dp, bottom = 10.dp)
+                        .width(PRESET_CARD_WIDTH)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(cardTint)
+                        .selectable(
+                            selected = isSelected,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(
+                                bounded = true,
+                                color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
+                            ),
+                            role = Role.Tab,
+                            onClick = { onSelectPreset(preset) }
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -150,32 +156,6 @@ fun PresetCarousel(
                         color = NoctisColors.TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Generous 40dp touch zone with bounded circular ripple for favorite toggle
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(
-                                bounded = true,
-                                color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
-                            ),
-                            role = Role.Checkbox
-                        ) { onToggleFavorite(preset.id) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (preset.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
-                        contentDescription = stringResource(
-                            if (preset.isFavorite) R.string.cd_unfavorite else R.string.cd_favorite
-                        ),
-                        tint = if (preset.isFavorite) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
-                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

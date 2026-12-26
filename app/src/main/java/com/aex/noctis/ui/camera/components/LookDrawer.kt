@@ -1,7 +1,7 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,11 +67,9 @@ fun LookDrawer(
     tagline: String,
     tweak: SimpleTweak,
     onSelectPreset: (CameraPreset) -> Unit,
-    onToggleFavorite: (String) -> Unit,
     onUpdateTweak: ((SimpleTweak) -> SimpleTweak) -> Unit,
     onResetTweak: () -> Unit,
-    onSaveCustomPresetClick: () -> Unit,
-    presetListState: LazyListState = rememberLazyListState()
+    onSaveCustomPresetClick: () -> Unit
 ) {
     var activeTab by remember { mutableStateOf(InlineTweakTab.STRENGTH) }
     val hasModifiedTweak = tweak != SimpleTweak.DEFAULT
@@ -230,9 +226,7 @@ fun LookDrawer(
         PresetCarousel(
             presets = presets,
             activePresetId = activePreset.id,
-            onSelectPreset = onSelectPreset,
-            onToggleFavorite = onToggleFavorite,
-            listState = presetListState
+            onSelectPreset = onSelectPreset
         )
     }
 }
@@ -245,9 +239,9 @@ private fun TweakParamTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val underlineWidth by animateDpAsState(
-        targetValue = if (selected) 18.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+    val underlineFraction by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 500f),
         label = "tweak_tab_underline"
     )
     val labelColor by animateColorAsState(
@@ -274,7 +268,7 @@ private fun TweakParamTab(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(top = 6.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -285,13 +279,15 @@ private fun TweakParamTab(
             ),
             color = labelColor,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Box(
             modifier = Modifier
-                .width(underlineWidth)
+                .fillMaxWidth(underlineFraction)
                 .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
                 .background(NoctisColors.AccentAmber)
         )
     }
