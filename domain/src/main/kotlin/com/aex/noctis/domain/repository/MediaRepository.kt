@@ -1,0 +1,28 @@
+package com.aex.noctis.domain.repository
+
+import com.aex.noctis.domain.model.GalleryPhotoItem
+import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.ResolvedShaderGrade
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.preset.CubeLutData
+
+/**
+ * Domain-owned contract for Samsung Gallery reads and graded photo/video persistence in DCIM/Noctis.
+ * Implemented by `:data` (`AndroidMediaRepository`) + `:engine` (`OffscreenBitmapProcessor`).
+ */
+interface MediaRepository {
+    suspend fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem>
+
+    suspend fun exportGradedPhoto(
+        sourceUri: MediaUri,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String
+    ): MediaUri?
+
+    fun createPendingVideoUri(presetSlug: String): MediaUri?
+    fun commitPendingVideo(uri: MediaUri)
+    fun discardPendingVideo(uri: MediaUri)
+}

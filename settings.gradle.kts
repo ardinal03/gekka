@@ -21,4 +21,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Noctis"
+include(":domain")
+include(":data")
+include(":engine")
 include(":app")

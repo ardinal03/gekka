@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.aex.noctis.domain.device.DeviceTierClassifier
-import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisTheme
 
@@ -30,16 +30,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val deviceIdentity = DeviceTierClassifier.classify(
+        val container = (application as NoctisApplication).container
+        val deviceIdentity = container.getDeviceIdentity(
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL
         )
 
         setContent {
+            val presets by container.observePresets().collectAsState()
             NoctisTheme {
                 NoctisBootstrapScreen(
                     deviceBadge = deviceIdentity.statusBadgeId,
-                    presetCount = BuiltInPresets.ALL.size
+                    presetCount = presets.size
                 )
             }
         }

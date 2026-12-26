@@ -27,6 +27,6 @@
 ## Current Project State
 - **Brand & ID**: **Noctis** (*by AEX*) | Package: `com.aex.noctis` | Album: `DCIM/Noctis`
 - **Supported Devices**: Tier 1 Hero (`Galaxy S25 Ultra`) | Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`) | Tier 3 Standard Android (`minSdk 31`)
-- **Current Phase**: `M2` Complete (Shared GLES 3.2 Shader, 3D LUT, LocalPresetStore, MediaStore & SignatureFrame GREEN) -> Ready for `M3: Camera2 Engine & Viewfinder UI`
-- **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew testDebugUnitTest compileDebugKotlin`
+- **Current Phase**: `M2` + Strict Multi-Module Clean Architecture (`:domain` pure JVM, `:data`, `:engine`, `:app`) Complete & GREEN -> Ready for Feedback / `M3: Camera2 Engine & Viewfinder UI`
+- **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`
 - **Deployment Status**: **PAUSED** (Feature-first only until user triggers deployment)

@@ -5,7 +5,7 @@ Every task follows this exact cycle (enforced by `AGENTS.md` + `token-efficient-
 
 1. **Read Index Only**: Open `docs/INDEX.md` -> open ONLY the specific spec doc(s) needed (avoid full-source reading).
 2. **Scoped Build**: Implement the targeted feature slice cleanly within its Clean Architecture layer.
-3. **Local Verify**: Run JVM unit tests and Kotlin compile check (`JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew testDebugUnitTest compileDebugKotlin`).
+3. **Local Verify**: Run JVM & Android module unit tests plus debug compile (`JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`).
 4. **Mandatory Doc & Workflow Sync**:
    - Run `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh`
    - Update `docs/CODEBASE_MAP.md`, `docs/PROGRESS.md`, `docs/WORKFLOW.md`, and any changed domain spec/ADR.

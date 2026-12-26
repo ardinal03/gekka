@@ -1,43 +1,55 @@
-# Architecture — Noctis (`com.aex.noctis`)
+# Architecture — Noctis (`com.aex.noctis`) — Strict Multi-Module Clean Architecture
 
-## 1. High-Level Pipeline
+## 1. Compiler-Enforced Dependency Rule
+
+```mermaid
+flowchart TD
+    APP[":app (Presentation UI + DI Composition Root)"] --> DOM[":domain (Pure Kotlin JVM — ZERO android.*)"]
+    APP --> DATA[":data (Android Library — Local JSON & MediaStore)"]
+    APP --> ENG[":engine (Android Library — OpenGL ES 3.2 & Camera2)"]
+    DATA --> DOM
+    ENG --> DOM
+```
+
+- **Strict Boundary**:
+  - `:domain` is a `kotlin("jvm")` module — it is **physically impossible** to import `android.*`, `:data`, `:engine`, or `:app`.
+  - `:data` and `:engine` depend **ONLY** on `:domain` (never on each other!).
+  - Inside `:app`, **ONLY** `di/NoctisAppContainer.kt` (Composition Root) may reference concrete `:data` and `:engine` implementations; all `ui/*` ViewModels & Composables depend **exclusively on `:domain` Use Cases & models**.
+
+## 2. Runtime Data & Rendering Pipeline
 
 ```mermaid
 flowchart LR
-    C2["Camera2 / CameraX + Extensions"] --> ST["SurfaceTexture (OES)"]
+    C2["Camera2 / CameraX + Extensions (:engine)"] --> ST["SurfaceTexture (OES)"]
     C2 --> META["CaptureResult Metadata (<=2Hz)"]
-    META --> HINT["SmartHintEngine"]
-    ST --> GPU["Shared GLSL/LUT Renderer (OpenGL ES 3.2)"]
-    PRE["PresetRepository + ActivePresetState"] --> GPU
+    META --> HINT["EvaluateSmartHintUseCase (:domain)"]
+    ST --> GPU["PresetGlRenderer (:engine)"]
+    PRE["ObservePresetsUseCase (:domain)"] --> GPU
     PRE --> C2
-    GPU --> PREV["Compose Viewfinder Surface"]
-    GPU --> PHOTO["Photo Capture Pipeline (JPEG -> MediaStore)"]
-    GPU --> VID["Video MediaCodec Surface (MP4 -> MediaStore)"]
-    GAL["Samsung Gallery Photo"] --> GPU
-    GPU --> EDIT["Gallery Editor Preview & Export"]
+    GPU --> PREV["Compose Viewfinder (:app)"]
+    GPU --> PHOTO["Photo Capture -> MediaRepository (:data)"]
+    GPU --> VID["Video MediaCodec -> MediaRepository (:data)"]
+    GAL["GalleryPhotoReader (:data)"] --> GPU
+    GPU --> EDIT["Gallery Editor Export (:data + :engine)"]
 ```
 
-## 2. Clean Architecture Layers & Package Layout
+## 3. Module & Package Layout
 
-Single Android `:app` module initially (keeps Gradle fast & clean; split into sub-modules only if needed).
+| Gradle Module | Package | Clean Layer | Responsibility | Allowed Dependencies |
+| :--- | :--- | :--- | :--- | :--- |
+| `:domain` | `com.aex.noctis.domain.model` | Enterprise / Entities | Pure models (`CameraPreset`, `ColorGradeParams`, `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `AppSettings`, `MediaUri`, `GalleryPhotoItem`, `LensType`, `DeviceIdentity`, `SmartHint`, `ProOverrides`, `SignatureFrameConfig`) | Kotlin stdlib + Coroutines Core |
+| `:domain` | `com.aex.noctis.domain.repository` | Interface Ports | Domain-owned contracts: `PresetRepository`, `MediaRepository` (+ M3 `CameraGateway`) | `domain.model` |
+| `:domain` | `com.aex.noctis.domain.device`, `.preset`, `.hints` | Domain Services | Pure logic: `DeviceTierClassifier`, `BuiltInPresets`, `SliderMapper`, `CubeLutParser`, `SmartHintEvaluator`, `SignatureFrameLayout` | `domain.model` |
+| `:domain` | `com.aex.noctis.domain.usecase` | Application Use Cases | Single-purpose interactors (`ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase`, `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase`) | `domain.model`, `domain.repository`, services |
+| `:data` | `com.aex.noctis.data.local` | Data Adapter | `LocalPresetRepository` (atomic JSON store + `.cube` LUT files implementing `PresetRepository`) | `:domain` only |
+| `:data` | `com.aex.noctis.data.media` | Data Adapter | `AndroidMediaRepository` (implements `MediaRepository`), `MediaStoreSaver` (`DCIM/Noctis`), `GalleryPhotoReader`, `SignatureFrameRenderer`, `BitmapGrader` callback | `:domain` only |
+| `:engine` | `com.aex.noctis.engine.shader` | Hardware / GPU Engine | `ShaderSources` (single-source GLSL ES 3.00), `NoctisShaderProgram`, `LutTextureLoader`, `PresetGlRenderer`, `OffscreenBitmapProcessor` | `:domain` only |
+| `:engine` | `com.aex.noctis.engine.camera` | Hardware / Camera Engine | *(M3)* `DeviceCameraProfile`, `CameraEngine`, `VideoRecorderController` | `:domain` only |
+| `:app` | `com.aex.noctis.di` | Composition Root | `NoctisAppContainer` & `NoctisApplication` — wires `:data` & `:engine` concrete impls to `:domain` contracts & Use Cases | `:domain`, `:data`, `:engine` |
+| `:app` | `com.aex.noctis.ui.*` | Presentation | `NoctisTheme`, `MainActivity`, *(M3–M5)* `CameraScreen`, `GalleryEditorScreen`, `SettingsSheet` — consumes `:domain` Use Cases only | `:domain` + Compose |
 
-| Package (`com.aex.noctis.*`) | Layer | Responsibility | Allowed Dependencies |
-| :--- | :--- | :--- | :--- |
-| `domain.model` | Domain | Pure Kotlin models (`CameraPreset`, `ColorGradeParams`, `HardwareRecipe`, `SimpleTweak`, `LensType`, `SmartHint`, `ProOverrides`, `CaptureMode`, `DeviceTier`, `SignatureFrameConfig`) | Kotlin stdlib only |
-| `domain.device` | Domain | Pure `DeviceTierClassifier` (maps `Build.MANUFACTURER` + `Build.MODEL` to `HERO_S25_ULTRA` / `VERIFIED_GALAXY_FLAGSHIP` / `STANDARD_ANDROID` + display marketing name) | `domain.model` |
-| `domain.preset` | Domain | Curated built-in preset registry, human-slider-to-grade math (`SliderMapper`), `.cube` LUT parser (`CubeLutParser`) | `domain.model` |
-| `domain.hints` | Domain | Pure heuristic evaluator (`SmartHintEvaluator`) with debounce & cooldown (100% unit-testable) | `domain.model` |
-| `data.local` | Data | Room DB / JSON store for custom presets, favorites, imported `.cube` files, user settings (`ProModeEnabled`, `SignatureFrameEnabled`, last preset) | `domain.*`, Room/Coroutines |
-| `data.media` | Data | `MediaStoreSaver` (saves JPEG/MP4 to `DCIM/Noctis`), `SignatureFrameRenderer` (opt-in Leica-style border), `GalleryLoader` (reads Samsung Gallery photos for Re-Preset Editor) | `domain.*`, Android MediaStore |
-| `engine.camera` | Engine | `DeviceCameraProfile` (dynamic multi-lens & extension discovery per device tier), `CameraEngine` (Camera2/CameraX + Extensions + Video + Pro overrides) | `domain.*`, Android Camera2/CameraX |
-| `engine.shader` | Engine | Shared OpenGL ES 3.2 EGL context, OES & 2D texture fragment shaders, 3D LUT texture uploader, offscreen bitmap & MediaCodec surface renderer | `domain.*`, OpenGL ES 3.2 |
-| `ui.theme` | UI | Noctis Dark Pro-Minimalist AMOLED Compose theme (`#000000` + `#E5A93B`), typography, haptic tokens | Compose |
-| `ui.camera` | UI | Main Viewfinder screen, ViewModel, Preset Carousel, Adaptive Lens Pills, Smart Hint Chip, Simple Tweak Bottom Sheet, Hidden Pro Drawer | `domain.*`, `data.*`, `engine.*`, `ui.theme` |
-| `ui.editor` | UI | Gallery Re-Preset Editor screen, ViewModel, Before/After hold-to-compare, Intensity & Simple Sliders, Optional Signature Frame toggle, Export to `DCIM/Noctis` | `domain.*`, `data.*`, `engine.shader`, `ui.theme` |
-| `ui.settings` | UI | Lightweight drawer/sheet: Active Device Tier badge, Import `.cube` LUT, manage custom presets, Default Signature Frame toggle, Hidden **Mode Pro** toggle, About (`Noctis by AEX`) | `domain.*`, `data.*`, `ui.theme` |
-
-## 3. Core Architectural Invariants
-1. **Single Shader Math Source**: Both `OES` (live camera/video) and `2D` (still photo / Gallery Editor) fragment shaders include/share the exact same color-grading GLSL function (`applyPresetGrade`).
-2. **Pure Domain Testability**: `SliderMapper`, `CubeLutParser`, `SmartHintEvaluator`, `LensSelector`, and `PresetRepository` have zero Android framework coupling so all core logic passes fast JVM unit tests (`testDebugUnitTest`).
-3. **Non-Blocking Render Thread**: Camera frames and GL rendering run on dedicated `HandlerThread` (`CameraThread`, `GLRenderThread`); Compose UI reacts via throttled `StateFlow` without stalling frames.
-4. **Hardware Recipe vs. Session Override**: Selecting a preset applies its `HardwareRecipe` (lens, extension, EV bias), but manual user changes (switching zoom pill or toggling hidden Pro Mode) override only the live session state without mutating the stored preset.
+## 4. Core Architectural Invariants
+1. **Dependency Inversion**: Domain never knows about Android, OpenGL, MediaStore, or Camera2.
+2. **Single Shader Math Source**: Both `OES` (live camera/video) and `2D` (still photo / Gallery Editor) fragment shaders compile the exact same `GRADE_COMMON_GLSL` function.
+3. **Decoupled Data & Engine**: `:data` accepts `BitmapGrader` lambda injected by `NoctisAppContainer`, so `:data` and `:engine` remain 100% independent siblings.
+4. **Hardware Recipe vs. Session Override**: Selecting a preset applies its `HardwareRecipe`, while manual lens switches or hidden Pro Mode override only live session state without mutating stored presets.
