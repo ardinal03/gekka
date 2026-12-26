@@ -1,4 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Brand -->
     <string name="app_name">Noctis</string>
+    <string name="brand_wordmark">NOCTIS</string>
     <string name="brand_attribution">Noctis — by AEX</string>
+
+    <!-- Bootstrap & Device Tier Badges -->
+    <plurals name="bootstrap_presets_ready">
+        <item quantity="one">%1$d preset bawaan siap dipakai</item>
+        <item quantity="other">%1$d preset bawaan siap dipakai</item>
+    </plurals>
+    <string name="device_badge_hero">Terkalibrasi Penuh: %1$s</string>
+    <string name="device_badge_verified_flagship">Verified Galaxy Flagship: %1$s</string>
+    <string name="device_badge_standard_fallback">Dioptimalkan untuk Samsung Galaxy Flagship — Mode Standar</string>
+
+    <!-- Capture Modes -->
+    <string name="mode_photo">Foto</string>
+    <string name="mode_video">Video</string>
+
+    <!-- Preset Categories -->
+    <string name="category_natural">Natural</string>
+    <string name="category_portrait">Portrait</string>
+    <string name="category_film">Film</string>
+    <string name="category_night">Malam</string>
+    <string name="category_travel_food">Travel &amp; Food</string>
+    <string name="category_video">Video</string>
+    <string name="category_bw">Hitam Putih</string>
+    <string name="category_custom">Kustom</string>
+
+    <!-- Video Quality Options -->
+    <string name="video_quality_4k_30">4K 30fps</string>
+    <string name="video_quality_4k_60">4K 60fps</string>
+    <string name="video_quality_1080_30">1080p 30fps</string>
+    <string name="video_quality_1080_60">1080p 60fps</string>
+
+    <!-- Smart Hints (Jargon-Free Indonesian) -->
+    <string name="hint_concert_5x">Zoom jauh di gelap — coba Concert Stage</string>
+    <string name="hint_macro_ultrawide">Objek dekat — pindah ke 0.6x Macro</string>
+    <string name="hint_portrait_3x">Foto orang? Coba Soft Portrait 3x</string>
+    <string name="hint_portrait_soft">Foto orang? Coba Soft Portrait</string>
+    <string name="hint_low_light_night">Cahaya redup — coba Kyoto Night</string>
+
+    <!-- Built-In Preset Taglines (Fallback for custom presets uses user tagline) -->
+    <string name="tagline_custom_default">Preset racikan pribadi</string>
+    <string name="tagline_leica_natural">Warna asli &amp; tajam pas, anti lebay</string>
+    <string name="tagline_clean_daylight">Cerah bersih untuk harian</string>
+    <string name="tagline_soft_portrait">Kulit halus natural, bokeh cakep</string>
+    <string name="tagline_golden_skin">Hangat estetik buat foto orang &amp; selfie</string>
+    <string name="tagline_portra_warm">Tone film analog lembut &amp; hangat</string>
+    <string name="tagline_fuji_classic">Nuansa film Jepang, hijau &amp; biru khas</string>
+    <string name="tagline_kyoto_night">Malam sinematik, lampu kota rapi</string>
+    <string name="tagline_concert_5x">Zoom panggung 5x, lampu nggak silau</string>
+    <string name="tagline_cafe_moody">Estetik ruangan redup &amp; kopi</string>
+    <string name="tagline_food_pop">Warna makanan segar &amp; menggugah</string>
+    <string name="tagline_cinema_teal">Langsung sinematik buat video &amp; foto</string>
+    <string name="tagline_noir_bw">Hitam-putih dramatis ala street photo</string>
 </resources>

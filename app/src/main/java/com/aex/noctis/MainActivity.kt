@@ -19,10 +19,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisTheme
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +44,7 @@ class MainActivity : ComponentActivity() {
             val presets by container.observePresets().collectAsState()
             NoctisTheme {
                 NoctisBootstrapScreen(
-                    deviceBadge = deviceIdentity.statusBadgeId,
+                    deviceIdentity = deviceIdentity,
                     presetCount = presets.size
                 )
             }
@@ -51,37 +54,37 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NoctisBootstrapScreen(
-    deviceBadge: String,
+    deviceIdentity: DeviceIdentity,
     presetCount: Int
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
-            .padding(24.dp),
+            .padding(NoctisDimens.SpaceXl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "NOCTIS",
+            text = stringResource(R.string.brand_wordmark),
             style = MaterialTheme.typography.titleLarge,
             color = NoctisColors.AccentAmber
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
         Text(
             text = stringResource(R.string.brand_attribution),
             style = MaterialTheme.typography.bodyMedium,
             color = NoctisColors.TextSecondary
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
         Text(
-            text = deviceBadge,
+            text = NoctisStringMapper.deviceTierBadge(deviceIdentity),
             style = MaterialTheme.typography.labelMedium,
             color = NoctisColors.TextPrimary
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
         Text(
-            text = "$presetCount preset bawaan siap dipakai",
+            text = pluralStringResource(R.plurals.bootstrap_presets_ready, presetCount, presetCount),
             style = MaterialTheme.typography.bodyMedium,
             color = NoctisColors.TextSecondary
         )

@@ -1,5 +1,7 @@
 package com.aex.noctis.domain.preset
 
+import com.aex.noctis.domain.model.NoctisConstants.Brand
+import com.aex.noctis.domain.model.NoctisConstants.SignatureFrame
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -39,9 +41,13 @@ data class SignatureFrameLayout(
             }
 
             val shortEdge = minOf(safeW, safeH)
-            val sidePadding = (shortEdge * 0.025f).roundToInt().coerceAtLeast(12)
+            val sidePadding = (shortEdge * SignatureFrame.SIDE_PADDING_RATIO)
+                .roundToInt()
+                .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX)
             val topPadding = sidePadding
-            val bottomBarHeight = (shortEdge * 0.105f).roundToInt().coerceAtLeast(72)
+            val bottomBarHeight = (shortEdge * SignatureFrame.BOTTOM_BAR_RATIO)
+                .roundToInt()
+                .coerceAtLeast(SignatureFrame.MIN_BOTTOM_BAR_PX)
 
             val left = if (config.showDeviceName) {
                 deviceMarketingName.trim().uppercase(Locale.US)
@@ -51,9 +57,9 @@ data class SignatureFrameLayout(
             val right = buildString {
                 if (config.showPresetName && presetName.isNotBlank()) {
                     append(presetName.trim().uppercase(Locale.US))
-                    append("  •  ")
+                    append(Brand.FRAME_SEPARATOR)
                 }
-                append("NOCTIS")
+                append(Brand.FRAME_BRAND_MARK)
             }
 
             return SignatureFrameLayout(

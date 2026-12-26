@@ -12,12 +12,14 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `AGENTS.md` | `[ACTIVE]` | Always-on workspace rules (token-saving protocol, mandatory doc sync, no premature deployment) |
 | `.agents/skills/*` | `[ACTIVE]` | 4 domain skills (`token-efficient-dev`, `preset-pipeline-authoring`, `s25u-camera2-engine`, `doc-sync-guardian`) + `refresh_tree.sh` |
 | `docs/*.md` | `[ACTIVE]` | Token-saving living documentation (`INDEX`, `PROJECT_BRIEF`, `ARCHITECTURE`, `CODEBASE_MAP`, `PRESET_SPEC`, `CAMERA2_S25U_SPEC`, `UI_UX_SPEC`, `WORKFLOW`, `PROGRESS`, `DECISIONS`) |
-| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml` | `[ACTIVE]` | Multi-module Gradle 8.13 + AGP 8.9.1 + Kotlin 2.1.20 (`:domain`, `:data`, `:engine`, `:app`) |
+| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 8.13 + Daemon Toolchain (JDK 21 + Foojay) + AGP 8.9.1 + Kotlin 2.1.20 (`:domain`, `:data`, `:engine`, `:app`) |
 
 ## `:domain` — Pure Kotlin JVM Module (`domain/src/main/kotlin/com/aex/noctis/domain/...`)
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
+| `model/NoctisConstants.kt` | `[ACTIVE]` | `NoctisConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized registry of cross-module constants (zero scattered magic values) |
+| `model/NoctisPalette.kt` | `[ACTIVE]` | `NoctisPalette` | Shared ARGB color hex registry consumed by `:app` `NoctisTheme` & `:data` `SignatureFrameRenderer` |
 | `model/PresetModels.kt` | `[ACTIVE]` | `CameraPreset`, `ColorGradeParams`, `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `PresetCategory`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core immutable preset, tweak, GPU uniform bundle & Signature Frame entities |
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
@@ -56,8 +58,9 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `di/NoctisAppContainer.kt` | `[ACTIVE]` | `NoctisAppContainer` | Manual DI Composition Root binding `:data` & `:engine` impls to `:domain` contracts & Use Cases |
 | `NoctisApplication.kt` | `[ACTIVE]` | `NoctisApplication` | Holds singleton `NoctisAppContainer` |
 | `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Entry activity consuming `:domain` Use Cases via `NoctisAppContainer` |
-| `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisTypography` | Dark Pro-Minimalist AMOLED (`#000000` + `#E5A93B`) theme tokens |
-| `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Adaptive Icon & Backup Rules | Minimalist Gold Lens Ring (`#E5A93B` on `#000000`) + monochrome One UI layer + Android 12+ backup rules |
+| `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisDimens`, `NoctisTypography` | Dark Pro-Minimalist AMOLED palette (sourced from `NoctisPalette`), spacing/dimens & typography tokens |
+| `ui/resources/NoctisStringMapper.kt` | `[ACTIVE]` | `NoctisStringMapper` | Centralized `@StringRes` mapper translating `:domain` enums/IDs to `res/values/strings.xml` |
+| `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
 | `ui/camera/CameraScreen.kt` | `[PLANNED]` | `CameraScreen`, `CameraViewModel` | *(M3)* Viewfinder, preset carousel, adaptive lens pills, Smart Hint chip, shutter |
 | `ui/camera/TweakAndProSheets.kt` | `[PLANNED]` | `SimpleTweakSheet`, `HiddenProDrawer` | *(M3/M5)* Jargon-free human sliders, save custom preset & hidden Mode Pro controls |
 | `ui/editor/GalleryEditorScreen.kt` | `[PLANNED]` | `GalleryEditorScreen`, `GalleryEditorViewModel` | *(M4)* Re-preset editor for Samsung Gallery photos + before/after + Signature Frame toggle |

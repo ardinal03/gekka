@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.aex.noctis.domain.model.AppSettings
+import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
@@ -83,7 +84,7 @@ class NoctisSettingsDataStore(
         ): NoctisSettingsDataStore {
             val ds = PreferenceDataStoreFactory.create(
                 scope = scope,
-                produceFile = { context.preferencesDataStoreFile("noctis_settings") }
+                produceFile = { context.preferencesDataStoreFile(Storage.SETTINGS_DATASTORE_NAME) }
             )
             return NoctisSettingsDataStore(ds)
         }

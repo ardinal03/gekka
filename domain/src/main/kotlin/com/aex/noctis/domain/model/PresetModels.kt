@@ -1,14 +1,14 @@
 package com.aex.noctis.domain.model
 
-enum class PresetCategory(val labelId: String) {
-    NATURAL("Natural"),
-    PORTRAIT("Portrait"),
-    FILM("Film"),
-    NIGHT("Malam"),
-    TRAVEL_FOOD("Travel & Food"),
-    VIDEO("Video"),
-    BW("Hitam Putih"),
-    CUSTOM("Kustom")
+enum class PresetCategory {
+    NATURAL,
+    PORTRAIT,
+    FILM,
+    NIGHT,
+    TRAVEL_FOOD,
+    VIDEO,
+    BW,
+    CUSTOM
 }
 
 data class CameraPreset(

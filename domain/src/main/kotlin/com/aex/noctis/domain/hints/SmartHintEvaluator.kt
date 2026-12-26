@@ -2,19 +2,21 @@ package com.aex.noctis.domain.hints
 
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.NoctisConstants.SmartHint as HintConfig
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.model.SceneMetrics
 import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.model.SmartHintAction
+import com.aex.noctis.domain.model.SmartHintType
 import com.aex.noctis.domain.preset.BuiltInPresets
 
 /**
  * Pure, stateful-with-injectable-clock heuristic evaluator for subtle viewfinder Smart Hints.
- * Applies dwell debounce (>= 1.5s) and cooldown (>= 8s) so hints never flicker or spam.
+ * Emits typed [SmartHintType] keys so `:app` resolves localized copy from `strings.xml`.
  */
 class SmartHintEvaluator(
-    private val dwellMs: Long = 1_500L,
-    private val cooldownMs: Long = 8_000L
+    private val dwellMs: Long = HintConfig.DEFAULT_DWELL_MS,
+    private val cooldownMs: Long = HintConfig.DEFAULT_COOLDOWN_MS
 ) {
     private var pendingCandidateId: String? = null
     private var candidateFirstSeenMs: Long = 0L
@@ -70,32 +72,33 @@ class SmartHintEvaluator(
         activePreset: CameraPreset,
         availableLenses: Set<LensType>
     ): SmartHint? {
-        val isLowLight = metrics.iso >= LOW_LIGHT_ISO || metrics.aeBrightness < LOW_LIGHT_BRIGHTNESS
+        val isLowLight = metrics.iso >= HintConfig.LOW_LIGHT_ISO ||
+            metrics.aeBrightness < HintConfig.LOW_LIGHT_BRIGHTNESS
 
-        // 1. Concert / Far Zoom in Low Light (highest specificity)
-        if (isLowLight && metrics.currentZoomRatio >= 4.5f && activePreset.id != BuiltInPresets.CONCERT_STAGE.id) {
+        if (isLowLight &&
+            metrics.currentZoomRatio >= HintConfig.CONCERT_MIN_ZOOM &&
+            activePreset.id != BuiltInPresets.CONCERT_STAGE.id
+        ) {
             return SmartHint(
                 id = "hint_concert_5x",
-                messageId = "Zoom jauh di gelap — coba Concert Stage",
+                type = SmartHintType.CONCERT_5X,
                 action = SmartHintAction.ApplyPreset(BuiltInPresets.CONCERT_STAGE.id)
             )
         }
 
-        // 2. Close Macro Subject on 1x -> suggest 0.6x Ultrawide Macro AF (only if device has 0.6x)
-        if (metrics.focusDistanceDiopters >= MACRO_DIOPTERS &&
+        if (metrics.focusDistanceDiopters >= HintConfig.MACRO_DIOPTERS &&
             metrics.activeLens == LensType.WIDE &&
             LensType.ULTRAWIDE in availableLenses
         ) {
             return SmartHint(
                 id = "hint_macro_ultrawide",
-                messageId = "Objek dekat — pindah ke 0.6x Macro",
+                type = SmartHintType.MACRO_ULTRAWIDE,
                 action = SmartHintAction.SwitchLens(LensType.ULTRAWIDE)
             )
         }
 
-        // 3. Portrait Face Detection on 1x -> suggest Soft Portrait (+ 3x if device has 3x lens)
         if (metrics.faceCount >= 1 &&
-            metrics.largestFaceAreaRatio >= PORTRAIT_FACE_AREA &&
+            metrics.largestFaceAreaRatio >= HintConfig.PORTRAIT_FACE_AREA &&
             metrics.activeLens == LensType.WIDE &&
             activePreset.category != PresetCategory.PORTRAIT
         ) {
@@ -103,7 +106,7 @@ class SmartHintEvaluator(
             return if (has3x) {
                 SmartHint(
                     id = "hint_portrait_3x",
-                    messageId = "Foto orang? Coba Soft Portrait 3x",
+                    type = SmartHintType.PORTRAIT_3X,
                     action = SmartHintAction.SwitchLensAndPreset(
                         lens = LensType.TELE_3X,
                         presetId = BuiltInPresets.SOFT_PORTRAIT.id
@@ -112,28 +115,20 @@ class SmartHintEvaluator(
             } else {
                 SmartHint(
                     id = "hint_portrait_soft",
-                    messageId = "Foto orang? Coba Soft Portrait",
+                    type = SmartHintType.PORTRAIT_SOFT,
                     action = SmartHintAction.ApplyPreset(BuiltInPresets.SOFT_PORTRAIT.id)
                 )
             }
         }
 
-        // 4. General Low Light -> suggest Kyoto Night
         if (isLowLight && activePreset.category != PresetCategory.NIGHT) {
             return SmartHint(
                 id = "hint_low_light_night",
-                messageId = "Cahaya redup — coba Kyoto Night",
+                type = SmartHintType.LOW_LIGHT_NIGHT,
                 action = SmartHintAction.ApplyPreset(BuiltInPresets.KYOTO_NIGHT.id)
             )
         }
 
         return null
-    }
-
-    companion object {
-        private const val LOW_LIGHT_ISO = 1600
-        private const val LOW_LIGHT_BRIGHTNESS = 0.22f
-        private const val MACRO_DIOPTERS = 7.0f
-        private const val PORTRAIT_FACE_AREA = 0.08f
     }
 }

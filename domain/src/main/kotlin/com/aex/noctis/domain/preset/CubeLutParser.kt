@@ -1,5 +1,6 @@
 package com.aex.noctis.domain.preset
 
+import com.aex.noctis.domain.model.NoctisConstants.Lut
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -44,9 +45,6 @@ class CubeLutParseException(message: String) : IllegalArgumentException(message)
  */
 object CubeLutParser {
 
-    private const val MIN_LUT_SIZE = 2
-    private const val MAX_LUT_SIZE = 65
-
     fun parse(inputStream: InputStream): CubeLutData {
         BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
             return parse(reader.lineSequence())
@@ -85,11 +83,13 @@ object CubeLutParser {
                 upper.startsWith("LUT_3D_SIZE") -> {
                     val parsedSize = line.split(Regex("\\s+")).getOrNull(1)?.toIntOrNull()
                         ?: throw CubeLutParseException("Baris $lineNumber: LUT_3D_SIZE tidak valid.")
-                    if (parsedSize !in MIN_LUT_SIZE..MAX_LUT_SIZE) {
-                        throw CubeLutParseException("LUT_3D_SIZE $parsedSize di luar batas ($MIN_LUT_SIZE..$MAX_LUT_SIZE).")
+                    if (parsedSize !in Lut.MIN_3D_SIZE..Lut.MAX_3D_SIZE) {
+                        throw CubeLutParseException(
+                            "LUT_3D_SIZE $parsedSize out of supported bounds (${Lut.MIN_3D_SIZE}..${Lut.MAX_3D_SIZE})."
+                        )
                     }
                     size = parsedSize
-                    rgbData = FloatArray(size * size * size * 3)
+                    rgbData = FloatArray(size * size * size * Lut.CHANNELS_RGB)
                 }
 
                 upper.startsWith("DOMAIN_MIN") -> {

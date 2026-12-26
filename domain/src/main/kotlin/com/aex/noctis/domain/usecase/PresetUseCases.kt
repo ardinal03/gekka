@@ -21,7 +21,7 @@ class ToggleFavoritePresetUseCase(private val repository: PresetRepository) {
 class SaveCustomPresetUseCase(private val repository: PresetRepository) {
     operator fun invoke(
         name: String,
-        taglineId: String = "Preset racikan pribadi",
+        taglineId: String = "",
         basePreset: CameraPreset,
         tweak: SimpleTweak
     ): CameraPreset {

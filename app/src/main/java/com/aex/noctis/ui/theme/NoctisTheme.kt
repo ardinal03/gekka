@@ -8,17 +8,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aex.noctis.domain.model.NoctisPalette
 
 object NoctisColors {
-    val BackgroundPure = Color(0xFF000000)
-    val SurfaceElevated = Color(0xFF121214)
-    val SurfacePill = Color(0xCC1F1F24)
-    val AccentAmber = Color(0xFFE5A93B)
-    val AccentShutterRed = Color(0xFFE53935)
-    val TextPrimary = Color(0xFFF5F5F7)
-    val TextSecondary = Color(0xFF9A9AA3)
-    val DividerSubtle = Color(0xFF26262C)
+    val BackgroundPure = Color(NoctisPalette.BACKGROUND_PURE)
+    val SurfaceElevated = Color(NoctisPalette.SURFACE_ELEVATED)
+    val SurfacePill = Color(NoctisPalette.SURFACE_PILL)
+    val AccentAmber = Color(NoctisPalette.ACCENT_AMBER)
+    val AccentShutterRed = Color(NoctisPalette.ACCENT_SHUTTER_RED)
+    val TextPrimary = Color(NoctisPalette.TEXT_PRIMARY)
+    val TextSecondary = Color(NoctisPalette.TEXT_SECONDARY)
+    val DividerSubtle = Color(NoctisPalette.DIVIDER_SUBTLE)
+}
+
+object NoctisDimens {
+    val SpaceXs = 6.dp
+    val SpaceSm = 8.dp
+    val SpaceMd = 16.dp
+    val SpaceLg = 20.dp
+    val SpaceXl = 24.dp
+    val PillCorner = 20.dp
+    val SheetCorner = 24.dp
+    val ShutterOuterSize = 76.dp
+    val ShutterInnerSize = 62.dp
 }
 
 private val NoctisDarkColorScheme = darkColorScheme(

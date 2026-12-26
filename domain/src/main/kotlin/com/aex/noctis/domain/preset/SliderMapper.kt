@@ -2,11 +2,12 @@ package com.aex.noctis.domain.preset
 
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.NoctisConstants.Slider
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SimpleTweak
 
 /**
- * Maps jargon-free Indonesian user sliders (Kekuatan, Terang/Gelap, Hangat/Dingin, Tajam/Lembut)
+ * Maps jargon-free user sliders (intensity, brightness, warmth, clarity)
  * onto the base preset's ColorGradeParams to produce deterministic GPU shader uniforms.
  */
 object SliderMapper {
@@ -27,27 +28,35 @@ object SliderMapper {
     ): ResolvedShaderGrade {
         val safeTweak = tweak.clamped()
 
-        val finalExposure = (base.exposureBias + safeTweak.brightness * 0.55f).coerceIn(-1.5f, 1.5f)
-        val shadowRecoveryDelta = if (safeTweak.brightness > 0f) safeTweak.brightness * 0.15f else 0f
-        val finalShadows = (base.shadows + shadowRecoveryDelta).coerceIn(-1.0f, 1.0f)
-        val finalWarmth = (base.warmth + safeTweak.warmth * 0.45f).coerceIn(-1.0f, 1.0f)
-        val finalClarity = (base.clarity + safeTweak.clarity * 0.60f).coerceIn(-1.0f, 1.0f)
+        val finalExposure = (base.exposureBias + safeTweak.brightness * Slider.EXPOSURE_SCALE)
+            .coerceIn(Slider.EXPOSURE_MIN, Slider.EXPOSURE_MAX)
+        val shadowRecoveryDelta = if (safeTweak.brightness > 0f) {
+            safeTweak.brightness * Slider.SHADOW_RECOVERY_SCALE
+        } else {
+            0f
+        }
+        val finalShadows = (base.shadows + shadowRecoveryDelta)
+            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
+        val finalWarmth = (base.warmth + safeTweak.warmth * Slider.WARMTH_SCALE)
+            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
+        val finalClarity = (base.clarity + safeTweak.clarity * Slider.CLARITY_SCALE)
+            .coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX)
 
         return ResolvedShaderGrade(
             intensity = safeTweak.intensity,
             exposure = finalExposure,
-            contrast = base.contrast.coerceIn(0.65f, 1.50f),
-            highlights = base.highlights.coerceIn(-1.0f, 1.0f),
+            contrast = base.contrast.coerceIn(Slider.CONTRAST_MIN, Slider.CONTRAST_MAX),
+            highlights = base.highlights.coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX),
             shadows = finalShadows,
             warmth = finalWarmth,
-            tint = base.tint.coerceIn(-1.0f, 1.0f),
-            saturation = base.saturation.coerceIn(0.0f, 1.60f),
-            vibrance = base.vibrance.coerceIn(-0.6f, 0.6f),
+            tint = base.tint.coerceIn(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX),
+            saturation = base.saturation.coerceIn(Slider.SATURATION_MIN, Slider.SATURATION_MAX),
+            vibrance = base.vibrance.coerceIn(Slider.VIBRANCE_MIN, Slider.VIBRANCE_MAX),
             clarity = finalClarity,
-            grain = base.grainAmount.coerceIn(0.0f, 0.40f),
-            halation = base.halationAmount.coerceIn(0.0f, 0.45f),
-            vignette = base.vignetteAmount.coerceIn(0.0f, 0.60f),
-            fadeBlack = base.fadeBlack.coerceIn(0.0f, 0.20f),
+            grain = base.grainAmount.coerceIn(0.0f, Slider.GRAIN_MAX),
+            halation = base.halationAmount.coerceIn(0.0f, Slider.HALATION_MAX),
+            vignette = base.vignetteAmount.coerceIn(0.0f, Slider.VIGNETTE_MAX),
+            fadeBlack = base.fadeBlack.coerceIn(0.0f, Slider.FADE_BLACK_MAX),
             lutAssetPath = lutAssetPath
         )
     }

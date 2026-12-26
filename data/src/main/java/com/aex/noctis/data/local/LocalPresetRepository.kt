@@ -4,6 +4,7 @@ import com.aex.noctis.domain.model.AppSettings
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
 import com.aex.noctis.domain.model.HardwareRecipe
+import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
@@ -38,14 +39,14 @@ private data class PresetCatalogSnapshot(
 class LocalPresetRepository(
     private val rootDir: File,
     private val settingsDataStore: NoctisSettingsDataStore = NoctisSettingsDataStore.createForFile(
-        File(rootDir, "noctis_settings.preferences_pb")
+        File(rootDir, Storage.SETTINGS_DATASTORE_FILE)
     ),
     private val ioScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 ) : PresetRepository {
 
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
-    private val storeFile = File(rootDir, "noctis_presets.json")
-    private val lutsDir = File(rootDir, "luts")
+    private val storeFile = File(rootDir, Storage.PRESET_CATALOG_FILE)
+    private val lutsDir = File(rootDir, Storage.LUTS_SUBDIR)
 
     private val favoriteIds = mutableSetOf<String>()
     private val customPresets = mutableListOf<CameraPreset>()
@@ -84,10 +85,10 @@ class LocalPresetRepository(
         hardware: HardwareRecipe,
         lutAssetPath: String?
     ): CameraPreset {
-        val cleanName = name.trim().ifEmpty { "Preset Saya" }
-        val cleanTagline = taglineId.trim().ifEmpty { "Preset racikan pribadi" }
+        val cleanName = name.trim().ifEmpty { Storage.DEFAULT_CUSTOM_PRESET_NAME }
+        val cleanTagline = taglineId.trim()
         val preset = CameraPreset(
-            id = "custom_${UUID.randomUUID().toString().take(8)}",
+            id = "${Storage.CUSTOM_PRESET_ID_PREFIX}${UUID.randomUUID().toString().take(8)}",
             name = cleanName,
             taglineId = cleanTagline,
             category = PresetCategory.CUSTOM,
@@ -134,16 +135,19 @@ class LocalPresetRepository(
     override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset {
         val rawText = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         val parsed = CubeLutParser.parse(rawText)
-        val lutFile = File(lutsDir, "lut_${UUID.randomUUID().toString().take(8)}.cube")
+        val lutFile = File(
+            lutsDir,
+            "${Storage.LUT_FILE_PREFIX}${UUID.randomUUID().toString().take(8)}${Storage.LUT_FILE_EXT}"
+        )
         lutFile.writeText(rawText, Charsets.UTF_8)
 
         val resolvedName = presetName?.trim()?.takeIf { it.isNotEmpty() }
             ?: parsed.title?.takeIf { it.isNotEmpty() }
-            ?: "Custom LUT"
+            ?: Storage.DEFAULT_CUSTOM_LUT_NAME
 
         return saveCustomPreset(
             name = resolvedName,
-            taglineId = "Filter 3D LUT impor (.cube)",
+            taglineId = "",
             grade = ColorGradeParams(),
             hardware = HardwareRecipe(reduceEdgeSharpening = true),
             lutAssetPath = lutFile.absolutePath
@@ -201,7 +205,7 @@ class LocalPresetRepository(
             favorites = favoriteIds.toList(),
             customPresets = customPresets.toList()
         )
-        val tempFile = File(rootDir, "noctis_presets.json.tmp")
+        val tempFile = File(rootDir, Storage.PRESET_CATALOG_TEMP_FILE)
         tempFile.writeText(gson.toJson(snapshot), Charsets.UTF_8)
         if (!tempFile.renameTo(storeFile)) {
             tempFile.copyTo(storeFile, overwrite = true)

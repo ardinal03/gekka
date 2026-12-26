@@ -10,9 +10,9 @@ enum class LensType(val pillLabel: String, val nominalZoom: Float) {
     FRONT("Selfie", 1.0f)
 }
 
-enum class CaptureMode(val labelId: String) {
-    PHOTO("Foto"),
-    VIDEO("Video")
+enum class CaptureMode {
+    PHOTO,
+    VIDEO
 }
 
 enum class ExtensionMode {
@@ -33,7 +33,6 @@ data class DeviceIdentity(
     val modelCode: String,
     val marketingName: String,
     val tier: DeviceTier,
-    val statusBadgeId: String,
     val applySamsungOverSharpenMitigation: Boolean
 ) {
     val isStandardFallback: Boolean
@@ -50,6 +49,14 @@ data class SceneMetrics(
     val activeLens: LensType = LensType.WIDE
 )
 
+enum class SmartHintType {
+    CONCERT_5X,
+    MACRO_ULTRAWIDE,
+    PORTRAIT_3X,
+    PORTRAIT_SOFT,
+    LOW_LIGHT_NIGHT
+}
+
 sealed interface SmartHintAction {
     data class ApplyPreset(val presetId: String) : SmartHintAction
     data class SwitchLens(val lens: LensType) : SmartHintAction
@@ -58,7 +65,7 @@ sealed interface SmartHintAction {
 
 data class SmartHint(
     val id: String,
-    val messageId: String,
+    val type: SmartHintType,
     val action: SmartHintAction
 )
 

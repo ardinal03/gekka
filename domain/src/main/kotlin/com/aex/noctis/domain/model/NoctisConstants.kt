@@ -1,0 +1,127 @@
+package com.aex.noctis.domain.model
+
+/**
+ * Single centralized registry of domain & cross-module constants to eliminate scattered magic values.
+ */
+object NoctisConstants {
+
+    object Brand {
+        const val APP_NAME = "Noctis"
+        const val FRAME_BRAND_MARK = "NOCTIS"
+        const val FRAME_SEPARATOR = "  •  "
+    }
+
+    object Storage {
+        const val ALBUM_SUBFOLDER = "Noctis"
+        const val PRESET_STORE_DIR = "noctis_store"
+        const val PRESET_CATALOG_FILE = "noctis_presets.json"
+        const val PRESET_CATALOG_TEMP_FILE = "noctis_presets.json.tmp"
+        const val SETTINGS_DATASTORE_NAME = "noctis_settings"
+        const val SETTINGS_DATASTORE_FILE = "noctis_settings.preferences_pb"
+        const val LUTS_SUBDIR = "luts"
+        const val PHOTO_PREFIX = "NOCTIS"
+        const val VIDEO_PREFIX = "NOCTIS_VID"
+        const val JPEG_EXT = "jpg"
+        const val MP4_EXT = "mp4"
+        const val MIME_JPEG = "image/jpeg"
+        const val MIME_MP4 = "video/mp4"
+        const val DEFAULT_SLUG = "look"
+        const val FILE_TIMESTAMP_PATTERN = "yyyyMMdd_HHmmss"
+        const val DEFAULT_JPEG_QUALITY = 95
+        const val MIN_JPEG_QUALITY = 70
+        const val MAX_JPEG_QUALITY = 100
+        const val DEFAULT_GALLERY_LIMIT = 60
+        const val DEFAULT_DECODE_MAX_EDGE_PX = 4096
+        const val CUSTOM_PRESET_ID_PREFIX = "custom_"
+        const val LUT_FILE_PREFIX = "lut_"
+        const val LUT_FILE_EXT = ".cube"
+        const val DEFAULT_CUSTOM_PRESET_NAME = "Preset Saya"
+        const val DEFAULT_CUSTOM_LUT_NAME = "Custom LUT"
+    }
+
+    object Device {
+        const val SAMSUNG_MANUFACTURER = "samsung"
+        const val FALLBACK_DEVICE_NAME = "Android Device"
+    }
+
+    object Slider {
+        const val EXPOSURE_SCALE = 0.55f
+        const val SHADOW_RECOVERY_SCALE = 0.15f
+        const val WARMTH_SCALE = 0.45f
+        const val CLARITY_SCALE = 0.60f
+
+        const val EXPOSURE_MIN = -1.5f
+        const val EXPOSURE_MAX = 1.5f
+        const val CONTRAST_MIN = 0.65f
+        const val CONTRAST_MAX = 1.50f
+        const val UNIT_SIGNED_MIN = -1.0f
+        const val UNIT_SIGNED_MAX = 1.0f
+        const val SATURATION_MIN = 0.0f
+        const val SATURATION_MAX = 1.60f
+        const val VIBRANCE_MIN = -0.6f
+        const val VIBRANCE_MAX = 0.6f
+        const val GRAIN_MAX = 0.40f
+        const val HALATION_MAX = 0.45f
+        const val VIGNETTE_MAX = 0.60f
+        const val FADE_BLACK_MAX = 0.20f
+    }
+
+    object Lut {
+        const val MIN_3D_SIZE = 2
+        const val MAX_3D_SIZE = 65
+        const val CHANNELS_RGB = 3
+    }
+
+    object SmartHint {
+        const val DEFAULT_DWELL_MS = 1_500L
+        const val DEFAULT_COOLDOWN_MS = 8_000L
+        const val LOW_LIGHT_ISO = 1600
+        const val LOW_LIGHT_BRIGHTNESS = 0.22f
+        const val MACRO_DIOPTERS = 7.0f
+        const val PORTRAIT_FACE_AREA = 0.08f
+        const val CONCERT_MIN_ZOOM = 4.5f
+    }
+
+    object SignatureFrame {
+        const val SIDE_PADDING_RATIO = 0.025f
+        const val MIN_SIDE_PADDING_PX = 12
+        const val BOTTOM_BAR_RATIO = 0.105f
+        const val MIN_BOTTOM_BAR_PX = 72
+        const val BAR_TEXT_BASELINE_RATIO = 0.56f
+        const val TEXT_SIZE_RATIO = 0.24f
+        const val MIN_TEXT_SIZE_PX = 20f
+        const val RIGHT_TEXT_SCALE = 0.90f
+        const val INNER_MARGIN_RATIO = 0.10f
+        const val MIN_INNER_MARGIN_PX = 8f
+        const val DOT_RADIUS_RATIO = 0.22f
+        const val DOT_OFFSET_Y_RATIO = 0.30f
+        const val DOT_GAP_MULTIPLIER = 2.4f
+        const val LEFT_LETTER_SPACING = 0.08f
+        const val RIGHT_LETTER_SPACING = 0.10f
+    }
+
+    object ShaderUniforms {
+        const val TEX_MATRIX = "uTexMatrix"
+        const val INPUT_TEX = "uInputTex"
+        const val LUT_TEX = "uLutTex"
+        const val HAS_LUT = "uHasLut"
+        const val LUT_DOMAIN_MIN = "uLutDomainMin"
+        const val LUT_DOMAIN_MAX = "uLutDomainMax"
+        const val INTENSITY = "uIntensity"
+        const val EXPOSURE = "uExposure"
+        const val CONTRAST = "uContrast"
+        const val HIGHLIGHTS = "uHighlights"
+        const val SHADOWS = "uShadows"
+        const val WARMTH = "uWarmth"
+        const val TINT = "uTint"
+        const val SATURATION = "uSaturation"
+        const val VIBRANCE = "uVibrance"
+        const val CLARITY = "uClarity"
+        const val GRAIN = "uGrain"
+        const val HALATION = "uHalation"
+        const val VIGNETTE = "uVignette"
+        const val FADE_BLACK = "uFadeBlack"
+        const val TIME_SEC = "uTimeSec"
+        const val TEXEL_SIZE = "uTexelSize"
+    }
+}

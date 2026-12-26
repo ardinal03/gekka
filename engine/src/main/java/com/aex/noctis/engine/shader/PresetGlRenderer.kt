@@ -11,6 +11,7 @@ import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.opengl.Matrix
 import androidx.core.graphics.createBitmap
+import com.aex.noctis.domain.model.NoctisConstants.ShaderUniforms
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.preset.CubeLutData
 import java.nio.ByteBuffer
@@ -121,28 +122,28 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
             error("Gagal link shader Noctis: $log")
         }
 
-        uTexMatrixLoc = GLES30.glGetUniformLocation(programId, "uTexMatrix")
-        uInputTexLoc = GLES30.glGetUniformLocation(programId, "uInputTex")
-        uLutTexLoc = GLES30.glGetUniformLocation(programId, "uLutTex")
-        uHasLutLoc = GLES30.glGetUniformLocation(programId, "uHasLut")
-        uLutDomainMinLoc = GLES30.glGetUniformLocation(programId, "uLutDomainMin")
-        uLutDomainMaxLoc = GLES30.glGetUniformLocation(programId, "uLutDomainMax")
-        uIntensityLoc = GLES30.glGetUniformLocation(programId, "uIntensity")
-        uExposureLoc = GLES30.glGetUniformLocation(programId, "uExposure")
-        uContrastLoc = GLES30.glGetUniformLocation(programId, "uContrast")
-        uHighlightsLoc = GLES30.glGetUniformLocation(programId, "uHighlights")
-        uShadowsLoc = GLES30.glGetUniformLocation(programId, "uShadows")
-        uWarmthLoc = GLES30.glGetUniformLocation(programId, "uWarmth")
-        uTintLoc = GLES30.glGetUniformLocation(programId, "uTint")
-        uSaturationLoc = GLES30.glGetUniformLocation(programId, "uSaturation")
-        uVibranceLoc = GLES30.glGetUniformLocation(programId, "uVibrance")
-        uClarityLoc = GLES30.glGetUniformLocation(programId, "uClarity")
-        uGrainLoc = GLES30.glGetUniformLocation(programId, "uGrain")
-        uHalationLoc = GLES30.glGetUniformLocation(programId, "uHalation")
-        uVignetteLoc = GLES30.glGetUniformLocation(programId, "uVignette")
-        uFadeBlackLoc = GLES30.glGetUniformLocation(programId, "uFadeBlack")
-        uTimeSecLoc = GLES30.glGetUniformLocation(programId, "uTimeSec")
-        uTexelSizeLoc = GLES30.glGetUniformLocation(programId, "uTexelSize")
+        uTexMatrixLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEX_MATRIX)
+        uInputTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.INPUT_TEX)
+        uLutTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_TEX)
+        uHasLutLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HAS_LUT)
+        uLutDomainMinLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_DOMAIN_MIN)
+        uLutDomainMaxLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_DOMAIN_MAX)
+        uIntensityLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.INTENSITY)
+        uExposureLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.EXPOSURE)
+        uContrastLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.CONTRAST)
+        uHighlightsLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HIGHLIGHTS)
+        uShadowsLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.SHADOWS)
+        uWarmthLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.WARMTH)
+        uTintLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TINT)
+        uSaturationLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.SATURATION)
+        uVibranceLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIBRANCE)
+        uClarityLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.CLARITY)
+        uGrainLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.GRAIN)
+        uHalationLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HALATION)
+        uVignetteLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIGNETTE)
+        uFadeBlackLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.FADE_BLACK)
+        uTimeSecLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TIME_SEC)
+        uTexelSizeLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEXEL_SIZE)
     }
 
     fun draw(

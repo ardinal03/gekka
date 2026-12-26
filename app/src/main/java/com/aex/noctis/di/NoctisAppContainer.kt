@@ -6,6 +6,7 @@ import com.aex.noctis.data.local.NoctisSettingsDataStore
 import com.aex.noctis.data.media.AndroidMediaRepository
 import com.aex.noctis.data.media.GalleryPhotoReader
 import com.aex.noctis.data.media.MediaStoreSaver
+import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.repository.MediaRepository
 import com.aex.noctis.domain.repository.PresetRepository
 import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
@@ -38,7 +39,7 @@ class NoctisAppContainer(appContext: Context) {
 
     val presetRepository: PresetRepository by lazy {
         LocalPresetRepository(
-            rootDir = File(appContext.filesDir, "noctis_store"),
+            rootDir = File(appContext.filesDir, Storage.PRESET_STORE_DIR),
             settingsDataStore = settingsDataStore
         )
     }

@@ -15,7 +15,6 @@ class DeviceTierClassifierTest {
         assertEquals("Galaxy S25 Ultra", identity.marketingName)
         assertTrue(identity.applySamsungOverSharpenMitigation)
         assertFalse(identity.isStandardFallback)
-        assertTrue(identity.statusBadgeId.contains("Galaxy S25 Ultra"))
     }
 
     @Test
