@@ -187,6 +187,10 @@ class CameraEngine(
             if (isSurfaceAttached && sameTexture && sameSize && isOpeningOrOpen) {
                 return@postToCamera
             }
+            if (!sameTexture) {
+                previewSurface?.release()
+                previewSurface = null
+            }
             previewSurfaceTexture = surfaceTexture
             previewWidth = w
             previewHeight = h
@@ -715,8 +719,10 @@ class CameraEngine(
         val uprightW = if (swapped) previewSize.height else previewSize.width
         val uprightH = if (swapped) previewSize.width else previewSize.height
         onPreviewBufferConfigured?.invoke(uprightW, uprightH)
-        previewSurface?.release()
-        previewSurface = Surface(st)
+        if (previewSurface == null || previewSurface?.isValid != true) {
+            previewSurface?.release()
+            previewSurface = Surface(st)
+        }
 
         val captureSize = CameraSizeSelector.chooseStillCaptureSize(chars, extStillSizes)
         val localHandler = synchronized(threadLock) { cameraHandler }

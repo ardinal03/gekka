@@ -55,7 +55,10 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         setEGLConfigChooser(RecordableEglConfigChooser())
         preserveEGLContextOnPause = true
         setRenderer(renderer)
-        renderMode = RENDERMODE_WHEN_DIRTY
+        // Continuous VSync rendering while visible guarantees SurfaceTexture.updateTexImage()
+        // drains Samsung Camera2 Extension (BokehExt/Core2SurfaceUtil) buffers every 16ms so
+        // synchronous YUV producers can NEVER deadlock with ETIMEDOUT (-110).
+        renderMode = RENDERMODE_CONTINUOUSLY
     }
 
     fun setSurfaceCallbacks(
@@ -191,7 +194,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
-        private val hasNewCameraFrame = AtomicBoolean(false)
+        private var lastConsumedCameraTimestampNs: Long = Long.MIN_VALUE
         private val rawTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
         private val cropMatrix = FloatArray(16)
         private val finalTexMatrix = FloatArray(16)
@@ -234,9 +237,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             surfaceTexture = null
 
             val oesTexId = glRenderer.onGlContextCreated()
+            lastConsumedCameraTimestampNs = Long.MIN_VALUE
             val st = SurfaceTexture(oesTexId).apply {
                 setOnFrameAvailableListener {
-                    hasNewCameraFrame.set(true)
                     requestRender()
                 }
             }
@@ -271,12 +274,15 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         override fun onDrawFrame(gl: GL10?) {
             val st = surfaceTexture ?: return
-            val consumedNewFrame = hasNewCameraFrame.getAndSet(false)
             var frameUpdated = false
-            if (consumedNewFrame) {
-                try {
-                    st.updateTexImage()
-                    st.getTransformMatrix(rawTexMatrix)
+            try {
+                // Always call updateTexImage() on every VSync to immediately release previous
+                // BufferQueue slots back to Camera2 / Samsung BokehExt (prevents -110 ETIMEDOUT).
+                st.updateTexImage()
+                st.getTransformMatrix(rawTexMatrix)
+                val ts = st.timestamp
+                if (ts != 0L && ts != lastConsumedCameraTimestampNs) {
+                    lastConsumedCameraTimestampNs = ts
                     frameUpdated = true
                     hasEverReceivedFrame = true
                     if (hasPendingBufferSize) {
@@ -284,9 +290,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                         sourceUprightHeight = pendingUprightHeight
                         hasPendingBufferSize = false
                     }
-                } catch (_: Exception) {
-                    // Skip transient SurfaceTexture frame update error during surface teardown
                 }
+            } catch (_: Exception) {
+                // Skip transient SurfaceTexture frame update error during surface teardown
             }
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val grade = activeGrade
@@ -391,8 +397,6 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         fun reattachIfReady() {
             val st = surfaceTexture ?: return
             if (viewportWidth > 0 && viewportHeight > 0) {
-                // Drain any frame queued right before ON_PAUSE so BufferQueue never stalls on resume
-                hasNewCameraFrame.set(true)
                 requestRender()
                 onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
             }
@@ -400,7 +404,6 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         fun nudgeFrameDrain() {
             if (surfaceTexture != null && viewportWidth > 0 && viewportHeight > 0) {
-                hasNewCameraFrame.set(true)
                 requestRender()
             }
         }
