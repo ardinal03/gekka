@@ -14,13 +14,13 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -97,6 +97,7 @@ fun AdaptiveLensPills(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .height(52.dp)
             .pointerInput(safeMin, safeMax) {
                 val slopPx = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -232,16 +233,22 @@ private fun PrecisionZoomRulerVisual(
     val fraction = ((ln(currentZoomRatio.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
         .coerceIn(0f, 1f)
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    // Constant 52dp layout footprint; floating zoom readout sits above via offset so ZERO vertical shift occurs
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
+            .height(52.dp)
             .padding(horizontal = 24.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(NoctisDimens.PillCorner),
             color = NoctisColors.BackgroundPure.copy(alpha = 0.88f),
-            border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.7f))
+            border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.7f)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .wrapContentSize(unbounded = true)
+                .offset(y = (-34).dp)
         ) {
             Text(
                 text = String.format(Locale.US, "%.1f×", currentZoomRatio),
@@ -250,8 +257,6 @@ private fun PrecisionZoomRulerVisual(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
 
         Surface(
             shape = RoundedCornerShape(24.dp),

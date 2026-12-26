@@ -9,27 +9,30 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -95,13 +99,19 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private enum class BottomDeckPanel {
+    IDLE,
+    FLYING_MENU,
+    FILTER_STUDIO
+}
+
 /**
- * Samsung One UI 7 × Leica LUX One-Handed Camera Screen:
- * - Zero top reach: top strip shows only whisper-quiet active status chips; ALL interactive controls
- *   (Look Studio, 2x4 Flying Quick Menu + EV Ruler, Interactive Zoom Ruler, Mode, Shutter) live in
- *   the natural bottom thumb zone (`>= 48dp` targets).
- * - Fixed full-screen [NoctisViewfinderSurface] + atomic GPU sub-viewport (0% stretch / "gepeng").
- * - Live Horizon Level (Waterpass) + Grid 3x3 + 4-way viewfinder gestures (Pinch, Tap+EV, Swipe Preset, Swipe Flip).
+ * Samsung One UI 7 × Leica LUX One-Handed Camera Screen (Layout-Stable Architecture):
+ * - Rock-solid stationary viewfinder: opening Flying Menu, Filter Studio, Pro Bar, Settings Sheet,
+ *   or Save Preset Dialog NEVER shifts the viewfinder or Shutter bar by even 1 pixel.
+ * - Single mutually-exclusive [AnimatedContent] bottom panel container prevents double-height
+ *   stacking jumps during transitions.
+ * - Window insets are folded directly into animated padding for seamless 3:4 <-> 9:16 <-> Full curves.
  */
 @Composable
 fun CameraScreen(
@@ -111,6 +121,7 @@ fun CameraScreen(
     onOpenGalleryEditor: (MediaUri) -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsState()
@@ -173,7 +184,7 @@ fun CameraScreen(
         }
     }
 
-    // Live Horizon Level tilt sensor (strictly active ONLY when Grid+Level enabled & screen resumed)
+    // Live Horizon Level tilt sensor (active strictly when Grid+Level enabled & screen resumed)
     var horizonTiltDegrees by remember { mutableStateOf<Float?>(null) }
     var wasHorizonLevel by remember { mutableStateOf(false) }
     DisposableEffect(context, state.gridEnabled, isHostResumed, hasCameraPermission) {
@@ -269,6 +280,9 @@ fun CameraScreen(
     var rootWidthPx by remember { mutableFloatStateOf(0f) }
     var rootHeightPx by remember { mutableFloatStateOf(0f) }
 
+    val statusTopDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val navBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+
     val fullScreenAspect = if (rootWidthPx > 0f && rootHeightPx > 0f) {
         (rootWidthPx / rootHeightPx).coerceIn(0.35f, 1.5f)
     } else {
@@ -296,19 +310,14 @@ fun CameraScreen(
         animationSpec = tween(220),
         label = "vf_corner"
     )
-    val photoTopPad by animateDpAsState(
-        targetValue = if (isFramedMatte) 40.dp else 0.dp,
+    // Fold real window insets into animated padding & keep viewfinder 100% immune to drawer/modal toggles
+    val animatedVfTopPad by animateDpAsState(
+        targetValue = if (isFramedMatte) statusTopDp + 44.dp else 0.dp,
         animationSpec = tween(220),
         label = "vf_top_pad"
     )
-    val photoBottomPad by animateDpAsState(
-        targetValue = when {
-            !isFramedMatte -> 0.dp
-            state.isLookDrawerOpen -> 312.dp
-            state.isQuickTrayOpen -> 292.dp
-            state.proModeEnabled -> 276.dp
-            else -> 264.dp
-        },
+    val animatedVfBottomPad by animateDpAsState(
+        targetValue = if (isFramedMatte) navBottomDp + 256.dp else 0.dp,
         animationSpec = tween(220),
         label = "vf_bottom_pad"
     )
@@ -320,6 +329,12 @@ fun CameraScreen(
         state.proModeEnabled ||
         (isPhotoMode && (state.signatureFrame.enabled || state.photoAspectRatio != PhotoAspectRatio.RATIO_3_4))
 
+    val activeBottomPanel = when {
+        state.isLookDrawerOpen -> BottomDeckPanel.FILTER_STUDIO
+        state.isQuickTrayOpen && !state.isRecordingVideo -> BottomDeckPanel.FLYING_MENU
+        else -> BottomDeckPanel.IDLE
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -330,7 +345,7 @@ fun CameraScreen(
                 rootHeightPx = coords.size.height.toFloat()
             }
     ) {
-        // Fixed full-screen GLSurfaceView: NEVER resizes across mode/ratio/drawer changes (0% "gepeng")
+        // Fixed full-screen GLSurfaceView: NEVER resizes across mode/ratio/drawer/modal changes
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -342,20 +357,11 @@ fun CameraScreen(
             }
         )
 
-        // Animated optical framing box synced pixel-for-pixel to GPU glViewport + rounded corner mask
+        // Rock-solid framing box synced pixel-for-pixel to GPU glViewport (never moves on modal/drawer open)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (isFramedMatte) {
-                        Modifier
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                    } else {
-                        Modifier
-                    }
-                )
-                .padding(top = photoTopPad, bottom = photoBottomPad),
+                .padding(top = animatedVfTopPad, bottom = animatedVfBottomPad),
             contentAlignment = Alignment.Center
         ) {
             val matchHeightFirst = maxWidth / animatedAspect > maxHeight
@@ -437,11 +443,10 @@ fun CameraScreen(
                 // Whisper Smart Hint at top edge of viewfinder (auto-hidden when drawers are open)
                 AnimatedVisibility(
                     visible = state.activeHint != null &&
-                        !state.isQuickTrayOpen &&
-                        !state.isLookDrawerOpen &&
+                        activeBottomPanel == BottomDeckPanel.IDLE &&
                         state.presetSwipeBannerName == null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                    enter = fadeIn(tween(150)),
+                    exit = fadeOut(tween(120)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = if (isFramedMatte) 12.dp else 72.dp)
@@ -457,7 +462,7 @@ fun CameraScreen(
             }
         }
 
-        // Top Whisper Status Strip (Zero top buttons — pure breathing room!)
+        // Fixed-height 44dp Top Whisper Status Strip (zero vertical jump between Idle / REC / Banners)
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -473,26 +478,31 @@ fun CameraScreen(
                 )
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = NoctisDimens.SpaceMd, vertical = 2.dp),
+                .padding(horizontal = NoctisDimens.SpaceMd),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (state.isRecordingVideo) {
-                Box(modifier = Modifier.padding(vertical = 4.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.isRecordingVideo) {
                     RecordingTimerPill(elapsedSeconds = state.recordingSeconds)
+                } else {
+                    WhisperTopStatusStrip(
+                        captureMode = state.captureMode,
+                        photoAspectRatio = state.photoAspectRatio,
+                        videoQuality = state.videoQuality,
+                        flashMode = state.flashMode,
+                        timerOption = state.timerOption,
+                        exposureOffset = state.exposureOffset,
+                        signatureFrame = state.signatureFrame,
+                        proModeEnabled = state.proModeEnabled,
+                        controlsEnabled = !state.isCapturing,
+                        onOpenFlyingMenu = viewModel::toggleQuickTray
+                    )
                 }
-            } else {
-                WhisperTopStatusStrip(
-                    captureMode = state.captureMode,
-                    photoAspectRatio = state.photoAspectRatio,
-                    videoQuality = state.videoQuality,
-                    flashMode = state.flashMode,
-                    timerOption = state.timerOption,
-                    exposureOffset = state.exposureOffset,
-                    signatureFrame = state.signatureFrame,
-                    proModeEnabled = state.proModeEnabled,
-                    controlsEnabled = !state.isCapturing,
-                    onOpenFlyingMenu = viewModel::toggleQuickTray
-                )
             }
 
             AnimatedVisibility(visible = state.showStandardModeBanner, enter = fadeIn(), exit = fadeOut()) {
@@ -507,19 +517,22 @@ fun CameraScreen(
             }
         }
 
-        // Bottom One UI 7 Thumb Deck: Flying Menu / Inline Filter Studio / Pro Bar + Mode + Shutter
+        // Layout-Stable Bottom Thumb Deck:
+        // - BottomThumbBar (Shutter row) is IMMOVABLE at the bottom.
+        // - Single AnimatedContent switches cleanly between IDLE / FLYING_MENU / FILTER_STUDIO
+        //   with ZERO double-height stacking jump!
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(
-                    if (isFramedMatte) {
+                    if (isFramedMatte && activeBottomPanel == BottomDeckPanel.IDLE && !state.proModeEnabled) {
                         Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
                     } else {
                         Brush.verticalGradient(
                             listOf(
                                 Color.Transparent,
-                                NoctisColors.BackgroundPure.copy(alpha = 0.88f),
+                                NoctisColors.BackgroundPure.copy(alpha = 0.90f),
                                 NoctisColors.BackgroundPure
                             )
                         )
@@ -531,140 +544,113 @@ fun CameraScreen(
                 .padding(top = 6.dp, bottom = NoctisDimens.SpaceMd),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Interactive Zoom Control (Tap optical snap + Drag/Long-press Precision Zoom Ruler)
-            // Mounted directly inside the Bottom Deck above Look/Mode so it NEVER overlaps chrome
-            // or leaks touches into the viewfinder across 3:4, 1:1, 9:16, Full, and Video modes.
-            AnimatedVisibility(
-                visible = state.activeLens != LensType.FRONT &&
-                    state.availableBackLenses.isNotEmpty() &&
-                    !state.isLookDrawerOpen &&
-                    !state.isQuickTrayOpen &&
-                    !state.proModeEnabled,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AdaptiveLensPills(
-                        lenses = state.availableBackLenses,
-                        activeLens = state.activeLens,
-                        currentZoomRatio = state.currentZoomRatio,
-                        minZoomRatio = state.minZoomRatio,
-                        maxZoomRatio = state.maxZoomRatio,
-                        onSelectLens = { lens ->
-                            focusIndicatorOffset = null
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.selectLens(lens)
-                        },
-                        onZoomRatioChange = { nextZoom ->
-                            viewModel.setAbsoluteZoomRatio(nextZoom)
+            AnimatedContent(
+                targetState = activeBottomPanel,
+                transitionSpec = {
+                    fadeIn(tween(150)) togetherWith fadeOut(tween(110))
+                },
+                contentAlignment = Alignment.BottomCenter,
+                label = "bottom_deck_panel"
+            ) { panel ->
+                when (panel) {
+                    BottomDeckPanel.FLYING_MENU -> {
+                        QuickControlTray(
+                            captureMode = state.captureMode,
+                            flashMode = state.flashMode,
+                            photoAspectRatio = state.photoAspectRatio,
+                            timerOption = state.timerOption,
+                            exposureOffset = state.exposureOffset,
+                            evRange = state.evRange,
+                            gridEnabled = state.gridEnabled,
+                            signatureFrame = state.signatureFrame,
+                            videoQuality = state.videoQuality,
+                            proModeEnabled = state.proModeEnabled,
+                            onCycleFlash = viewModel::cycleFlashMode,
+                            onCyclePhotoAspectRatio = viewModel::cyclePhotoAspectRatio,
+                            onCycleTimer = viewModel::cycleTimer,
+                            onExposureOffsetChange = viewModel::setExposureOffsetSteps,
+                            onToggleGrid = viewModel::toggleGrid,
+                            onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
+                            onCycleVideoQuality = viewModel::cycleVideoQualityQuick,
+                            onToggleProMode = viewModel::toggleProModeQuick,
+                            onOpenSettings = viewModel::openSettingsSheet
+                        )
+                    }
+
+                    BottomDeckPanel.FILTER_STUDIO -> {
+                        LookDrawer(
+                            presets = state.presets,
+                            activePreset = state.activePreset,
+                            tagline = NoctisStringMapper.presetTagline(state.activePreset),
+                            tweak = state.tweak,
+                            onSelectPreset = { preset ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.selectPreset(preset)
+                            },
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onUpdateTweak = viewModel::updateTweak,
+                            onResetTweak = viewModel::resetTweak,
+                            onSaveCustomPresetClick = viewModel::openSavePresetDialog,
+                            onClose = viewModel::closeLookDrawer
+                        )
+                    }
+
+                    BottomDeckPanel.IDLE -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (state.proModeEnabled) {
+                                HiddenProBar(
+                                    overrides = state.proOverrides,
+                                    isoRange = state.isoRange,
+                                    shutterRangeNanos = state.shutterRangeNanos,
+                                    maxFocusDiopters = state.maxFocusDiopters,
+                                    onUpdateOverrides = viewModel::updateProOverrides
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                            } else if (state.activeLens != LensType.FRONT && state.availableBackLenses.isNotEmpty()) {
+                                AdaptiveLensPills(
+                                    lenses = state.availableBackLenses,
+                                    activeLens = state.activeLens,
+                                    currentZoomRatio = state.currentZoomRatio,
+                                    minZoomRatio = state.minZoomRatio,
+                                    maxZoomRatio = state.maxZoomRatio,
+                                    onSelectLens = { lens ->
+                                        focusIndicatorOffset = null
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.selectLens(lens)
+                                    },
+                                    onZoomRatioChange = { nextZoom ->
+                                        viewModel.setAbsoluteZoomRatio(nextZoom)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
+
+                            BottomLookAndMenuRow(
+                                activePresetName = state.activePreset.name,
+                                isLookDrawerOpen = false,
+                                isQuickTrayOpen = false,
+                                hasActiveQuickOverrides = hasActiveQuickOverrides,
+                                quickMenuEnabled = !state.isRecordingVideo && !state.isCapturing,
+                                onToggleLookDrawer = viewModel::toggleLookDrawer,
+                                onToggleQuickTray = viewModel::toggleQuickTray
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            CenteredModeRow(
+                                activeMode = state.captureMode,
+                                enabled = !state.isRecordingVideo && !state.isCapturing,
+                                onSelectMode = viewModel::setCaptureMode
+                            )
                         }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    }
                 }
             }
 
-            // Optional Hidden Pro Bar (visible only when Mode Pro ON and drawers closed)
-            AnimatedVisibility(
-                visible = state.proModeEnabled && !state.isLookDrawerOpen && !state.isQuickTrayOpen,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    HiddenProBar(
-                        overrides = state.proOverrides,
-                        isoRange = state.isoRange,
-                        shutterRangeNanos = state.shutterRangeNanos,
-                        maxFocusDiopters = state.maxFocusDiopters,
-                        onUpdateOverrides = viewModel::updateProOverrides
-                    )
-                    Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
-                }
-            }
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // One UI 7 Bottom 2x4 Flying Quick Control Menu + Inline EV Ruler
-            AnimatedVisibility(
-                visible = state.isQuickTrayOpen && !state.isRecordingVideo,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    QuickControlTray(
-                        captureMode = state.captureMode,
-                        flashMode = state.flashMode,
-                        photoAspectRatio = state.photoAspectRatio,
-                        timerOption = state.timerOption,
-                        exposureOffset = state.exposureOffset,
-                        evRange = state.evRange,
-                        gridEnabled = state.gridEnabled,
-                        signatureFrame = state.signatureFrame,
-                        videoQuality = state.videoQuality,
-                        proModeEnabled = state.proModeEnabled,
-                        onCycleFlash = viewModel::cycleFlashMode,
-                        onCyclePhotoAspectRatio = viewModel::cyclePhotoAspectRatio,
-                        onCycleTimer = viewModel::cycleTimer,
-                        onExposureOffsetChange = viewModel::setExposureOffsetSteps,
-                        onToggleGrid = viewModel::toggleGrid,
-                        onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
-                        onCycleVideoQuality = viewModel::cycleVideoQualityQuick,
-                        onToggleProMode = viewModel::toggleProModeQuick,
-                        onOpenSettings = viewModel::openSettingsSheet
-                    )
-                    Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
-                }
-            }
-
-            // All-in-One Inline Filter Studio (Preset Carousel + 4 Parameter Tabs + Precision Slider)
-            AnimatedVisibility(
-                visible = state.isLookDrawerOpen,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    LookDrawer(
-                        presets = state.presets,
-                        activePreset = state.activePreset,
-                        tagline = NoctisStringMapper.presetTagline(state.activePreset),
-                        tweak = state.tweak,
-                        onSelectPreset = { preset ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.selectPreset(preset)
-                        },
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onUpdateTweak = viewModel::updateTweak,
-                        onResetTweak = viewModel::resetTweak,
-                        onSaveCustomPresetClick = viewModel::openSavePresetDialog,
-                        onClose = viewModel::closeLookDrawer
-                    )
-                    Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
-                }
-            }
-
-            // Idle One UI 7 Thumb Hub: Row 1 ([● Look] & [⊞]) + Row 2 (Centered [Foto | Video])
-            AnimatedVisibility(
-                visible = !state.isLookDrawerOpen && !state.isQuickTrayOpen,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    BottomLookAndMenuRow(
-                        activePresetName = state.activePreset.name,
-                        isLookDrawerOpen = state.isLookDrawerOpen,
-                        isQuickTrayOpen = state.isQuickTrayOpen,
-                        hasActiveQuickOverrides = hasActiveQuickOverrides,
-                        quickMenuEnabled = !state.isRecordingVideo && !state.isCapturing,
-                        onToggleLookDrawer = viewModel::toggleLookDrawer,
-                        onToggleQuickTray = viewModel::toggleQuickTray
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    CenteredModeRow(
-                        activeMode = state.captureMode,
-                        enabled = !state.isRecordingVideo && !state.isCapturing,
-                        onSelectMode = viewModel::setCaptureMode
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
-
+            // Immovable Shutter Row anchored at exact constant offset from bottom
             BottomThumbBar(
                 captureMode = state.captureMode,
                 isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +23,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SimpleTweak
@@ -53,6 +53,7 @@ fun SimpleTweakSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        scrimColor = Color.Black.copy(alpha = 0.68f),
         containerColor = NoctisColors.SurfaceElevated,
         shape = RoundedCornerShape(topStart = NoctisDimens.SheetCorner, topEnd = NoctisDimens.SheetCorner)
     ) {
@@ -60,7 +61,6 @@ fun SimpleTweakSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .padding(horizontal = NoctisDimens.SpaceXl, vertical = NoctisDimens.SpaceMd)
         ) {
             Text(

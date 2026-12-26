@@ -1,5 +1,10 @@
 package com.aex.noctis.ui.settings.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -149,24 +154,30 @@ fun SignatureFrameSettingsRow(
             checked = config.enabled,
             onCheckedChange = onToggleEnabled
         )
-        if (config.enabled) {
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NoctisDimens.SpaceSm)
-            ) {
-                StyleChoiceChip(
-                    label = stringResource(R.string.settings_frame_style_white),
-                    selected = config.style == SignatureFrameStyle.CLEAN_WHITE,
-                    onClick = { onSelectStyle(SignatureFrameStyle.CLEAN_WHITE) },
-                    modifier = Modifier.weight(1f)
-                )
-                StyleChoiceChip(
-                    label = stringResource(R.string.settings_frame_style_black),
-                    selected = config.style == SignatureFrameStyle.MATTE_BLACK,
-                    onClick = { onSelectStyle(SignatureFrameStyle.MATTE_BLACK) },
-                    modifier = Modifier.weight(1f)
-                )
+        AnimatedVisibility(
+            visible = config.enabled,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(NoctisDimens.SpaceSm)
+                ) {
+                    StyleChoiceChip(
+                        label = stringResource(R.string.settings_frame_style_white),
+                        selected = config.style == SignatureFrameStyle.CLEAN_WHITE,
+                        onClick = { onSelectStyle(SignatureFrameStyle.CLEAN_WHITE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    StyleChoiceChip(
+                        label = stringResource(R.string.settings_frame_style_black),
+                        selected = config.style == SignatureFrameStyle.MATTE_BLACK,
+                        onClick = { onSelectStyle(SignatureFrameStyle.MATTE_BLACK) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
