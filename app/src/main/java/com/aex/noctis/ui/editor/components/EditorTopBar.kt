@@ -7,21 +7,19 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -29,6 +27,10 @@ import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
+/**
+ * Seamless Zero-Pill Editor Top Bar:
+ * - Borderless `Batal` | `48dp` Gallery Photo Picker | hint text | bold Warm Amber `Simpan`.
+ */
 @Composable
 fun EditorTopBar(
     isExporting: Boolean,
@@ -47,7 +49,6 @@ fun EditorTopBar(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clip(RoundedCornerShape(NoctisDimens.PillCorner))
                 .clickable(enabled = !isExporting, role = Role.Button, onClick = onCancel),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -55,7 +56,7 @@ fun EditorTopBar(
                 text = stringResource(R.string.action_cancel),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isExporting) NoctisColors.TextSecondary else NoctisColors.TextPrimary,
-                modifier = Modifier.padding(horizontal = 6.dp)
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
 
@@ -89,34 +90,32 @@ fun EditorTopBar(
         val saveEnabled = canExport && hasAppliedEdit && !isExporting
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 78.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clip(RoundedCornerShape(NoctisDimens.PillCorner))
+                .defaultMinSize(minWidth = 68.dp, minHeight = NoctisDimens.MinTouchTarget)
                 .clickable(enabled = saveEnabled, role = Role.Button, onClick = onExport),
             contentAlignment = Alignment.CenterEnd
         ) {
-            Surface(
-                shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                color = if (saveEnabled) NoctisColors.AccentAmber else NoctisColors.DividerSubtle
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isExporting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = NoctisColors.BackgroundPure
-                        )
+            if (isExporting) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = NoctisColors.AccentAmber
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.action_save),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = if (saveEnabled) {
+                        NoctisColors.AccentAmber
                     } else {
-                        Text(
-                            text = stringResource(R.string.action_save),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (saveEnabled) NoctisColors.BackgroundPure else NoctisColors.TextSecondary,
-                            maxLines = 1
-                        )
-                    }
-                }
+                        NoctisColors.TextSecondary.copy(alpha = 0.42f)
+                    },
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
             }
         }
     }

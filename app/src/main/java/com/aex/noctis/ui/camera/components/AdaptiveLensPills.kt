@@ -4,27 +4,26 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,18 +35,21 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.ui.theme.NoctisColors
-import com.aex.noctis.ui.theme.NoctisDimens
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -56,12 +58,13 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /**
- * Samsung One UI 7 / Leica inspired Interactive Zoom Control:
- * - Tap `0.6x..10x` for instant optical stop snap (`48x48dp` targets).
- * - Long-press or drag horizontally anywhere on the zoom bar to smoothly expand into a 1-handed
- *   logarithmic Precision Tick-Mark Zoom Ruler (`minZoom..maxZoom`) with micro-haptic detents.
- * - Single persistent outer drag container ensures continuous zoom tracking without dropping pointer
- *   events when transitioning between pills and ruler.
+ * Editorial Leica / Hasselblad Right-Center Vertical Zoom Rail (Zero-Pill):
+ * - Anchored on the right edge (`10x` top -> `0.6x` bottom) over a seamless horizontal gradient scrim.
+ * - Bare focal typography with Warm Amber `#E5A93B` highlight + crisp horizontal tick indicator on
+ *   the active stop (zero capsule outlines, zero circular rings).
+ * - Vertical drag or long-press expands smoothly in-place into a logarithmic Vertical Precision
+ *   Tick-Mark Zoom Ruler (`minZoom..maxZoom`) with micro-haptic detents and live `2.8×` readout
+ *   floating to the LEFT of the thumb so it is never occluded while dragging.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -72,7 +75,8 @@ fun AdaptiveLensPills(
     minZoomRatio: Float,
     maxZoomRatio: Float,
     onSelectLens: (LensType) -> Unit,
-    onZoomRatioChange: (Float) -> Unit
+    onZoomRatioChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     var isRulerExpanded by remember { mutableStateOf(false) }
@@ -80,6 +84,7 @@ fun AdaptiveLensPills(
     var rulerActivitySeq by remember { mutableIntStateOf(0) }
     var lastDetentBucket by remember { mutableIntStateOf((currentZoomRatio * 2f).roundToInt()) }
 
+    val orderedLenses = remember(lenses) { lenses.sortedByDescending { it.nominalZoom } }
     val latestZoom by rememberUpdatedState(currentZoomRatio)
     val safeMin = minZoomRatio.coerceAtLeast(0.5f)
     val safeMax = maxZoomRatio.coerceAtLeast(safeMin + 0.1f)
@@ -95,14 +100,28 @@ fun AdaptiveLensPills(
     }
 
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .height(52.dp)
+        contentAlignment = Alignment.CenterEnd,
+        modifier = modifier
+            .width(64.dp)
+            .height(260.dp)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.48f),
+                            0.55f to Color.Black.copy(alpha = 0.22f),
+                            1.0f to Color.Transparent
+                        ),
+                        center = Offset(size.width, size.height * 0.5f),
+                        radius = size.height * 0.52f
+                    )
+                )
+            }
             .pointerInput(safeMin, safeMax) {
                 val slopPx = viewConfiguration.touchSlop
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    var totalDx = 0f
+                    var totalDy = 0f
                     var isDragging = false
 
                     while (true) {
@@ -115,19 +134,20 @@ fun AdaptiveLensPills(
                             }
                             break
                         }
-                        val dx = active.position.x - active.previousPosition.x
-                        totalDx += dx
-                        if (!isDragging && abs(totalDx) > slopPx) {
+                        val dy = active.position.y - active.previousPosition.y
+                        totalDy += dy
+                        if (!isDragging && abs(totalDy) > slopPx) {
                             isDragging = true
                             isRulerExpanded = true
                             isDraggingRuler = true
                             lastDetentBucket = (latestZoom * 2f).roundToInt()
                         }
-                        if (isDragging && dx != 0f) {
+                        if (isDragging && dy != 0f) {
                             active.consume()
-                            val trackWidthPx = size.width.coerceAtLeast(180).toFloat()
+                            val trackHeightPx = size.height.coerceAtLeast(180).toFloat()
                             val curLog = ln(latestZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat()
-                            val nextLog = (curLog + (dx / trackWidthPx) * logSpan).coerceIn(logMin, logMax)
+                            // Dragging UP (negative dy) zooms IN toward maxZoom; DOWN zooms OUT toward minZoom
+                            val nextLog = (curLog + (-dy / trackHeightPx) * logSpan).coerceIn(logMin, logMax)
                             val nextZoom = exp(nextLog.toDouble()).toFloat()
                             val bucket = (nextZoom * 2f).roundToInt()
                             if (bucket != lastDetentBucket) {
@@ -144,11 +164,11 @@ fun AdaptiveLensPills(
         AnimatedContent(
             targetState = isRulerExpanded,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "zoom_ruler_mode"
+            label = "vertical_zoom_ruler_mode"
         ) { expanded ->
             if (expanded) {
-                PrecisionZoomRulerVisual(
-                    lenses = lenses,
+                VerticalPrecisionZoomRuler(
+                    lenses = orderedLenses,
                     currentZoomRatio = currentZoomRatio,
                     safeMin = safeMin,
                     safeMax = safeMax,
@@ -156,63 +176,70 @@ fun AdaptiveLensPills(
                     logSpan = logSpan
                 )
             } else {
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = NoctisColors.SurfacePill
+                val textShadow = remember {
+                    Shadow(
+                        color = Color.Black.copy(alpha = 0.78f),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 6f
+                    )
+                }
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.End
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        lenses.forEach { lens ->
-                            val isSelected = lens == activeLens
-                            val showCustomZoom = isSelected && abs(currentZoomRatio - lens.nominalZoom) >= 0.15f
-                            val displayLabel = if (showCustomZoom) {
-                                String.format(Locale.US, "%.1fx", currentZoomRatio)
-                            } else {
-                                lens.pillLabel
-                            }
+                    orderedLenses.forEach { lens ->
+                        val isSelected = lens == activeLens
+                        val showCustomZoom = isSelected && abs(currentZoomRatio - lens.nominalZoom) >= 0.15f
+                        val displayLabel = if (showCustomZoom) {
+                            String.format(Locale.US, "%.1fx", currentZoomRatio)
+                        } else {
+                            lens.pillLabel
+                        }
 
+                        Row(
+                            modifier = Modifier
+                                .width(56.dp)
+                                .defaultMinSize(minHeight = 38.dp)
+                                .combinedClickable(
+                                    role = Role.Tab,
+                                    onClick = { onSelectLens(lens) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        isRulerExpanded = true
+                                        rulerActivitySeq++
+                                    }
+                                )
+                                .padding(end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = displayLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    shadow = textShadow
+                                ),
+                                color = if (isSelected) {
+                                    NoctisColors.AccentAmber
+                                } else {
+                                    NoctisColors.TextPrimary.copy(alpha = 0.76f)
+                                },
+                                maxLines = 1
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
                             Box(
                                 modifier = Modifier
-                                    .defaultMinSize(
-                                        minWidth = NoctisDimens.MinTouchTarget,
-                                        minHeight = NoctisDimens.MinTouchTarget
-                                    )
-                                    .clip(CircleShape)
-                                    .combinedClickable(
-                                        role = Role.Tab,
-                                        onClick = { onSelectLens(lens) },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            isRulerExpanded = true
-                                            rulerActivitySeq++
+                                    .width(if (isSelected) 10.dp else 4.dp)
+                                    .height(if (isSelected) 2.dp else 1.dp)
+                                    .background(
+                                        if (isSelected) {
+                                            NoctisColors.AccentAmber
+                                        } else {
+                                            NoctisColors.TextPrimary.copy(alpha = 0.28f)
                                         }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) NoctisColors.BackgroundPure else Color.Transparent)
-                                        .border(
-                                            width = if (isSelected) 1.2.dp else 0.dp,
-                                            color = if (isSelected) NoctisColors.AccentAmber else Color.Transparent,
-                                            shape = CircleShape
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = displayLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
-                                        maxLines = 1
                                     )
-                                }
-                            }
+                            )
                         }
                     }
                 }
@@ -222,7 +249,7 @@ fun AdaptiveLensPills(
 }
 
 @Composable
-private fun PrecisionZoomRulerVisual(
+private fun VerticalPrecisionZoomRuler(
     lenses: List<LensType>,
     currentZoomRatio: Float,
     safeMin: Float,
@@ -230,88 +257,98 @@ private fun PrecisionZoomRulerVisual(
     logMin: Float,
     logSpan: Float
 ) {
+    // 0f = minZoom (bottom), 1f = maxZoom (top)
     val fraction = ((ln(currentZoomRatio.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
         .coerceIn(0f, 1f)
+    val readoutShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.90f),
+            offset = Offset(0f, 2f),
+            blurRadius = 10f
+        )
+    }
 
-    // Constant 52dp layout footprint; floating zoom readout sits above via offset so ZERO vertical shift occurs
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .padding(horizontal = 24.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.CenterEnd
     ) {
-        Surface(
-            shape = RoundedCornerShape(NoctisDimens.PillCorner),
-            color = NoctisColors.BackgroundPure.copy(alpha = 0.88f),
-            border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.7f)),
+        // Borderless Warm Amber live readout floating to the LEFT of the right thumb (never occluded)
+        Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
+                .align(Alignment.CenterStart)
                 .wrapContentSize(unbounded = true)
-                .offset(y = (-34).dp)
+                .offset(x = (-48).dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.55f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = String.format(Locale.US, "%.1f×", currentZoomRatio),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = readoutShadow
+                ),
                 color = NoctisColors.AccentAmber,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                maxLines = 1
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = NoctisColors.SurfacePill,
-            border = BorderStroke(0.75.dp, NoctisColors.DividerSubtle),
+        Canvas(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(NoctisDimens.MinTouchTarget)
+                .fillMaxHeight()
+                .width(42.dp)
+                .padding(vertical = 18.dp, horizontal = 8.dp)
         ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NoctisDimens.MinTouchTarget)
-                    .padding(horizontal = 18.dp)
-            ) {
-                val tickCount = 32
-                val centerY = size.height / 2f
-                val stepX = size.width / tickCount
+            val tickCount = 32
+            val rightX = size.width
+            val stepY = size.height / tickCount
 
-                for (i in 0..tickCount) {
-                    val x = i * stepX
-                    val isMajor = i % 4 == 0
-                    val halfH = if (isMajor) 8.dp.toPx() else 4.dp.toPx()
-                    drawLine(
-                        color = if (isMajor) {
-                            NoctisColors.TextPrimary.copy(alpha = 0.65f)
-                        } else {
-                            NoctisColors.TextSecondary.copy(alpha = 0.35f)
-                        },
-                        start = Offset(x, centerY - halfH),
-                        end = Offset(x, centerY + halfH),
-                        strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx()
-                    )
-                }
-
-                // Optical stop dots (0.6x, 1x, 2x, 3x, 5x, 10x)
-                lenses.forEach { lens ->
-                    val stopFrac = ((ln(lens.nominalZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
-                        .coerceIn(0f, 1f)
-                    drawCircle(
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.8f),
-                        radius = 2.dp.toPx(),
-                        center = Offset(stopFrac * size.width, size.height - 7.dp.toPx())
-                    )
-                }
-
-                // Active Warm Amber center indicator needle
-                val needleX = fraction * size.width
+            for (i in 0..tickCount) {
+                val y = i * stepY
+                val isMajor = i % 4 == 0
+                val tickLen = if (isMajor) 13.dp.toPx() else 7.dp.toPx()
                 drawLine(
-                    color = NoctisColors.AccentAmber,
-                    start = Offset(needleX, 7.dp.toPx()),
-                    end = Offset(needleX, size.height - 7.dp.toPx()),
-                    strokeWidth = 2.5.dp.toPx()
+                    color = if (isMajor) {
+                        NoctisColors.TextPrimary.copy(alpha = 0.70f)
+                    } else {
+                        NoctisColors.TextSecondary.copy(alpha = 0.38f)
+                    },
+                    start = Offset(rightX - tickLen, y),
+                    end = Offset(rightX, y),
+                    strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round
                 )
             }
+
+            // Optical stop markers (`10x` near top, `0.6x` near bottom)
+            lenses.forEach { lens ->
+                val stopFrac = ((ln(lens.nominalZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
+                    .coerceIn(0f, 1f)
+                val stopY = size.height * (1f - stopFrac)
+                drawCircle(
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.85f),
+                    radius = 2.dp.toPx(),
+                    center = Offset(3.dp.toPx(), stopY)
+                )
+            }
+
+            // Active Warm Amber horizontal needle
+            val needleY = size.height * (1f - fraction)
+            drawLine(
+                color = NoctisColors.AccentAmber,
+                start = Offset(0f, needleY),
+                end = Offset(rightX, needleY),
+                strokeWidth = 2.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
     }
 }

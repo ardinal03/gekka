@@ -2,19 +2,22 @@ package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -35,6 +38,14 @@ fun EditorPhotoCanvas(
     modifier: Modifier = Modifier
 ) {
     val activeBitmap = if (isComparingOriginal) originalBitmap else (gradedBitmap ?: originalBitmap)
+    val badgeVeil = remember {
+        Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f), Color.Transparent)
+        )
+    }
+    val badgeShadow = remember {
+        Shadow(color = Color.Black.copy(alpha = 0.88f), offset = Offset(0f, 1.5f), blurRadius = 6f)
+    }
 
     Box(
         modifier = modifier
@@ -80,20 +91,16 @@ fun EditorPhotoCanvas(
                 )
 
                 if (isComparingOriginal) {
-                    Surface(
-                        shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                        color = NoctisColors.BackgroundPure.copy(alpha = 0.78f),
+                    Text(
+                        text = stringResource(R.string.editor_badge_original),
+                        style = MaterialTheme.typography.labelMedium.copy(shadow = badgeShadow),
+                        color = NoctisColors.AccentAmber,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = NoctisDimens.SpaceLg)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_badge_original),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = NoctisColors.AccentAmber,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
+                            .background(badgeVeil)
+                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                    )
                 }
             }
         }

@@ -1,6 +1,6 @@
 package com.aex.noctis.ui.settings.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,49 +66,45 @@ fun CustomPresetManagerSection(
         }
 
         customPresets.forEach { preset ->
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = NoctisColors.BackgroundPure,
-                border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = NoctisDimens.SpaceXs)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.055f))
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = preset.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = { onRenameClick(preset) },
+                    modifier = Modifier.size(NoctisDimens.MinTouchTarget)
                 ) {
-                    Text(
-                        text = preset.name,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NoctisColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stringResource(R.string.cd_rename_preset),
+                        tint = NoctisColors.AccentAmber,
+                        modifier = Modifier.size(20.dp)
                     )
-                    IconButton(
-                        onClick = { onRenameClick(preset) },
-                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.cd_rename_preset),
-                            tint = NoctisColors.AccentAmber,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    IconButton(
-                        onClick = { pendingDelete = preset },
-                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = stringResource(R.string.cd_delete_preset),
-                            tint = NoctisColors.AccentShutterRed,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                }
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(
+                    onClick = { pendingDelete = preset },
+                    modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = stringResource(R.string.cd_delete_preset),
+                        tint = NoctisColors.AccentShutterRed,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

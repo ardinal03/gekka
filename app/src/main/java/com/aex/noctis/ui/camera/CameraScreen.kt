@@ -75,9 +75,9 @@ import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.ui.camera.components.AdaptiveLensPills
 import com.aex.noctis.ui.camera.components.BottomLookAndMenuRow
+import com.aex.noctis.ui.camera.components.BottomModeRow
 import com.aex.noctis.ui.camera.components.BottomThumbBar
 import com.aex.noctis.ui.camera.components.CameraPermissionGate
-import com.aex.noctis.ui.camera.components.CenteredModeRow
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.LookDrawer
@@ -87,7 +87,6 @@ import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
-import com.aex.noctis.ui.camera.components.ViewfinderRoundedCornerMask
 import com.aex.noctis.ui.camera.components.WhisperTopStatusStrip
 import com.aex.noctis.ui.camera.components.detectViewfinderGestures
 import com.aex.noctis.ui.resources.NoctisStringMapper
@@ -106,12 +105,12 @@ private enum class BottomDeckPanel {
 }
 
 /**
- * Samsung One UI 7 × Leica LUX One-Handed Camera Screen (Layout-Stable Architecture):
- * - Rock-solid stationary viewfinder: opening Flying Menu, Filter Studio, Pro Bar, Settings Sheet,
- *   or Save Preset Dialog NEVER shifts the viewfinder or Shutter bar by even 1 pixel.
- * - Single mutually-exclusive [AnimatedContent] bottom panel container prevents double-height
- *   stacking jumps during transitions.
- * - Window insets are folded directly into animated padding for seamless 3:4 <-> 9:16 <-> Full curves.
+ * Editorial Seamless Zero-Pill Camera Screen (Hasselblad/Leica × One UI 7 × Pixel 9 Pro):
+ * - Zero pills, zero floating borders, 0dp edge-to-edge viewfinder melting directly into `#000000`.
+ * - Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom) morphing into a vertical tick-mark
+ *   precision ruler with live `2.8×` readout floating to the LEFT of the right thumb.
+ * - Immovable Shutter Bar with `● Look ⌃` + `⊞` quietly above and `FOTO   VIDEO` quietly below.
+ * - Rock-solid 0px layout shift invariant across Idle / Flying Menu / Filter Studio / Modals.
  */
 @Composable
 fun CameraScreen(
@@ -301,15 +300,6 @@ fun CameraScreen(
         label = "vf_aspect"
     )
 
-    val viewfinderCorner by animateDpAsState(
-        targetValue = when {
-            isFramedMatte -> 16.dp
-            isPhotoMode && state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 12.dp
-            else -> 0.dp
-        },
-        animationSpec = tween(220),
-        label = "vf_corner"
-    )
     // Fold real window insets into animated padding & keep viewfinder 100% immune to drawer/modal toggles
     val animatedVfTopPad by animateDpAsState(
         targetValue = if (isFramedMatte) statusTopDp + 44.dp else 0.dp,
@@ -317,7 +307,7 @@ fun CameraScreen(
         label = "vf_top_pad"
     )
     val animatedVfBottomPad by animateDpAsState(
-        targetValue = if (isFramedMatte) navBottomDp + 256.dp else 0.dp,
+        targetValue = if (isFramedMatte) navBottomDp + 220.dp else 0.dp,
         animationSpec = tween(220),
         label = "vf_bottom_pad"
     )
@@ -333,6 +323,30 @@ fun CameraScreen(
         state.isLookDrawerOpen -> BottomDeckPanel.FILTER_STUDIO
         state.isQuickTrayOpen && !state.isRecordingVideo -> BottomDeckPanel.FLYING_MENU
         else -> BottomDeckPanel.IDLE
+    }
+
+    val seamlessTopVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.78f),
+                0.65f to NoctisColors.BackgroundPure.copy(alpha = 0.35f),
+                1.0f to Color.Transparent
+            )
+        )
+    }
+    val seamlessBottomVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.16f to NoctisColors.BackgroundPure.copy(alpha = 0.68f),
+                0.38f to NoctisColors.BackgroundPure.copy(alpha = 0.92f),
+                0.65f to NoctisColors.BackgroundPure,
+                1.0f to NoctisColors.BackgroundPure
+            )
+        )
+    }
+    val solidBlackVeil = remember {
+        Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
     }
 
     Box(
@@ -357,7 +371,7 @@ fun CameraScreen(
             }
         )
 
-        // Rock-solid framing box synced pixel-for-pixel to GPU glViewport (never moves on modal/drawer open)
+        // Seamless 0dp-edge framing box synced pixel-for-pixel to GPU glViewport
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -423,11 +437,6 @@ fun CameraScreen(
                         }
                 )
 
-                ViewfinderRoundedCornerMask(
-                    cornerRadius = viewfinderCorner,
-                    modifier = Modifier.fillMaxSize()
-                )
-
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
                     horizonTiltDegrees = horizonTiltDegrees,
@@ -449,7 +458,7 @@ fun CameraScreen(
                     exit = fadeOut(tween(120)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = if (isFramedMatte) 12.dp else 72.dp)
+                        .padding(top = if (isFramedMatte) 10.dp else 70.dp)
                 ) {
                     state.activeHint?.let { hint ->
                         SmartHintChip(
@@ -462,20 +471,40 @@ fun CameraScreen(
             }
         }
 
-        // Fixed-height 44dp Top Whisper Status Strip (zero vertical jump between Idle / REC / Banners)
+        // Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom), isolated above viewfinder touches
+        AnimatedVisibility(
+            visible = state.activeLens != LensType.FRONT &&
+                state.availableBackLenses.isNotEmpty() &&
+                activeBottomPanel == BottomDeckPanel.IDLE,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(110)),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(bottom = 52.dp)
+        ) {
+            AdaptiveLensPills(
+                lenses = state.availableBackLenses,
+                activeLens = state.activeLens,
+                currentZoomRatio = state.currentZoomRatio,
+                minZoomRatio = state.minZoomRatio,
+                maxZoomRatio = state.maxZoomRatio,
+                onSelectLens = { lens ->
+                    focusIndicatorOffset = null
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.selectLens(lens)
+                },
+                onZoomRatioChange = { nextZoom ->
+                    viewModel.setAbsoluteZoomRatio(nextZoom)
+                }
+            )
+        }
+
+        // Fixed-height 44dp Seamless Top Whisper Status Strip
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .background(
-                    if (isFramedMatte) {
-                        Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
-                    } else {
-                        Brush.verticalGradient(
-                            listOf(NoctisColors.BackgroundPure.copy(alpha = 0.65f), Color.Transparent)
-                        )
-                    }
-                )
+                .background(if (isFramedMatte) solidBlackVeil else seamlessTopVeil)
                 .statusBarsPadding()
                 .displayCutoutPadding()
                 .padding(horizontal = NoctisDimens.SpaceMd),
@@ -517,31 +546,25 @@ fun CameraScreen(
             }
         }
 
-        // Layout-Stable Bottom Thumb Deck:
-        // - BottomThumbBar (Shutter row) is IMMOVABLE at the bottom.
-        // - Single AnimatedContent switches cleanly between IDLE / FLYING_MENU / FILTER_STUDIO
-        //   with ZERO double-height stacking jump!
+        // Seamless Zero-Pill Bottom Deck:
+        // - Single AnimatedContent panel (`IDLE` Look+⊞ / `FLYING_MENU` / `FILTER_STUDIO`) above Shutter.
+        // - Immovable Shutter Bar (`BottomThumbBar`).
+        // - Editorial borderless `FOTO   VIDEO` anchored quietly BELOW Shutter (Pixel 9 Pro / Leica LUX).
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(
                     if (isFramedMatte && activeBottomPanel == BottomDeckPanel.IDLE && !state.proModeEnabled) {
-                        Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
+                        solidBlackVeil
                     } else {
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                NoctisColors.BackgroundPure.copy(alpha = 0.90f),
-                                NoctisColors.BackgroundPure
-                            )
-                        )
+                        seamlessBottomVeil
                     }
                 )
                 .pointerInput(Unit) { detectTapGestures { /* Consume stray chrome taps */ } }
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(top = 6.dp, bottom = NoctisDimens.SpaceMd),
+                .padding(top = 18.dp, bottom = NoctisDimens.SpaceSm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AnimatedContent(
@@ -608,24 +631,7 @@ fun CameraScreen(
                                     maxFocusDiopters = state.maxFocusDiopters,
                                     onUpdateOverrides = viewModel::updateProOverrides
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                            } else if (state.activeLens != LensType.FRONT && state.availableBackLenses.isNotEmpty()) {
-                                AdaptiveLensPills(
-                                    lenses = state.availableBackLenses,
-                                    activeLens = state.activeLens,
-                                    currentZoomRatio = state.currentZoomRatio,
-                                    minZoomRatio = state.minZoomRatio,
-                                    maxZoomRatio = state.maxZoomRatio,
-                                    onSelectLens = { lens ->
-                                        focusIndicatorOffset = null
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.selectLens(lens)
-                                    },
-                                    onZoomRatioChange = { nextZoom ->
-                                        viewModel.setAbsoluteZoomRatio(nextZoom)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                             }
 
                             BottomLookAndMenuRow(
@@ -637,20 +643,14 @@ fun CameraScreen(
                                 onToggleLookDrawer = viewModel::toggleLookDrawer,
                                 onToggleQuickTray = viewModel::toggleQuickTray
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            CenteredModeRow(
-                                activeMode = state.captureMode,
-                                enabled = !state.isRecordingVideo && !state.isCapturing,
-                                onSelectMode = viewModel::setCaptureMode
-                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Immovable Shutter Row anchored at exact constant offset from bottom
+            // Immovable Primary Shutter Row
             BottomThumbBar(
                 captureMode = state.captureMode,
                 isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
@@ -696,6 +696,15 @@ fun CameraScreen(
                     }
                 },
                 onFlipClick = viewModel::flipCamera
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Editorial Borderless Mode Switcher quietly anchored BELOW the Shutter
+            BottomModeRow(
+                activeMode = state.captureMode,
+                enabled = !state.isRecordingVideo && !state.isCapturing,
+                onSelectMode = viewModel::setCaptureMode
             )
         }
     }

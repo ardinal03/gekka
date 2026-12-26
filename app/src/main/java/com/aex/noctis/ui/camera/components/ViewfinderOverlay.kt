@@ -3,8 +3,8 @@ package com.aex.noctis.ui.camera.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -20,33 +20,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.ui.theme.NoctisColors
-import com.aex.noctis.ui.theme.NoctisDimens
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,7 +106,6 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
             }
 
             if (isPinching) {
-                // Keep consuming until all fingers lift so pinch release never triggers a tap or swipe
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                 continue
             }
@@ -138,7 +132,6 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
                     change.consume()
                 } else if (horizontalDominant && abs(totalDx) >= swipeThresholdPx) {
                     hasFiredSwipe = true
-                    // Swiping left (negative dx) moves to next preset (+1); right moves to previous (-1)
                     onHorizontalSwipe(if (totalDx < 0f) 1 else -1)
                     change.consume()
                 } else if (verticalDominant && abs(totalDy) >= swipeThresholdPx) {
@@ -152,11 +145,11 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 }
 
 /**
- * Clean Leica-style framing aids & gesture HUD overlays inside the viewfinder container:
- * - Subtle 3x3 Rule-of-Thirds grid (optional).
+ * Seamless Zero-Pill framing aids & gesture HUD overlays inside the viewfinder container:
+ * - Subtle 3x3 Rule-of-Thirds grid + live Horizon Level waterpass (optional).
  * - Focus reticle with side EV Sun readout when tapping or dragging exposure.
- * - Live smooth zoom readout pill (`2.4×`) during pinch gestures.
- * - Minimalist Look name flash banner on horizontal preset swipe.
+ * - Borderless live zoom readout (`2.4×`) during pinch gestures.
+ * - Borderless editorial Look name flash on horizontal preset swipe.
  */
 @Composable
 fun ViewfinderHudOverlays(
@@ -170,6 +163,19 @@ fun ViewfinderHudOverlays(
     presetSwipeBannerName: String?,
     countdownSeconds: Int
 ) {
+    val hudShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.88f),
+            offset = Offset(0f, 2f),
+            blurRadius = 10f
+        )
+    }
+    val softVeil = remember {
+        Brush.horizontalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f), Color.Transparent)
+        )
+    }
+
     if (gridEnabled) {
         RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
         if (horizonTiltDegrees != null) {
@@ -197,22 +203,21 @@ fun ViewfinderHudOverlays(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 20.dp),
+                .padding(top = 24.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             presetSwipeBannerName?.let { name ->
-                Surface(
-                    shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                    color = NoctisColors.BackgroundPure.copy(alpha = 0.78f),
-                    border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.65f))
-                ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = NoctisColors.AccentAmber,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                    )
-                }
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        shadow = hudShadow
+                    ),
+                    color = NoctisColors.AccentAmber,
+                    modifier = Modifier
+                        .background(softVeil)
+                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                )
             }
         }
     }
@@ -226,21 +231,20 @@ fun ViewfinderHudOverlays(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 72.dp),
+                .padding(bottom = 32.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Surface(
-                shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                color = NoctisColors.BackgroundPure.copy(alpha = 0.82f),
-                border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.7f))
-            ) {
-                Text(
-                    text = String.format(Locale.US, "%.1f×", currentZoomRatio),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = NoctisColors.AccentAmber,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-            }
+            Text(
+                text = String.format(Locale.US, "%.1f×", currentZoomRatio),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = hudShadow
+                ),
+                color = NoctisColors.AccentAmber,
+                modifier = Modifier
+                    .background(softVeil)
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+            )
         }
     }
 
@@ -248,43 +252,10 @@ fun ViewfinderHudOverlays(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = countdownSeconds.toString(),
-                style = MaterialTheme.typography.displayLarge,
+                style = MaterialTheme.typography.displayLarge.copy(shadow = hudShadow),
                 color = NoctisColors.AccentAmber
             )
         }
-    }
-}
-
-/**
- * Pure AMOLED `#000000` inverse rounded-corner mask drawn cleanly over the active GPU sub-viewport.
- * Avoids glitchy Android SurfaceView hardware clipping while maintaining razor-sharp Leica corners.
- */
-@Composable
-fun ViewfinderRoundedCornerMask(
-    cornerRadius: Dp,
-    modifier: Modifier = Modifier
-) {
-    if (cornerRadius <= 0.dp) return
-    Canvas(modifier = modifier) {
-        val radiusPx = cornerRadius.toPx()
-        val outer = Path().apply {
-            addRect(Rect(0f, 0f, size.width, size.height))
-        }
-        val inner = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = 0f,
-                    top = 0f,
-                    right = size.width,
-                    bottom = size.height,
-                    cornerRadius = CornerRadius(radiusPx, radiusPx)
-                )
-            )
-        }
-        val cornersOnly = Path().apply {
-            op(outer, inner, PathOperation.Difference)
-        }
-        drawPath(cornersOnly, color = NoctisColors.BackgroundPure)
     }
 }
 
@@ -319,7 +290,6 @@ private fun HorizonLevelIndicator(
         val refStroke = 1.25.dp.toPx()
         val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.55f)
 
-        // Fixed horizontal reference ticks left & right of center
         drawLine(
             color = refColor,
             start = Offset(cx - refGap - refLen, cy),
@@ -335,7 +305,6 @@ private fun HorizonLevelIndicator(
             cap = StrokeCap.Round
         )
 
-        // Live rotating center horizon bar — snaps & glows Amber when perfectly level
         val barHalf = 28.dp.toPx()
         val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.85f)
         val barStroke = if (isLevel) 2.2.dp.toPx() else 1.5.dp.toPx()

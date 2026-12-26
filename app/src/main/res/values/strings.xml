@@ -54,8 +54,8 @@
     <string name="tweak_tab_brightness">Terang</string>
     <string name="tweak_tab_warmth">Hangat</string>
     <string name="tweak_tab_clarity">Tajam</string>
-    <string name="state_on">Nyala</string>
-    <string name="state_off">Mati</string>
+    <string name="noctis_state_on">Nyala</string>
+    <string name="noctis_state_off">Mati</string>
     <string name="frame_short_white">Putih</string>
     <string name="frame_short_black">Hitam</string>
     <string name="cd_flying_menu">Menu kontrol cepat</string>

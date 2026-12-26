@@ -2,7 +2,6 @@ package com.aex.noctis.ui.camera.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -11,11 +10,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,15 +38,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.ui.resources.NoctisStringMapper
@@ -54,10 +58,9 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Samsung One UI 7 Bottom Thumb Hub Row 1:
- * - Left: Sleek active Look Pill (`● Kyoto Night ⌃`) opening the inline Filter Studio ([LookDrawer]).
- * - Right: `48dp` Flying Menu button (`⊞`) opening the bottom `2x4` [QuickControlTray] with an
- *   Amber active indicator dot whenever Flash/Timer/EV/Grid/Frame/Pro overrides are active.
+ * Seamless Zero-Pill Bottom Thumb Hub Row 1 (above Shutter):
+ * - Left: Bare editorial Look trigger (`● Kyoto Night ⌃`) opening inline Filter Studio ([LookDrawer]).
+ * - Right: Bare `48dp` Flying Menu icon (`⊞`) with a tiny Warm Amber dot when quick overrides are active.
  */
 @Composable
 fun BottomLookAndMenuRow(
@@ -73,6 +76,13 @@ fun BottomLookAndMenuRow(
         targetValue = if (isLookDrawerOpen) 180f else 0f,
         label = "look_drawer_chevron"
     )
+    val labelShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.72f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 6f
+        )
+    }
 
     Row(
         modifier = Modifier
@@ -81,152 +91,125 @@ fun BottomLookAndMenuRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-                .clip(RoundedCornerShape(NoctisDimens.PillCorner))
-                .clickable(role = Role.Button, onClick = onToggleLookDrawer),
-            contentAlignment = Alignment.CenterStart
+                .clickable(role = Role.Button, onClick = onToggleLookDrawer)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                color = NoctisColors.SurfaceElevated,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = if (isLookDrawerOpen) {
-                        NoctisColors.AccentAmber
-                    } else {
-                        NoctisColors.AccentAmber.copy(alpha = 0.5f)
-                    }
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(NoctisColors.AccentAmber)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = activePresetName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = NoctisColors.TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandLess,
-                        contentDescription = stringResource(R.string.cd_look_drawer),
-                        tint = NoctisColors.AccentAmber,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .rotate(chevronRotation)
-                    )
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(NoctisColors.AccentAmber)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = activePresetName,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.5.sp,
+                    shadow = labelShadow
+                ),
+                color = if (isLookDrawerOpen) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Outlined.ExpandLess,
+                contentDescription = stringResource(R.string.cd_look_drawer),
+                tint = NoctisColors.AccentAmber,
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(chevronRotation)
+            )
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // One UI 7 Flying Quick Menu Trigger (⊞)
-        Surface(
-            shape = CircleShape,
-            color = if (isQuickTrayOpen) NoctisColors.BackgroundPure else NoctisColors.SurfaceElevated,
-            border = BorderStroke(
-                width = 0.75.dp,
-                color = when {
-                    isQuickTrayOpen -> NoctisColors.AccentAmber
-                    hasActiveQuickOverrides -> NoctisColors.AccentAmber.copy(alpha = 0.55f)
-                    else -> NoctisColors.DividerSubtle
-                }
-            ),
+        Box(
             modifier = Modifier
                 .size(NoctisDimens.MinTouchTarget)
-                .clip(CircleShape)
-                .clickable(enabled = quickMenuEnabled, role = Role.Button, onClick = onToggleQuickTray)
+                .clickable(enabled = quickMenuEnabled, role = Role.Button, onClick = onToggleQuickTray),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Apps,
-                    contentDescription = stringResource(R.string.cd_flying_menu),
-                    tint = when {
-                        !quickMenuEnabled -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
-                        isQuickTrayOpen || hasActiveQuickOverrides -> NoctisColors.AccentAmber
-                        else -> NoctisColors.TextPrimary
-                    },
-                    modifier = Modifier.size(20.dp)
+            Icon(
+                imageVector = Icons.Outlined.Apps,
+                contentDescription = stringResource(R.string.cd_flying_menu),
+                tint = when {
+                    !quickMenuEnabled -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
+                    isQuickTrayOpen || hasActiveQuickOverrides -> NoctisColors.AccentAmber
+                    else -> NoctisColors.TextPrimary
+                },
+                modifier = Modifier.size(22.dp)
+            )
+            if (hasActiveQuickOverrides && !isQuickTrayOpen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(NoctisColors.AccentAmber)
                 )
-                if (hasActiveQuickOverrides && !isQuickTrayOpen) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp)
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(NoctisColors.AccentAmber)
-                    )
-                }
             }
         }
     }
 }
 
 /**
- * Centered Samsung One UI 7 style `[ Foto | Video ]` segmented pill right above the Shutter.
+ * Pixel 9 Pro / Leica LUX inspired Zero-Pill Mode Switcher anchored BELOW the Shutter:
+ * - Pure editorial uppercase typography (`FOTO     VIDEO`) with a crisp `14dp x 2dp` Warm Amber
+ *   underline beneath the active mode. Zero capsules, zero borders, generous `48dp` touch targets.
  */
 @Composable
-fun CenteredModeRow(
+fun BottomModeRow(
     activeMode: CaptureMode,
     enabled: Boolean,
     onSelectMode: (CaptureMode) -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = NoctisColors.SurfaceElevated,
-        border = BorderStroke(0.75.dp, NoctisColors.DividerSubtle)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CaptureMode.entries.forEach { mode ->
-                val selected = mode == activeMode
+        CaptureMode.entries.forEach { mode ->
+            val selected = mode == activeMode
+            Column(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 72.dp, minHeight = NoctisDimens.MinTouchTarget)
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = { onSelectMode(mode) }
+                    )
+                    .padding(horizontal = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = stringResource(NoctisStringMapper.captureModeRes(mode)).uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        letterSpacing = 1.4.sp
+                    ),
+                    color = when {
+                        selected -> NoctisColors.AccentAmber
+                        enabled -> NoctisColors.TextPrimary.copy(alpha = 0.46f)
+                        else -> NoctisColors.TextSecondary.copy(alpha = 0.30f)
+                    }
+                )
+                Spacer(modifier = Modifier.height(5.dp))
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 76.dp, minHeight = 40.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(if (selected) NoctisColors.BackgroundPure else Color.Transparent)
-                        .border(
-                            width = if (selected) 0.75.dp else 0.dp,
-                            color = if (selected) NoctisColors.AccentAmber.copy(alpha = 0.65f) else Color.Transparent,
-                            shape = RoundedCornerShape(20.dp)
-                        )
-                        .selectable(
-                            selected = selected,
-                            enabled = enabled,
-                            role = Role.Tab,
-                            onClick = { onSelectMode(mode) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(NoctisStringMapper.captureModeRes(mode)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = when {
-                            selected -> NoctisColors.AccentAmber
-                            enabled -> NoctisColors.TextSecondary
-                            else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
-                        },
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    )
-                }
+                        .width(14.dp)
+                        .height(2.dp)
+                        .background(if (selected) NoctisColors.AccentAmber else Color.Transparent)
+                )
             }
         }
     }
@@ -254,44 +237,34 @@ fun BottomThumbBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
-        Surface(
-            shape = CircleShape,
-            color = NoctisColors.SurfaceElevated,
-            border = BorderStroke(
-                width = 0.75.dp,
-                color = if (thumbImage != null && secondaryEnabled) {
-                    NoctisColors.AccentAmber.copy(alpha = 0.7f)
-                } else {
-                    NoctisColors.DividerSubtle
-                }
-            ),
+        Box(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
                 .combinedClickable(
                     enabled = secondaryEnabled,
                     role = Role.Button,
                     onClick = onGalleryClick,
                     onLongClick = onGalleryLongClick
-                )
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (thumbImage != null) {
-                    Image(
-                        bitmap = thumbImage,
-                        contentDescription = stringResource(R.string.cd_gallery),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.PhotoLibrary,
-                        contentDescription = stringResource(R.string.cd_gallery),
-                        tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
-                    )
-                }
+            if (thumbImage != null) {
+                Image(
+                    bitmap = thumbImage,
+                    contentDescription = stringResource(R.string.cd_gallery),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.PhotoLibrary,
+                    contentDescription = stringResource(R.string.cd_gallery),
+                    tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                )
             }
         }
 
@@ -325,22 +298,19 @@ fun BottomThumbBar(
         }
 
         val flipEnabled = hasFrontCamera && secondaryEnabled
-        Surface(
-            shape = CircleShape,
-            color = NoctisColors.SurfaceElevated,
-            border = BorderStroke(0.75.dp, NoctisColors.DividerSubtle),
+        Box(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
-                .clickable(enabled = flipEnabled, role = Role.Button, onClick = onFlipClick)
+                .background(Color.White.copy(alpha = 0.08f))
+                .clickable(enabled = flipEnabled, role = Role.Button, onClick = onFlipClick),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.Cameraswitch,
-                    contentDescription = stringResource(R.string.cd_flip_camera),
-                    tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Cameraswitch,
+                contentDescription = stringResource(R.string.cd_flip_camera),
+                tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+            )
         }
     }
 }
