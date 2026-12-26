@@ -9,10 +9,21 @@ enum class VideoQualityOption(val width: Int, val height: Int, val fps: Int) {
     FHD_1080_60(1920, 1080, 60)
 }
 
+enum class PhotoAspectRatio(val portraitWidthRatio: Float, val portraitHeightRatio: Float) {
+    RATIO_3_4(3f, 4f),
+    RATIO_9_16(9f, 16f),
+    RATIO_1_1(1f, 1f),
+    FULL(9f, 19.5f);
+
+    val portraitAspect: Float
+        get() = portraitWidthRatio / portraitHeightRatio
+}
+
 data class AppSettings(
     val lastSelectedPresetId: String = BuiltInPresets.LEICA_NATURAL.id,
     val proModeEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
+    val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val standardModeBannerDismissed: Boolean = false

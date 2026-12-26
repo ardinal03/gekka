@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.FlashMode
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
@@ -51,6 +52,7 @@ import com.aex.noctis.ui.theme.NoctisDimens
 @Composable
 fun TopMinimalBar(
     captureMode: CaptureMode,
+    photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
     isQuickTrayOpen: Boolean,
@@ -65,7 +67,12 @@ fun TopMinimalBar(
         label = "quick_tray_chevron"
     )
     val telemetryLabel = when {
-        captureMode == CaptureMode.PHOTO -> stringResource(R.string.telemetry_photo_3_4)
+        captureMode == CaptureMode.PHOTO -> when (photoAspectRatio) {
+            PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.telemetry_photo_3_4)
+            PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.telemetry_photo_9_16)
+            PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.telemetry_photo_1_1)
+            PhotoAspectRatio.FULL -> stringResource(R.string.telemetry_photo_full)
+        }
         videoQuality == VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
         videoQuality == VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
         videoQuality == VideoQualityOption.FHD_1080_30 -> stringResource(R.string.telemetry_video_1080_30)

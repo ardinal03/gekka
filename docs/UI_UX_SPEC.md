@@ -34,8 +34,8 @@ NoctisNavHost
 │   │   ├── Telemetry Pill + Chevron (`3:4 · 12MP ▾` Foto / `4K 30 ▾` Video -> opens QuickControlTray)
 │   │   └── Settings Gear (`48dp`)
 │   ├── QuickControlTray (Contextual drop-down below Top Bar)
-│   │   └── `Timer` | `Grid 3×3` | `Frame` (Foto) / `Kualitas` (Video) | `Mode Pro`
-│   ├── FramedViewfinder (Single persistent NoctisViewfinderSurface — animated 3:4 Foto <-> 9:16 Video)
+│   │   └── Foto: `Rasio (3:4/9:16/1:1/Full)` | `Timer` | `Grid 3×3` | `Frame` + `Mode Pro` strip; Video: `Kualitas` | `Timer` | `Grid` | `Mode Pro`
+│   ├── FramedViewfinder (Single persistent NoctisViewfinderSurface — animated 3:4 / 1:1 / 9:16 / Full & Video 9:16)
 │   │   ├── ViewfinderHudOverlays (3×3 Rule-of-Thirds Grid, Focus+EV Reticle, Pinch Zoom `2.4×`, Swipe Look Flash)
 │   │   ├── SmartHintChip (Whisper pill at top edge of viewfinder, auto-hides when Tray/Drawer open)
 │   │   ├── AdaptiveLensPills (Floating sleek bottom-edge pill, `48x48dp` targets, `0.6x–10x`)

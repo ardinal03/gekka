@@ -11,13 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.TimerOption
@@ -42,17 +46,19 @@ import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
  * Contextual Leica-style Quick Control Tray expanding smoothly beneath [TopMinimalBar].
- * - Always provides Timer, Grid 3x3, and Mode Pro.
- * - Adapts its 3rd slot contextually: Signature Frame in Photo mode, Video Quality in Video mode.
+ * - Photo mode: Row 1 (`Rasio 3:4/9:16/1:1/Full`, `Timer`, `Grid 3×3`, `Frame`) + sleek `Mode Pro` strip.
+ * - Video mode: 4 equal tiles (`Kualitas`, `Timer`, `Grid 3×3`, `Mode Pro`).
  */
 @Composable
 fun QuickControlTray(
     captureMode: CaptureMode,
+    photoAspectRatio: PhotoAspectRatio,
     timerOption: TimerOption,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
     videoQuality: VideoQualityOption,
     proModeEnabled: Boolean,
+    onCyclePhotoAspectRatio: () -> Unit,
     onCycleTimer: () -> Unit,
     onToggleGrid: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
@@ -67,71 +73,126 @@ fun QuickControlTray(
             .fillMaxWidth()
             .padding(top = NoctisDimens.SpaceXs)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            QuickTrayTile(
-                icon = Icons.Outlined.Timer,
-                label = stringResource(R.string.tray_timer),
-                value = when (timerOption) {
-                    TimerOption.OFF -> stringResource(R.string.timer_off)
-                    TimerOption.THREE_SEC -> stringResource(R.string.timer_3s)
-                    TimerOption.TEN_SEC -> stringResource(R.string.timer_10s)
-                },
-                active = timerOption != TimerOption.OFF,
-                onClick = onCycleTimer,
-                modifier = Modifier.weight(1f)
-            )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (captureMode == CaptureMode.PHOTO) {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.AspectRatio,
+                        label = stringResource(R.string.tray_ratio),
+                        value = when (photoAspectRatio) {
+                            PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.ratio_3_4)
+                            PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.ratio_9_16)
+                            PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
+                            PhotoAspectRatio.FULL -> stringResource(R.string.ratio_full)
+                        },
+                        active = true,
+                        onClick = onCyclePhotoAspectRatio,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.HighQuality,
+                        label = stringResource(R.string.tray_video_quality),
+                        value = when (videoQuality) {
+                            VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
+                            VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
+                            VideoQualityOption.FHD_1080_30 -> stringResource(R.string.telemetry_video_1080_30)
+                            VideoQualityOption.FHD_1080_60 -> stringResource(R.string.telemetry_video_1080_60)
+                        },
+                        active = true,
+                        onClick = onCycleVideoQuality,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
 
-            QuickTrayTile(
-                icon = Icons.Outlined.GridOn,
-                label = stringResource(R.string.tray_grid),
-                value = stringResource(if (gridEnabled) R.string.state_on else R.string.state_off),
-                active = gridEnabled,
-                onClick = onToggleGrid,
-                modifier = Modifier.weight(1f)
-            )
-
-            if (captureMode == CaptureMode.PHOTO) {
                 QuickTrayTile(
-                    icon = Icons.Outlined.CropFree,
-                    label = stringResource(R.string.tray_frame),
-                    value = when {
-                        !signatureFrame.enabled -> stringResource(R.string.state_off)
-                        signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
-                        else -> stringResource(R.string.frame_short_black)
+                    icon = Icons.Outlined.Timer,
+                    label = stringResource(R.string.tray_timer),
+                    value = when (timerOption) {
+                        TimerOption.OFF -> stringResource(R.string.timer_off)
+                        TimerOption.THREE_SEC -> stringResource(R.string.timer_3s)
+                        TimerOption.TEN_SEC -> stringResource(R.string.timer_10s)
                     },
-                    active = signatureFrame.enabled,
-                    onClick = onCycleSignatureFrame,
+                    active = timerOption != TimerOption.OFF,
+                    onClick = onCycleTimer,
                     modifier = Modifier.weight(1f)
                 )
-            } else {
+
                 QuickTrayTile(
-                    icon = Icons.Outlined.HighQuality,
-                    label = stringResource(R.string.tray_video_quality),
-                    value = when (videoQuality) {
-                        VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
-                        VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
-                        VideoQualityOption.FHD_1080_30 -> stringResource(R.string.telemetry_video_1080_30)
-                        VideoQualityOption.FHD_1080_60 -> stringResource(R.string.telemetry_video_1080_60)
-                    },
-                    active = true,
-                    onClick = onCycleVideoQuality,
+                    icon = Icons.Outlined.GridOn,
+                    label = stringResource(R.string.tray_grid),
+                    value = stringResource(if (gridEnabled) R.string.state_on else R.string.state_off),
+                    active = gridEnabled,
+                    onClick = onToggleGrid,
                     modifier = Modifier.weight(1f)
                 )
+
+                if (captureMode == CaptureMode.PHOTO) {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.CropFree,
+                        label = stringResource(R.string.tray_frame),
+                        value = when {
+                            !signatureFrame.enabled -> stringResource(R.string.state_off)
+                            signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
+                            else -> stringResource(R.string.frame_short_black)
+                        },
+                        active = signatureFrame.enabled,
+                        onClick = onCycleSignatureFrame,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.Tune,
+                        label = stringResource(R.string.tray_pro),
+                        value = stringResource(if (proModeEnabled) R.string.state_on else R.string.state_off),
+                        active = proModeEnabled,
+                        onClick = onToggleProMode,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
-            QuickTrayTile(
-                icon = Icons.Outlined.Tune,
-                label = stringResource(R.string.tray_pro),
-                value = stringResource(if (proModeEnabled) R.string.state_on else R.string.state_off),
-                active = proModeEnabled,
-                onClick = onToggleProMode,
-                modifier = Modifier.weight(1f)
-            )
+            if (captureMode == CaptureMode.PHOTO) {
+                HorizontalDivider(
+                    color = NoctisColors.DividerSubtle.copy(alpha = 0.7f),
+                    thickness = 0.5.dp,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+                        .clickable(role = Role.Switch, onClick = onToggleProMode)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = null,
+                            tint = if (proModeEnabled) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_pro_mode_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (proModeEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                        )
+                    }
+                    Text(
+                        text = stringResource(if (proModeEnabled) R.string.state_on else R.string.state_off),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (proModeEnabled) NoctisColors.AccentAmber else NoctisColors.TextSecondary
+                    )
+                }
+            }
         }
     }
 }

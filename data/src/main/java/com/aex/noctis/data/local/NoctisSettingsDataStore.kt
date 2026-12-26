@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.aex.noctis.domain.model.AppSettings
 import com.aex.noctis.domain.model.NoctisConstants.Storage
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
@@ -66,10 +67,17 @@ class NoctisSettingsDataStore(
             )
         }.getOrDefault(VideoQualityOption.UHD_4K_30)
 
+        val photoAspectRatio = runCatching {
+            PhotoAspectRatio.valueOf(
+                prefs[KEY_PHOTO_ASPECT_RATIO] ?: PhotoAspectRatio.RATIO_3_4.name
+            )
+        }.getOrDefault(PhotoAspectRatio.RATIO_3_4)
+
         return AppSettings(
             lastSelectedPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.LEICA_NATURAL.id,
             proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
             gridEnabled = prefs[KEY_GRID_ENABLED] ?: false,
+            photoAspectRatio = photoAspectRatio,
             signatureFrame = SignatureFrameConfig(
                 enabled = prefs[KEY_FRAME_ENABLED] ?: false,
                 style = frameStyle,
@@ -85,6 +93,7 @@ class NoctisSettingsDataStore(
         prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
         prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
         prefs[KEY_GRID_ENABLED] = settings.gridEnabled
+        prefs[KEY_PHOTO_ASPECT_RATIO] = settings.photoAspectRatio.name
         prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
         prefs[KEY_FRAME_STYLE] = settings.signatureFrame.style.name
         prefs[KEY_FRAME_SHOW_DEVICE] = settings.signatureFrame.showDeviceName
@@ -97,6 +106,7 @@ class NoctisSettingsDataStore(
         private val KEY_LAST_PRESET_ID = stringPreferencesKey("last_selected_preset_id")
         private val KEY_PRO_MODE_ENABLED = booleanPreferencesKey("pro_mode_enabled")
         private val KEY_GRID_ENABLED = booleanPreferencesKey("grid_enabled")
+        private val KEY_PHOTO_ASPECT_RATIO = stringPreferencesKey("photo_aspect_ratio")
         private val KEY_FRAME_ENABLED = booleanPreferencesKey("signature_frame_enabled")
         private val KEY_FRAME_STYLE = stringPreferencesKey("signature_frame_style")
         private val KEY_FRAME_SHOW_DEVICE = booleanPreferencesKey("signature_frame_show_device")

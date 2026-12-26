@@ -5,6 +5,7 @@ import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.preset.SliderMapper
@@ -48,7 +49,8 @@ class CaptureGradedPhotoUseCase(
         preset: CameraPreset,
         tweak: SimpleTweak,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4
     ): MediaUri? {
         val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
@@ -61,7 +63,8 @@ class CaptureGradedPhotoUseCase(
             lutData = lutData,
             presetName = preset.name,
             frameConfig = frameConfig,
-            deviceMarketingName = deviceMarketingName
+            deviceMarketingName = deviceMarketingName,
+            aspectRatio = aspectRatio
         )
     }
 }

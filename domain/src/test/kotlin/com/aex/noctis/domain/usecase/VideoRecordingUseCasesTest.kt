@@ -2,6 +2,7 @@ package com.aex.noctis.domain.usecase
 
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.VideoQualityOption
@@ -30,7 +31,8 @@ class VideoRecordingUseCasesTest {
             lutData: CubeLutData?,
             presetName: String,
             frameConfig: SignatureFrameConfig,
-            deviceMarketingName: String
+            deviceMarketingName: String,
+            aspectRatio: PhotoAspectRatio
         ): MediaUri? = null
 
         override suspend fun exportGradedPhoto(

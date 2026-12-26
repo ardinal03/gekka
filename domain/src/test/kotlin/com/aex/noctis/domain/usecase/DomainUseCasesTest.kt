@@ -7,6 +7,7 @@ import com.aex.noctis.domain.model.DeviceTier
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.HardwareRecipe
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
@@ -84,7 +85,8 @@ class DomainUseCasesTest {
             lutData: CubeLutData?,
             presetName: String,
             frameConfig: SignatureFrameConfig,
-            deviceMarketingName: String
+            deviceMarketingName: String,
+            aspectRatio: PhotoAspectRatio
         ): MediaUri {
             lastExportedGrade = grade
             lastPresetName = presetName

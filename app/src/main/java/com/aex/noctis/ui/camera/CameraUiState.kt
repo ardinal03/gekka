@@ -7,6 +7,7 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
@@ -44,6 +45,7 @@ data class CameraUiState(
     val flashMode: FlashMode = FlashMode.OFF,
     val timerOption: TimerOption = TimerOption.OFF,
     val gridEnabled: Boolean = false,
+    val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val activeHint: SmartHint? = null,

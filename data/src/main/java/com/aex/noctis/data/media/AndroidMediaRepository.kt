@@ -2,8 +2,10 @@ package com.aex.noctis.data.media
 
 import android.graphics.Bitmap
 import androidx.core.net.toUri
+import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.preset.CubeLutData
@@ -31,10 +33,32 @@ class AndroidMediaRepository(
         lutData: CubeLutData?,
         presetName: String,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio
     ): MediaUri? = withContext(Dispatchers.IO) {
         val decoded = reader.decodeOrientedBytes(jpegBytes) ?: return@withContext null
-        gradeFrameAndSave(decoded, grade, lutData, presetName, frameConfig, deviceMarketingName)
+        val cropped = cropToAspectOrSelf(decoded, aspectRatio)
+        gradeFrameAndSave(cropped, grade, lutData, presetName, frameConfig, deviceMarketingName)
+    }
+
+    private fun cropToAspectOrSelf(source: Bitmap, aspectRatio: PhotoAspectRatio): Bitmap {
+        val rect = AspectRatioCropMath.computeStillCropRect(
+            srcWidth = source.width,
+            srcHeight = source.height,
+            portraitTargetAspect = aspectRatio.portraitAspect
+        )
+        if (rect.left == 0 && rect.top == 0 && rect.width == source.width && rect.height == source.height) {
+            return source
+        }
+        return try {
+            val cropped = Bitmap.createBitmap(source, rect.left, rect.top, rect.width, rect.height)
+            if (cropped !== source && !source.isRecycled) {
+                source.recycle()
+            }
+            cropped
+        } catch (_: Throwable) {
+            source
+        }
     }
 
     override suspend fun exportGradedPhoto(

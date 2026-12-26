@@ -64,6 +64,7 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.ui.camera.components.AdaptiveLensPills
@@ -234,20 +235,33 @@ fun CameraScreen(
     val currentEvOffset by rememberUpdatedState(state.exposureOffset)
     val isAnyOverlayOpen by rememberUpdatedState(state.isQuickTrayOpen || state.isLookDrawerOpen)
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
+    val isFramedMatte = isPhotoMode &&
+        (state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 || state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1)
+    val targetFrameAspect: Float? = when {
+        !isPhotoMode -> null
+        state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 -> 3f / 4f
+        state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1 -> 1f
+        state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 9f / 16f
+        else -> null
+    }
 
     val viewfinderCorner by animateDpAsState(
-        targetValue = if (isPhotoMode) 16.dp else 0.dp,
+        targetValue = when {
+            isFramedMatte -> 16.dp
+            isPhotoMode && state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 12.dp
+            else -> 0.dp
+        },
         animationSpec = tween(240),
         label = "vf_corner"
     )
     val photoTopPad by animateDpAsState(
-        targetValue = if (isPhotoMode) 60.dp else 0.dp,
+        targetValue = if (isFramedMatte) 60.dp else 0.dp,
         animationSpec = tween(240),
         label = "vf_top_pad"
     )
     val photoBottomPad by animateDpAsState(
         targetValue = when {
-            !isPhotoMode -> 0.dp
+            !isFramedMatte -> 0.dp
             state.isLookDrawerOpen -> 252.dp
             state.proModeEnabled -> 236.dp
             else -> 166.dp
@@ -261,13 +275,13 @@ fun CameraScreen(
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
     ) {
-        // Persistent single Viewfinder slot: smoothly transitions 3:4 (Foto) <-> 9:16 (Video)
+        // Persistent single Viewfinder slot: smoothly transitions 3:4 / 1:1 / 9:16 / Full & Video
         // without ever detaching or recreating NoctisViewfinderSurface.
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (isPhotoMode) {
+                    if (isFramedMatte) {
                         Modifier
                             .statusBarsPadding()
                             .navigationBarsPadding()
@@ -278,12 +292,12 @@ fun CameraScreen(
                 .padding(top = photoTopPad, bottom = photoBottomPad),
             contentAlignment = Alignment.Center
         ) {
-            val matchHeightFirst = isPhotoMode && (maxWidth * 4f / 3f > maxHeight)
+            val matchHeightFirst = targetFrameAspect != null && (maxWidth / targetFrameAspect > maxHeight)
             Box(
                 modifier = Modifier
                     .then(
-                        if (isPhotoMode) {
-                            Modifier.aspectRatio(3f / 4f, matchHeightConstraintsFirst = matchHeightFirst)
+                        if (targetFrameAspect != null) {
+                            Modifier.aspectRatio(targetFrameAspect, matchHeightConstraintsFirst = matchHeightFirst)
                         } else {
                             Modifier.fillMaxSize()
                         }
@@ -357,7 +371,7 @@ fun CameraScreen(
                     exit = fadeOut(),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = if (isPhotoMode) 12.dp else 96.dp)
+                        .padding(top = if (isFramedMatte) 12.dp else 96.dp)
                 ) {
                     state.activeHint?.let { hint ->
                         SmartHintChip(
@@ -376,7 +390,13 @@ fun CameraScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = if (isPhotoMode) 10.dp else 188.dp)
+                            .padding(
+                                bottom = when {
+                                    isFramedMatte -> 10.dp
+                                    isPhotoMode && state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 108.dp
+                                    else -> 188.dp
+                                }
+                            )
                     ) {
                         AdaptiveLensPills(
                             lenses = state.availableBackLenses,
@@ -397,7 +417,7 @@ fun CameraScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(
-                    if (isPhotoMode) {
+                    if (isFramedMatte) {
                         Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
                     } else {
                         Brush.verticalGradient(
@@ -414,10 +434,11 @@ fun CameraScreen(
             val hasQuickOverrides = state.timerOption != TimerOption.OFF ||
                 state.gridEnabled ||
                 state.proModeEnabled ||
-                (isPhotoMode && state.signatureFrame.enabled)
+                (isPhotoMode && (state.signatureFrame.enabled || state.photoAspectRatio != PhotoAspectRatio.RATIO_3_4))
 
             TopMinimalBar(
                 captureMode = state.captureMode,
+                photoAspectRatio = state.photoAspectRatio,
                 videoQuality = state.videoQuality,
                 flashMode = state.flashMode,
                 isQuickTrayOpen = state.isQuickTrayOpen,
@@ -435,11 +456,13 @@ fun CameraScreen(
             ) {
                 QuickControlTray(
                     captureMode = state.captureMode,
+                    photoAspectRatio = state.photoAspectRatio,
                     timerOption = state.timerOption,
                     gridEnabled = state.gridEnabled,
                     signatureFrame = state.signatureFrame,
                     videoQuality = state.videoQuality,
                     proModeEnabled = state.proModeEnabled,
+                    onCyclePhotoAspectRatio = viewModel::cyclePhotoAspectRatio,
                     onCycleTimer = viewModel::cycleTimer,
                     onToggleGrid = viewModel::toggleGrid,
                     onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
@@ -472,7 +495,7 @@ fun CameraScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(
-                    if (isPhotoMode) {
+                    if (isFramedMatte) {
                         Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
                     } else {
                         Brush.verticalGradient(

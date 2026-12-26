@@ -60,4 +60,28 @@ class AspectRatioCropMathTest {
         assertEquals(90, AspectRatioCropMath.computeJpegOrientation(270, 180, isFrontFacing = true))
         assertEquals(0, AspectRatioCropMath.computeJpegOrientation(270, 270, isFrontFacing = true))
     }
+
+    @Test
+    fun `center crops still photos to 9x16, 1x1, and inverted landscape 16x9 cleanly`() {
+        // Portrait 3:4 (3000x4000) -> 3:4 identity
+        assertEquals(
+            PixelCropRect(0, 0, 3000, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 3f / 4f)
+        )
+        // Portrait 3:4 (3000x4000) -> 1:1 square (3000x3000 centered)
+        assertEquals(
+            PixelCropRect(0, 500, 3000, 3000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 1f)
+        )
+        // Portrait 3:4 (3000x4000) -> 9:16 (2250x4000 centered)
+        assertEquals(
+            PixelCropRect(375, 0, 2250, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 9f / 16f)
+        )
+        // Landscape 4:3 (4000x3000) with 9:16 portrait target -> natural 16:9 landscape (4000x2250)
+        assertEquals(
+            PixelCropRect(0, 375, 4000, 2250),
+            AspectRatioCropMath.computeStillCropRect(4000, 3000, 9f / 16f)
+        )
+    }
 }

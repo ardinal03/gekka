@@ -10,6 +10,7 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
@@ -179,6 +180,7 @@ class CameraViewModel(
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
+                        photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
@@ -348,6 +350,14 @@ class CameraViewModel(
 
     fun toggleGrid() {
         updateAppSettings { it.copy(gridEnabled = !it.gridEnabled) }
+    }
+
+    fun cyclePhotoAspectRatio() {
+        val entries = PhotoAspectRatio.entries
+        updateAppSettings { settings ->
+            val nextIdx = (entries.indexOf(settings.photoAspectRatio) + 1) % entries.size
+            settings.copy(photoAspectRatio = entries[nextIdx])
+        }
     }
 
     fun toggleProModeQuick() {
@@ -522,7 +532,8 @@ class CameraViewModel(
                     preset = _uiState.value.activePreset,
                     tweak = _uiState.value.tweak,
                     frameConfig = signatureFrameConfig,
-                    deviceMarketingName = deviceIdentity.marketingName
+                    deviceMarketingName = deviceIdentity.marketingName,
+                    aspectRatio = _uiState.value.photoAspectRatio
                 )
                 _uiState.update {
                     it.copy(

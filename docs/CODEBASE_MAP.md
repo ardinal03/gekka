@@ -24,13 +24,13 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
-| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `gridEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
+| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `3:4/9:16/1:1/Full`, `gridEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`) & graceful fallback policy across 3 device tiers |
-| `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale` | Pure OpenGL aspect-ratio center-crop scaling (19.5:9 / Z Fold / 9:16) & Camera2 JPEG orientation math |
+| `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure OpenGL aspect-ratio center-crop scaling, orientation-aware still JPEG crop (`3:4/9:16/1:1/Full`) & Camera2 JPEG orientation math |
 | `camera/WhiteBalanceKelvinMapper.kt` | `[ACTIVE]` | `WhiteBalanceKelvinMapper`, `RggbGains` | Pure Tanner-curve Kelvin (`2500K..8000K`) -> normalized RGGB white-balance gain mapper |
 | `device/DeviceTierClassifier.kt` | `[ACTIVE]` | `DeviceTierClassifier.classify(manufacturer, model)` | Pure 3-Tier classifier (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`) |
 | `preset/BuiltInPresets.kt` | `[ACTIVE]` | `BuiltInPresets.ALL`, `BuiltInPresets.findById(id)` | 12 curated Galaxy Flagship presets (`leica_natural` .. `noir_bw`) |
@@ -95,7 +95,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/camera/DeviceOrientationTracker.kt` | `[ACTIVE]` | `DeviceOrientationTracker` | Lifecycle-safe `OrientationEventListener` with 15° hysteresis snapping to `0/90/180/270` for upright portrait/landscape photos & videos |
 | `ui/camera/components/CameraPermissionGate.kt` | `[ACTIVE]` | `CameraPermissionGate` | Dark Noctis runtime `CAMERA` permission gate with Settings deep-link fallback (zero broad storage permissions) |
 | `ui/camera/components/CameraTopBar.kt` | `[ACTIVE]` | `TopMinimalBar`, `StandardModeBanner`, `FeedbackBanner` | Ultra-minimal 3-slot Matte Top Bar (`Flash` \| `3:4 · 12MP ▾` / `4K 30 ▾` \| `Settings`) & transient banners (`48dp` targets) |
-| `ui/camera/components/QuickControlTray.kt` | `[ACTIVE]` | `QuickControlTray` | Contextual drop-down matte tray (`Timer`, `Grid 3×3`, `Frame` in Foto / `Kualitas` in Video, `Mode Pro`) |
+| `ui/camera/components/QuickControlTray.kt` | `[ACTIVE]` | `QuickControlTray` | Contextual drop-down matte tray (`Rasio 3:4/9:16/1:1/Full`, `Timer`, `Grid 3×3`, `Frame` + `Mode Pro` strip in Foto; `Kualitas`, `Timer`, `Grid`, `Mode Pro` in Video) |
 | `ui/camera/components/ViewfinderOverlay.kt` | `[ACTIVE]` | `ViewfinderHudOverlays`, `detectViewfinderGestures` | Smart directional gestures (pinch zoom, tap focus + vertical EV drag, horizontal preset swipe), 3×3 Rule-of-Thirds grid, focus/EV reticle & readouts |
 | `ui/camera/components/AdaptiveLensPills.kt` | `[ACTIVE]` | `AdaptiveLensPills` | Translucent floating multi-lens pill selector (`0.6x–10x`) with `48x48dp` touch zones |
 | `ui/camera/components/PresetCarousel.kt` | `[ACTIVE]` | `PresetCarousel` | Refined monochrome hairline Leica preset strip (`2.5dp` tonal bar, Amber active border, `40dp` ★ favorite hitbox) |

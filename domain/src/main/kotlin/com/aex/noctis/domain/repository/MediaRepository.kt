@@ -2,6 +2,7 @@ package com.aex.noctis.domain.repository
 
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.preset.CubeLutData
@@ -19,7 +20,8 @@ interface MediaRepository {
         lutData: CubeLutData?,
         presetName: String,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4
     ): MediaUri?
 
     suspend fun exportGradedPhoto(
