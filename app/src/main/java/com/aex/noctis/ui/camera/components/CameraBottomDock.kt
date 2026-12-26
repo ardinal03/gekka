@@ -1,13 +1,20 @@
 package com.aex.noctis.ui.camera.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +39,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,7 +69,7 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Seamless Zero-Pill Bottom Thumb Hub Row 1 (above Shutter):
+ * Seamless Zero-Pill Bottom Thumb Hub Row 1 (above Shutter, 0% background):
  * - Left: Bare editorial Look trigger (`● Kyoto Night ⌃`) opening inline Filter Studio ([LookDrawer]).
  * - Right: Bare `48dp` Flying Menu icon (`⊞`) with a tiny Warm Amber dot when quick overrides are active.
  */
@@ -74,13 +85,14 @@ fun BottomLookAndMenuRow(
 ) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (isLookDrawerOpen) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
         label = "look_drawer_chevron"
     )
     val labelShadow = remember {
         Shadow(
-            color = Color.Black.copy(alpha = 0.72f),
+            color = Color.Black.copy(alpha = 0.90f),
             offset = Offset(0f, 1.5f),
-            blurRadius = 6f
+            blurRadius = 8f
         )
     }
 
@@ -163,8 +175,8 @@ fun BottomLookAndMenuRow(
 
 /**
  * Pixel 9 Pro / Leica LUX inspired Zero-Pill Mode Switcher anchored BELOW the Shutter:
- * - Pure editorial uppercase typography (`FOTO     VIDEO`) with a crisp `14dp x 2dp` Warm Amber
- *   underline beneath the active mode. Zero capsules, zero borders, generous `48dp` touch targets.
+ * - Pure editorial uppercase typography (`FOTO     VIDEO`) with spring-expanding Warm Amber
+ *   underline and crisp dark drop shadow over the ultra-whisper bottom gradient.
  */
 @Composable
 fun BottomModeRow(
@@ -172,12 +184,35 @@ fun BottomModeRow(
     enabled: Boolean,
     onSelectMode: (CaptureMode) -> Unit
 ) {
+    val textShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.90f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 8f
+        )
+    }
+
     Row(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         CaptureMode.entries.forEach { mode ->
             val selected = mode == activeMode
+            val underlineWidth by animateDpAsState(
+                targetValue = if (selected) 16.dp else 0.dp,
+                animationSpec = spring(dampingRatio = 0.70f, stiffness = 460f),
+                label = "mode_underline_width"
+            )
+            val textColor by animateColorAsState(
+                targetValue = when {
+                    selected -> NoctisColors.AccentAmber
+                    enabled -> NoctisColors.TextPrimary.copy(alpha = 0.56f)
+                    else -> NoctisColors.TextSecondary.copy(alpha = 0.30f)
+                },
+                animationSpec = tween(180),
+                label = "mode_text_color"
+            )
+
             Column(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 72.dp, minHeight = NoctisDimens.MinTouchTarget)
@@ -195,20 +230,17 @@ fun BottomModeRow(
                     text = stringResource(NoctisStringMapper.captureModeRes(mode)).uppercase(),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        letterSpacing = 1.4.sp
+                        letterSpacing = 1.4.sp,
+                        shadow = textShadow
                     ),
-                    color = when {
-                        selected -> NoctisColors.AccentAmber
-                        enabled -> NoctisColors.TextPrimary.copy(alpha = 0.46f)
-                        else -> NoctisColors.TextSecondary.copy(alpha = 0.30f)
-                    }
+                    color = textColor
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 Box(
                     modifier = Modifier
-                        .width(14.dp)
+                        .width(underlineWidth)
                         .height(2.dp)
-                        .background(if (selected) NoctisColors.AccentAmber else Color.Transparent)
+                        .background(NoctisColors.AccentAmber)
                 )
             }
         }
@@ -229,6 +261,55 @@ fun BottomThumbBar(
     onFlipClick: () -> Unit
 ) {
     val secondaryEnabled = !isRecordingVideo && !isCapturing
+
+    // Thumbnail pop-in spring whenever a newly captured photo arrives
+    val thumbPopScale = remember { Animatable(1f) }
+    LaunchedEffect(lastPhotoThumbnail) {
+        if (lastPhotoThumbnail != null) {
+            thumbPopScale.snapTo(0.80f)
+            thumbPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f)
+            )
+        }
+    }
+
+    // Mechanical Leica shutter press recoil + smooth Video stop-square morph
+    val shutterInteraction = remember { MutableInteractionSource() }
+    val shutterPressed by shutterInteraction.collectIsPressedAsState()
+    val shutterScale by animateFloatAsState(
+        targetValue = if (shutterPressed) 0.88f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 620f),
+        label = "shutter_recoil"
+    )
+    val innerSize by animateDpAsState(
+        targetValue = if (isRecordingVideo) 28.dp else NoctisDimens.ShutterInnerSize,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 440f),
+        label = "shutter_inner_size"
+    )
+    val innerCorner by animateDpAsState(
+        targetValue = if (isRecordingVideo) 8.dp else NoctisDimens.ShutterInnerSize / 2,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 440f),
+        label = "shutter_inner_corner"
+    )
+    val innerColor by animateColorAsState(
+        targetValue = when {
+            captureMode == CaptureMode.VIDEO -> NoctisColors.AccentShutterRed
+            isCapturing -> NoctisColors.AccentAmber
+            else -> NoctisColors.TextPrimary
+        },
+        animationSpec = tween(180),
+        label = "shutter_inner_color"
+    )
+
+    // Smooth 180° spring spin on Flip Camera tap
+    var flipTargetRotation by remember { mutableFloatStateOf(0f) }
+    val flipRotation by animateFloatAsState(
+        targetValue = flipTargetRotation,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 340f),
+        label = "flip_camera_spin"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,8 +321,11 @@ fun BottomThumbBar(
         Box(
             modifier = Modifier
                 .size(54.dp)
+                .graphicsLayer {
+                    scaleX = thumbPopScale.value
+                    scaleY = thumbPopScale.value
+                }
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f))
                 .combinedClickable(
                     enabled = secondaryEnabled,
                     role = Role.Button,
@@ -263,7 +347,8 @@ fun BottomThumbBar(
                 Icon(
                     imageVector = Icons.Outlined.PhotoLibrary,
                     contentDescription = stringResource(R.string.cd_gallery),
-                    tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                    tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
@@ -279,20 +364,23 @@ fun BottomThumbBar(
                 .clip(CircleShape)
                 .border(3.dp, NoctisColors.TextPrimary, CircleShape)
                 .semantics { contentDescription = shutterCd }
-                .clickable(enabled = !isCapturing, role = Role.Button, onClick = onShutterClick),
+                .clickable(
+                    interactionSource = shutterInteraction,
+                    indication = null,
+                    enabled = !isCapturing,
+                    role = Role.Button,
+                    onClick = onShutterClick
+                ),
             contentAlignment = Alignment.Center
         ) {
-            val innerColor = when {
-                captureMode == CaptureMode.VIDEO -> NoctisColors.AccentShutterRed
-                isCapturing -> NoctisColors.AccentAmber
-                else -> NoctisColors.TextPrimary
-            }
-            val innerShape = if (isRecordingVideo) RoundedCornerShape(8.dp) else CircleShape
-            val innerSize = if (isRecordingVideo) 28.dp else NoctisDimens.ShutterInnerSize
             Box(
                 modifier = Modifier
                     .size(innerSize)
-                    .clip(innerShape)
+                    .graphicsLayer {
+                        scaleX = shutterScale
+                        scaleY = shutterScale
+                    }
+                    .clip(RoundedCornerShape(innerCorner))
                     .background(innerColor)
             )
         }
@@ -302,14 +390,23 @@ fun BottomThumbBar(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.08f))
-                .clickable(enabled = flipEnabled, role = Role.Button, onClick = onFlipClick),
+                .clickable(
+                    enabled = flipEnabled,
+                    role = Role.Button,
+                    onClick = {
+                        flipTargetRotation += 180f
+                        onFlipClick()
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Outlined.Cameraswitch,
                 contentDescription = stringResource(R.string.cd_flip_camera),
-                tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary
+                tint = if (flipEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
+                modifier = Modifier
+                    .size(26.dp)
+                    .rotate(flipRotation)
             )
         }
     }

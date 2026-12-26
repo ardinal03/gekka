@@ -28,20 +28,20 @@
 
 ```text
 NoctisNavHost
-├── CameraScreen (Seamless Zero-Pill Editorial Camera — Hasselblad/Leica × One UI 7 × Pixel 9 Pro)
-│   ├── WhisperTopStatusStrip (Zero pills/borders; bare format label + Warm Amber override tokens over top gradient veil)
-│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport — 0% stretch across 3:4 / 1:1 / 9:16 / Full / Video)
-│   │   ├── ViewfinderHudOverlays (3×3 Grid + Live Horizon Level Waterpass, Focus+EV Reticle, borderless Pinch Zoom & Look Flash)
-│   │   ├── SmartHintChip (Edge-fading horizontal gradient whisper strip at top of viewfinder, auto-hides when panels open)
+├── CameraScreen (Ultra-Airy Zero-Pill Editorial Camera — Hasselblad/Leica × One UI 7 × Pixel 9 Pro)
+│   ├── WhisperTopStatusStrip (0% background bare format label + Warm Amber override tokens over ultra-whisper `45%->0%` top fade)
+│   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 170ms Leica optical shutter curtain flash)
+│   │   ├── ViewfinderHudOverlays (3×3 Grid + Live Horizon Level, spring optical Focus Lock reticle `1.38x->1.0x`, 0%-bg Pinch Zoom & Look Flash)
+│   │   ├── SmartHintChip (100% background-free floating hint with breathing Amber dot & crisp daylight drop shadow)
 │   │   └── Gestures: 2-finger pinch zoom | 1-tap focus + vertical EV drag | horizontal preset swipe | vertical flip camera
-│   ├── RightCenterVerticalZoomRail (`AdaptiveLensPills` at Alignment.CenterEnd over feathered radial scrim: `10x` top -> `0.6x` bottom; vertical drag/long-press morphs into Vertical Precision Tick-Mark Ruler with left-floating `2.8×` readout)
-│   └── BottomOneHandedThumbDeck (Seamless multi-stop AMOLED `#000000` gradient veil — 0px Shutter shift)
-│       ├── AnimatedContent(BottomDeckPanel):
-│       │   ├── IDLE: optional borderless `HiddenProBar` + borderless `BottomLookAndMenuRow` (`● Active Look ⌃` left & `⊞` right)
-│       │   ├── FLYING_MENU: full-width borderless `QuickControlTray` (`2×4` grid + inline EV Ruler)
-│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (underlined `Kekuatan/Terang/Hangat/Tajam` tabs + slider + `PresetCarousel`)
-│       ├── BottomThumbBar (Immovable Primary Bar: `54dp` 1-tap Preview / long-press Picker | `78dp` Leica Shutter | `54dp` Flip Camera)
-│       └── BottomModeRow (Quietly anchored BELOW Shutter: borderless editorial `FOTO     VIDEO` with `14dp` Warm Amber underline)
+│   ├── RightCenterVerticalZoomRail (100% background-free `10x..0.6x` + shadowed Vertical Precision Tick-Mark Ruler & left-floating `3.7×` readout)
+│   └── BottomOneHandedThumbDeck (Animated ultra-whisper `0%->45%` scrim in Idle, deepening smoothly to `82%` when panels open — 0px Shutter shift)
+│       ├── AnimatedContent(BottomDeckPanel — spring float-in):
+│       │   ├── IDLE: optional borderless `HiddenProBar` + bare `BottomLookAndMenuRow` (`● Active Look ⌃` left & `⊞` right)
+│       │   ├── FLYING_MENU: full-width borderless `QuickControlTray` (`2×4` spring-press tiles + inline EV Ruler)
+│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (spring-underlined `Kekuatan/Terang/Hangat/Tajam` tabs + slider + `PresetCarousel`)
+│       ├── BottomThumbBar (Immovable: pop-in `54dp` Preview / bare icon | spring-recoil `78dp` Leica Shutter + Video morph | 180° spinning bare Flip icon)
+│       └── BottomModeRow (Quietly anchored BELOW Shutter: borderless `FOTO     VIDEO` with spring-expanding Warm Amber underline)
 ├── SimpleTweakSheet (Modal Bottom Sheet — used inside Gallery Editor)
 │   ├── Slider: `Kekuatan` (0%..100%)
 │   ├── Slider: `Terang / Gelap` (-100..+100)

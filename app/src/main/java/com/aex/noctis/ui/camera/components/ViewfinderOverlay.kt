@@ -1,11 +1,14 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -19,22 +22,23 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -145,17 +149,17 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 }
 
 /**
- * Seamless Zero-Pill framing aids & gesture HUD overlays inside the viewfinder container:
+ * 100% Background-Free Floating Viewfinder HUDs with Tactile Optical Animations:
  * - Subtle 3x3 Rule-of-Thirds grid + live Horizon Level waterpass (optional).
- * - Focus reticle with side EV Sun readout when tapping or dragging exposure.
- * - Borderless live zoom readout (`2.4×`) during pinch gestures.
- * - Borderless editorial Look name flash on horizontal preset swipe.
+ * - Spring-animated optical focus lock reticle (`1.38x -> 1.0x`) + shadowed EV bar.
+ * - Pure floating Warm Amber pinch zoom (`2.4×`) & horizontal preset swipe banner with soft shadows.
  */
 @Composable
 fun ViewfinderHudOverlays(
     gridEnabled: Boolean,
     horizonTiltDegrees: Float?,
     focusIndicatorOffset: Offset?,
+    focusTriggerSeq: Long,
     exposureOffset: Int,
     evRange: IntRange,
     isPinchingZoom: Boolean,
@@ -165,14 +169,9 @@ fun ViewfinderHudOverlays(
 ) {
     val hudShadow = remember {
         Shadow(
-            color = Color.Black.copy(alpha = 0.88f),
+            color = Color.Black.copy(alpha = 0.94f),
             offset = Offset(0f, 2f),
-            blurRadius = 10f
-        )
-    }
-    val softVeil = remember {
-        Brush.horizontalGradient(
-            listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f), Color.Transparent)
+            blurRadius = 11f
         )
     }
 
@@ -189,15 +188,17 @@ fun ViewfinderHudOverlays(
     focusIndicatorOffset?.let { pt ->
         FocusEvReticle(
             point = pt,
+            focusTriggerSeq = focusTriggerSeq,
             exposureOffset = exposureOffset,
-            evRange = evRange
+            evRange = evRange,
+            textShadow = hudShadow
         )
     }
 
     AnimatedVisibility(
         visible = presetSwipeBannerName != null,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f)),
+        exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160)),
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -214,9 +215,7 @@ fun ViewfinderHudOverlays(
                         shadow = hudShadow
                     ),
                     color = NoctisColors.AccentAmber,
-                    modifier = Modifier
-                        .background(softVeil)
-                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
                 )
             }
         }
@@ -224,8 +223,8 @@ fun ViewfinderHudOverlays(
 
     AnimatedVisibility(
         visible = isPinchingZoom,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.75f, stiffness = 500f)),
+        exit = fadeOut(tween(140)),
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
@@ -237,13 +236,11 @@ fun ViewfinderHudOverlays(
             Text(
                 text = String.format(Locale.US, "%.1f×", currentZoomRatio),
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     shadow = hudShadow
                 ),
                 color = NoctisColors.AccentAmber,
-                modifier = Modifier
-                    .background(softVeil)
-                    .padding(horizontal = 20.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
             )
         }
     }
@@ -288,7 +285,7 @@ private fun HorizonLevelIndicator(
         val refGap = 36.dp.toPx()
         val refLen = 12.dp.toPx()
         val refStroke = 1.25.dp.toPx()
-        val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.55f)
+        val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.65f)
 
         drawLine(
             color = refColor,
@@ -306,7 +303,7 @@ private fun HorizonLevelIndicator(
         )
 
         val barHalf = 28.dp.toPx()
-        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.85f)
+        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.90f)
         val barStroke = if (isLevel) 2.2.dp.toPx() else 1.5.dp.toPx()
         rotate(degrees = displayAngle, pivot = Offset(cx, cy)) {
             drawLine(
@@ -323,15 +320,23 @@ private fun HorizonLevelIndicator(
 @Composable
 private fun FocusEvReticle(
     point: Offset,
+    focusTriggerSeq: Long,
     exposureOffset: Int,
-    evRange: IntRange
+    evRange: IntRange,
+    textShadow: Shadow
 ) {
+    val lockScale = remember { Animatable(1.38f) }
+    LaunchedEffect(focusTriggerSeq) {
+        lockScale.snapTo(1.38f)
+        lockScale.animateTo(
+            targetValue = 1.0f,
+            animationSpec = spring(dampingRatio = 0.60f, stiffness = 460f)
+        )
+    }
+
     val span = (evRange.last - evRange.first).coerceAtLeast(1)
     val evFraction = ((exposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
-    val evLabel = when {
-        exposureOffset > 0 -> "+$exposureOffset"
-        else -> exposureOffset.toString()
-    }
+    val evLabel = if (exposureOffset > 0) "+$exposureOffset" else exposureOffset.toString()
 
     Row(
         modifier = Modifier.offset {
@@ -340,11 +345,30 @@ private fun FocusEvReticle(
         },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        Canvas(
             modifier = Modifier
                 .size(68.dp)
-                .border(1.5.dp, NoctisColors.AccentAmber, CircleShape)
-        )
+                .graphicsLayer {
+                    scaleX = lockScale.value
+                    scaleY = lockScale.value
+                }
+        ) {
+            val radius = size.minDimension / 2f - 2.dp.toPx()
+            val center = Offset(size.width / 2f, size.height / 2f)
+            // Subtle shadow ring for daylight contrast
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.48f),
+                radius = radius,
+                center = center + Offset(0f, 1.dp.toPx()),
+                style = Stroke(width = 2.6.dp.toPx())
+            )
+            drawCircle(
+                color = NoctisColors.AccentAmber,
+                radius = radius,
+                center = center,
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+        }
         Spacer(modifier = Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
@@ -356,17 +380,28 @@ private fun FocusEvReticle(
             Spacer(modifier = Modifier.height(3.dp))
             Canvas(
                 modifier = Modifier
-                    .width(6.dp)
+                    .width(8.dp)
                     .height(42.dp)
             ) {
                 val cx = size.width / 2f
                 drawLine(
-                    color = Color.White.copy(alpha = 0.4f),
+                    color = Color.Black.copy(alpha = 0.55f),
+                    start = Offset(cx, 0f),
+                    end = Offset(cx, size.height),
+                    strokeWidth = 2.2.dp.toPx()
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.65f),
                     start = Offset(cx, 0f),
                     end = Offset(cx, size.height),
                     strokeWidth = 1.dp.toPx()
                 )
                 val dotY = size.height * (1f - evFraction)
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.65f),
+                    radius = 4.dp.toPx(),
+                    center = Offset(cx, dotY + 0.5.dp.toPx())
+                )
                 drawCircle(
                     color = NoctisColors.AccentAmber,
                     radius = 3.dp.toPx(),
@@ -377,7 +412,7 @@ private fun FocusEvReticle(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = evLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
                     color = NoctisColors.AccentAmber
                 )
             }

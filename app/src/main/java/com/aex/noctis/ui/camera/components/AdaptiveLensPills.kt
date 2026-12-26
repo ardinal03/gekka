@@ -1,12 +1,19 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -35,12 +42,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,13 +64,11 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /**
- * Editorial Leica / Hasselblad Right-Center Vertical Zoom Rail (Zero-Pill):
- * - Anchored on the right edge (`10x` top -> `0.6x` bottom) over a seamless horizontal gradient scrim.
- * - Bare focal typography with Warm Amber `#E5A93B` highlight + crisp horizontal tick indicator on
- *   the active stop (zero capsule outlines, zero circular rings).
- * - Vertical drag or long-press expands smoothly in-place into a logarithmic Vertical Precision
- *   Tick-Mark Zoom Ruler (`minZoom..maxZoom`) with micro-haptic detents and live `2.8×` readout
- *   floating to the LEFT of the thumb so it is never occluded while dragging.
+ * 100% Background-Free Editorial Right-Center Vertical Zoom Rail:
+ * - Zero background scrim on focal numbers (`10x..0.6x`), vertical tick ruler, and `3.4×` readout.
+ * - Crisp multi-pass dark drop shadows on text, ticks, stop dots, and needle guarantee sharp
+ *   daylight legibility over bright skies/walls without any translucent box or dark veil.
+ * - Spring-animated tick expansion, scale lift, and smooth needle tracking with micro-haptic detents.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -102,21 +106,8 @@ fun AdaptiveLensPills(
     Box(
         contentAlignment = Alignment.CenterEnd,
         modifier = modifier
-            .width(64.dp)
-            .height(260.dp)
-            .drawBehind {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Black.copy(alpha = 0.48f),
-                            0.55f to Color.Black.copy(alpha = 0.22f),
-                            1.0f to Color.Transparent
-                        ),
-                        center = Offset(size.width, size.height * 0.5f),
-                        radius = size.height * 0.52f
-                    )
-                )
-            }
+            .width(60.dp)
+            .height(252.dp)
             .pointerInput(safeMin, safeMax) {
                 val slopPx = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -146,7 +137,6 @@ fun AdaptiveLensPills(
                             active.consume()
                             val trackHeightPx = size.height.coerceAtLeast(180).toFloat()
                             val curLog = ln(latestZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat()
-                            // Dragging UP (negative dy) zooms IN toward maxZoom; DOWN zooms OUT toward minZoom
                             val nextLog = (curLog + (-dy / trackHeightPx) * logSpan).coerceIn(logMin, logMax)
                             val nextZoom = exp(nextLog.toDouble()).toFloat()
                             val bucket = (nextZoom * 2f).roundToInt()
@@ -163,7 +153,10 @@ fun AdaptiveLensPills(
     ) {
         AnimatedContent(
             targetState = isRulerExpanded,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.92f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)))
+                    .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.94f, animationSpec = tween(120)))
+            },
             label = "vertical_zoom_ruler_mode"
         ) { expanded ->
             if (expanded) {
@@ -178,9 +171,9 @@ fun AdaptiveLensPills(
             } else {
                 val textShadow = remember {
                     Shadow(
-                        color = Color.Black.copy(alpha = 0.78f),
+                        color = Color.Black.copy(alpha = 0.92f),
                         offset = Offset(0f, 1.5f),
-                        blurRadius = 6f
+                        blurRadius = 8f
                     )
                 }
                 Column(
@@ -197,9 +190,38 @@ fun AdaptiveLensPills(
                             lens.pillLabel
                         }
 
+                        val labelScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 1.0f,
+                            animationSpec = spring(dampingRatio = 0.68f, stiffness = 480f),
+                            label = "zoom_label_scale"
+                        )
+                        val tickWidth by animateDpAsState(
+                            targetValue = if (isSelected) 12.dp else 4.dp,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                            label = "zoom_tick_width"
+                        )
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                NoctisColors.AccentAmber
+                            } else {
+                                NoctisColors.TextPrimary.copy(alpha = 0.84f)
+                            },
+                            animationSpec = tween(180),
+                            label = "zoom_label_color"
+                        )
+                        val tickColor by animateColorAsState(
+                            targetValue = if (isSelected) {
+                                NoctisColors.AccentAmber
+                            } else {
+                                NoctisColors.TextPrimary.copy(alpha = 0.42f)
+                            },
+                            animationSpec = tween(180),
+                            label = "zoom_tick_color"
+                        )
+
                         Row(
                             modifier = Modifier
-                                .width(56.dp)
+                                .width(60.dp)
                                 .defaultMinSize(minHeight = 38.dp)
                                 .combinedClickable(
                                     role = Role.Tab,
@@ -220,26 +242,38 @@ fun AdaptiveLensPills(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     shadow = textShadow
                                 ),
-                                color = if (isSelected) {
-                                    NoctisColors.AccentAmber
-                                } else {
-                                    NoctisColors.TextPrimary.copy(alpha = 0.76f)
-                                },
-                                maxLines = 1
+                                color = labelColor,
+                                maxLines = 1,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = labelScale
+                                    scaleY = labelScale
+                                }
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Box(
+                            Spacer(modifier = Modifier.width(6.dp))
+                            // Shadowed tick line with zero background
+                            Canvas(
                                 modifier = Modifier
-                                    .width(if (isSelected) 10.dp else 4.dp)
-                                    .height(if (isSelected) 2.dp else 1.dp)
-                                    .background(
-                                        if (isSelected) {
-                                            NoctisColors.AccentAmber
-                                        } else {
-                                            NoctisColors.TextPrimary.copy(alpha = 0.28f)
-                                        }
-                                    )
-                            )
+                                    .width(tickWidth)
+                                    .height(4.dp)
+                            ) {
+                                val cy = size.height / 2f
+                                val strokePx = if (isSelected) 2.2.dp.toPx() else 1.2.dp.toPx()
+                                val shadowOff = 1.dp.toPx()
+                                drawLine(
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    start = Offset(0f, cy + shadowOff),
+                                    end = Offset(size.width, cy + shadowOff),
+                                    strokeWidth = strokePx + 1.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = tickColor,
+                                    start = Offset(0f, cy),
+                                    end = Offset(size.width, cy),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
                     }
                 }
@@ -257,12 +291,16 @@ private fun VerticalPrecisionZoomRuler(
     logMin: Float,
     logSpan: Float
 ) {
-    // 0f = minZoom (bottom), 1f = maxZoom (top)
-    val fraction = ((ln(currentZoomRatio.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
+    val rawFraction = ((ln(currentZoomRatio.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
         .coerceIn(0f, 1f)
+    val smoothFraction by animateFloatAsState(
+        targetValue = rawFraction,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 780f),
+        label = "zoom_needle_frac"
+    )
     val readoutShadow = remember {
         Shadow(
-            color = Color.Black.copy(alpha = 0.90f),
+            color = Color.Black.copy(alpha = 0.94f),
             offset = Offset(0f, 2f),
             blurRadius = 10f
         )
@@ -272,34 +310,20 @@ private fun VerticalPrecisionZoomRuler(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterEnd
     ) {
-        // Borderless Warm Amber live readout floating to the LEFT of the right thumb (never occluded)
-        Box(
+        // 0% background live Warm Amber readout floating to the LEFT of the right thumb
+        Text(
+            text = String.format(Locale.US, "%.1f×", currentZoomRatio),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                shadow = readoutShadow
+            ),
+            color = NoctisColors.AccentAmber,
+            maxLines = 1,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .wrapContentSize(unbounded = true)
-                .offset(x = (-48).dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.55f),
-                            Color.Transparent
-                        )
-                    )
-                )
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = String.format(Locale.US, "%.1f×", currentZoomRatio),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    shadow = readoutShadow
-                ),
-                color = NoctisColors.AccentAmber,
-                maxLines = 1
-            )
-        }
+                .offset(x = (-42).dp)
+        )
 
         Canvas(
             modifier = Modifier
@@ -310,38 +334,62 @@ private fun VerticalPrecisionZoomRuler(
             val tickCount = 32
             val rightX = size.width
             val stepY = size.height / tickCount
+            val shadowOffset = 1.dp.toPx()
+            val shadowColor = Color.Black.copy(alpha = 0.62f)
 
             for (i in 0..tickCount) {
                 val y = i * stepY
                 val isMajor = i % 4 == 0
-                val tickLen = if (isMajor) 13.dp.toPx() else 7.dp.toPx()
+                val tickLen = if (isMajor) 14.dp.toPx() else 7.dp.toPx()
+                val strokePx = if (isMajor) 1.6.dp.toPx() else 1.1.dp.toPx()
+
+                // Dark shadow pass for daylight contrast over white walls/sky
+                drawLine(
+                    color = shadowColor,
+                    start = Offset(rightX - tickLen, y + shadowOffset),
+                    end = Offset(rightX, y + shadowOffset),
+                    strokeWidth = strokePx + 1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
                 drawLine(
                     color = if (isMajor) {
-                        NoctisColors.TextPrimary.copy(alpha = 0.70f)
+                        NoctisColors.TextPrimary.copy(alpha = 0.88f)
                     } else {
-                        NoctisColors.TextSecondary.copy(alpha = 0.38f)
+                        NoctisColors.TextPrimary.copy(alpha = 0.52f)
                     },
                     start = Offset(rightX - tickLen, y),
                     end = Offset(rightX, y),
-                    strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                    strokeWidth = strokePx,
                     cap = StrokeCap.Round
                 )
             }
 
-            // Optical stop markers (`10x` near top, `0.6x` near bottom)
+            // Optical stop markers with crisp shadow ring
             lenses.forEach { lens ->
                 val stopFrac = ((ln(lens.nominalZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
                     .coerceIn(0f, 1f)
                 val stopY = size.height * (1f - stopFrac)
                 drawCircle(
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.85f),
-                    radius = 2.dp.toPx(),
+                    color = shadowColor,
+                    radius = 3.dp.toPx(),
+                    center = Offset(3.dp.toPx(), stopY + shadowOffset * 0.5f)
+                )
+                drawCircle(
+                    color = NoctisColors.AccentAmber,
+                    radius = 2.1.dp.toPx(),
                     center = Offset(3.dp.toPx(), stopY)
                 )
             }
 
-            // Active Warm Amber horizontal needle
-            val needleY = size.height * (1f - fraction)
+            // Active Warm Amber horizontal needle with crisp dark drop shadow
+            val needleY = size.height * (1f - smoothFraction)
+            drawLine(
+                color = Color.Black.copy(alpha = 0.75f),
+                start = Offset(0f, needleY + shadowOffset),
+                end = Offset(rightX, needleY + shadowOffset),
+                strokeWidth = 3.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
             drawLine(
                 color = NoctisColors.AccentAmber,
                 start = Offset(0f, needleY),

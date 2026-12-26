@@ -1,5 +1,9 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -249,6 +253,21 @@ private fun TweakParamTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val underlineWidth by animateDpAsState(
+        targetValue = if (selected) 18.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+        label = "tweak_tab_underline"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = when {
+            selected -> NoctisColors.AccentAmber
+            modified -> NoctisColors.AccentAmber.copy(alpha = 0.78f)
+            else -> NoctisColors.TextSecondary
+        },
+        animationSpec = tween(180),
+        label = "tweak_tab_color"
+    )
+
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 40.dp)
@@ -262,20 +281,16 @@ private fun TweakParamTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
-            color = when {
-                selected -> NoctisColors.AccentAmber
-                modified -> NoctisColors.AccentAmber.copy(alpha = 0.78f)
-                else -> NoctisColors.TextSecondary
-            },
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
-                .width(16.dp)
+                .width(underlineWidth)
                 .height(2.dp)
-                .background(if (selected) NoctisColors.AccentAmber else Color.Transparent)
+                .background(NoctisColors.AccentAmber)
         )
     }
 }

@@ -1,8 +1,13 @@
 package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,13 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
@@ -38,13 +43,8 @@ fun EditorPhotoCanvas(
     modifier: Modifier = Modifier
 ) {
     val activeBitmap = if (isComparingOriginal) originalBitmap else (gradedBitmap ?: originalBitmap)
-    val badgeVeil = remember {
-        Brush.horizontalGradient(
-            listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f), Color.Transparent)
-        )
-    }
     val badgeShadow = remember {
-        Shadow(color = Color.Black.copy(alpha = 0.88f), offset = Offset(0f, 1.5f), blurRadius = 6f)
+        Shadow(color = Color.Black.copy(alpha = 0.94f), offset = Offset(0f, 1.5f), blurRadius = 9f)
     }
 
     Box(
@@ -90,16 +90,21 @@ fun EditorPhotoCanvas(
                         .padding(NoctisDimens.SpaceMd)
                 )
 
-                if (isComparingOriginal) {
+                AnimatedVisibility(
+                    visible = isComparingOriginal,
+                    enter = fadeIn(tween(130)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f)),
+                    exit = fadeOut(tween(120)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = NoctisDimens.SpaceLg)
+                ) {
                     Text(
                         text = stringResource(R.string.editor_badge_original),
-                        style = MaterialTheme.typography.labelMedium.copy(shadow = badgeShadow),
-                        color = NoctisColors.AccentAmber,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = NoctisDimens.SpaceLg)
-                            .background(badgeVeil)
-                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            shadow = badgeShadow
+                        ),
+                        color = NoctisColors.AccentAmber
                     )
                 }
             }

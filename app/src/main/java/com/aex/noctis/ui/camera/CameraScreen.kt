@@ -11,11 +11,16 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -105,12 +110,12 @@ private enum class BottomDeckPanel {
 }
 
 /**
- * Editorial Seamless Zero-Pill Camera Screen (Hasselblad/Leica × One UI 7 × Pixel 9 Pro):
- * - Zero pills, zero floating borders, 0dp edge-to-edge viewfinder melting directly into `#000000`.
- * - Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom) morphing into a vertical tick-mark
- *   precision ruler with live `2.8×` readout floating to the LEFT of the right thumb.
- * - Immovable Shutter Bar with `● Look ⌃` + `⊞` quietly above and `FOTO   VIDEO` quietly below.
- * - Rock-solid 0px layout shift invariant across Idle / Flying Menu / Filter Studio / Modals.
+ * Editorial Ultra-Airy Zero-Pill Camera Screen (Hasselblad/Leica × One UI 7 × Pixel 9 Pro):
+ * - Zero pills, zero floating borders, 100% background-free Zoom Rail & floating HUDs.
+ * - Ultra-whisper bottom scrim in Idle (`0% -> 45%`, smoothly deepening to `82%` when panels open)
+ *   so the live viewfinder breathes edge-to-edge while preserving 0px Shutter shift.
+ * - Kinetic micro-animations: shutter exposure curtain pulse, spring focus lock reticle,
+ *   180° flip camera spin, spring panel float-in, and smooth video shutter morph.
  */
 @Composable
 fun CameraScreen(
@@ -180,6 +185,15 @@ fun CameraScreen(
         if (state.presetSwipeBannerName != null) {
             delay(1_200L)
             viewModel.clearPresetSwipeBanner()
+        }
+    }
+
+    // Subtle Leica optical shutter curtain flash on photo capture
+    val shutterCurtainAlpha = remember { Animatable(0f) }
+    LaunchedEffect(state.isCapturing, state.countdownSeconds) {
+        if (state.isCapturing && state.countdownSeconds == 0 && state.captureMode == CaptureMode.PHOTO) {
+            shutterCurtainAlpha.snapTo(0.38f)
+            shutterCurtainAlpha.animateTo(0f, animationSpec = tween(durationMillis = 170))
         }
     }
 
@@ -325,29 +339,43 @@ fun CameraScreen(
         else -> BottomDeckPanel.IDLE
     }
 
-    val seamlessTopVeil = remember {
+    val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE || state.proModeEnabled
+    val bottomScrimMaxAlpha by animateFloatAsState(
+        targetValue = if (isPanelElevated) 0.82f else 0.45f,
+        animationSpec = tween(240),
+        label = "bottom_scrim_max"
+    )
+    val bottomScrimMidAlpha by animateFloatAsState(
+        targetValue = if (isPanelElevated) 0.56f else 0.18f,
+        animationSpec = tween(240),
+        label = "bottom_scrim_mid"
+    )
+    val bottomScrimTopAlpha by animateFloatAsState(
+        targetValue = if (isPanelElevated) 0.24f else 0.0f,
+        animationSpec = tween(240),
+        label = "bottom_scrim_top"
+    )
+
+    val ultraWhisperTopVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.78f),
-                0.65f to NoctisColors.BackgroundPure.copy(alpha = 0.35f),
+                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.45f),
+                0.65f to NoctisColors.BackgroundPure.copy(alpha = 0.16f),
                 1.0f to Color.Transparent
-            )
-        )
-    }
-    val seamlessBottomVeil = remember {
-        Brush.verticalGradient(
-            colorStops = arrayOf(
-                0.0f to Color.Transparent,
-                0.16f to NoctisColors.BackgroundPure.copy(alpha = 0.68f),
-                0.38f to NoctisColors.BackgroundPure.copy(alpha = 0.92f),
-                0.65f to NoctisColors.BackgroundPure,
-                1.0f to NoctisColors.BackgroundPure
             )
         )
     }
     val solidBlackVeil = remember {
         Brush.verticalGradient(listOf(NoctisColors.BackgroundPure, NoctisColors.BackgroundPure))
     }
+    val dynamicBottomVeil = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Transparent,
+            0.26f to NoctisColors.BackgroundPure.copy(alpha = bottomScrimTopAlpha),
+            0.58f to NoctisColors.BackgroundPure.copy(alpha = bottomScrimMidAlpha),
+            1.0f to NoctisColors.BackgroundPure.copy(alpha = bottomScrimMaxAlpha)
+        )
+    )
 
     Box(
         modifier = Modifier
@@ -437,10 +465,20 @@ fun CameraScreen(
                         }
                 )
 
+                // Tactile Leica optical shutter curtain flash overlay
+                if (shutterCurtainAlpha.value > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = shutterCurtainAlpha.value))
+                    )
+                }
+
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
                     horizonTiltDegrees = horizonTiltDegrees,
                     focusIndicatorOffset = focusIndicatorOffset,
+                    focusTriggerSeq = focusTriggerSeq,
                     exposureOffset = state.exposureOffset,
                     evRange = state.evRange,
                     isPinchingZoom = isPinchingZoom,
@@ -449,13 +487,13 @@ fun CameraScreen(
                     countdownSeconds = state.countdownSeconds
                 )
 
-                // Whisper Smart Hint at top edge of viewfinder (auto-hidden when drawers are open)
+                // 100% Background-Free Floating Smart Hint at top edge of viewfinder
                 AnimatedVisibility(
                     visible = state.activeHint != null &&
                         activeBottomPanel == BottomDeckPanel.IDLE &&
                         state.presetSwipeBannerName == null,
-                    enter = fadeIn(tween(150)),
-                    exit = fadeOut(tween(120)),
+                    enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
+                    exit = fadeOut(tween(130)),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = if (isFramedMatte) 10.dp else 70.dp)
@@ -471,13 +509,13 @@ fun CameraScreen(
             }
         }
 
-        // Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom), isolated above viewfinder touches
+        // 100% Background-Free Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom)
         AnimatedVisibility(
             visible = state.activeLens != LensType.FRONT &&
                 state.availableBackLenses.isNotEmpty() &&
                 activeBottomPanel == BottomDeckPanel.IDLE,
-            enter = fadeIn(tween(150)),
-            exit = fadeOut(tween(110)),
+            enter = fadeIn(tween(180)) + slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 460f)) { it / 2 },
+            exit = fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { it / 3 },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(bottom = 52.dp)
@@ -499,12 +537,12 @@ fun CameraScreen(
             )
         }
 
-        // Fixed-height 44dp Seamless Top Whisper Status Strip
+        // Fixed-height 44dp Ultra-Whisper Top Status Strip
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .background(if (isFramedMatte) solidBlackVeil else seamlessTopVeil)
+                .background(if (isFramedMatte) solidBlackVeil else ultraWhisperTopVeil)
                 .statusBarsPadding()
                 .displayCutoutPadding()
                 .padding(horizontal = NoctisDimens.SpaceMd),
@@ -541,26 +579,21 @@ fun CameraScreen(
                 )
             }
 
-            AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(
+                visible = state.feedback != null,
+                enter = fadeIn(tween(160)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
+                exit = fadeOut(tween(160))
+            ) {
                 state.feedback?.let { fb -> FeedbackBanner(text = resolveFeedbackText(fb)) }
             }
         }
 
-        // Seamless Zero-Pill Bottom Deck:
-        // - Single AnimatedContent panel (`IDLE` Look+⊞ / `FLYING_MENU` / `FILTER_STUDIO`) above Shutter.
-        // - Immovable Shutter Bar (`BottomThumbBar`).
-        // - Editorial borderless `FOTO   VIDEO` anchored quietly BELOW Shutter (Pixel 9 Pro / Leica LUX).
+        // Ultra-Airy Zero-Pill Bottom Deck (0px Shutter shift invariant):
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    if (isFramedMatte && activeBottomPanel == BottomDeckPanel.IDLE && !state.proModeEnabled) {
-                        solidBlackVeil
-                    } else {
-                        seamlessBottomVeil
-                    }
-                )
+                .background(if (isFramedMatte && !isPanelElevated) solidBlackVeil else dynamicBottomVeil)
                 .pointerInput(Unit) { detectTapGestures { /* Consume stray chrome taps */ } }
                 .navigationBarsPadding()
                 .displayCutoutPadding()
@@ -570,7 +603,8 @@ fun CameraScreen(
             AnimatedContent(
                 targetState = activeBottomPanel,
                 transitionSpec = {
-                    fadeIn(tween(150)) togetherWith fadeOut(tween(110))
+                    (fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.82f, stiffness = 520f)) { it / 7 })
+                        .togetherWith(fadeOut(tween(110)))
                 },
                 contentAlignment = Alignment.BottomCenter,
                 label = "bottom_deck_panel"

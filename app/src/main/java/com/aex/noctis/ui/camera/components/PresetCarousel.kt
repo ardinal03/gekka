@@ -1,5 +1,9 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,13 +75,26 @@ fun PresetCarousel(
     ) {
         items(presets, key = { it.id }) { preset ->
             val isSelected = preset.id == activePresetId
+            val cardTint by animateColorAsState(
+                targetValue = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f),
+                animationSpec = tween(180),
+                label = "preset_card_tint"
+            )
+            val barWidth by animateDpAsState(
+                targetValue = if (isSelected) 30.dp else 18.dp,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
+                label = "preset_bar_width"
+            )
+            val titleColor by animateColorAsState(
+                targetValue = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                animationSpec = tween(180),
+                label = "preset_title_color"
+            )
             Box(
                 modifier = Modifier
                     .width(124.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (isSelected) Color.White.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.045f)
-                    )
+                    .background(cardTint)
                     .selectable(
                         selected = isSelected,
                         role = Role.Tab,
@@ -90,7 +108,7 @@ fun PresetCarousel(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(if (isSelected) 28.dp else 18.dp)
+                            .width(barWidth)
                             .height(2.5.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(
@@ -103,7 +121,7 @@ fun PresetCarousel(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+                        color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

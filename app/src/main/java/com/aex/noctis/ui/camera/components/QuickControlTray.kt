@@ -1,12 +1,18 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -303,12 +310,44 @@ private fun QuickTrayTile(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val tileScale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = 560f),
+        label = "quick_tile_scale"
+    )
+    val tileBg by animateColorAsState(
+        targetValue = if (active && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "quick_tile_bg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            !enabled -> NoctisColors.TextSecondary.copy(alpha = 0.35f)
+            active -> NoctisColors.AccentAmber
+            else -> NoctisColors.TextPrimary.copy(alpha = 0.85f)
+        },
+        animationSpec = tween(180),
+        label = "quick_tile_tint"
+    )
+
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 58.dp)
+            .graphicsLayer {
+                scaleX = tileScale
+                scaleY = tileScale
+            }
             .clip(RoundedCornerShape(8.dp))
-            .background(if (active && enabled) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(tileBg)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -316,11 +355,7 @@ private fun QuickTrayTile(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = when {
-                !enabled -> NoctisColors.TextSecondary.copy(alpha = 0.35f)
-                active -> NoctisColors.AccentAmber
-                else -> NoctisColors.TextPrimary.copy(alpha = 0.80f)
-            },
+            tint = iconTint,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.height(4.dp))

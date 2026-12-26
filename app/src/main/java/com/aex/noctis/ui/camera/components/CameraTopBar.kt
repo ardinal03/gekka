@@ -29,12 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
@@ -47,10 +47,8 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Seamless Zero-Pill Active-Only Whisper Top Status Strip:
- * - Zero capsules, zero borders: bare format label (`3:4` / `4K 30`) + whisper Warm Amber
- *   active overrides (`⚡ Auto`, `⏱ 3d`, `EV +1`, `Frame`, `PRO`).
- * - Tapping anywhere on the strip opens the bottom thumb-zone Flying Menu.
+ * 100% Background-Free Whisper Top Status Strip:
+ * - Bare format label (`3:4` / `4K 30`) + active Warm Amber override tokens with crisp drop shadow.
  */
 @Composable
 fun WhisperTopStatusStrip(
@@ -80,9 +78,9 @@ fun WhisperTopStatusStrip(
 
     val textShadow = remember {
         Shadow(
-            color = Color.Black.copy(alpha = 0.72f),
+            color = Color.Black.copy(alpha = 0.90f),
             offset = Offset(0f, 1.5f),
-            blurRadius = 6f
+            blurRadius = 8f
         )
     }
 
@@ -102,7 +100,7 @@ fun WhisperTopStatusStrip(
             Text(
                 text = formatLabel,
                 style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
-                color = NoctisColors.TextPrimary.copy(alpha = 0.74f)
+                color = NoctisColors.TextPrimary.copy(alpha = 0.84f)
             )
 
             if (flashMode != FlashMode.OFF) {
@@ -205,21 +203,11 @@ fun StandardModeBanner(text: String, onDismiss: () -> Unit) {
 
 @Composable
 fun FeedbackBanner(text: String) {
-    val veil = remember {
-        Brush.horizontalGradient(
-            colorStops = arrayOf(
-                0.0f to Color.Transparent,
-                0.15f to Color.Black.copy(alpha = 0.72f),
-                0.85f to Color.Black.copy(alpha = 0.72f),
-                1.0f to Color.Transparent
-            )
-        )
-    }
     val textShadow = remember {
         Shadow(
-            color = Color.Black.copy(alpha = 0.85f),
+            color = Color.Black.copy(alpha = 0.94f),
             offset = Offset(0f, 1.5f),
-            blurRadius = 6f
+            blurRadius = 9f
         )
     }
 
@@ -227,13 +215,15 @@ fun FeedbackBanner(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = NoctisDimens.SpaceXs)
-            .background(veil)
-            .padding(horizontal = 24.dp, vertical = 7.dp),
+            .padding(horizontal = 24.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                shadow = textShadow
+            ),
             color = NoctisColors.AccentAmber
         )
     }
