@@ -227,9 +227,13 @@ class CameraEngine(
             val resolved = LensSelectionPolicy.resolveExtension(mode, _capabilities.value)
             if (resolved != requestedExtension || resolved != activeExtension) {
                 requestedExtension = resolved
-                if (cameraDevice != null && isSurfaceAttached) {
+                val device = cameraDevice
+                if (device != null && isSurfaceAttached) {
+                    // Stop old session BEFORE changing SurfaceTexture default buffer size
+                    // so stale-aspect frames never drain into the newly sized buffer.
+                    closeSessionsOnlyLocked()
                     rebuildStreamsForCurrentConfigLocked()
-                    configureCaptureSessionLocked(cameraDevice!!)
+                    configureCaptureSessionLocked(device)
                 }
             }
         }
@@ -498,6 +502,7 @@ class CameraEngine(
 
         if (cameraDevice != null && activeCameraId == targetCameraId) {
             if (forceSurfaceRebuild) {
+                closeSessionsOnlyLocked()
                 rebuildStreamsForCurrentConfigLocked()
             }
             configureCaptureSessionLocked(cameraDevice!!)

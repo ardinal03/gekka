@@ -17,6 +17,7 @@ internal object CameraSizeSelector {
     private const val MIN_PREFERRED_PREVIEW_SHORT_EDGE = 1080
     private const val MIN_FALLBACK_PREVIEW_SHORT_EDGE = 720
     private const val MAX_STILL_EDGE = 4096
+    private const val NATIVE_SENSOR_ASPECT_4_3 = 4f / 3f
 
     fun choosePreviewSize(
         chars: CameraCharacteristics?,
@@ -37,10 +38,15 @@ internal object CameraSizeSelector {
             .ifEmpty { bounded }
             .ifEmpty { rawChoices }
 
-        val targetRatio = maxOf(targetWidth, targetHeight).toFloat() / minOf(targetWidth, targetHeight).coerceAtLeast(1).toFloat()
+        // Always target native 4:3 sensor aspect so Standard, Night/Bokeh/HDR Extensions, and Front
+        // cameras share identical FOV & aspect ratio (eliminates aspect jumps on preset/mode switches
+        // and keeps 3:4 photo framing 100% WYSIWYG with the 4:3 still capture sensor).
+        val preferredLongEdge = maxOf(targetWidth, targetHeight).coerceIn(1440, 1920)
         return qualityPool.minByOrNull { size ->
-            val ratio = maxOf(size.width, size.height).toFloat() / minOf(size.width, size.height).coerceAtLeast(1).toFloat()
-            abs(ratio - targetRatio) * 1000f + abs(size.width - maxOf(targetWidth, targetHeight)) * 0.05f
+            val longEdge = maxOf(size.width, size.height)
+            val shortEdge = minOf(size.width, size.height).coerceAtLeast(1)
+            val ratio = longEdge.toFloat() / shortEdge.toFloat()
+            abs(ratio - NATIVE_SENSOR_ASPECT_4_3) * 2000f + abs(longEdge - preferredLongEdge) * 0.05f
         } ?: rawChoices.firstOrNull() ?: Size(1920, 1440)
     }
 

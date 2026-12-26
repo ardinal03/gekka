@@ -67,9 +67,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int) {
-        renderer.sourceUprightWidth = uprightWidth.coerceAtLeast(1)
-        renderer.sourceUprightHeight = uprightHeight.coerceAtLeast(1)
-        requestRender()
+        val w = uprightWidth.coerceAtLeast(1)
+        val h = uprightHeight.coerceAtLeast(1)
+        renderer.stageCameraBufferSize(w, h)
     }
 
     /**
@@ -187,9 +187,17 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         private val finalTexMatrix = FloatArray(16)
 
         @Volatile
-        var sourceUprightWidth: Int = 1080
+        private var sourceUprightWidth: Int = 1080
         @Volatile
-        var sourceUprightHeight: Int = 1440
+        private var sourceUprightHeight: Int = 1440
+        @Volatile
+        private var pendingUprightWidth: Int = 1080
+        @Volatile
+        private var pendingUprightHeight: Int = 1440
+        @Volatile
+        private var hasPendingBufferSize: Boolean = false
+        @Volatile
+        private var hasEverReceivedFrame: Boolean = false
         @Volatile
         private var viewportWidth = 0
         @Volatile
@@ -236,6 +244,21 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             }
         }
 
+        fun stageCameraBufferSize(uprightW: Int, uprightH: Int) {
+            pendingUprightWidth = uprightW
+            pendingUprightHeight = uprightH
+            if (!hasEverReceivedFrame) {
+                sourceUprightWidth = uprightW
+                sourceUprightHeight = uprightH
+                hasPendingBufferSize = false
+                requestRender()
+            } else if (uprightW != sourceUprightWidth || uprightH != sourceUprightHeight) {
+                // Stage until st.updateTexImage() consumes the newly configured session's first frame
+                // so the previous buffer is NEVER drawn with the next session's aspect matrix.
+                hasPendingBufferSize = true
+            }
+        }
+
         override fun onDrawFrame(gl: GL10?) {
             val st = surfaceTexture ?: return
             val consumedNewFrame = hasNewCameraFrame.getAndSet(false)
@@ -245,6 +268,12 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                     st.updateTexImage()
                     st.getTransformMatrix(rawTexMatrix)
                     frameUpdated = true
+                    hasEverReceivedFrame = true
+                    if (hasPendingBufferSize) {
+                        sourceUprightWidth = pendingUprightWidth
+                        sourceUprightHeight = pendingUprightHeight
+                        hasPendingBufferSize = false
+                    }
                 } catch (_: Exception) {
                     // Skip transient SurfaceTexture frame update error during surface teardown
                 }
