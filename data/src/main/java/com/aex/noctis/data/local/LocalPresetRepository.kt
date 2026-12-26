@@ -38,6 +38,7 @@ class LocalPresetRepository(
 
     private val diskStore = PresetCatalogDiskStore(rootDir)
     private val catalogLock = Any()
+    private val settingsLock = Any()
     private val settingsWriteMutex = Mutex()
     @Volatile
     private var lastSettingsWriteJob: Job? = null
@@ -142,11 +143,13 @@ class LocalPresetRepository(
     override fun loadLut(lutAssetPath: String): CubeLutData? = diskStore.loadCubeLut(lutAssetPath)
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val updated = transform(_settings.value)
-        _settings.value = updated
+        synchronized(settingsLock) {
+            _settings.value = transform(_settings.value)
+        }
         lastSettingsWriteJob = ioScope.launch {
             settingsWriteMutex.withLock {
-                settingsDataStore.write(updated)
+                val latestSnapshot = synchronized(settingsLock) { _settings.value }
+                settingsDataStore.write(latestSnapshot)
             }
         }
     }

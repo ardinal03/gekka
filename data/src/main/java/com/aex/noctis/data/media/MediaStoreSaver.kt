@@ -52,7 +52,11 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             contentResolver.update(uri, committed, null, null)
             uri
         } catch (_: Throwable) {
-            runCatching { contentResolver.delete(uri, null, null) }
+            try {
+                contentResolver.delete(uri, null, null)
+            } catch (_: Exception) {
+                // Best-effort cleanup of failed pending row
+            }
             null
         }
     }
@@ -79,14 +83,20 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
     }
 
     fun commitPendingVideo(uri: Uri) {
-        runCatching {
+        try {
             val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             contentResolver.update(uri, values, null, null)
+        } catch (_: Exception) {
+            // Best-effort commit
         }
     }
 
     fun discardPendingUri(uri: Uri) {
-        runCatching { contentResolver.delete(uri, null, null) }
+        try {
+            contentResolver.delete(uri, null, null)
+        } catch (_: Exception) {
+            // Best-effort cleanup
+        }
     }
 
     companion object {

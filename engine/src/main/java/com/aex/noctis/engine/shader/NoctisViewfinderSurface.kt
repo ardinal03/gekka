@@ -84,7 +84,11 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 latch.countDown()
             }
         }
-        runCatching { latch.await(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+        try {
+            latch.await(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     fun onHostResume() {
@@ -150,11 +154,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         override fun onDrawFrame(gl: GL10?) {
             val st = surfaceTexture ?: return
             var timestampNs = System.nanoTime()
-            runCatching {
+            try {
                 st.updateTexImage()
                 st.getTransformMatrix(rawTexMatrix)
                 val ts = st.timestamp
                 if (ts > 0L) timestampNs = ts
+            } catch (_: Exception) {
+                // Skip transient SurfaceTexture frame update error during surface teardown
             }
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val grade = activeGrade

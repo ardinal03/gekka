@@ -46,10 +46,12 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         val focalLengths = buildList {
             backChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.forEach { add(it) }
             backChars.physicalCameraIds.forEach { physicalId ->
-                runCatching {
+                try {
                     cameraManager.getCameraCharacteristics(physicalId)
                         .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                         ?.forEach { add(it) }
+                } catch (_: Exception) {
+                    // Some OEMs restrict direct physical camera characteristic queries
                 }
             }
         }.distinct()
@@ -102,12 +104,14 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
 
     private fun probeExtensions(cameraId: String): Set<ExtensionMode> {
         val supported = mutableSetOf(ExtensionMode.AUTO)
-        runCatching {
+        try {
             val extChars = cameraManager.getCameraExtensionCharacteristics(cameraId)
             val raw = extChars.supportedExtensions
             if (CameraExtensionCharacteristics.EXTENSION_NIGHT in raw) supported += ExtensionMode.NIGHT
             if (CameraExtensionCharacteristics.EXTENSION_BOKEH in raw) supported += ExtensionMode.BOKEH
             if (CameraExtensionCharacteristics.EXTENSION_HDR in raw) supported += ExtensionMode.HDR
+        } catch (_: Exception) {
+            // Devices without Camera2 Extensions gracefully fall back to AUTO
         }
         return supported
     }

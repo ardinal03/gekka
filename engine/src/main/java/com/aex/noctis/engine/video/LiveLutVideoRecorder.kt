@@ -82,9 +82,9 @@ class LiveLutVideoRecorder(
             true
         } catch (err: Throwable) {
             surfaceDetachBlockingCallback?.invoke()
-            runCatching { recorder.reset() }
-            runCatching { recorder.release() }
-            runCatching { pfd.close() }
+            safeCleanup { recorder.reset() }
+            safeCleanup { recorder.release() }
+            safeCleanup { pfd.close() }
             _recordingState.value = VideoRecordingState.Error(err.message ?: "Failed to start video recorder.")
             false
         }
@@ -103,9 +103,9 @@ class LiveLutVideoRecorder(
             true
         }.getOrDefault(false)
 
-        runCatching { recorder.reset() }
-        runCatching { recorder.release() }
-        runCatching { activePfd?.close() }
+        safeCleanup { recorder.reset() }
+        safeCleanup { recorder.release() }
+        safeCleanup { activePfd?.close() }
         activePfd = null
         _recordingState.value = VideoRecordingState.Idle
         return uri to stoppedCleanly
@@ -115,6 +115,14 @@ class LiveLutVideoRecorder(
         stopRecording()
         surfaceAttachCallback = null
         surfaceDetachBlockingCallback = null
+    }
+
+    private inline fun safeCleanup(action: () -> Unit) {
+        try {
+            action()
+        } catch (_: Exception) {
+            // Best-effort MediaRecorder / file descriptor teardown
+        }
     }
 
     private fun computeBitrate(width: Int, height: Int, fps: Int): Int {

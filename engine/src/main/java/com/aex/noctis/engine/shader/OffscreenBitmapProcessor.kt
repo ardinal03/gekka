@@ -22,11 +22,13 @@ import java.nio.ByteOrder
  */
 class OffscreenBitmapProcessor {
 
+    private val renderLock = Any()
+
     fun render(
         source: Bitmap,
         grade: ResolvedShaderGrade,
         lutData: CubeLutData? = null
-    ): Bitmap {
+    ): Bitmap = synchronized(renderLock) {
         require(!source.isRecycled) { "Cannot grade a recycled source bitmap." }
         val width = source.width.coerceAtLeast(1)
         val height = source.height.coerceAtLeast(1)
@@ -115,7 +117,7 @@ class OffscreenBitmapProcessor {
 
             val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             output.copyPixelsFromBuffer(pixelBuffer)
-            return output
+            output
         } finally {
             LutTextureLoader.deleteTexture(lutTexId)
             if (srcTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(srcTexId), 0)
@@ -123,7 +125,7 @@ class OffscreenBitmapProcessor {
             EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
+            // Never call eglTerminate(EGL_DEFAULT_DISPLAY): it is process-shared with GLSurfaceView & HWUI.
         }
     }
 

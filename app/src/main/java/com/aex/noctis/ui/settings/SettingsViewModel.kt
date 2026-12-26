@@ -32,7 +32,8 @@ class SettingsViewModel(
     private val renameCustomPreset: RenameCustomPresetUseCase,
     private val deleteCustomPreset: DeleteCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
-    private val openContentStream: (String) -> InputStream?
+    private val openContentStream: (String) -> InputStream?,
+    private val resolveDisplayName: (String) -> String? = { null }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState(deviceIdentity = deviceIdentity))
@@ -90,7 +91,8 @@ class SettingsViewModel(
             val imported = withContext(Dispatchers.IO) {
                 runCatching {
                     val stream = openContentStream(uriString) ?: return@runCatching null
-                    stream.use { importCubeLut(null, it) }
+                    val displayName = resolveDisplayName(uriString)
+                    stream.use { importCubeLut(displayName, it) }
                 }.getOrNull()
             }
             _uiState.update {

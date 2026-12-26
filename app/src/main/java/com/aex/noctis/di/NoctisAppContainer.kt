@@ -3,6 +3,7 @@ package com.aex.noctis.di
 import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.os.Build
+import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import com.aex.noctis.data.local.LocalPresetRepository
 import com.aex.noctis.data.local.NoctisSettingsDataStore
@@ -168,7 +169,8 @@ class NoctisAppContainer(private val appContext: Context) {
             },
             openContentStream = { uriString ->
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
-            }
+            },
+            resolveDisplayName = ::resolveContentDisplayName
         )
 
     fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
@@ -181,6 +183,25 @@ class NoctisAppContainer(private val appContext: Context) {
         importCubeLut = importCubeLut,
         openContentStream = { uriString ->
             runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
-        }
+        },
+        resolveDisplayName = ::resolveContentDisplayName
     )
+
+    private fun resolveContentDisplayName(uriString: String): String? = runCatching {
+        appContext.contentResolver.query(
+            uriString.toUri(),
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx < 0) return@use null
+            cursor.getString(idx)
+                ?.removeSuffix(Storage.LUT_FILE_EXT)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }
+    }.getOrNull()
 }

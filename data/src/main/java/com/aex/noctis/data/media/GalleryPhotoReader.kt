@@ -34,7 +34,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
         val items = mutableListOf<GalleryPhotoItem>()
 
-        runCatching {
+        try {
             contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection,
@@ -61,6 +61,8 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     )
                 }
             }
+        } catch (_: Exception) {
+            // Gracefully return any items read so far if MediaStore is temporarily unavailable
         }
         return items
     }

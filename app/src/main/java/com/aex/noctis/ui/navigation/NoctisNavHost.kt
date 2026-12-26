@@ -60,8 +60,10 @@ fun NoctisNavHost(
             route = NoctisRoutes.EDITOR_PATTERN,
             arguments = listOf(navArgument(NoctisRoutes.ARG_URI) { type = NavType.StringType })
         ) { backStackEntry ->
-            val encodedUri = backStackEntry.arguments?.getString(NoctisRoutes.ARG_URI).orEmpty()
-            val sourceUri = MediaUri(Uri.decode(encodedUri))
+            // Navigation Compose already URL-decodes NavType.StringType arguments once;
+            // do NOT call Uri.decode() a second time or encoded Samsung DocumentsProvider URIs break.
+            val decodedUri = backStackEntry.arguments?.getString(NoctisRoutes.ARG_URI).orEmpty()
+            val sourceUri = MediaUri(decodedUri)
             val editorViewModel: GalleryEditorViewModel = viewModel(
                 viewModelStoreOwner = backStackEntry,
                 factory = object : ViewModelProvider.Factory {

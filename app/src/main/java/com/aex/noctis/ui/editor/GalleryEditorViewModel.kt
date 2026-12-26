@@ -55,7 +55,8 @@ class GalleryEditorViewModel(
         String,
         String
     ) -> Bitmap?,
-    private val openContentStream: (String) -> InputStream?
+    private val openContentStream: (String) -> InputStream?,
+    private val resolveDisplayName: (String) -> String? = { null }
 ) : ViewModel() {
 
     private var previewRenderJob: Job? = null
@@ -156,7 +157,8 @@ class GalleryEditorViewModel(
             val imported = withContext(Dispatchers.IO) {
                 runCatching {
                     val stream = openContentStream(uriString) ?: return@runCatching null
-                    stream.use { importCubeLut(displayName, it) }
+                    val resolvedName = displayName ?: resolveDisplayName(uriString)
+                    stream.use { importCubeLut(resolvedName, it) }
                 }.getOrNull()
             }
             if (imported != null) {

@@ -189,6 +189,7 @@ class CameraEngine(
 
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
         cameraHandler?.post {
+            if (proOverrides.enabled && proOverrides.manualFocusDiopters != null) return@post
             val array = sensorActiveArray ?: return@post
             pendingAfRegion = CaptureRequestConfigurator.buildMeteringRectangle(array, normalizedX, normalizedY)
             updateRepeatingRequestLocked()
@@ -327,7 +328,7 @@ class CameraEngine(
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(camera: CameraDevice) {
                         if (generation != openGeneration || !isSurfaceAttached) {
-                            runCatching { camera.close() }
+                            safeClose { camera.close() }
                             return
                         }
                         cameraDevice = camera
@@ -339,7 +340,7 @@ class CameraEngine(
                             closeSessionAndDeviceLocked()
                             _sessionState.value = CameraSessionState.Idle
                         } else {
-                            runCatching { camera.close() }
+                            safeClose { camera.close() }
                         }
                     }
 
@@ -348,7 +349,7 @@ class CameraEngine(
                             closeSessionAndDeviceLocked()
                             _sessionState.value = CameraSessionState.Error("Camera2 error ($error)")
                         } else {
-                            runCatching { camera.close() }
+                            safeClose { camera.close() }
                         }
                     }
                 },
@@ -379,7 +380,7 @@ class CameraEngine(
                 object : CameraExtensionSession.StateCallback() {
                     override fun onConfigured(session: CameraExtensionSession) {
                         if (!isSurfaceAttached || cameraDevice !== camera) {
-                            runCatching { session.close() }
+                            safeClose { session.close() }
                             return
                         }
                         extensionSession = session
@@ -415,7 +416,7 @@ class CameraEngine(
             object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
                     if (!isSurfaceAttached || cameraDevice !== camera) {
-                        runCatching { session.close() }
+                        safeClose { session.close() }
                         return
                     }
                     captureSession = session
@@ -440,7 +441,7 @@ class CameraEngine(
         if (!isSurfaceAttached) return
         val config = currentRequestConfig()
 
-        runCatching {
+        try {
             val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(prevSurface)
                 CaptureRequestConfigurator.applyPreviewParams(this, config)
@@ -464,6 +465,8 @@ class CameraEngine(
                 activeExtension = activeExtension,
                 zoomRatio = config.zoomRatio
             )
+        } catch (_: Exception) {
+            // Session may have been closed mid-reconfigure; next openOrReconfigureLocked recovers cleanly
         }
     }
 
@@ -471,13 +474,15 @@ class CameraEngine(
         val device = cameraDevice ?: return
         val prevSurface = previewSurface ?: return
         val stdSession = captureSession ?: return
-        runCatching {
+        try {
             val afBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(prevSurface)
                 CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }
             stdSession.capture(afBuilder.build(), null, cameraHandler)
+        } catch (_: Exception) {
+            // Ignore transient AF trigger failures during lens or session switches
         }
     }
 
@@ -509,19 +514,27 @@ class CameraEngine(
     }
 
     private fun closeSessionsOnlyLocked() {
-        runCatching { extensionSession?.close() }
+        safeClose { extensionSession?.close() }
         extensionSession = null
-        runCatching { captureSession?.close() }
+        safeClose { captureSession?.close() }
         captureSession = null
     }
 
     private fun closeSessionAndDeviceLocked() {
         closeSessionsOnlyLocked()
-        runCatching { cameraDevice?.close() }
+        safeClose { cameraDevice?.close() }
         cameraDevice = null
-        runCatching { imageReader?.close() }
+        safeClose { imageReader?.close() }
         imageReader = null
         activeCameraId = null
+    }
+
+    private inline fun safeClose(action: () -> Unit) {
+        try {
+            action()
+        } catch (_: Exception) {
+            // Best-effort Camera2 resource teardown
+        }
     }
 
     private fun mapExtensionConstant(mode: ExtensionMode): Int? = when (mode) {

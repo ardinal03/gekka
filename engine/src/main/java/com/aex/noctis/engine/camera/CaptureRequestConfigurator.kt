@@ -57,9 +57,31 @@ internal object CaptureRequestConfigurator {
             }
         }
 
-        config.afRegion?.let { region ->
-            builder.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
-            builder.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+        val manualFocusActive = config.proOverrides.enabled && config.proOverrides.manualFocusDiopters != null
+        val manualWbKelvin = if (config.proOverrides.enabled) config.proOverrides.whiteBalanceKelvin else null
+
+        if (!manualFocusActive) {
+            config.afRegion?.let { region ->
+                builder.set(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                builder.set(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+            }
+        }
+
+        if (manualWbKelvin != null) {
+            val gains = WhiteBalanceKelvinMapper.toRggbGains(manualWbKelvin)
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
+            builder.set(
+                CaptureRequest.COLOR_CORRECTION_MODE,
+                CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
+            )
+            builder.set(
+                CaptureRequest.COLOR_CORRECTION_GAINS,
+                RggbChannelVector(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
+            )
+        } else {
+            // Explicitly restore Auto White Balance when returning from manual Kelvin to AUTO
+            builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
+            builder.set(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_FAST)
         }
 
         if (config.proOverrides.enabled) {
@@ -74,18 +96,6 @@ internal object CaptureRequestConfigurator {
             config.proOverrides.manualFocusDiopters?.let { focus ->
                 builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                 builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
-            }
-            config.proOverrides.whiteBalanceKelvin?.let { kelvin ->
-                val gains = WhiteBalanceKelvinMapper.toRggbGains(kelvin)
-                builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
-                builder.set(
-                    CaptureRequest.COLOR_CORRECTION_MODE,
-                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
-                )
-                builder.set(
-                    CaptureRequest.COLOR_CORRECTION_GAINS,
-                    RggbChannelVector(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
-                )
             }
         }
 

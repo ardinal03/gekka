@@ -71,11 +71,13 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
 
     fun deleteOwnedLutIfPresent(lutAssetPath: String?) {
         if (lutAssetPath == null) return
-        runCatching {
+        try {
             val lutFile = File(lutAssetPath).canonicalFile
             if (lutFile.exists() && lutFile.parentFile == lutsDir.canonicalFile) {
                 lutFile.delete()
             }
+        } catch (_: Exception) {
+            // Best-effort cleanup of internal LUT file
         }
     }
 

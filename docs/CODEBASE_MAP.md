@@ -12,7 +12,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `AGENTS.md` | `[ACTIVE]` | Always-on workspace rules (token-saving protocol, mandatory doc sync, no premature deployment) |
 | `.agents/skills/*` | `[ACTIVE]` | 4 domain skills (`token-efficient-dev`, `preset-pipeline-authoring`, `s25u-camera2-engine`, `doc-sync-guardian`) + `refresh_tree.sh` |
 | `docs/*.md` | `[ACTIVE]` | Token-saving living documentation (`INDEX`, `PROJECT_BRIEF`, `ARCHITECTURE`, `CODEBASE_MAP`, `PRESET_SPEC`, `CAMERA2_S25U_SPEC`, `UI_UX_SPEC`, `WORKFLOW`, `PROGRESS`, `DECISIONS`) |
-| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 9.6.1 + Daemon Toolchain (JDK 21 + Foojay 1.0.0) + AGP 9.5.3 (Built-in Kotlin) + Kotlin 2.4.21 + Android 17 (`compileSdk 37.1`, `targetSdk 37`) (`:domain`, `:data`, `:engine`, `:app`) |
+| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 9.9.4 + Daemon Toolchain (JDK 21 + Foojay 1.0.0) + AGP 9.5.3 (Built-in Kotlin) + Kotlin 2.5.0 + Gson 2.15.0 + Android 17 (`compileSdk 37.1`, `targetSdk 37`) (`:domain`, `:data`, `:engine`, `:app`) |
 
 ## `:domain` — Pure Kotlin JVM Module (`domain/src/main/kotlin/com/aex/noctis/domain/...`)
 
