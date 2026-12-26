@@ -63,7 +63,7 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
     val slopPx = viewConfiguration.touchSlop
 
     awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
+        val down = awaitFirstDown(requireUnconsumed = true)
         val downPos = down.position
         var totalDx = 0f
         var totalDy = 0f
@@ -77,9 +77,10 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
             val pressedChanges = event.changes.filter { it.pressed }
 
             if (pressedChanges.isEmpty()) {
+                val consumedByChild = event.changes.any { it.isConsumed }
                 if (isPinching) {
                     onPinchEnd()
-                } else if (!movedBeyondSlop && !hasFiredSwipe && !isEvDragging) {
+                } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe && !isEvDragging) {
                     onTapFocus(downPos, size)
                 }
                 break

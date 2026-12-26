@@ -303,52 +303,57 @@ fun CameraScreen(
                         }
                     )
                     .clip(RoundedCornerShape(viewfinderCorner))
-                    .pointerInput(Unit) {
-                        detectViewfinderGestures(
-                            isFocusReticleActive = { focusIndicatorOffset != null },
-                            onTapFocus = { offset, boxSize ->
-                                if (isAnyOverlayOpen) {
-                                    viewModel.closeQuickTray()
-                                    viewModel.closeLookDrawer()
-                                    return@detectViewfinderGestures
-                                }
-                                focusIndicatorOffset = offset
-                                focusTriggerSeq++
-                                evDragAccumulatorPx = 0f
-                                val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                viewModel.onTapToFocus(nx, ny)
-                            },
-                            onPinchStart = { isPinchingZoom = true },
-                            onPinchZoom = { zoomFactor -> viewModel.onPinchZoomBy(zoomFactor) },
-                            onPinchEnd = { isPinchingZoom = false },
-                            onEvDragDeltaPx = { dy ->
-                                evDragAccumulatorPx -= dy
-                                val stepPx = 38.dp.toPx()
-                                val deltaSteps = (evDragAccumulatorPx / stepPx).toInt()
-                                if (deltaSteps != 0) {
-                                    evDragAccumulatorPx -= deltaSteps * stepPx
-                                    viewModel.setExposureOffsetSteps(currentEvOffset + deltaSteps)
-                                    focusTriggerSeq++
-                                }
-                            },
-                            onHorizontalSwipe = { dir ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cyclePresetBySwipe(dir)
-                            }
-                        )
-                    }
             ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
-                    },
-                    update = { surface ->
-                        surface.updateGrade(state.resolvedGrade)
-                        surface.updateLut(state.activeLutData)
-                    }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectViewfinderGestures(
+                                isFocusReticleActive = { focusIndicatorOffset != null },
+                                onTapFocus = { offset, boxSize ->
+                                    if (isAnyOverlayOpen) {
+                                        viewModel.closeQuickTray()
+                                        viewModel.closeLookDrawer()
+                                        return@detectViewfinderGestures
+                                    }
+                                    focusIndicatorOffset = offset
+                                    focusTriggerSeq++
+                                    evDragAccumulatorPx = 0f
+                                    val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    viewModel.onTapToFocus(nx, ny)
+                                },
+                                onPinchStart = { isPinchingZoom = true },
+                                onPinchZoom = { zoomFactor -> viewModel.onPinchZoomBy(zoomFactor) },
+                                onPinchEnd = { isPinchingZoom = false },
+                                onEvDragDeltaPx = { dy ->
+                                    evDragAccumulatorPx -= dy
+                                    val stepPx = 38.dp.toPx()
+                                    val deltaSteps = (evDragAccumulatorPx / stepPx).toInt()
+                                    if (deltaSteps != 0) {
+                                        evDragAccumulatorPx -= deltaSteps * stepPx
+                                        viewModel.setExposureOffsetSteps(currentEvOffset + deltaSteps)
+                                        focusTriggerSeq++
+                                    }
+                                },
+                                onHorizontalSwipe = { dir ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.cyclePresetBySwipe(dir)
+                                }
+                            )
+                        }
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
+                        },
+                        update = { surface ->
+                            surface.updateGrade(state.resolvedGrade)
+                            surface.updateLut(state.activeLutData)
+                        }
+                    )
+                }
 
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
@@ -383,6 +388,7 @@ fun CameraScreen(
                 }
 
                 // Sleek floating Lens Pills at the bottom edge of the optical viewfinder
+                // Placed as a sibling ABOVE the gesture layer & absorbs stray taps so tapping zoom NEVER triggers tap-to-focus
                 if (state.activeLens != LensType.FRONT &&
                     state.availableBackLenses.isNotEmpty() &&
                     !state.isLookDrawerOpen
@@ -397,11 +403,13 @@ fun CameraScreen(
                                     else -> 188.dp
                                 }
                             )
+                            .pointerInput(Unit) { detectTapGestures { /* Absorb stray taps inside lens pill bar */ } }
                     ) {
                         AdaptiveLensPills(
                             lenses = state.availableBackLenses,
                             activeLens = state.activeLens,
                             onSelectLens = { lens ->
+                                focusIndicatorOffset = null
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectLens(lens)
                             }
