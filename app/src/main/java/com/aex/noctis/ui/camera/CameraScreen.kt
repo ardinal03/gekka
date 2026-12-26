@@ -134,10 +134,18 @@ fun CameraScreen(
 
     var viewfinderRef by remember { mutableStateOf<NoctisViewfinderSurface?>(null) }
     DisposableEffect(lifecycleOwner, viewfinderRef) {
+        val orientationTracker = DeviceOrientationTracker(context, viewModel::onDeviceRotationChanged)
+        if (orientationTracker.canDetectOrientation()) {
+            orientationTracker.enable()
+        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewfinderRef?.onHostResume()
+                Lifecycle.Event.ON_RESUME -> {
+                    if (orientationTracker.canDetectOrientation()) orientationTracker.enable()
+                    viewfinderRef?.onHostResume()
+                }
                 Lifecycle.Event.ON_PAUSE -> {
+                    orientationTracker.disable()
                     viewModel.onHostPaused()
                     viewfinderRef?.onHostPause()
                 }
@@ -145,7 +153,10 @@ fun CameraScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            orientationTracker.disable()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     var focusIndicatorOffset by remember { mutableStateOf<Offset?>(null) }
@@ -323,7 +334,7 @@ fun CameraScreen(
 
             BottomThumbBar(
                 captureMode = state.captureMode,
-                isCapturing = state.isCapturing,
+                isCapturing = state.isCapturing || state.isTransitioningVideo,
                 isRecordingVideo = state.isRecordingVideo,
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,

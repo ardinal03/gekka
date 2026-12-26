@@ -20,14 +20,15 @@ internal object CameraSizeSelector {
         targetHeight: Int
     ): Size {
         val map = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val choices = map?.getOutputSizes(SurfaceTexture::class.java) ?: return Size(1920, 1440)
+        val choices = map?.getOutputSizes(SurfaceTexture::class.java)
+            ?.takeIf { it.isNotEmpty() } ?: return Size(1920, 1440)
         val targetRatio = maxOf(targetWidth, targetHeight).toFloat() / minOf(targetWidth, targetHeight).toFloat()
         return choices
             .filter { it.width <= MAX_PREVIEW_EDGE && it.height <= MAX_PREVIEW_EDGE }
             .minByOrNull { size ->
                 val ratio = maxOf(size.width, size.height).toFloat() / minOf(size.width, size.height).toFloat()
                 abs(ratio - targetRatio) * 1000f + abs(size.width - maxOf(targetWidth, targetHeight)) * 0.05f
-            } ?: choices.first()
+            } ?: choices.firstOrNull() ?: Size(1920, 1440)
     }
 
     fun chooseStillCaptureSize(chars: CameraCharacteristics?): Size {

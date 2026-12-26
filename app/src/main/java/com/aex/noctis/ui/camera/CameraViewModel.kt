@@ -299,6 +299,9 @@ class CameraViewModel(
     fun onTapToFocus(normalizedX: Float, normalizedY: Float) =
         cameraGateway.triggerTapToFocus(normalizedX, normalizedY)
 
+    fun onDeviceRotationChanged(degrees: Int) =
+        cameraGateway.setDeviceRotationDegrees(degrees)
+
     fun onPhotoShutterClicked() {
         val state = _uiState.value
         if (state.isCapturing || state.isRecordingVideo) return
@@ -334,54 +337,82 @@ class CameraViewModel(
     }
 
     fun toggleVideoRecording(hasAudioPermission: Boolean) {
-        if (_uiState.value.isRecordingVideo) {
-            stopActiveRecording()
+        val state = _uiState.value
+        if (state.isTransitioningVideo || state.isCapturing) return
+        if (state.isRecordingVideo) {
+            stopActiveRecordingAsync()
         } else {
-            val preset = _uiState.value.activePreset
-            val startedUri = startVideoRecording(
-                presetName = preset.name,
-                quality = videoQualityOption,
-                preferredPresetFps = preset.hardware.preferredVideoFps,
-                withAudio = hasAudioPermission
-            )
-            if (startedUri == null) {
-                _uiState.update { it.copy(feedback = CameraFeedback.VideoFailed) }
-                return
-            }
-            _uiState.update { it.copy(isRecordingVideo = true, recordingSeconds = 0, activeHint = null) }
-            recordingTimerJob?.cancel()
-            recordingTimerJob = viewModelScope.launch {
-                while (isActive) {
-                    delay(1_000L)
-                    _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
-                }
-            }
+            startActiveRecordingAsync(hasAudioPermission)
         }
     }
 
     fun onHostPaused() {
-        if (_uiState.value.isRecordingVideo) {
-            stopActiveRecording()
+        if (_uiState.value.isRecordingVideo && !_uiState.value.isTransitioningVideo) {
+            stopActiveRecordingAsync()
         }
     }
 
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
     override fun onCleared() {
-        if (_uiState.value.isRecordingVideo) stopActiveRecording()
+        recordingTimerJob?.cancel()
+        if (_uiState.value.isRecordingVideo) {
+            stopVideoRecording()
+        }
         cameraGateway.release()
     }
 
-    private fun stopActiveRecording() {
+    private fun startActiveRecordingAsync(hasAudioPermission: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTransitioningVideo = true) }
+            try {
+                val preset = _uiState.value.activePreset
+                val startedUri = withContext(Dispatchers.IO) {
+                    startVideoRecording(
+                        presetName = preset.name,
+                        quality = videoQualityOption,
+                        preferredPresetFps = preset.hardware.preferredVideoFps,
+                        withAudio = hasAudioPermission
+                    )
+                }
+                if (startedUri == null) {
+                    _uiState.update { it.copy(feedback = CameraFeedback.VideoFailed) }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(isRecordingVideo = true, recordingSeconds = 0, activeHint = null)
+                }
+                recordingTimerJob?.cancel()
+                recordingTimerJob = viewModelScope.launch {
+                    while (isActive) {
+                        delay(1_000L)
+                        _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isTransitioningVideo = false) }
+            }
+        }
+    }
+
+    private fun stopActiveRecordingAsync() {
         recordingTimerJob?.cancel()
         recordingTimerJob = null
-        val savedUri = stopVideoRecording()
-        _uiState.update {
-            it.copy(
-                isRecordingVideo = false,
-                recordingSeconds = 0,
-                feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed
-            )
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTransitioningVideo = true) }
+            try {
+                // Run blocking GL detach + MediaRecorder.stop() off the Main Thread to eliminate UI jank/ANR.
+                val savedUri = withContext(Dispatchers.IO) { stopVideoRecording() }
+                _uiState.update {
+                    it.copy(
+                        isRecordingVideo = false,
+                        recordingSeconds = 0,
+                        feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isTransitioningVideo = false) }
+            }
         }
     }
 

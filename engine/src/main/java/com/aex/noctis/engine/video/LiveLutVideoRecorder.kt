@@ -44,6 +44,22 @@ class LiveLutVideoRecorder(
         if (mediaRecorder != null) return false
         val attach = surfaceAttachCallback ?: return false
 
+        if (startRecorderAttempt(outputUri, config, withAudio = config.withAudio, attach = attach)) {
+            return true
+        }
+        // If microphone is held by another app (e.g., call/VOIP), gracefully fall back to silent video.
+        if (config.withAudio) {
+            return startRecorderAttempt(outputUri, config, withAudio = false, attach = attach)
+        }
+        return false
+    }
+
+    private fun startRecorderAttempt(
+        outputUri: MediaUri,
+        config: VideoRecordingConfig,
+        withAudio: Boolean,
+        attach: (Surface, Int, Int) -> Unit
+    ): Boolean {
         val pfd = runCatching {
             context.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rw")
         }.getOrNull() ?: return false
@@ -54,7 +70,7 @@ class LiveLutVideoRecorder(
 
         val recorder = MediaRecorder(context)
         return try {
-            if (config.withAudio) {
+            if (withAudio) {
                 recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER)
             }
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
@@ -64,7 +80,7 @@ class LiveLutVideoRecorder(
             recorder.setVideoSize(videoW, videoH)
             recorder.setVideoFrameRate(config.fps)
             recorder.setVideoEncodingBitRate(bitrate)
-            if (config.withAudio) {
+            if (withAudio) {
                 recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 recorder.setAudioSamplingRate(AUDIO_SAMPLE_RATE)
                 recorder.setAudioEncodingBitRate(AUDIO_BITRATE)

@@ -44,8 +44,11 @@ fun EditorPhotoCanvas(
                     detectTapGestures(
                         onPress = {
                             onCompareChange(true)
-                            tryAwaitRelease()
-                            onCompareChange(false)
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                onCompareChange(false)
+                            }
                         }
                     )
                 }

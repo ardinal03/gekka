@@ -88,7 +88,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
 | `ui/camera/CameraUiState.kt` | `[ACTIVE]` | `CameraUiState`, `CameraFeedback` | Immutable presentation state & feedback sealed events |
 | `ui/camera/CameraViewModel.kt` | `[ACTIVE]` | `CameraViewModel` | Pure `:domain` Use Case ViewModel managing viewfinder, adaptive lenses, presets, tweaks, Smart Hints, timer & capture |
-| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Lean top-level viewfinder screen with `LifecycleEventObserver` (`ON_PAUSE`/`ON_RESUME`) |
+| `ui/camera/CameraScreen.kt` | `[ACTIVE]` | `CameraScreen` | Lean top-level viewfinder screen with `LifecycleEventObserver` (`ON_PAUSE`/`ON_RESUME`) & `DeviceOrientationTracker` |
+| `ui/camera/DeviceOrientationTracker.kt` | `[ACTIVE]` | `DeviceOrientationTracker` | Lifecycle-safe `OrientationEventListener` with 15° hysteresis snapping to `0/90/180/270` for upright portrait/landscape photos |
 | `ui/camera/components/CameraPermissionGate.kt` | `[ACTIVE]` | `CameraPermissionGate` | Dark Noctis runtime `CAMERA` permission gate (zero broad storage permissions) |
 | `ui/camera/components/CameraTopBar.kt` | `[ACTIVE]` | `TopMinimalBar`, `StandardModeBanner`, `FeedbackBanner` | Flash/Timer/Preset badge/Settings bar & transient status banners |
 | `ui/camera/components/AdaptiveLensPills.kt` | `[ACTIVE]` | `AdaptiveLensPills` | Dynamic multi-lens pill selector (`0.6x–10x`) |

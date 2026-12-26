@@ -45,6 +45,7 @@ data class CameraUiState(
     val maxFocusDiopters: Float = 10.0f,
     val isCapturing: Boolean = false,
     val isRecordingVideo: Boolean = false,
+    val isTransitioningVideo: Boolean = false,
     val recordingSeconds: Int = 0,
     val countdownSeconds: Int = 0,
     val lastSavedUri: MediaUri? = null,

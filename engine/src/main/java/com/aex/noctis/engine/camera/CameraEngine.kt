@@ -64,6 +64,9 @@ class CameraEngine(
     private var activeCameraId: String? = null
     private var sensorActiveArray: Rect? = null
     private var sensorOrientationDegrees: Int = 90
+    private var maxAfRegions: Int = 1
+    @Volatile
+    private var deviceRotationDegrees: Int = 0
     private var isSurfaceAttached: Boolean = false
     private var openGeneration: Long = 0L
     private var onPreviewBufferConfigured: ((Int, Int) -> Unit)? = null
@@ -187,8 +190,13 @@ class CameraEngine(
         }
     }
 
+    override fun setDeviceRotationDegrees(degrees: Int) {
+        deviceRotationDegrees = ((degrees % 360) + 360) % 360
+    }
+
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
         cameraHandler?.post {
+            if (maxAfRegions <= 0) return@post
             if (proOverrides.enabled && proOverrides.manualFocusDiopters != null) return@post
             val array = sensorActiveArray ?: return@post
             pendingAfRegion = CaptureRequestConfigurator.buildMeteringRectangle(array, normalizedX, normalizedY)
@@ -289,6 +297,8 @@ class CameraEngine(
         val chars = runCatching { cameraManager.getCameraCharacteristics(targetCameraId) }.getOrNull()
         sensorActiveArray = chars?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
         sensorOrientationDegrees = chars?.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        maxAfRegions = chars?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0
+        pendingAfRegion = null
 
         val previewSize = CameraSizeSelector.choosePreviewSize(chars, previewWidth, previewHeight)
         st.setDefaultBufferSize(previewSize.width, previewSize.height)
@@ -493,10 +503,10 @@ class CameraEngine(
         reduceEdgeSharpening = reduceEdgeSharpening,
         flashMode = flashMode,
         proOverrides = proOverrides,
-        afRegion = pendingAfRegion,
+        afRegion = if (maxAfRegions > 0) pendingAfRegion else null,
         jpegOrientationDegrees = AspectRatioCropMath.computeJpegOrientation(
             sensorOrientationDegrees = sensorOrientationDegrees,
-            deviceRotationDegrees = 0,
+            deviceRotationDegrees = deviceRotationDegrees,
             isFrontFacing = activeLens == LensType.FRONT
         )
     )

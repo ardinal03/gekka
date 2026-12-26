@@ -26,6 +26,7 @@ interface CameraGateway {
     fun setReduceEdgeSharpening(enabled: Boolean)
     fun setFlashMode(mode: FlashMode)
     fun setProOverrides(overrides: ProOverrides)
+    fun setDeviceRotationDegrees(degrees: Int)
     fun triggerTapToFocus(normalizedX: Float, normalizedY: Float)
     suspend fun captureJpegBytes(): ByteArray?
     fun release()

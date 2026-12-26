@@ -77,6 +77,8 @@ class AndroidMediaRepository(
                 presetName = presetName
             )
             saver.saveJpeg(bitmap = finalBitmap, presetSlug = presetName)?.let { MediaUri(it.toString()) }
+        } catch (_: Throwable) {
+            null
         } finally {
             if (finalBitmap != null && finalBitmap != graded && finalBitmap != decoded) {
                 finalBitmap.recycle()
