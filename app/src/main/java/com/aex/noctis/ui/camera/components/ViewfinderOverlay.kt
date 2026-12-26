@@ -30,10 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -231,6 +237,39 @@ fun ViewfinderHudOverlays(
                 color = NoctisColors.AccentAmber
             )
         }
+    }
+}
+
+/**
+ * Pure AMOLED `#000000` inverse rounded-corner mask drawn cleanly over the active GPU sub-viewport.
+ * Avoids glitchy Android SurfaceView hardware clipping while maintaining razor-sharp Leica corners.
+ */
+@Composable
+fun ViewfinderRoundedCornerMask(
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    if (cornerRadius <= 0.dp) return
+    Canvas(modifier = modifier) {
+        val radiusPx = cornerRadius.toPx()
+        val outer = Path().apply {
+            addRect(Rect(0f, 0f, size.width, size.height))
+        }
+        val inner = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    left = 0f,
+                    top = 0f,
+                    right = size.width,
+                    bottom = size.height,
+                    cornerRadius = CornerRadius(radiusPx, radiusPx)
+                )
+            )
+        }
+        val cornersOnly = Path().apply {
+            op(outer, inner, PathOperation.Difference)
+        }
+        drawPath(cornersOnly, color = NoctisColors.BackgroundPure)
     }
 }
 

@@ -55,7 +55,9 @@ class PresetGlRenderer {
         grade: ResolvedShaderGrade,
         viewportWidth: Int,
         viewportHeight: Int,
-        timeSec: Float
+        timeSec: Float,
+        viewportX: Int = 0,
+        viewportY: Int = 0
     ) {
         if (oesTextureId == 0) return
         oesProgram.draw(
@@ -68,7 +70,9 @@ class PresetGlRenderer {
             lutSize = lutSize,
             lutDomainMin = lutDomainMin,
             lutDomainMax = lutDomainMax,
-            timeSec = timeSec
+            timeSec = timeSec,
+            viewportX = viewportX,
+            viewportY = viewportY
         )
     }
 

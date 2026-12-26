@@ -2,6 +2,7 @@ package com.aex.noctis.engine.shader
 
 import android.content.Context
 import android.graphics.SurfaceTexture
+import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.SystemClock
@@ -68,6 +69,27 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int) {
         renderer.sourceUprightWidth = uprightWidth.coerceAtLeast(1)
         renderer.sourceUprightHeight = uprightHeight.coerceAtLeast(1)
+        requestRender()
+    }
+
+    /**
+     * Updates the GPU optical framing sub-viewport inside the fixed full-screen GLSurfaceView.
+     * Eliminates Android SurfaceView/SurfaceFlinger async resize stretching ("gepeng") during
+     * smooth 3:4 <-> 1:1 <-> 9:16 <-> Full <-> Video transitions.
+     */
+    fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
+        if (widthPx <= 0 || heightPx <= 0) return
+        if (renderer.frameLeftPx == leftPx &&
+            renderer.frameTopPx == topPx &&
+            renderer.frameWidthPx == widthPx &&
+            renderer.frameHeightPx == heightPx
+        ) {
+            return
+        }
+        renderer.frameLeftPx = leftPx
+        renderer.frameTopPx = topPx
+        renderer.frameWidthPx = widthPx
+        renderer.frameHeightPx = heightPx
         requestRender()
     }
 
@@ -172,6 +194,14 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         private var viewportWidth = 0
         @Volatile
         private var viewportHeight = 0
+        @Volatile
+        var frameLeftPx = 0
+        @Volatile
+        var frameTopPx = 0
+        @Volatile
+        var frameWidthPx = 0
+        @Volatile
+        var frameHeightPx = 0
         private val startMs = SystemClock.elapsedRealtime()
 
         @Volatile
@@ -224,14 +254,41 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             val vw = viewportWidth.coerceAtLeast(1)
             val vh = viewportHeight.coerceAtLeast(1)
 
-            // 1. Center-cropped onscreen viewfinder (zero stretch on 19.5:9 S25U / Z Fold)
-            computeCroppedTexMatrix(targetW = vw, targetH = vh)
+            // Clear full SurfaceView to pure AMOLED black outside the active framing viewport
+            GLES30.glViewport(0, 0, vw, vh)
+            GLES30.glClearColor(0f, 0f, 0f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+
+            val fw = frameWidthPx
+            val fh = frameHeightPx
+            val drawW: Int
+            val drawH: Int
+            val drawX: Int
+            val drawY: Int
+            if (fw > 0 && fh > 0) {
+                drawW = fw.coerceIn(1, vw)
+                drawH = fh.coerceIn(1, vh)
+                drawX = frameLeftPx.coerceIn(0, (vw - drawW).coerceAtLeast(0))
+                val clampedTop = frameTopPx.coerceIn(0, (vh - drawH).coerceAtLeast(0))
+                // Convert Android top-origin Y into OpenGL bottom-origin Y
+                drawY = (vh - (clampedTop + drawH)).coerceAtLeast(0)
+            } else {
+                drawW = vw
+                drawH = vh
+                drawX = 0
+                drawY = 0
+            }
+
+            // 1. Center-cropped onscreen viewfinder locked atomically to the animated sub-viewport
+            computeCroppedTexMatrix(targetW = drawW, targetH = drawH)
             glRenderer.drawFrame(
                 texMatrix = finalTexMatrix,
                 grade = grade,
-                viewportWidth = vw,
-                viewportHeight = vh,
-                timeSec = elapsedSec
+                viewportWidth = drawW,
+                viewportHeight = drawH,
+                timeSec = elapsedSec,
+                viewportX = drawX,
+                viewportY = drawY
             )
 
             // 2. Feed MediaRecorder ONLY when a real new camera frame arrived, using monotonic

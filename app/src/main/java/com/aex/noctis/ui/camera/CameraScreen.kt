@@ -11,6 +11,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -45,12 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -82,6 +83,7 @@ import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.TopMinimalBar
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
+import com.aex.noctis.ui.camera.components.ViewfinderRoundedCornerMask
 import com.aex.noctis.ui.camera.components.detectViewfinderGestures
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.settings.SettingsSheet
@@ -89,6 +91,7 @@ import com.aex.noctis.ui.settings.SettingsViewModel
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * Enterprise Leica LUX / Halide Framed Matte Camera Screen:
@@ -237,13 +240,27 @@ fun CameraScreen(
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
     val isFramedMatte = isPhotoMode &&
         (state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 || state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1)
-    val targetFrameAspect: Float? = when {
-        !isPhotoMode -> null
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var rootWidthPx by remember { mutableFloatStateOf(0f) }
+    var rootHeightPx by remember { mutableFloatStateOf(0f) }
+
+    val fullScreenAspect = if (rootWidthPx > 0f && rootHeightPx > 0f) {
+        (rootWidthPx / rootHeightPx).coerceIn(0.35f, 1.5f)
+    } else {
+        9f / 19.5f
+    }
+    val resolvedTargetAspect = when {
+        !isPhotoMode -> fullScreenAspect
         state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 -> 3f / 4f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1 -> 1f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 9f / 16f
-        else -> null
+        else -> fullScreenAspect
     }
+    val animatedAspect by animateFloatAsState(
+        targetValue = resolvedTargetAspect,
+        animationSpec = tween(220),
+        label = "vf_aspect"
+    )
 
     val viewfinderCorner by animateDpAsState(
         targetValue = when {
@@ -251,12 +268,12 @@ fun CameraScreen(
             isPhotoMode && state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 12.dp
             else -> 0.dp
         },
-        animationSpec = tween(240),
+        animationSpec = tween(220),
         label = "vf_corner"
     )
     val photoTopPad by animateDpAsState(
         targetValue = if (isFramedMatte) 60.dp else 0.dp,
-        animationSpec = tween(240),
+        animationSpec = tween(220),
         label = "vf_top_pad"
     )
     val photoBottomPad by animateDpAsState(
@@ -266,7 +283,7 @@ fun CameraScreen(
             state.proModeEnabled -> 236.dp
             else -> 166.dp
         },
-        animationSpec = tween(240),
+        animationSpec = tween(220),
         label = "vf_bottom_pad"
     )
 
@@ -274,9 +291,26 @@ fun CameraScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
+            .onGloballyPositioned { coords ->
+                rootOrigin = coords.positionInRoot()
+                rootWidthPx = coords.size.width.toFloat()
+                rootHeightPx = coords.size.height.toFloat()
+            }
     ) {
-        // Persistent single Viewfinder slot: smoothly transitions 3:4 / 1:1 / 9:16 / Full & Video
-        // without ever detaching or recreating NoctisViewfinderSurface.
+        // Fixed full-screen GLSurfaceView: NEVER resizes across mode/ratio transitions, so SurfaceFlinger
+        // never stretches stale frames ("gepeng"). GPU glViewport tracks the animated framing box atomically.
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
+            },
+            update = { surface ->
+                surface.updateGrade(state.resolvedGrade)
+                surface.updateLut(state.activeLutData)
+            }
+        )
+
+        // Animated optical framing box synced pixel-for-pixel to GPU glViewport + rounded corner mask
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -292,17 +326,19 @@ fun CameraScreen(
                 .padding(top = photoTopPad, bottom = photoBottomPad),
             contentAlignment = Alignment.Center
         ) {
-            val matchHeightFirst = targetFrameAspect != null && (maxWidth / targetFrameAspect > maxHeight)
+            val matchHeightFirst = maxWidth / animatedAspect > maxHeight
             Box(
                 modifier = Modifier
-                    .then(
-                        if (targetFrameAspect != null) {
-                            Modifier.aspectRatio(targetFrameAspect, matchHeightConstraintsFirst = matchHeightFirst)
-                        } else {
-                            Modifier.fillMaxSize()
-                        }
-                    )
-                    .clip(RoundedCornerShape(viewfinderCorner))
+                    .aspectRatio(animatedAspect, matchHeightConstraintsFirst = matchHeightFirst)
+                    .onGloballyPositioned { coords ->
+                        val rel = coords.positionInRoot() - rootOrigin
+                        viewfinderHolder[0]?.updateFramingRect(
+                            leftPx = rel.x.roundToInt(),
+                            topPx = rel.y.roundToInt(),
+                            widthPx = coords.size.width,
+                            heightPx = coords.size.height
+                        )
+                    }
             ) {
                 Box(
                     modifier = Modifier
@@ -342,18 +378,12 @@ fun CameraScreen(
                                 }
                             )
                         }
-                ) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
-                        },
-                        update = { surface ->
-                            surface.updateGrade(state.resolvedGrade)
-                            surface.updateLut(state.activeLutData)
-                        }
-                    )
-                }
+                )
+
+                ViewfinderRoundedCornerMask(
+                    cornerRadius = viewfinderCorner,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,

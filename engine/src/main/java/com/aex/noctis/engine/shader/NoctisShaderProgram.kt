@@ -120,11 +120,13 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         lutSize: Int = 0,
         lutDomainMin: FloatArray = DEFAULT_MIN,
         lutDomainMax: FloatArray = DEFAULT_MAX,
-        timeSec: Float = 0f
+        timeSec: Float = 0f,
+        viewportX: Int = 0,
+        viewportY: Int = 0
     ) {
         if (programId == 0) return
 
-        GLES30.glViewport(0, 0, viewportWidth, viewportHeight)
+        GLES30.glViewport(viewportX, viewportY, viewportWidth, viewportHeight)
         GLES30.glUseProgram(programId)
 
         GLES30.glUniformMatrix4fv(uTexMatrixLoc, 1, false, texMatrix, 0)
