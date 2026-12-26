@@ -5,6 +5,7 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
+import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
@@ -36,7 +37,6 @@ object LutTextureLoader {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
 
-        // Pack into GL_RGB8 unsigned bytes for guaranteed hardware GL_LINEAR filtering across all GPUs.
         val byteBuffer = ByteBuffer.allocateDirect(lut.rgbData.size)
         for (value in lut.rgbData) {
             val byteVal = (value.coerceIn(0f, 1f) * 255f + 0.5f).toInt().coerceIn(0, 255)
@@ -80,6 +80,7 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
     private var uInputTexLoc = -1
     private var uLutTexLoc = -1
     private var uHasLutLoc = -1
+    private var uLutSizeLoc = -1
     private var uLutDomainMinLoc = -1
     private var uLutDomainMaxLoc = -1
     private var uIntensityLoc = -1
@@ -119,13 +120,14 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
             val log = GLES30.glGetProgramInfoLog(programId)
             GLES30.glDeleteProgram(programId)
             programId = 0
-            error("Gagal link shader Noctis: $log")
+            error("Failed to link Noctis GLSL program: $log")
         }
 
         uTexMatrixLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEX_MATRIX)
         uInputTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.INPUT_TEX)
         uLutTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_TEX)
         uHasLutLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HAS_LUT)
+        uLutSizeLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_SIZE)
         uLutDomainMinLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_DOMAIN_MIN)
         uLutDomainMaxLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.LUT_DOMAIN_MAX)
         uIntensityLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.INTENSITY)
@@ -153,6 +155,7 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         viewportWidth: Int,
         viewportHeight: Int,
         lutTextureId: Int = 0,
+        lutSize: Int = 0,
         lutDomainMin: FloatArray = DEFAULT_MIN,
         lutDomainMax: FloatArray = DEFAULT_MAX,
         timeSec: Float = 0f
@@ -189,15 +192,17 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         GLES30.glBindTexture(texTarget, inputTextureId)
         GLES30.glUniform1i(uInputTexLoc, 0)
 
-        if (lutTextureId != 0) {
+        if (lutTextureId != 0 && lutSize >= 2) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTextureId)
             GLES30.glUniform1i(uLutTexLoc, 1)
             GLES30.glUniform1i(uHasLutLoc, 1)
+            GLES30.glUniform1f(uLutSizeLoc, lutSize.toFloat())
             GLES30.glUniform3fv(uLutDomainMinLoc, 1, lutDomainMin, 0)
             GLES30.glUniform3fv(uLutDomainMaxLoc, 1, lutDomainMax, 0)
         } else {
             GLES30.glUniform1i(uHasLutLoc, 0)
+            GLES30.glUniform1f(uLutSizeLoc, 0f)
         }
 
         val strideBytes = 4 * 4
@@ -236,7 +241,7 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         if (status[0] == 0) {
             val log = GLES30.glGetShaderInfoLog(shader)
             GLES30.glDeleteShader(shader)
-            error("Gagal compile GLSL shader ($type): $log")
+            error("Failed to compile GLSL shader ($type): $log")
         }
         return shader
     }
@@ -271,6 +276,7 @@ class PresetGlRenderer {
     private val oesProgram = NoctisShaderProgram(isExternalOes = true)
     private var oesTextureId: Int = 0
     private var lutTextureId: Int = 0
+    private var lutSize: Int = 0
     private var lutDomainMin = floatArrayOf(0f, 0f, 0f)
     private var lutDomainMax = floatArrayOf(1f, 1f, 1f)
 
@@ -291,8 +297,10 @@ class PresetGlRenderer {
     fun setActiveLut(lutData: CubeLutData?) {
         LutTextureLoader.deleteTexture(lutTextureId)
         lutTextureId = 0
+        lutSize = 0
         if (lutData != null) {
             lutTextureId = LutTextureLoader.upload3dLut(lutData)
+            lutSize = lutData.size
             lutDomainMin = lutData.domainMin.copyOf()
             lutDomainMax = lutData.domainMax.copyOf()
         }
@@ -313,6 +321,7 @@ class PresetGlRenderer {
             viewportWidth = viewportWidth,
             viewportHeight = viewportHeight,
             lutTextureId = lutTextureId,
+            lutSize = lutSize,
             lutDomainMin = lutDomainMin,
             lutDomainMax = lutDomainMax,
             timeSec = timeSec
@@ -322,6 +331,7 @@ class PresetGlRenderer {
     fun release() {
         LutTextureLoader.deleteTexture(lutTextureId)
         lutTextureId = 0
+        lutSize = 0
         if (oesTextureId != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(oesTextureId), 0)
             oesTextureId = 0
@@ -332,7 +342,7 @@ class PresetGlRenderer {
 
 /**
  * Headless EGL14 offscreen OpenGL ES 3.2 processor for still photos and Gallery Re-Preset Editor.
- * Executes the exact same [NoctisShaderProgram] math as the live viewfinder.
+ * Executes the exact same [NoctisShaderProgram] math as the live viewfinder with strict EGL/GL validation.
  */
 class OffscreenBitmapProcessor {
 
@@ -341,14 +351,17 @@ class OffscreenBitmapProcessor {
         grade: ResolvedShaderGrade,
         lutData: CubeLutData? = null
     ): Bitmap {
+        require(!source.isRecycled) { "Cannot grade a recycled source bitmap." }
         val width = source.width.coerceAtLeast(1)
         val height = source.height.coerceAtLeast(1)
 
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        require(display != EGL14.EGL_NO_DISPLAY) { "EGL display tidak tersedia." }
+        check(display != EGL14.EGL_NO_DISPLAY) { "EGL display is unavailable." }
 
         val version = IntArray(2)
-        EGL14.eglInitialize(display, version, 0, version, 1)
+        check(EGL14.eglInitialize(display, version, 0, version, 1)) {
+            "Failed to initialize EGL14 display."
+        }
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -357,22 +370,15 @@ class OffscreenBitmapProcessor {
         var lutTexId = 0
 
         try {
-            val configAttribs = intArrayOf(
-                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
-                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
-                EGL14.EGL_RED_SIZE, 8,
-                EGL14.EGL_GREEN_SIZE, 8,
-                EGL14.EGL_BLUE_SIZE, 8,
-                EGL14.EGL_ALPHA_SIZE, 8,
-                EGL14.EGL_NONE
-            )
-            val configs = arrayOfNulls<EGLConfig>(1)
-            val numConfigs = IntArray(1)
-            EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfigs, 0)
-            val config = configs[0] ?: error("EGLConfig tidak ditemukan untuk render offscreen.")
+            val config = chooseEglConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR)
+                ?: chooseEglConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
+                ?: error("No compatible EGLConfig found for offscreen ES3 rendering.")
 
             val contextAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
             context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, contextAttribs, 0)
+            check(context != EGL14.EGL_NO_CONTEXT) {
+                "Failed to create OpenGL ES 3 EGLContext (err=0x${EGL14.eglGetError().toString(16)})."
+            }
 
             val surfaceAttribs = intArrayOf(
                 EGL14.EGL_WIDTH, width,
@@ -380,13 +386,27 @@ class OffscreenBitmapProcessor {
                 EGL14.EGL_NONE
             )
             surface = EGL14.eglCreatePbufferSurface(display, config, surfaceAttribs, 0)
-            EGL14.eglMakeCurrent(display, surface, surface, context)
+            check(surface != EGL14.EGL_NO_SURFACE) {
+                "Failed to allocate ${width}x${height} EGL pbuffer surface (err=0x${EGL14.eglGetError().toString(16)})."
+            }
+
+            check(EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                "Failed to bind offscreen EGLContext (err=0x${EGL14.eglGetError().toString(16)})."
+            }
+
+            val maxTexSize = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexSize, 0)
+            check(maxTexSize[0] <= 0 || (width <= maxTexSize[0] && height <= maxTexSize[0])) {
+                "Bitmap ${width}x${height} exceeds GPU GL_MAX_TEXTURE_SIZE (${maxTexSize[0]})."
+            }
 
             program.compile()
 
             val textures = IntArray(1)
             GLES30.glGenTextures(1, textures, 0)
             srcTexId = textures[0]
+            check(srcTexId != 0) { "Failed to allocate GL input texture." }
+
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTexId)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -398,7 +418,8 @@ class OffscreenBitmapProcessor {
                 lutTexId = LutTextureLoader.upload3dLut(lutData)
             }
 
-            // Flip Y when reading back from OpenGL bottom-left origin to Android top-left Bitmap.
+            // GLUtils.texImage2D uploads Bitmap row 0 at v=0, and glReadPixels reads framebuffer row 0
+            // (y=-1, mapped to v=0) into Bitmap row 0 — identity matrix keeps upright orientation.
             val identity = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
             program.draw(
                 inputTextureId = srcTexId,
@@ -407,6 +428,7 @@ class OffscreenBitmapProcessor {
                 viewportWidth = width,
                 viewportHeight = height,
                 lutTextureId = lutTexId,
+                lutSize = lutData?.size ?: 0,
                 lutDomainMin = lutData?.domainMin ?: floatArrayOf(0f, 0f, 0f),
                 lutDomainMax = lutData?.domainMax ?: floatArrayOf(1f, 1f, 1f),
                 timeSec = 0.42f
@@ -429,5 +451,21 @@ class OffscreenBitmapProcessor {
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
             EGL14.eglTerminate(display)
         }
+    }
+
+    private fun chooseEglConfig(display: EGLDisplay, renderableType: Int): EGLConfig? {
+        val configAttribs = intArrayOf(
+            EGL14.EGL_RENDERABLE_TYPE, renderableType,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_RED_SIZE, 8,
+            EGL14.EGL_GREEN_SIZE, 8,
+            EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_NONE
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val numConfigs = IntArray(1)
+        val ok = EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfigs, 0)
+        return if (ok && numConfigs[0] > 0) configs[0] else null
     }
 }

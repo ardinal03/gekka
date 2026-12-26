@@ -4,37 +4,42 @@ import com.aex.noctis.domain.model.AppSettings
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
 import com.aex.noctis.domain.model.HardwareRecipe
+import com.aex.noctis.domain.model.NoctisConstants.Lut
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.preset.CubeLutParseException
 import com.aex.noctis.domain.preset.CubeLutParser
 import com.aex.noctis.domain.repository.PresetRepository
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
 
 private data class PresetCatalogSnapshot(
-    val favorites: List<String> = emptyList(),
-    val customPresets: List<CameraPreset> = emptyList()
+    val favorites: List<String>? = null,
+    val customPresets: List<CameraPreset>? = null
 )
 
 /**
- * 100% offline implementation of [PresetRepository]:
- * - Persists custom presets & favorites atomically using Gson (`noctis_presets.json`).
- * - Persists user preferences reactively via Jetpack DataStore ([NoctisSettingsDataStore]).
- * - Stores imported `.cube` 3D LUT files safely inside app-internal `luts/`.
+ * Thread-safe, non-blocking, 100% offline implementation of [PresetRepository]:
+ * - Persists custom presets & favorites atomically with Gson (`noctis_presets.json`) under lock.
+ * - Persists [AppSettings] asynchronously via Jetpack DataStore (zero `runBlocking` on UI thread).
+ * - Enforces a 12 MB streaming cap on imported `.cube` LUT files and canonical path checks on deletion.
  */
 class LocalPresetRepository(
     private val rootDir: File,
@@ -48,6 +53,11 @@ class LocalPresetRepository(
     private val storeFile = File(rootDir, Storage.PRESET_CATALOG_FILE)
     private val lutsDir = File(rootDir, Storage.LUTS_SUBDIR)
 
+    private val catalogLock = Any()
+    private val settingsWriteMutex = Mutex()
+    @Volatile
+    private var lastSettingsWriteJob: Job? = null
+
     private val favoriteIds = mutableSetOf<String>()
     private val customPresets = mutableListOf<CameraPreset>()
 
@@ -60,10 +70,12 @@ class LocalPresetRepository(
     init {
         rootDir.mkdirs()
         lutsDir.mkdirs()
-        loadCatalogFromDisk()
-        _settings.value = runBlocking { settingsDataStore.settingsFlow.first() }
-        emitPresets()
+        synchronized(catalogLock) {
+            loadCatalogFromDisk()
+            emitPresetsLocked()
+        }
 
+        // Non-blocking reactive settings hydration (zero ANR risk on Main Thread)
         ioScope.launch {
             settingsDataStore.settingsFlow.collect { latest ->
                 _settings.value = latest
@@ -72,10 +84,12 @@ class LocalPresetRepository(
     }
 
     override fun toggleFavorite(presetId: String) {
-        if (!favoriteIds.add(presetId)) {
-            favoriteIds.remove(presetId)
+        synchronized(catalogLock) {
+            if (!favoriteIds.add(presetId)) {
+                favoriteIds.remove(presetId)
+            }
+            persistCatalogAndEmitLocked()
         }
-        persistCatalogAndEmit()
     }
 
     override fun saveCustomPreset(
@@ -84,7 +98,7 @@ class LocalPresetRepository(
         grade: ColorGradeParams,
         hardware: HardwareRecipe,
         lutAssetPath: String?
-    ): CameraPreset {
+    ): CameraPreset = synchronized(catalogLock) {
         val cleanName = name.trim().ifEmpty { Storage.DEFAULT_CUSTOM_PRESET_NAME }
         val cleanTagline = taglineId.trim()
         val preset = CameraPreset(
@@ -100,40 +114,47 @@ class LocalPresetRepository(
         )
         customPresets.add(0, preset)
         favoriteIds.add(preset.id)
-        persistCatalogAndEmit()
-        return preset
+        persistCatalogAndEmitLocked()
+        preset
     }
 
-    override fun renameCustomPreset(presetId: String, newName: String): Boolean {
+    override fun renameCustomPreset(presetId: String, newName: String): Boolean = synchronized(catalogLock) {
         val cleanName = newName.trim()
         if (cleanName.isEmpty()) return false
         val index = customPresets.indexOfFirst { it.id == presetId }
         if (index < 0) return false
         customPresets[index] = customPresets[index].copy(name = cleanName)
-        persistCatalogAndEmit()
-        return true
+        persistCatalogAndEmitLocked()
+        true
     }
 
     override fun deleteCustomPreset(presetId: String): Boolean {
-        val index = customPresets.indexOfFirst { it.id == presetId }
-        if (index < 0) return false
-        val removed = customPresets.removeAt(index)
-        favoriteIds.remove(presetId)
-        removed.lutAssetPath?.let { path ->
-            val lutFile = File(path)
-            if (lutFile.exists() && lutFile.parentFile == lutsDir) {
-                lutFile.delete()
+        var resetSelectedPreset = false
+        val deleted = synchronized(catalogLock) {
+            val index = customPresets.indexOfFirst { it.id == presetId }
+            if (index < 0) return@synchronized false
+            val removed = customPresets.removeAt(index)
+            favoriteIds.remove(presetId)
+            removed.lutAssetPath?.let { path ->
+                runCatching {
+                    val lutFile = File(path).canonicalFile
+                    if (lutFile.exists() && lutFile.parentFile == lutsDir.canonicalFile) {
+                        lutFile.delete()
+                    }
+                }
             }
+            resetSelectedPreset = (_settings.value.lastSelectedPresetId == presetId)
+            persistCatalogAndEmitLocked()
+            true
         }
-        if (_settings.value.lastSelectedPresetId == presetId) {
+        if (deleted && resetSelectedPreset) {
             updateSettings { it.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id) }
         }
-        persistCatalogAndEmit()
-        return true
+        return deleted
     }
 
     override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset {
-        val rawText = inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val rawText = readBoundedUtf8(inputStream, Lut.MAX_FILE_BYTES)
         val parsed = CubeLutParser.parse(rawText)
         val lutFile = File(
             lutsDir,
@@ -156,7 +177,7 @@ class LocalPresetRepository(
 
     override fun loadLut(lutAssetPath: String): CubeLutData? {
         val file = File(lutAssetPath)
-        if (!file.exists()) return null
+        if (!file.exists() || file.length() > Lut.MAX_FILE_BYTES) return null
         return runCatching {
             file.inputStream().use { CubeLutParser.parse(it) }
         }.getOrNull()
@@ -165,15 +186,47 @@ class LocalPresetRepository(
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val updated = transform(_settings.value)
         _settings.value = updated
-        runBlocking { settingsDataStore.write(updated) }
+        lastSettingsWriteJob = ioScope.launch {
+            settingsWriteMutex.withLock {
+                settingsDataStore.write(updated)
+            }
+        }
     }
 
-    private fun persistCatalogAndEmit() {
-        saveCatalogToDisk()
-        emitPresets()
+    /**
+     * Suspends until all pending async DataStore writes & initial load have settled (useful in tests).
+     */
+    internal suspend fun awaitSettingsSync() {
+        lastSettingsWriteJob?.join()
+        _settings.value = settingsDataStore.settingsFlow.first()
     }
 
-    private fun emitPresets() {
+    private fun readBoundedUtf8(inputStream: InputStream, maxBytes: Long): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0L
+        inputStream.use { stream ->
+            while (true) {
+                val read = stream.read(buffer)
+                if (read <= 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw CubeLutParseException(
+                        "LUT file exceeds maximum allowed size (${maxBytes / (1024 * 1024)} MB)."
+                    )
+                }
+                out.write(buffer, 0, read)
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
+    private fun persistCatalogAndEmitLocked() {
+        saveCatalogToDiskLocked()
+        emitPresetsLocked()
+    }
+
+    private fun emitPresetsLocked() {
         val builtIns = BuiltInPresets.ALL.map { preset ->
             preset.copy(isFavorite = preset.id in favoriteIds)
         }
@@ -183,24 +236,39 @@ class LocalPresetRepository(
         _presets.value = customs + builtIns
     }
 
+    private fun seedDefaultFavoritesLocked() {
+        favoriteIds.clear()
+        BuiltInPresets.ALL.filter { it.isFavorite }.forEach { favoriteIds.add(it.id) }
+    }
+
     private fun loadCatalogFromDisk() {
         if (!storeFile.exists()) {
-            BuiltInPresets.ALL.filter { it.isFavorite }.forEach { favoriteIds.add(it.id) }
+            seedDefaultFavoritesLocked()
             return
         }
 
-        runCatching {
+        val loaded = runCatching {
             val snapshot = gson.fromJson(storeFile.readText(Charsets.UTF_8), PresetCatalogSnapshot::class.java)
             if (snapshot != null) {
                 favoriteIds.clear()
-                favoriteIds.addAll(snapshot.favorites)
+                snapshot.favorites?.let { favoriteIds.addAll(it) }
                 customPresets.clear()
-                customPresets.addAll(snapshot.customPresets.map { it.copy(isBuiltIn = false) })
+                snapshot.customPresets?.let { list ->
+                    customPresets.addAll(list.map { it.copy(isBuiltIn = false) })
+                }
+                true
+            } else {
+                false
             }
+        }.getOrDefault(false)
+
+        if (!loaded) {
+            customPresets.clear()
+            seedDefaultFavoritesLocked()
         }
     }
 
-    private fun saveCatalogToDisk() {
+    private fun saveCatalogToDiskLocked() {
         val snapshot = PresetCatalogSnapshot(
             favorites = favoriteIds.toList(),
             customPresets = customPresets.toList()

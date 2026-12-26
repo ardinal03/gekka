@@ -1,14 +1,18 @@
 package com.aex.noctis.data.local
 
 import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.NoctisConstants.Lut
+import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
+import com.aex.noctis.domain.preset.CubeLutParseException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -18,6 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.InputStream
 
 class LocalPresetStoreTest {
 
@@ -25,62 +30,105 @@ class LocalPresetStoreTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `persists favorites, Gson custom presets, and Jetpack DataStore settings across reloads`() {
-        val dir = tempFolder.newFolder("noctis_store")
-        val dsFile = File(dir, "noctis_settings.preferences_pb")
-        val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val dataStore = NoctisSettingsDataStore.createForFile(dsFile, sharedScope)
+    fun `persists favorites, Gson custom presets, and async Jetpack DataStore settings across reloads`() =
+        runBlocking {
+            val dir = tempFolder.newFolder("noctis_store")
+            val dsFile = File(dir, "noctis_settings.preferences_pb")
+            val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val dataStore = NoctisSettingsDataStore.createForFile(dsFile, sharedScope)
 
-        try {
-            val repo = LocalPresetRepository(
-                rootDir = dir,
-                settingsDataStore = dataStore,
-                ioScope = sharedScope
-            )
-
-            assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
-            assertFalse(repo.settings.value.proModeEnabled)
-            assertFalse(repo.settings.value.signatureFrame.enabled)
-
-            repo.toggleFavorite(BuiltInPresets.NOIR_BW.id)
-            val saved = repo.saveCustomPreset(
-                name = "Senja Jakarta",
-                taglineId = "Hangat sore hari",
-                grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f)
-            )
-            repo.updateSettings {
-                it.copy(
-                    proModeEnabled = true,
-                    signatureFrame = SignatureFrameConfig(
-                        enabled = true,
-                        style = SignatureFrameStyle.MATTE_BLACK
-                    ),
-                    videoQuality = VideoQualityOption.UHD_4K_60
+            try {
+                val repo = LocalPresetRepository(
+                    rootDir = dir,
+                    settingsDataStore = dataStore,
+                    ioScope = sharedScope
                 )
+                repo.awaitSettingsSync()
+
+                assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
+                assertFalse(repo.settings.value.proModeEnabled)
+                assertFalse(repo.settings.value.signatureFrame.enabled)
+
+                repo.toggleFavorite(BuiltInPresets.NOIR_BW.id)
+                val saved = repo.saveCustomPreset(
+                    name = "Senja Jakarta",
+                    taglineId = "Hangat sore hari",
+                    grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f)
+                )
+                repo.updateSettings {
+                    it.copy(
+                        proModeEnabled = true,
+                        signatureFrame = SignatureFrameConfig(
+                            enabled = true,
+                            style = SignatureFrameStyle.MATTE_BLACK
+                        ),
+                        videoQuality = VideoQualityOption.UHD_4K_60
+                    )
+                }
+                repo.awaitSettingsSync()
+
+                val reloaded = LocalPresetRepository(
+                    rootDir = dir,
+                    settingsDataStore = dataStore,
+                    ioScope = sharedScope
+                )
+                reloaded.awaitSettingsSync()
+
+                assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.NOIR_BW.id }.isFavorite)
+                val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
+                assertNotNull(reloadedCustom)
+                assertEquals("Senja Jakarta", reloadedCustom?.name)
+                assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
+                assertTrue(reloaded.settings.value.proModeEnabled)
+                assertTrue(reloaded.settings.value.signatureFrame.enabled)
+                assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
+                assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)
+
+                assertTrue(reloaded.renameCustomPreset(saved.id, "Senja Baru"))
+                assertEquals("Senja Baru", reloaded.presets.value.first { it.id == saved.id }.name)
+                assertTrue(reloaded.deleteCustomPreset(saved.id))
+                assertEquals(BuiltInPresets.ALL.size, reloaded.presets.value.size)
+            } finally {
+                sharedScope.cancel()
             }
+        }
 
-            // Reload from disk with fresh repository instance backed by same DataStore file
-            val reloaded = LocalPresetRepository(
-                rootDir = dir,
-                settingsDataStore = dataStore,
-                ioScope = sharedScope
-            )
-            assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.NOIR_BW.id }.isFavorite)
-            val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
-            assertNotNull(reloadedCustom)
-            assertEquals("Senja Jakarta", reloadedCustom?.name)
-            assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
-            assertTrue(reloaded.settings.value.proModeEnabled)
-            assertTrue(reloaded.settings.value.signatureFrame.enabled)
-            assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
-            assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)
-
-            assertTrue(reloaded.renameCustomPreset(saved.id, "Senja Baru"))
-            assertEquals("Senja Baru", reloaded.presets.value.first { it.id == saved.id }.name)
-            assertTrue(reloaded.deleteCustomPreset(saved.id))
-            assertEquals(BuiltInPresets.ALL.size, reloaded.presets.value.size)
+    @Test
+    fun `recovers cleanly with default favorites when catalog JSON on disk is corrupted`() {
+        val dir = tempFolder.newFolder("noctis_corrupt")
+        File(dir, Storage.PRESET_CATALOG_FILE).writeText("{ corrupted_json !!!", Charsets.UTF_8)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = NoctisSettingsDataStore.createForFile(File(dir, "corrupt_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.LEICA_NATURAL.id }.isFavorite)
         } finally {
-            sharedScope.cancel()
+            scope.cancel()
+        }
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `blocks oversized LUT stream to prevent OutOfMemoryError`() {
+        val dir = tempFolder.newFolder("noctis_oom")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = NoctisSettingsDataStore.createForFile(File(dir, "oom_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            val oversizedStream = object : InputStream() {
+                private var remaining = Lut.MAX_FILE_BYTES + 4096L
+                override fun read(): Int = if (remaining-- > 0) '#'.code else -1
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (remaining <= 0) return -1
+                    val count = minOf(len.toLong(), remaining).toInt()
+                    b.fill('#'.code.toByte(), off, off + count)
+                    remaining -= count
+                    return count
+                }
+            }
+            repo.importCubeLutAsPreset("Giant", oversizedStream)
+        } finally {
+            scope.cancel()
         }
     }
 

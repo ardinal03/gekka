@@ -70,6 +70,7 @@ object NoctisConstants {
         const val MIN_3D_SIZE = 2
         const val MAX_3D_SIZE = 65
         const val CHANNELS_RGB = 3
+        const val MAX_FILE_BYTES = 12L * 1024L * 1024L
     }
 
     object SmartHint {
@@ -98,6 +99,8 @@ object NoctisConstants {
         const val DOT_GAP_MULTIPLIER = 2.4f
         const val LEFT_LETTER_SPACING = 0.08f
         const val RIGHT_LETTER_SPACING = 0.10f
+        const val MIN_TEXT_GAP_PX = 24f
+        const val MIN_SCALED_TEXT_SIZE_PX = 12f
     }
 
     object ShaderUniforms {
@@ -105,6 +108,7 @@ object NoctisConstants {
         const val INPUT_TEX = "uInputTex"
         const val LUT_TEX = "uLutTex"
         const val HAS_LUT = "uHasLut"
+        const val LUT_SIZE = "uLutSize"
         const val LUT_DOMAIN_MIN = "uLutDomainMin"
         const val LUT_DOMAIN_MAX = "uLutDomainMax"
         const val INTENSITY = "uIntensity"

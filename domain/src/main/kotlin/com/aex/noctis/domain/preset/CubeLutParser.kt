@@ -42,8 +42,11 @@ class CubeLutParseException(message: String) : IllegalArgumentException(message)
 
 /**
  * Pure streaming parser for Adobe 3D .cube LUT files (supported LUT_3D_SIZE: 2..65, commonly 17/32/33/64).
+ * Handles case-insensitive keywords, tab/space delimiters, duplicate header rejection, and strict bounds.
  */
 object CubeLutParser {
+
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
     fun parse(inputStream: InputStream): CubeLutData {
         BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
@@ -67,22 +70,27 @@ object CubeLutParser {
             val line = rawLine.trim()
             if (line.isEmpty() || line.startsWith("#")) continue
 
-            val upper = line.uppercase()
-            when {
-                upper.startsWith("TITLE") -> {
-                    title = line.substringAfter("TITLE", "")
+            val tokens = line.split(WHITESPACE_REGEX)
+            val keyword = tokens.firstOrNull()?.uppercase().orEmpty()
+
+            when (keyword) {
+                "TITLE" -> {
+                    title = line.drop(keyword.length)
                         .trim()
                         .removeSurrounding("\"")
                         .ifEmpty { null }
                 }
 
-                upper.startsWith("LUT_1D_SIZE") -> {
-                    throw CubeLutParseException("LUT 1D belum didukung; gunakan file 3D LUT (.cube dengan LUT_3D_SIZE).")
+                "LUT_1D_SIZE" -> {
+                    throw CubeLutParseException("1D .cube LUTs are not supported; provide a 3D LUT (LUT_3D_SIZE).")
                 }
 
-                upper.startsWith("LUT_3D_SIZE") -> {
-                    val parsedSize = line.split(Regex("\\s+")).getOrNull(1)?.toIntOrNull()
-                        ?: throw CubeLutParseException("Baris $lineNumber: LUT_3D_SIZE tidak valid.")
+                "LUT_3D_SIZE" -> {
+                    if (size > 0) {
+                        throw CubeLutParseException("Line $lineNumber: Duplicate LUT_3D_SIZE header.")
+                    }
+                    val parsedSize = tokens.getOrNull(1)?.toIntOrNull()
+                        ?: throw CubeLutParseException("Line $lineNumber: Invalid LUT_3D_SIZE value.")
                     if (parsedSize !in Lut.MIN_3D_SIZE..Lut.MAX_3D_SIZE) {
                         throw CubeLutParseException(
                             "LUT_3D_SIZE $parsedSize out of supported bounds (${Lut.MIN_3D_SIZE}..${Lut.MAX_3D_SIZE})."
@@ -92,21 +100,21 @@ object CubeLutParser {
                     rgbData = FloatArray(size * size * size * Lut.CHANNELS_RGB)
                 }
 
-                upper.startsWith("DOMAIN_MIN") -> {
-                    domainMin = parseTriplet(line.substringAfter(" "), lineNumber, "DOMAIN_MIN")
+                "DOMAIN_MIN" -> {
+                    domainMin = parseTriplet(tokens.drop(1), lineNumber, "DOMAIN_MIN")
                 }
 
-                upper.startsWith("DOMAIN_MAX") -> {
-                    domainMax = parseTriplet(line.substringAfter(" "), lineNumber, "DOMAIN_MAX")
+                "DOMAIN_MAX" -> {
+                    domainMax = parseTriplet(tokens.drop(1), lineNumber, "DOMAIN_MAX")
                 }
 
                 else -> {
                     val target = rgbData
-                        ?: throw CubeLutParseException("Baris $lineNumber: Data RGB muncul sebelum header LUT_3D_SIZE.")
-                    if (writeIndex + 3 > target.size) {
-                        throw CubeLutParseException("Baris $lineNumber: Jumlah entri RGB melebihi ${size * size * size}.")
+                        ?: throw CubeLutParseException("Line $lineNumber: RGB entry appeared before LUT_3D_SIZE header.")
+                    if (writeIndex + Lut.CHANNELS_RGB > target.size) {
+                        throw CubeLutParseException("Line $lineNumber: RGB entries exceed ${size * size * size}.")
                     }
-                    val triplet = parseTriplet(line, lineNumber, "RGB")
+                    val triplet = parseTriplet(tokens, lineNumber, "RGB")
                     target[writeIndex++] = triplet[0]
                     target[writeIndex++] = triplet[1]
                     target[writeIndex++] = triplet[2]
@@ -115,18 +123,18 @@ object CubeLutParser {
         }
 
         if (size <= 0 || rgbData == null) {
-            throw CubeLutParseException("Header LUT_3D_SIZE tidak ditemukan pada file .cube.")
+            throw CubeLutParseException("Missing LUT_3D_SIZE header in .cube file.")
         }
-        val expectedFloats = size * size * size * 3
+        val expectedFloats = size * size * size * Lut.CHANNELS_RGB
         if (writeIndex != expectedFloats) {
             throw CubeLutParseException(
-                "Jumlah entri RGB tidak lengkap: terbaca ${writeIndex / 3}, seharusnya ${size * size * size}."
+                "Incomplete RGB table: read ${writeIndex / Lut.CHANNELS_RGB}, expected ${size * size * size}."
             )
         }
 
-        for (i in 0 until 3) {
+        for (i in 0 until Lut.CHANNELS_RGB) {
             if (domainMax[i] <= domainMin[i]) {
-                throw CubeLutParseException("DOMAIN_MAX harus lebih besar dari DOMAIN_MIN pada kanal $i.")
+                throw CubeLutParseException("DOMAIN_MAX must be greater than DOMAIN_MIN on channel $i.")
             }
         }
 
@@ -139,16 +147,15 @@ object CubeLutParser {
         )
     }
 
-    private fun parseTriplet(text: String, lineNumber: Int, label: String): FloatArray {
-        val parts = text.trim().split(Regex("\\s+"))
-        if (parts.size < 3) {
-            throw CubeLutParseException("Baris $lineNumber: $label harus memiliki 3 angka float.")
+    private fun parseTriplet(tokens: List<String>, lineNumber: Int, label: String): FloatArray {
+        if (tokens.size < Lut.CHANNELS_RGB) {
+            throw CubeLutParseException("Line $lineNumber: $label must contain 3 float values.")
         }
-        val r = parts[0].toFloatOrNull()
-        val g = parts[1].toFloatOrNull()
-        val b = parts[2].toFloatOrNull()
+        val r = tokens[0].toFloatOrNull()
+        val g = tokens[1].toFloatOrNull()
+        val b = tokens[2].toFloatOrNull()
         if (r == null || g == null || b == null || !r.isFinite() || !g.isFinite() || !b.isFinite()) {
-            throw CubeLutParseException("Baris $lineNumber: Nilai float $label tidak valid.")
+            throw CubeLutParseException("Line $lineNumber: Invalid finite float in $label.")
         }
         return floatArrayOf(r, g, b)
     }

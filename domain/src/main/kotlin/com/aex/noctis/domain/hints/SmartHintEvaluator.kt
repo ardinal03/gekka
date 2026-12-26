@@ -11,7 +11,7 @@ import com.aex.noctis.domain.model.SmartHintType
 import com.aex.noctis.domain.preset.BuiltInPresets
 
 /**
- * Pure, stateful-with-injectable-clock heuristic evaluator for subtle viewfinder Smart Hints.
+ * Thread-safe, pure heuristic evaluator for subtle viewfinder Smart Hints.
  * Emits typed [SmartHintType] keys so `:app` resolves localized copy from `strings.xml`.
  */
 class SmartHintEvaluator(
@@ -23,6 +23,7 @@ class SmartHintEvaluator(
     private var lastEmittedMs: Long = Long.MIN_VALUE
     private val dismissedHintIds = mutableSetOf<String>()
 
+    @Synchronized
     fun evaluate(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
@@ -35,11 +36,11 @@ class SmartHintEvaluator(
             return null
         }
 
-        if (lastEmittedMs != Long.MIN_VALUE && (nowMs - lastEmittedMs) < cooldownMs) {
+        if (lastEmittedMs != Long.MIN_VALUE && nowMs >= lastEmittedMs && (nowMs - lastEmittedMs) < cooldownMs) {
             return null
         }
 
-        if (pendingCandidateId != candidate.id) {
+        if (pendingCandidateId != candidate.id || nowMs < candidateFirstSeenMs) {
             pendingCandidateId = candidate.id
             candidateFirstSeenMs = nowMs
             return null
@@ -54,12 +55,14 @@ class SmartHintEvaluator(
         return null
     }
 
+    @Synchronized
     fun dismiss(hintId: String, nowMs: Long) {
         dismissedHintIds += hintId
         lastEmittedMs = nowMs
         pendingCandidateId = null
     }
 
+    @Synchronized
     fun resetSession() {
         pendingCandidateId = null
         candidateFirstSeenMs = 0L

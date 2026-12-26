@@ -7,13 +7,13 @@ import org.junit.Test
 class CubeLutParserTest {
 
     @Test
-    fun `parses valid 2x2x2 3D cube LUT with metadata and comments`() {
+    fun `parses valid 2x2x2 3D cube LUT with lowercase title and tab delimiters`() {
         val cubeText = """
             # Noctis Identity Test LUT
-            TITLE "Noctis Warm Test"
-            DOMAIN_MIN 0.0 0.0 0.0
-            DOMAIN_MAX 1.0 1.0 1.0
-            LUT_3D_SIZE 2
+            title "Noctis Warm Test"
+            domain_min	0.0	0.0	0.0
+            DOMAIN_MAX	1.0	1.0	1.0
+            lut_3d_size 2
 
             0.0 0.0 0.0
             1.0 0.0 0.0
@@ -33,6 +33,16 @@ class CubeLutParserTest {
         assertArrayEquals(floatArrayOf(0f, 0f, 0f), parsed.domainMin, 0.001f)
         assertArrayEquals(floatArrayOf(1f, 1f, 1f), parsed.domainMax, 0.001f)
         assertEquals(1.0f, parsed.rgbData[23], 0.001f)
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects duplicate LUT_3D_SIZE header`() {
+        val dup = """
+            LUT_3D_SIZE 2
+            LUT_3D_SIZE 2
+            0.0 0.0 0.0
+        """.trimIndent()
+        CubeLutParser.parse(dup)
     }
 
     @Test(expected = CubeLutParseException::class)

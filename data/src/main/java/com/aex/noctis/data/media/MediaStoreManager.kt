@@ -42,7 +42,7 @@ fun interface BitmapGrader {
 
 /**
  * Renders an optional Leica/Hasselblad-inspired minimalist editorial frame around a graded photo.
- * Layout geometry is computed in pure `:domain` ([SignatureFrameLayout]).
+ * Auto-scales typography on narrow/tall aspect ratios so left & right metadata never collide.
  */
 object SignatureFrameRenderer {
 
@@ -52,7 +52,7 @@ object SignatureFrameRenderer {
         deviceMarketingName: String,
         presetName: String
     ): Bitmap {
-        if (!config.enabled) return source
+        if (!config.enabled || source.isRecycled) return source
 
         val layout = SignatureFrameLayout.compute(
             photoWidth = source.width,
@@ -79,7 +79,7 @@ object SignatureFrameRenderer {
 
         val barTop = (layout.photoOffsetY + source.height).toFloat()
         val barCenterY = barTop + layout.bottomBarHeight * SignatureFrame.BAR_TEXT_BASELINE_RATIO
-        val textSizePx = max(SignatureFrame.MIN_TEXT_SIZE_PX, layout.bottomBarHeight * SignatureFrame.TEXT_SIZE_RATIO)
+        var textSizePx = max(SignatureFrame.MIN_TEXT_SIZE_PX, layout.bottomBarHeight * SignatureFrame.TEXT_SIZE_RATIO)
         val marginX = layout.photoOffsetX.toFloat() +
             max(SignatureFrame.MIN_INNER_MARGIN_PX, layout.bottomBarHeight * SignatureFrame.INNER_MARGIN_RATIO)
 
@@ -97,6 +97,24 @@ object SignatureFrameRenderer {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             letterSpacing = SignatureFrame.RIGHT_LETTER_SPACING
             textAlign = Paint.Align.RIGHT
+        }
+
+        // Prevent horizontal text collision on narrow/tall portrait crops
+        val availableWidth = (layout.outputWidth.toFloat() - marginX * 2f).coerceAtLeast(1f)
+        val dotFootprint = if (layout.leftText.isNotEmpty()) {
+            textSizePx * SignatureFrame.DOT_RADIUS_RATIO * (1f + SignatureFrame.DOT_GAP_MULTIPLIER)
+        } else {
+            0f
+        }
+        val measuredTotal = dotFootprint +
+            leftPaint.measureText(layout.leftText) +
+            rightPaint.measureText(layout.rightText) +
+            SignatureFrame.MIN_TEXT_GAP_PX
+        if (measuredTotal > availableWidth) {
+            val fitScale = (availableWidth / measuredTotal).coerceIn(0.35f, 1f)
+            textSizePx = max(SignatureFrame.MIN_SCALED_TEXT_SIZE_PX, textSizePx * fitScale)
+            leftPaint.textSize = textSizePx
+            rightPaint.textSize = textSizePx * SignatureFrame.RIGHT_TEXT_SCALE
         }
 
         if (layout.leftText.isNotEmpty()) {
@@ -133,6 +151,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         quality: Int = Storage.DEFAULT_JPEG_QUALITY,
         timestampMs: Long = System.currentTimeMillis()
     ): Uri? {
+        if (bitmap.isRecycled) return null
         val fileName = buildFileName(
             prefix = Storage.PHOTO_PREFIX,
             slug = presetSlug,
@@ -161,7 +180,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             contentResolver.update(uri, committed, null, null)
             uri
         } catch (_: Throwable) {
-            contentResolver.delete(uri, null, null)
+            runCatching { contentResolver.delete(uri, null, null) }
             null
         }
     }
@@ -182,16 +201,22 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             put(MediaStore.MediaColumns.RELATIVE_PATH, NOCTIS_RELATIVE_PATH)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        return contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        return runCatching {
+            contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+        }.getOrNull()
     }
 
     fun commitPendingVideo(uri: Uri) {
-        val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-        contentResolver.update(uri, values, null, null)
+        runCatching {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            contentResolver.update(uri, values, null, null)
+        }
     }
 
     fun discardPendingUri(uri: Uri) {
-        contentResolver.delete(uri, null, null)
+        runCatching {
+            contentResolver.delete(uri, null, null)
+        }
     }
 
     companion object {
@@ -212,11 +237,12 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
  * Play Store compliant media reader:
  * - [listAppOwnedPhotos] reads Noctis's own DCIM/Noctis captures (requires ZERO storage permissions on Android 12+).
  * - [decodeOrientedBitmap] decodes ANY photo URI returned by Android System Photo Picker (`PickVisualMedia`),
- *   including Stock Samsung Camera 200MP / 100x shots, using AndroidX [ExifInterface].
+ *   handling all 8 EXIF orientations (including selfie flips/transposes) via AndroidX [ExifInterface].
  */
 class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
     fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> {
+        val safeLimit = limit.coerceAtLeast(1)
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -229,82 +255,97 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
         val items = mutableListOf<GalleryPhotoItem>()
 
-        contentResolver.query(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            projection,
-            selection,
-            selectionArgs,
-            sortOrder
-        )?.use { cursor ->
-            val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-            val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
-            val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
-            val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
-            val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
+        runCatching {
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                selectionArgs,
+                sortOrder
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+                val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
+                val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
 
-            while (cursor.moveToNext() && items.size < limit) {
-                val id = cursor.getLong(idIdx)
-                val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-                items += GalleryPhotoItem(
-                    id = id,
-                    uri = MediaUri(uri.toString()),
-                    displayName = cursor.getString(nameIdx) ?: "IMG_$id",
-                    dateTakenMs = cursor.getLong(dateIdx),
-                    width = cursor.getInt(widthIdx),
-                    height = cursor.getInt(heightIdx)
-                )
+                while (cursor.moveToNext() && items.size < safeLimit) {
+                    val id = cursor.getLong(idIdx)
+                    val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+                    items += GalleryPhotoItem(
+                        id = id,
+                        uri = MediaUri(uri.toString()),
+                        displayName = cursor.getString(nameIdx) ?: "IMG_$id",
+                        dateTakenMs = cursor.getLong(dateIdx),
+                        width = cursor.getInt(widthIdx),
+                        height = cursor.getInt(heightIdx)
+                    )
+                }
             }
         }
         return items
     }
 
-    fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
+        runCatching {
+            val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-        var sampleSize = 1
-        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > maxEdgePx * 2) {
-            sampleSize *= 2
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > safeMaxEdge * 2) {
+                sampleSize *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val raw = contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOpts)
+            } ?: return null
+
+            val orientation = runCatching {
+                contentResolver.openInputStream(uri)?.use {
+                    ExifInterface(it).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }
+            }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+            val scale = if (maxOf(raw.width, raw.height) > safeMaxEdge) {
+                safeMaxEdge.toFloat() / maxOf(raw.width, raw.height).toFloat()
+            } else {
+                1f
+            }
+
+            val matrix = buildExifMatrix(orientation = orientation, scale = scale)
+            if (matrix.isIdentity) return raw
+
+            val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+            if (transformed != raw) raw.recycle()
+            transformed
+        }.getOrNull()
+
+    private fun buildExifMatrix(orientation: Int, scale: Float): Matrix = Matrix().apply {
+        if (scale < 1f) postScale(scale, scale)
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                postRotate(90f)
+                postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                postRotate(270f)
+                postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
         }
-
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val raw = contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, decodeOpts)
-        } ?: return null
-
-        val orientation = contentResolver.openInputStream(uri)?.use {
-            ExifInterface(it).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
-        } ?: ExifInterface.ORIENTATION_NORMAL
-
-        val degrees = when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            else -> 0f
-        }
-
-        val scale = if (maxOf(raw.width, raw.height) > maxEdgePx) {
-            maxEdgePx.toFloat() / maxOf(raw.width, raw.height).toFloat()
-        } else {
-            1f
-        }
-
-        if (degrees == 0f && scale == 1f) return raw
-
-        val matrix = Matrix().apply {
-            if (scale < 1f) postScale(scale, scale)
-            if (degrees != 0f) postRotate(degrees)
-        }
-        val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
-        if (transformed != raw) raw.recycle()
-        return transformed
     }
 }
 

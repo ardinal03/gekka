@@ -12,10 +12,12 @@ layout(location = 0) in vec2 aPosition;
 layout(location = 1) in vec2 aTexCoord;
 uniform mat4 uTexMatrix;
 out vec2 vTexCoord;
+out vec2 vScreenUv;
 
 void main() {
     gl_Position = vec4(aPosition, 0.0, 1.0);
     vTexCoord = (uTexMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
+    vScreenUv = aTexCoord;
 }
 """
 
@@ -38,6 +40,7 @@ uniform float uTimeSec;
 uniform vec2 uTexelSize;
 
 uniform int uHasLut;
+uniform float uLutSize;
 uniform vec3 uLutDomainMin;
 uniform vec3 uLutDomainMax;
 uniform highp sampler3D uLutTex;
@@ -52,7 +55,7 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 uv) {
+vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
     vec3 c = originalRgb;
 
     // 1. Clarity / Softness (negative softens Samsung over-sharpening; positive adds micro-contrast)
@@ -110,10 +113,13 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 uv) {
     }
     c = clamp(c, 0.0, 1.0);
 
-    // 7. Optional 3D .cube LUT lookup
-    if (uHasLut == 1) {
+    // 7. Optional 3D .cube LUT lookup with exact OpenGL half-texel center alignment
+    if (uHasLut == 1 && uLutSize >= 2.0) {
         vec3 denom = max(uLutDomainMax - uLutDomainMin, vec3(0.0001));
-        vec3 lutCoord = clamp((c - uLutDomainMin) / denom, 0.0, 1.0);
+        vec3 normalized = clamp((c - uLutDomainMin) / denom, 0.0, 1.0);
+        float scale = (uLutSize - 1.0) / uLutSize;
+        float offset = 0.5 / uLutSize;
+        vec3 lutCoord = normalized * scale + vec3(offset);
         c = texture(uLutTex, lutCoord).rgb;
     }
 
@@ -128,16 +134,16 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 uv) {
         c = mix(vec3(uFadeBlack), vec3(1.0), c);
     }
 
-    // 10. Subtle film grain
+    // 10. Subtle film grain (evaluated in stable screenUv space)
     if (uGrain > 0.001) {
-        float n = hash12(uv * 913.7 + fract(uTimeSec * 17.3) * 100.0) - 0.5;
+        float n = hash12(screenUv * 913.7 + fract(uTimeSec * 17.3) * 100.0) - 0.5;
         float midWeight = 1.0 - abs(luma(c) - 0.5) * 1.4;
         c += n * uGrain * 0.22 * clamp(midWeight, 0.25, 1.0);
     }
 
-    // 11. Smooth radial vignette
+    // 11. Smooth radial vignette (evaluated in screenUv so it stays centered under OES crop/rotation)
     if (uVignette > 0.001) {
-        vec2 centered = uv - 0.5;
+        vec2 centered = screenUv - 0.5;
         float dist = dot(centered, centered) * 2.2;
         float vig = 1.0 - smoothstep(0.28, 1.15, dist) * uVignette;
         c *= vig;
@@ -164,18 +170,24 @@ uniform sampler2D uInputTex;
 
         return """$header
 in vec2 vTexCoord;
+in vec2 vScreenUv;
 out vec4 fragColor;
 $GRADE_COMMON_GLSL
 void main() {
     vec4 center = texture(uInputTex, vTexCoord);
-    vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
-    vec3 n1 = texture(uInputTex, vTexCoord + vec2(stepUv.x, 0.0)).rgb;
-    vec3 n2 = texture(uInputTex, vTexCoord - vec2(stepUv.x, 0.0)).rgb;
-    vec3 n3 = texture(uInputTex, vTexCoord + vec2(0.0, stepUv.y)).rgb;
-    vec3 n4 = texture(uInputTex, vTexCoord - vec2(0.0, stepUv.y)).rgb;
-    vec3 neighborAvg = (n1 + n2 + n3 + n4) * 0.25;
+    vec3 neighborAvg = center.rgb;
 
-    vec3 graded = applyPresetGrade(center.rgb, neighborAvg, vTexCoord);
+    // Skip 4 extra texture fetches when neither clarity nor halation is active (saves GPU bandwidth at 4K60)
+    if (abs(uClarity) > 0.001 || uHalation > 0.001) {
+        vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
+        vec3 n1 = texture(uInputTex, clamp(vTexCoord + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+        vec3 n2 = texture(uInputTex, clamp(vTexCoord - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+        vec3 n3 = texture(uInputTex, clamp(vTexCoord + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+        vec3 n4 = texture(uInputTex, clamp(vTexCoord - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+        neighborAvg = (n1 + n2 + n3 + n4) * 0.25;
+    }
+
+    vec3 graded = applyPresetGrade(center.rgb, neighborAvg, vScreenUv);
     fragColor = vec4(graded, center.a);
 }
 """
