@@ -1,6 +1,8 @@
 package com.aex.noctis.ui.camera.components
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +26,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,6 +115,7 @@ fun BottomThumbBar(
     isCapturing: Boolean,
     isRecordingVideo: Boolean,
     hasFrontCamera: Boolean,
+    lastPhotoThumbnail: Bitmap?,
     onGalleryClick: () -> Unit,
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit
@@ -120,20 +127,35 @@ fun BottomThumbBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
         Surface(
             shape = CircleShape,
             color = NoctisColors.SurfaceElevated,
-            border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (thumbImage != null) NoctisColors.AccentAmber.copy(alpha = 0.7f) else NoctisColors.DividerSubtle
+            ),
             modifier = Modifier
                 .size(48.dp)
                 .clickable(onClick = onGalleryClick)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Outlined.PhotoLibrary,
-                    contentDescription = stringResource(R.string.cd_gallery),
-                    tint = NoctisColors.TextPrimary
-                )
+                if (thumbImage != null) {
+                    Image(
+                        bitmap = thumbImage,
+                        contentDescription = stringResource(R.string.cd_gallery),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoLibrary,
+                        contentDescription = stringResource(R.string.cd_gallery),
+                        tint = NoctisColors.TextPrimary
+                    )
+                }
             }
         }
 

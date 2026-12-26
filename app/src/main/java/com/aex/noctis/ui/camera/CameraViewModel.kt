@@ -1,5 +1,6 @@
 package com.aex.noctis.ui.camera
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.noctis.domain.model.CameraPreset
@@ -7,6 +8,7 @@ import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
@@ -19,6 +21,7 @@ import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
+import com.aex.noctis.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.noctis.domain.usecase.ObservePresetsUseCase
 import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
@@ -55,13 +58,17 @@ class CameraViewModel(
     private val captureGradedPhoto: CaptureGradedPhotoUseCase,
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
-    private val loadLut: (String) -> CubeLutData?
+    private val listGalleryPhotos: ListGalleryPhotosUseCase,
+    private val loadLut: (String) -> CubeLutData?,
+    private val loadThumbnail: suspend (MediaUri) -> Bitmap?
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
     private var videoQualityOption = VideoQualityOption.UHD_4K_30
     private var lastBackLens: LensType = LensType.WIDE
     private var recordingTimerJob: Job? = null
+    private var lutLoadJob: Job? = null
+    private var loadedLutPath: String? = null
 
     private val _uiState = MutableStateFlow(
         CameraUiState(
@@ -85,6 +92,7 @@ class CameraViewModel(
         }
         observeCatalogAndSettings()
         observeSceneHints()
+        refreshLastPhotoThumbnail()
     }
 
     private fun observeCatalogAndSettings() {
@@ -101,6 +109,7 @@ class CameraViewModel(
                         resolvedGrade = resolveShaderGrade(updatedActive, state.tweak)
                     )
                 }
+                ensureLutHydrated(updatedActive.lutAssetPath)
             }
         }
 
@@ -115,8 +124,10 @@ class CameraViewModel(
                     ProOverrides(enabled = false)
                 }
                 cameraGateway.setProOverrides(updatedPro)
+                var hydratedLutPath: String? = null
                 _uiState.update { state ->
                     val nextActive = desiredPreset ?: state.activePreset
+                    hydratedLutPath = nextActive.lutAssetPath
                     state.copy(
                         activePreset = nextActive,
                         resolvedGrade = resolveShaderGrade(nextActive, state.tweak),
@@ -126,6 +137,7 @@ class CameraViewModel(
                             !settings.standardModeBannerDismissed
                     )
                 }
+                ensureLutHydrated(hydratedLutPath)
             }
         }
     }
@@ -312,6 +324,9 @@ class CameraViewModel(
                         feedback = if (savedUri != null) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed
                     )
                 }
+                if (savedUri != null) {
+                    refreshLastPhotoThumbnail(savedUri)
+                }
             } finally {
                 _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
             }
@@ -371,14 +386,34 @@ class CameraViewModel(
         }
     }
 
+    private fun ensureLutHydrated(lutPath: String?) {
+        if (lutPath != loadedLutPath || (lutPath != null && _uiState.value.activeLutData == null)) {
+            loadActiveLutAsync(lutPath)
+        }
+    }
+
     private fun loadActiveLutAsync(lutPath: String?) {
+        loadedLutPath = lutPath
+        lutLoadJob?.cancel()
         if (lutPath == null) {
             _uiState.update { it.copy(activeLutData = null) }
             return
         }
-        viewModelScope.launch {
+        lutLoadJob = viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) { loadLut(lutPath) }
-            _uiState.update { it.copy(activeLutData = loaded) }
+            if (loadedLutPath == lutPath) {
+                _uiState.update { it.copy(activeLutData = loaded) }
+            }
+        }
+    }
+
+    private fun refreshLastPhotoThumbnail(explicitUri: MediaUri? = null) {
+        viewModelScope.launch {
+            val targetUri = explicitUri ?: runCatching {
+                listGalleryPhotos(limit = 1).firstOrNull()?.uri
+            }.getOrNull() ?: return@launch
+            val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull() ?: return@launch
+            _uiState.update { it.copy(lastSavedUri = targetUri, lastPhotoThumbnail = thumb) }
         }
     }
 }

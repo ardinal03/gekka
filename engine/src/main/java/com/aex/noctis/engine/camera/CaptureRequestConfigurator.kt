@@ -26,6 +26,8 @@ internal data class RequestConfigSnapshot(
 internal object CaptureRequestConfigurator {
 
     private const val STILL_JPEG_QUALITY: Byte = 96
+    private const val FALLBACK_MANUAL_ISO = 200
+    private const val FALLBACK_MANUAL_SHUTTER_NANOS = 16_666_666L
 
     fun applyPreviewParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
         builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, config.zoomRatio)
@@ -64,9 +66,10 @@ internal object CaptureRequestConfigurator {
             val iso = config.proOverrides.iso
             val shutter = config.proOverrides.shutterTimeNanos
             if (iso != null || shutter != null) {
+                // Samsung Camera2 HAL requires both ISO & Shutter when AE is disabled to avoid frozen exposure
                 builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                iso?.let { builder.set(CaptureRequest.SENSOR_SENSITIVITY, it) }
-                shutter?.let { builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, it) }
+                builder.set(CaptureRequest.SENSOR_SENSITIVITY, iso ?: FALLBACK_MANUAL_ISO)
+                builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, shutter ?: FALLBACK_MANUAL_SHUTTER_NANOS)
             }
             config.proOverrides.manualFocusDiopters?.let { focus ->
                 builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)

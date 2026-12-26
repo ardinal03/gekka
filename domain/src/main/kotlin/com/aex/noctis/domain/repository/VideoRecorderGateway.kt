@@ -13,6 +13,10 @@ interface VideoRecorderGateway {
     val recordingState: StateFlow<VideoRecordingState>
 
     fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean
-    fun stopRecording(): MediaUri?
+    /**
+     * Stops recording and returns a pair of (outputUri, succeeded).
+     * When `succeeded == false`, caller must discard the pending MediaStore entry to avoid ghost empty MP4s.
+     */
+    fun stopRecording(): Pair<MediaUri?, Boolean>
     fun release()
 }

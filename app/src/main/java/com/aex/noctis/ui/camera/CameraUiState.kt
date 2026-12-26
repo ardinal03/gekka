@@ -1,5 +1,6 @@
 package com.aex.noctis.ui.camera
 
+import android.graphics.Bitmap
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
@@ -47,6 +48,7 @@ data class CameraUiState(
     val recordingSeconds: Int = 0,
     val countdownSeconds: Int = 0,
     val lastSavedUri: MediaUri? = null,
+    val lastPhotoThumbnail: Bitmap? = null,
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
     val isSettingsSheetOpen: Boolean = false,

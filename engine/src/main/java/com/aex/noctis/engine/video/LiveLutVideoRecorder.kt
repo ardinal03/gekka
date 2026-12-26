@@ -16,13 +16,14 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Android 12+ (`minSdk 31`) MediaRecorder controller wired to [NoctisViewfinderSurface]'s
  * GPU shader pipeline for real-time live-LUT MP4 recording into scoped `DCIM/Noctis`.
+ * Synchronously detaches the GL recording surface before stopping MediaRecorder to prevent native crashes.
  */
 class LiveLutVideoRecorder(
     private val context: Context
 ) : VideoRecorderGateway {
 
     private var surfaceAttachCallback: ((Surface, Int, Int) -> Unit)? = null
-    private var surfaceDetachCallback: (() -> Unit)? = null
+    private var surfaceDetachBlockingCallback: (() -> Unit)? = null
 
     private var mediaRecorder: MediaRecorder? = null
     private var activePfd: ParcelFileDescriptor? = null
@@ -33,10 +34,10 @@ class LiveLutVideoRecorder(
 
     fun bindGlSurfaceHooks(
         onAttach: (Surface, Int, Int) -> Unit,
-        onDetach: () -> Unit
+        onDetachBlocking: () -> Unit
     ) {
         surfaceAttachCallback = onAttach
-        surfaceDetachCallback = onDetach
+        surfaceDetachBlockingCallback = onDetachBlocking
     }
 
     override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean {
@@ -47,7 +48,6 @@ class LiveLutVideoRecorder(
             context.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rw")
         }.getOrNull() ?: return false
 
-        // Portrait video dimensions match upright handheld shooting on Galaxy flagships
         val videoW = minOf(config.width, config.height)
         val videoH = maxOf(config.width, config.height)
         val bitrate = computeBitrate(videoW, videoH, config.fps)
@@ -81,7 +81,7 @@ class LiveLutVideoRecorder(
             _recordingState.value = VideoRecordingState.Recording(outputUri = outputUri, elapsedSeconds = 0)
             true
         } catch (err: Throwable) {
-            surfaceDetachCallback?.invoke()
+            surfaceDetachBlockingCallback?.invoke()
             runCatching { recorder.reset() }
             runCatching { recorder.release() }
             runCatching { pfd.close() }
@@ -90,13 +90,14 @@ class LiveLutVideoRecorder(
         }
     }
 
-    override fun stopRecording(): MediaUri? {
-        val recorder = mediaRecorder ?: return null
+    override fun stopRecording(): Pair<MediaUri?, Boolean> {
+        val recorder = mediaRecorder ?: return null to false
         val uri = activeUri
         mediaRecorder = null
         activeUri = null
 
-        surfaceDetachCallback?.invoke()
+        // Synchronously detach GL EGLSurface BEFORE stopping MediaRecorder so GL thread never swaps on dead surface
+        surfaceDetachBlockingCallback?.invoke()
         val stoppedCleanly = runCatching {
             recorder.stop()
             true
@@ -107,13 +108,13 @@ class LiveLutVideoRecorder(
         runCatching { activePfd?.close() }
         activePfd = null
         _recordingState.value = VideoRecordingState.Idle
-        return if (stoppedCleanly) uri else null
+        return uri to stoppedCleanly
     }
 
     override fun release() {
         stopRecording()
         surfaceAttachCallback = null
-        surfaceDetachCallback = null
+        surfaceDetachBlockingCallback = null
     }
 
     private fun computeBitrate(width: Int, height: Int, fps: Int): Int {

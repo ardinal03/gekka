@@ -200,9 +200,9 @@ class GalleryEditorViewModel(
 
     override fun onCleared() {
         previewRenderJob?.cancel()
-        val state = _uiState.value
-        state.gradedBitmap?.takeIf { it != state.originalBitmap && !it.isRecycled }?.recycle()
-        state.originalBitmap?.takeIf { !it.isRecycled }?.recycle()
+        // Never call Bitmap.recycle() manually on Bitmaps rendered by Compose: Android 12+ ART
+        // NativeAllocationRegistry safely frees native pixel buffers once RenderThread drops them.
+        _uiState.update { it.copy(gradedBitmap = null, originalBitmap = null) }
         super.onCleared()
     }
 
@@ -231,11 +231,7 @@ class GalleryEditorViewModel(
                 state.activePreset.name
             ) ?: return@launch
 
-            val oldGraded = _uiState.value.gradedBitmap
             _uiState.update { it.copy(gradedBitmap = nextGraded) }
-            if (oldGraded != null && oldGraded != original && oldGraded != nextGraded && !oldGraded.isRecycled) {
-                oldGraded.recycle()
-            }
         }
     }
 }

@@ -7,18 +7,22 @@ import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.Surface
+import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.SliderMapper
 import com.aex.noctis.engine.video.EglRecordingSurface
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
  * Live OpenGL ES 3.2 viewfinder [GLSurfaceView] hosting [PresetGlRenderer].
- * - Deduplicates 3D LUT texture uploads so slider drags never thrash GPU texture memory.
- * - Supports zero-copy secondary [EglRecordingSurface] rendering for live-LUT MP4 video recording.
+ * - Applies true aspect-ratio center-crop matrices so 4:3/16:9 camera buffers never stretch on
+ *   19.5:9 S25 Ultra screens, square Z Fold displays, or 9:16 4K video recordings.
+ * - Deduplicates 3D LUT texture uploads and uses a bounded latch when detaching recording surfaces.
  */
 class NoctisViewfinderSurface @JvmOverloads constructor(
     context: Context,
@@ -46,6 +50,12 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         onSurfaceTextureDestroyed = onDestroyed
     }
 
+    fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int) {
+        renderer.sourceUprightWidth = uprightWidth.coerceAtLeast(1)
+        renderer.sourceUprightHeight = uprightHeight.coerceAtLeast(1)
+        requestRender()
+    }
+
     fun updateGrade(grade: ResolvedShaderGrade) {
         renderer.activeGrade = grade
         requestRender()
@@ -65,8 +75,16 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         queueEvent { renderer.attachRecordingOnGlThread(surface, width, height) }
     }
 
-    fun detachRecordingSurface() {
-        queueEvent { renderer.detachRecordingOnGlThread() }
+    fun detachRecordingSurfaceBlocking() {
+        val latch = CountDownLatch(1)
+        queueEvent {
+            try {
+                renderer.detachRecordingOnGlThread()
+            } finally {
+                latch.countDown()
+            }
+        }
+        runCatching { latch.await(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
     }
 
     fun onHostResume() {
@@ -75,13 +93,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun onHostPause() {
-        detachRecordingSurface()
+        detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke()
         onPause()
     }
 
     override fun onDetachedFromWindow() {
-        detachRecordingSurface()
+        detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke()
         queueEvent { renderer.releaseOnGlThread() }
         super.onDetachedFromWindow()
@@ -93,7 +111,14 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
-        private val texMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        private val rawTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        private val cropMatrix = FloatArray(16)
+        private val finalTexMatrix = FloatArray(16)
+
+        @Volatile
+        var sourceUprightWidth: Int = 1080
+        @Volatile
+        var sourceUprightHeight: Int = 1440
         @Volatile
         private var viewportWidth = 0
         @Volatile
@@ -127,28 +152,32 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             var timestampNs = System.nanoTime()
             runCatching {
                 st.updateTexImage()
-                st.getTransformMatrix(texMatrix)
+                st.getTransformMatrix(rawTexMatrix)
                 val ts = st.timestamp
                 if (ts > 0L) timestampNs = ts
             }
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val grade = activeGrade
+            val vw = viewportWidth.coerceAtLeast(1)
+            val vh = viewportHeight.coerceAtLeast(1)
 
-            // 1. Render to onscreen viewfinder
+            // 1. Center-cropped onscreen viewfinder (zero stretch on 19.5:9 S25U / Z Fold)
+            computeCroppedTexMatrix(targetW = vw, targetH = vh)
             glRenderer.drawFrame(
-                texMatrix = texMatrix,
+                texMatrix = finalTexMatrix,
                 grade = grade,
-                viewportWidth = viewportWidth.coerceAtLeast(1),
-                viewportHeight = viewportHeight.coerceAtLeast(1),
+                viewportWidth = vw,
+                viewportHeight = vh,
                 timeSec = elapsedSec
             )
 
-            // 2. Render identical GPU-graded frame to MediaRecorder surface when recording
+            // 2. Center-cropped 9:16 MediaRecorder frame when recording
             val rec = recordingSurface
             if (rec != null) {
+                computeCroppedTexMatrix(targetW = rec.width, targetH = rec.height)
                 rec.renderFrameOnGlThread(timestampNs) {
                     glRenderer.drawFrame(
-                        texMatrix = texMatrix,
+                        texMatrix = finalTexMatrix,
                         grade = grade,
                         viewportWidth = rec.width,
                         viewportHeight = rec.height,
@@ -156,6 +185,20 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                     )
                 }
             }
+        }
+
+        private fun computeCroppedTexMatrix(targetW: Int, targetH: Int) {
+            val crop = AspectRatioCropMath.computeCenterCropScale(
+                sourceWidth = sourceUprightWidth,
+                sourceHeight = sourceUprightHeight,
+                targetWidth = targetW,
+                targetHeight = targetH
+            )
+            Matrix.setIdentityM(cropMatrix, 0)
+            Matrix.translateM(cropMatrix, 0, 0.5f, 0.5f, 0f)
+            Matrix.scaleM(cropMatrix, 0, crop.scaleU, crop.scaleV, 1f)
+            Matrix.translateM(cropMatrix, 0, -0.5f, -0.5f, 0f)
+            Matrix.multiplyMM(finalTexMatrix, 0, rawTexMatrix, 0, cropMatrix, 0)
         }
 
         fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int) {
@@ -187,5 +230,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             surfaceTexture = null
             glRenderer.release()
         }
+    }
+
+    companion object {
+        private const val DETACH_TIMEOUT_MS = 400L
     }
 }

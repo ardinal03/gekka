@@ -326,6 +326,7 @@ fun CameraScreen(
                 isCapturing = state.isCapturing,
                 isRecordingVideo = state.isRecordingVideo,
                 hasFrontCamera = state.hasFrontCamera,
+                lastPhotoThumbnail = state.lastPhotoThumbnail,
                 onGalleryClick = {
                     photoPickerLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

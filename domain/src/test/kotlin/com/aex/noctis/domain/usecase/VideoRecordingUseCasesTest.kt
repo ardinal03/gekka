@@ -54,7 +54,10 @@ class VideoRecordingUseCasesTest {
         }
     }
 
-    private class FakeVideoRecorder(private val shouldStart: Boolean) : VideoRecorderGateway {
+    private class FakeVideoRecorder(
+        private val shouldStart: Boolean,
+        private val shouldStopCleanly: Boolean = true
+    ) : VideoRecorderGateway {
         private val _state = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
         override val recordingState: StateFlow<VideoRecordingState> = _state
         var lastConfig: VideoRecordingConfig? = null
@@ -68,11 +71,11 @@ class VideoRecordingUseCasesTest {
             return true
         }
 
-        override fun stopRecording(): MediaUri? {
+        override fun stopRecording(): Pair<MediaUri?, Boolean> {
             val uri = currentUri
             currentUri = null
             _state.value = VideoRecordingState.Idle
-            return uri
+            return uri to (uri != null && shouldStopCleanly)
         }
 
         override fun release() = Unit
@@ -115,6 +118,27 @@ class VideoRecordingUseCasesTest {
         )
         assertNull(result)
         assertEquals(MediaUri("content://media/external/video/media/42"), mediaRepo.discardedUri)
+        assertNull(mediaRepo.committedUri)
+    }
+
+    @Test
+    fun `discards pending MediaStore entry when recorder stop fails or is ultra-short`() {
+        val mediaRepo = FakeMediaRepo()
+        val recorder = FakeVideoRecorder(shouldStart = true, shouldStopCleanly = false)
+        val startUseCase = StartVideoRecordingUseCase(mediaRepo, recorder)
+        val stopUseCase = StopVideoRecordingUseCase(mediaRepo, recorder)
+
+        val started = startUseCase(
+            presetName = "Leica Natural",
+            quality = VideoQualityOption.FHD_1080_30,
+            preferredPresetFps = null,
+            withAudio = false
+        )
+        assertEquals(MediaUri("content://media/external/video/media/42"), started)
+
+        val stopped = stopUseCase()
+        assertNull(stopped)
+        assertEquals(started, mediaRepo.discardedUri)
         assertNull(mediaRepo.committedUri)
     }
 }

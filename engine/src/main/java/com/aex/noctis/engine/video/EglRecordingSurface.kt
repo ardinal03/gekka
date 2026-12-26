@@ -9,8 +9,7 @@ import android.view.Surface
 
 /**
  * Manages a secondary EGL14 window surface backed by a [MediaRecorder] input [Surface].
- * Runs exclusively on the live viewfinder GL thread so every video frame gets the exact same
- * GLSL shader & 3D LUT grade with zero CPU readback overhead.
+ * Tries ES3 recordable config first and falls back cleanly to ES2 recordable config for broad driver support.
  */
 internal class EglRecordingSurface(
     private val inputSurface: Surface,
@@ -23,7 +22,9 @@ internal class EglRecordingSurface(
     fun initOnGlThread(): Boolean {
         val display = EGL14.eglGetCurrentDisplay()
         if (display == EGL14.EGL_NO_DISPLAY) return false
-        val config = chooseRecordableConfig(display) ?: return false
+        val config = chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR)
+            ?: chooseRecordableConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
+            ?: return false
         val attribs = intArrayOf(EGL14.EGL_NONE)
         val surface = EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
         if (surface == EGL14.EGL_NO_SURFACE) return false
@@ -56,13 +57,13 @@ internal class EglRecordingSurface(
         eglDisplay = EGL14.EGL_NO_DISPLAY
     }
 
-    private fun chooseRecordableConfig(display: EGLDisplay): EGLConfig? {
+    private fun chooseRecordableConfig(display: EGLDisplay, renderableType: Int): EGLConfig? {
         val attribs = intArrayOf(
             EGL14.EGL_RED_SIZE, 8,
             EGL14.EGL_GREEN_SIZE, 8,
             EGL14.EGL_BLUE_SIZE, 8,
             EGL14.EGL_ALPHA_SIZE, 8,
-            EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
+            EGL14.EGL_RENDERABLE_TYPE, renderableType,
             EGL_RECORDABLE_ANDROID, 1,
             EGL14.EGL_NONE
         )

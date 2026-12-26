@@ -38,8 +38,14 @@ class StopVideoRecordingUseCase(
     private val videoRecorder: VideoRecorderGateway
 ) {
     operator fun invoke(): MediaUri? {
-        val recordedUri = videoRecorder.stopRecording() ?: return null
-        mediaRepository.commitPendingVideo(recordedUri)
-        return recordedUri
+        val (uri, succeeded) = videoRecorder.stopRecording()
+        if (uri == null) return null
+        return if (succeeded) {
+            mediaRepository.commitPendingVideo(uri)
+            uri
+        } else {
+            mediaRepository.discardPendingVideo(uri)
+            null
+        }
     }
 }

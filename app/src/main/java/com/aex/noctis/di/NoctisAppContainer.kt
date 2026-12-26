@@ -115,15 +115,19 @@ class NoctisAppContainer(private val appContext: Context) {
         NoctisViewfinderSurface(context).apply {
             setSurfaceCallbacks(
                 onReady = { surfaceTexture, width, height ->
+                    cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
+                        updateCameraBufferSize(uprightW, uprightH)
+                    }
                     cameraEngineImpl.attachPreviewSurface(surfaceTexture, width, height)
                 },
                 onDestroyed = {
+                    cameraEngineImpl.setPreviewBufferListener(null)
                     cameraEngineImpl.detachPreviewSurface()
                 }
             )
             videoRecorderImpl.bindGlSurfaceHooks(
                 onAttach = { surface, w, h -> attachRecordingSurface(surface, w, h) },
-                onDetach = { detachRecordingSurface() }
+                onDetachBlocking = { detachRecordingSurfaceBlocking() }
             )
         }
 
@@ -141,7 +145,9 @@ class NoctisAppContainer(private val appContext: Context) {
         captureGradedPhoto = captureGradedPhoto,
         startVideoRecording = startVideoRecording,
         stopVideoRecording = stopVideoRecording,
-        loadLut = presetRepository::loadLut
+        listGalleryPhotos = listGalleryPhotos,
+        loadLut = presetRepository::loadLut,
+        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) }
     )
 
     fun createGalleryEditorViewModel(sourceUri: MediaUri): GalleryEditorViewModel =

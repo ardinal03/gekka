@@ -20,6 +20,7 @@ import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.camera.LensSelectionPolicy
 import com.aex.noctis.domain.model.CameraSessionState
 import com.aex.noctis.domain.model.DeviceCameraCapabilities
@@ -65,6 +66,7 @@ class CameraEngine(
     private var sensorOrientationDegrees: Int = 90
     private var isSurfaceAttached: Boolean = false
     private var openGeneration: Long = 0L
+    private var onPreviewBufferConfigured: ((Int, Int) -> Unit)? = null
 
     private var activeLens: LensType = LensType.WIDE
     private var requestedExtension: ExtensionMode = ExtensionMode.AUTO
@@ -93,6 +95,10 @@ class CameraEngine(
         val caps = prober.probe(deviceIdentity)
         _capabilities.value = caps
         return caps
+    }
+
+    fun setPreviewBufferListener(listener: ((uprightWidth: Int, uprightHeight: Int) -> Unit)?) {
+        onPreviewBufferConfigured = listener
     }
 
     fun attachPreviewSurface(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
@@ -285,6 +291,10 @@ class CameraEngine(
 
         val previewSize = CameraSizeSelector.choosePreviewSize(chars, previewWidth, previewHeight)
         st.setDefaultBufferSize(previewSize.width, previewSize.height)
+        val swapped = sensorOrientationDegrees == 90 || sensorOrientationDegrees == 270
+        val uprightW = if (swapped) previewSize.height else previewSize.width
+        val uprightH = if (swapped) previewSize.width else previewSize.height
+        onPreviewBufferConfigured?.invoke(uprightW, uprightH)
         previewSurface?.release()
         previewSurface = Surface(st)
 
@@ -479,7 +489,11 @@ class CameraEngine(
         flashMode = flashMode,
         proOverrides = proOverrides,
         afRegion = pendingAfRegion,
-        jpegOrientationDegrees = sensorOrientationDegrees
+        jpegOrientationDegrees = AspectRatioCropMath.computeJpegOrientation(
+            sensorOrientationDegrees = sensorOrientationDegrees,
+            deviceRotationDegrees = 0,
+            isFrontFacing = activeLens == LensType.FRONT
+        )
     )
 
     private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
