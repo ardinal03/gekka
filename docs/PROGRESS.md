@@ -1,0 +1,41 @@
+# Progress Tracker — Noctis (`com.aex.noctis`)
+
+- **Current Milestone**: `M2: Shared GPU Shader & Preset Engine` (Completed) -> Ready for `M3: Camera2 Engine & Viewfinder UI`
+- **Deployment Gate**: `PAUSED` (Feature-first mode until user triggers deployment)
+- **Last Updated**: 2026-12-26
+
+## Milestone Checklist
+
+### M0: Foundation, Branding, Skills & Token-Saving Docs
+- [x] Complete product & architecture alignment via `/grill-me`
+- [x] Lock official brand (**Noctis — by AEX**, `com.aex.noctis`, `DCIM/Noctis`, Minimalist Gold Lens Ring `#E5A93B` on `#000000`, opt-in Signature Frame)
+- [x] Lock 3-Tier Device Support (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP` S22–S25 & Z Fold/Flip, `STANDARD_ANDROID` soft fallback)
+- [x] Create & sync always-on workspace rule (`AGENTS.md`), 4 workspace skills, and full `docs/` knowledge base
+
+### M1: Project Scaffold & Domain Core (DONE)
+- [x] Scaffold Android Gradle Kotlin + Jetpack Compose project (`com.aex.noctis`, `minSdk 31`, `compileSdk 36`, Gold Lens Ring Adaptive Icon, `NoctisTheme`, `MainActivity`)
+- [x] Implement `domain/model` (`PresetModels.kt`, `CameraModels.kt`) & `DeviceTierClassifier.kt`
+- [x] Implement `BuiltInPresets.kt` (12 curated Galaxy Flagship looks)
+- [x] Implement `SliderMapper.kt`, `CubeLutParser.kt`, `SmartHintEvaluator.kt`
+- [x] Write & pass JVM unit tests (`testDebugUnitTest compileDebugKotlin` — BUILD SUCCESSFUL)
+
+### M2: Shared GPU Shader, PresetStore & MediaStore (DONE)
+- [x] Single-source OpenGL ES 3.00/3.2 shaders (`ShaderSources.kt`) shared across OES live viewfinder/video and 2D photo/editor
+- [x] `PresetGlRenderer`, `NoctisShaderProgram`, `LutTextureLoader` (`GL_TEXTURE_3D`), and headless EGL14 `OffscreenBitmapProcessor`
+- [x] Atomic JSON `LocalPresetStore` (`PresetRepository`) for favorites, custom presets, `.cube` LUT import/cleanup & `AppSettings`
+- [x] `MediaStoreSaver` (`DCIM/Noctis`), EXIF-oriented `GalleryPhotoReader`, and opt-in Leica-style `SignatureFrameRenderer`
+- [x] Unit tests for shaders, disk persistence, LUT import, & Signature Frame layout (`testDebugUnitTest compileDebugKotlin` GREEN)
+
+### M3–M5: Camera2 Engine, Viewfinder, Video, Gallery Editor & Hidden Pro Mode
+- [ ] **M3 (NEXT)**: Adaptive Galaxy Flagship Camera2 engine (multi-lens + Extensions fallback) + Dark Noctis CameraScreen & SimpleTweakSheet
+- [ ] M4: Video live-LUT recording + Smart Hints + Gallery Re-Preset Editor (+ Signature Frame toggle) + `.cube` import
+- [ ] M5: Hidden optional Mode Pro + Settings sheet (Device Tier badge, `Noctis by AEX`) + final polish
+
+### M6: Deployment & Real S25 Ultra Calibration (Gated)
+- [ ] *(Paused until user triggers deployment)*
+
+## Changelog
+- **2026-12-26**: Completed **M2** — implemented single-source GLSL ES 3.00 color grading (`ShaderSources.kt`), OpenGL ES 3.2 live + headless EGL14 offscreen renderer & 3D LUT texture loader (`PresetGlRenderer.kt`), atomic JSON `LocalPresetStore` with `.cube` import & settings (`PresetStore.kt`), and `MediaStoreManager.kt` (`DCIM/Noctis` saver, EXIF Gallery reader, opt-in Leica `SignatureFrameRenderer`). All 8 unit test suites & `compileDebugKotlin` GREEN.
+- **2026-12-26**: Completed **M1** — scaffolded `com.aex.noctis` Gradle 8.13 / AGP 8.9.1 / Kotlin 2.1.20 / Compose project with Minimalist Gold Lens Ring adaptive icon, `NoctisTheme`, full pure-Kotlin domain core (`DeviceTierClassifier`, 12 `BuiltInPresets`, `SliderMapper`, `CubeLutParser`, `SmartHintEvaluator`), and 5 passing JVM unit test suites (`testDebugUnitTest compileDebugKotlin` GREEN). Fixed `refresh_tree.sh` maxdepth to 12.
+- **2026-12-26**: Locked official branding (**Noctis — by AEX**, `com.aex.noctis`, `DCIM/Noctis`, Warm Amber/Gold Lens Ring icon, opt-in Leica-style Signature Frame) and 3-Tier Galaxy Flagship compatibility architecture via `/grill-me`; synced `AGENTS.md`, skills, and all `docs/*.md`.
+- **2026-12-26**: Completed initial `/grill-me` design alignment and initialized workspace rules (`AGENTS.md`), 4 domain skills in `.agents/skills/`, and full token-saving documentation suite in `docs/`.

@@ -1,0 +1,28 @@
+# Development Workflow & Milestone Plan — Noctis (`com.aex.noctis`)
+
+## 1. Standard Feature Development Loop
+Every task follows this exact cycle (enforced by `AGENTS.md` + `token-efficient-dev` + `doc-sync-guardian`):
+
+1. **Read Index Only**: Open `docs/INDEX.md` -> open ONLY the specific spec doc(s) needed (avoid full-source reading).
+2. **Scoped Build**: Implement the targeted feature slice cleanly within its Clean Architecture layer.
+3. **Local Verify**: Run JVM unit tests and Kotlin compile check (`JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew testDebugUnitTest compileDebugKotlin`).
+4. **Mandatory Doc & Workflow Sync**:
+   - Run `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh`
+   - Update `docs/CODEBASE_MAP.md`, `docs/PROGRESS.md`, `docs/WORKFLOW.md`, and any changed domain spec/ADR.
+5. **Report Concisely**: Summarize what changed and propose the next feature milestone.
+
+## 2. Deployment Gate (CURRENTLY PAUSED)
+- **Rule**: Do NOT spend cycles on release signing, ProGuard/R8 release tuning, Play Store packaging, or ADB device flashing/probing until the user explicitly triggers deployment.
+- **Focus**: Pure feature engineering, shader quality, clean UI/UX, and unit-testable architecture.
+
+## 3. Feature Milestones
+
+| Milestone | Scope | Verification Target | Status |
+| :--- | :--- | :--- | :--- |
+| **M0: Foundation, Brand & Docs** | Workspace rules (`AGENTS.md`), 4 skills, locked **Noctis (`com.aex.noctis`)** branding & 3-Tier Galaxy support, token-saving `docs/` suite | All docs & skills synced and cross-linked | **DONE** |
+| **M1: Project Scaffold & Domain Core** | Gradle Android project (`com.aex.noctis`, `minSdk 31`, Gold Lens Ring adaptive icon), `domain.model`, `DeviceTierClassifier`, `BuiltInPresets` (12 looks), `SliderMapper`, `CubeLutParser`, `SmartHintEvaluator` + JVM unit tests | `testDebugUnitTest compileDebugKotlin` green | **DONE** |
+| **M2: Shared GPU Shader & Preset Engine** | OpenGL ES 3.2 `PresetGlRenderer` + `OffscreenBitmapProcessor`, single-source `ShaderSources` (OES + 2D), `LutTextureLoader`, `LocalPresetStore` (atomic JSON), `MediaStoreManager` (`DCIM/Noctis`) + `SignatureFrameRenderer` | Compile + shader/LUT/repo/frame unit tests green | **DONE** |
+| **M3: Camera2 Engine & Viewfinder UI** | `DeviceCameraProfile` (3-Tier adaptive lenses), `CameraEngine` (multi-lens + Extensions fallback + capture), Dark Noctis `CameraScreen`, `PresetCarousel`, `SimpleTweakSheet` | `testDebugUnitTest compileDebugKotlin` green | NEXT |
+| **M4: Video + Smart Hints + Gallery Editor** | Video recording with live LUT bake-in, throttled `SmartHintChip`, `GalleryEditorScreen` (before/after + Signature Frame toggle + export), `.cube` import & save custom preset | `./gradlew testDebugUnitTest compileDebugKotlin` green | PENDING |
+| **M5: Hidden Pro Mode & Polish** | Opt-in `HiddenProDrawer` (ISO/Shutter/MF/WB/RAW DNG), Settings sheet (Device Tier badge, `Noctis by AEX`), haptics, edge-case hardening | Full debug compile & unit test suite green | PENDING |
+| **M6: Deployment & S25U Calibration** *(Gated)* | ADB hardware probe on real S25 Ultra, install APK, tune per-lens color/exposure from real sample shots | **WAIT FOR USER DEPLOY TRIGGER** | GATED |

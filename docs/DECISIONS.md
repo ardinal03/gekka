@@ -1,0 +1,14 @@
+# Architecture Decision Records (ADRs) — Noctis (`com.aex.noctis`)
+
+| ID | Date | Decision | Rationale |
+| :--- | :--- | :--- | :--- |
+| **ADR-001** | 2026-12-26 | **Native Android (Kotlin + Jetpack Compose + Camera2/CameraX + OpenGL ES 3.2)** | Direct low-latency access to S25 Ultra Camera2 HAL, Camera2 Extensions, MediaCodec surface, and custom GLSL 3D LUT shaders. |
+| **ADR-002** | 2026-12-26 | **Full Custom Camera2 App + Gallery Re-Preset Editor (Non-Root Stock One UI)** | Non-root third-party apps cannot invoke Samsung proprietary 200MP/100x/Expert RAW pipelines; pairing a full Camera2+Extensions camera with a Gallery Re-Preset Editor lets the user apply identical presets to both in-app captures and Stock Camera photos. |
+| **ADR-003** | 2026-12-26 | **Zero-Jargon Surface UX with Hidden Opt-In Mode Pro** | Target user wants effortless pro-looking results without learning ISO/Shutter/WB; surface exposes curated presets + 4 human Indonesian sliders, while manual Pro controls stay hidden behind a Settings switch. |
+| **ADR-004** | 2026-12-26 | **Single Shared GLSL Color Pipeline** | Viewfinder preview, photo capture, video MediaCodec recording, and Gallery Editor share identical uniform & shader math (`ShaderSources.kt`) to guarantee WYSIWYG color parity. |
+| **ADR-005** | 2026-12-26 | **Dynamic Runtime Lens & Extension Discovery** | Avoids brittle hardcoded Samsung physical camera IDs across One UI updates; falls back gracefully when a lens lacks a requested Camera2 Extension. |
+| **ADR-006** | 2026-12-26 | **Doc-First Token-Efficient Workflow & Deferred Deployment** | All architecture, schemas, and file/symbol indices live in compact `docs/*.md` updated after every task; deployment/ADB/release work is deferred until explicitly triggered by the user. |
+| **ADR-007** | 2026-12-26 | **Official Brand: Noctis (`by AEX`), `com.aex.noctis`, `DCIM/Noctis`** | Device-neutral, release-ready standalone photography brand with Warm Amber/Gold (`#E5A93B`) Minimalist Lens Ring icon so future APK sharing or Play Store release requires zero rebranding or package refactoring. |
+| **ADR-008** | 2026-12-26 | **3-Tier Samsung Galaxy Flagship Support with Soft Standard Fallback** | Hero calibration for Galaxy S25 Ultra (`SM-S938*`), verified adaptive support for Galaxy S22–S25 & Z Fold/Flip, and graceful `STANDARD_ANDROID` fallback (`minSdk 31`) instead of hard device blocking. |
+| **ADR-009** | 2026-12-26 | **Opt-In Leica-Style Signature Frame (Default OFF)** | Adds optional editorial device/preset border (`GALAXY <MODEL> • <PRESET> • NOCTIS`) in Gallery Editor & Settings while keeping default shots 100% clean. |
+| **ADR-010** | 2026-12-26 | **Atomic JSON `LocalPresetStore` over Room/KSP** | Eliminates annotation-processor build overhead and APK bloat while providing sub-2ms atomic disk persistence, easy backup/inspection, and 100% real-disk JVM unit testing. |

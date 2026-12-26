@@ -1,0 +1,72 @@
+package com.aex.noctis.domain.model
+
+enum class LensType(val pillLabel: String, val nominalZoom: Float) {
+    ULTRAWIDE("0.6x", 0.6f),
+    WIDE("1x", 1.0f),
+    CROP_2X("2x", 2.0f),
+    TELE_3X("3x", 3.0f),
+    PERISCOPE_5X("5x", 5.0f),
+    ZOOM_10X("10x", 10.0f),
+    FRONT("Selfie", 1.0f)
+}
+
+enum class CaptureMode(val labelId: String) {
+    PHOTO("Foto"),
+    VIDEO("Video")
+}
+
+enum class ExtensionMode {
+    AUTO,
+    NIGHT,
+    BOKEH,
+    HDR
+}
+
+enum class DeviceTier {
+    HERO_S25_ULTRA,
+    VERIFIED_GALAXY_FLAGSHIP,
+    STANDARD_ANDROID
+}
+
+data class DeviceIdentity(
+    val manufacturer: String,
+    val modelCode: String,
+    val marketingName: String,
+    val tier: DeviceTier,
+    val statusBadgeId: String,
+    val applySamsungOverSharpenMitigation: Boolean
+) {
+    val isStandardFallback: Boolean
+        get() = tier == DeviceTier.STANDARD_ANDROID
+}
+
+data class SceneMetrics(
+    val iso: Int = 100,
+    val aeBrightness: Float = 0.5f,
+    val faceCount: Int = 0,
+    val largestFaceAreaRatio: Float = 0f,
+    val focusDistanceDiopters: Float = 0.5f,
+    val currentZoomRatio: Float = 1.0f,
+    val activeLens: LensType = LensType.WIDE
+)
+
+sealed interface SmartHintAction {
+    data class ApplyPreset(val presetId: String) : SmartHintAction
+    data class SwitchLens(val lens: LensType) : SmartHintAction
+    data class SwitchLensAndPreset(val lens: LensType, val presetId: String) : SmartHintAction
+}
+
+data class SmartHint(
+    val id: String,
+    val messageId: String,
+    val action: SmartHintAction
+)
+
+data class ProOverrides(
+    val enabled: Boolean = false,
+    val iso: Int? = null,
+    val shutterTimeNanos: Long? = null,
+    val manualFocusDiopters: Float? = null,
+    val whiteBalanceKelvin: Int? = null,
+    val captureRawDng: Boolean = false
+)

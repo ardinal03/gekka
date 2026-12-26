@@ -1,0 +1,338 @@
+package com.aex.noctis.data.media
+
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.media.ExifInterface
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SignatureFrameStyle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class GalleryPhotoItem(
+    val id: Long,
+    val uri: Uri,
+    val displayName: String,
+    val dateTakenMs: Long,
+    val width: Int,
+    val height: Int
+)
+
+data class SignatureFrameLayout(
+    val outputWidth: Int,
+    val outputHeight: Int,
+    val photoOffsetX: Int,
+    val photoOffsetY: Int,
+    val bottomBarHeight: Int,
+    val leftText: String,
+    val rightText: String
+) {
+    companion object {
+        fun compute(
+            photoWidth: Int,
+            photoHeight: Int,
+            config: SignatureFrameConfig,
+            deviceMarketingName: String,
+            presetName: String
+        ): SignatureFrameLayout {
+            val safeW = photoWidth.coerceAtLeast(1)
+            val safeH = photoHeight.coerceAtLeast(1)
+            if (!config.enabled) {
+                return SignatureFrameLayout(
+                    outputWidth = safeW,
+                    outputHeight = safeH,
+                    photoOffsetX = 0,
+                    photoOffsetY = 0,
+                    bottomBarHeight = 0,
+                    leftText = "",
+                    rightText = ""
+                )
+            }
+
+            val shortEdge = minOf(safeW, safeH)
+            val sidePadding = (shortEdge * 0.025f).roundToInt().coerceAtLeast(12)
+            val topPadding = sidePadding
+            val bottomBarHeight = (shortEdge * 0.105f).roundToInt().coerceAtLeast(72)
+
+            val left = if (config.showDeviceName) {
+                deviceMarketingName.trim().uppercase(Locale.US)
+            } else {
+                ""
+            }
+            val right = buildString {
+                if (config.showPresetName && presetName.isNotBlank()) {
+                    append(presetName.trim().uppercase(Locale.US))
+                    append("  •  ")
+                }
+                append("NOCTIS")
+            }
+
+            return SignatureFrameLayout(
+                outputWidth = safeW + sidePadding * 2,
+                outputHeight = safeH + topPadding + bottomBarHeight,
+                photoOffsetX = sidePadding,
+                photoOffsetY = topPadding,
+                bottomBarHeight = bottomBarHeight,
+                leftText = left,
+                rightText = right
+            )
+        }
+    }
+}
+
+/**
+ * Renders an optional Leica/Hasselblad-inspired minimalist editorial frame around a graded photo.
+ * Default is OFF; never mutates the input bitmap.
+ */
+object SignatureFrameRenderer {
+
+    fun applyIfEnabled(
+        source: Bitmap,
+        config: SignatureFrameConfig,
+        deviceMarketingName: String,
+        presetName: String
+    ): Bitmap {
+        if (!config.enabled) return source
+
+        val layout = SignatureFrameLayout.compute(
+            photoWidth = source.width,
+            photoHeight = source.height,
+            config = config,
+            deviceMarketingName = deviceMarketingName,
+            presetName = presetName
+        )
+
+        val framed = Bitmap.createBitmap(layout.outputWidth, layout.outputHeight, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(framed)
+
+        val isWhite = config.style == SignatureFrameStyle.CLEAN_WHITE
+        val bgColor = if (isWhite) Color.parseColor("#FAFAFA") else Color.parseColor("#0B0B0D")
+        val primaryTextColor = if (isWhite) Color.parseColor("#141416") else Color.parseColor("#F5F5F7")
+        val accentAmberColor = Color.parseColor("#E5A93B")
+
+        canvas.drawColor(bgColor)
+        canvas.drawBitmap(source, layout.photoOffsetX.toFloat(), layout.photoOffsetY.toFloat(), null)
+
+        val barTop = (layout.photoOffsetY + source.height).toFloat()
+        val barCenterY = barTop + layout.bottomBarHeight * 0.56f
+        val textSizePx = max(20f, layout.bottomBarHeight * 0.24f)
+        val marginX = layout.photoOffsetX.toFloat() + max(8f, layout.bottomBarHeight * 0.10f)
+
+        val leftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = primaryTextColor
+            textSize = textSizePx
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.08f
+            textAlign = Paint.Align.LEFT
+        }
+
+        val rightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isWhite) Color.parseColor("#52525B") else Color.parseColor("#A1A1AA")
+            textSize = textSizePx * 0.90f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            letterSpacing = 0.10f
+            textAlign = Paint.Align.RIGHT
+        }
+
+        if (layout.leftText.isNotEmpty()) {
+            // Subtle Noctis Warm Amber accent dot beside device name
+            val dotRadius = textSizePx * 0.22f
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentAmberColor }
+            val dotCx = marginX + dotRadius
+            val dotCy = barCenterY - textSizePx * 0.30f
+            canvas.drawCircle(dotCx, dotCy, dotRadius, dotPaint)
+            canvas.drawText(layout.leftText, dotCx + dotRadius * 2.4f, barCenterY, leftPaint)
+        }
+
+        if (layout.rightText.isNotEmpty()) {
+            canvas.drawText(
+                layout.rightText,
+                layout.outputWidth.toFloat() - marginX,
+                barCenterY,
+                rightPaint
+            )
+        }
+
+        return framed
+    }
+}
+
+/**
+ * Scoped MediaStore saver for Android 12+ writing Noctis photos & videos into DCIM/Noctis.
+ */
+class MediaStoreSaver(private val contentResolver: ContentResolver) {
+
+    fun saveJpeg(
+        bitmap: Bitmap,
+        presetSlug: String = "noctis",
+        quality: Int = 95,
+        timestampMs: Long = System.currentTimeMillis()
+    ): Uri? {
+        val fileName = buildFileName(prefix = "NOCTIS", slug = presetSlug, ext = "jpg", timestampMs = timestampMs)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, NOCTIS_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
+        return try {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(70, 100), stream)
+                if (!ok) error("Gagal kompres JPEG ke MediaStore.")
+            } ?: error("OutputStream MediaStore tidak tersedia.")
+
+            val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            contentResolver.update(uri, committed, null, null)
+            uri
+        } catch (_: Throwable) {
+            contentResolver.delete(uri, null, null)
+            null
+        }
+    }
+
+    fun createPendingVideoUri(
+        presetSlug: String = "video",
+        timestampMs: Long = System.currentTimeMillis()
+    ): Uri? {
+        val fileName = buildFileName(prefix = "NOCTIS_VID", slug = presetSlug, ext = "mp4", timestampMs = timestampMs)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, NOCTIS_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        return contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+    }
+
+    fun commitPendingVideo(uri: Uri) {
+        val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        contentResolver.update(uri, values, null, null)
+    }
+
+    fun discardPendingUri(uri: Uri) {
+        contentResolver.delete(uri, null, null)
+    }
+
+    companion object {
+        val NOCTIS_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/Noctis"
+
+        fun buildFileName(prefix: String, slug: String, ext: String, timestampMs: Long): String {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(timestampMs))
+            val safeSlug = slug.lowercase(Locale.US)
+                .replace(Regex("[^a-z0-9]+"), "_")
+                .trim('_')
+                .ifEmpty { "look" }
+            return "${prefix}_${stamp}_${safeSlug}.$ext"
+        }
+    }
+}
+
+/**
+ * Reads Samsung Gallery photos via MediaStore for the in-app Gallery Re-Preset Editor
+ * (including Stock Samsung Camera 200MP / 100x shots).
+ */
+class GalleryPhotoReader(private val contentResolver: ContentResolver) {
+
+    fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem> {
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_TAKEN,
+            MediaStore.Images.Media.WIDTH,
+            MediaStore.Images.Media.HEIGHT
+        )
+        val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
+        val items = mutableListOf<GalleryPhotoItem>()
+
+        contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            null,
+            null,
+            sortOrder
+        )?.use { cursor ->
+            val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+            val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
+            val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
+
+            while (cursor.moveToNext() && items.size < limit) {
+                val id = cursor.getLong(idIdx)
+                items += GalleryPhotoItem(
+                    id = id,
+                    uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id),
+                    displayName = cursor.getString(nameIdx) ?: "IMG_$id",
+                    dateTakenMs = cursor.getLong(dateIdx),
+                    width = cursor.getInt(widthIdx),
+                    height = cursor.getInt(heightIdx)
+                )
+            }
+        }
+        return items
+    }
+
+    fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = 2048): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > maxEdgePx * 2) {
+            sampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val raw = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, decodeOpts)
+        } ?: return null
+
+        val orientation = contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } ?: ExifInterface.ORIENTATION_NORMAL
+
+        val degrees = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+
+        val scale = if (maxOf(raw.width, raw.height) > maxEdgePx) {
+            maxEdgePx.toFloat() / maxOf(raw.width, raw.height).toFloat()
+        } else {
+            1f
+        }
+
+        if (degrees == 0f && scale == 1f) return raw
+
+        val matrix = Matrix().apply {
+            if (scale < 1f) postScale(scale, scale)
+            if (degrees != 0f) postRotate(degrees)
+        }
+        val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+        if (transformed != raw) raw.recycle()
+        return transformed
+    }
+}
