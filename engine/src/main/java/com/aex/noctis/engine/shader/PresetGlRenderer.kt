@@ -10,6 +10,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.opengl.Matrix
+import androidx.core.graphics.createBitmap
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.preset.CubeLutData
 import java.nio.ByteBuffer
@@ -415,7 +416,7 @@ class OffscreenBitmapProcessor {
             GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixelBuffer)
             pixelBuffer.rewind()
 
-            val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             output.copyPixelsFromBuffer(pixelBuffer)
             return output
         } finally {

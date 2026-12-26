@@ -1,0 +1,102 @@
+package com.aex.noctis.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.aex.noctis.domain.model.AppSettings
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SignatureFrameStyle
+import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.domain.preset.BuiltInPresets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.io.File
+
+/**
+ * Jetpack DataStore Preferences adapter for Noctis [AppSettings].
+ * Supports both Android Context factory and direct File factory for pure JVM tests.
+ */
+class NoctisSettingsDataStore(
+    private val dataStore: DataStore<Preferences>
+) {
+    val settingsFlow: Flow<AppSettings> = dataStore.data.map { prefs ->
+        val frameStyle = runCatching {
+            SignatureFrameStyle.valueOf(
+                prefs[KEY_FRAME_STYLE] ?: SignatureFrameStyle.CLEAN_WHITE.name
+            )
+        }.getOrDefault(SignatureFrameStyle.CLEAN_WHITE)
+
+        val videoQuality = runCatching {
+            VideoQualityOption.valueOf(
+                prefs[KEY_VIDEO_QUALITY] ?: VideoQualityOption.UHD_4K_30.name
+            )
+        }.getOrDefault(VideoQualityOption.UHD_4K_30)
+
+        AppSettings(
+            lastSelectedPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.LEICA_NATURAL.id,
+            proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
+            signatureFrame = SignatureFrameConfig(
+                enabled = prefs[KEY_FRAME_ENABLED] ?: false,
+                style = frameStyle,
+                showDeviceName = prefs[KEY_FRAME_SHOW_DEVICE] ?: true,
+                showPresetName = prefs[KEY_FRAME_SHOW_PRESET] ?: true
+            ),
+            videoQuality = videoQuality,
+            standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false
+        )
+    }
+
+    suspend fun write(settings: AppSettings) {
+        dataStore.edit { prefs ->
+            prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
+            prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
+            prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
+            prefs[KEY_FRAME_STYLE] = settings.signatureFrame.style.name
+            prefs[KEY_FRAME_SHOW_DEVICE] = settings.signatureFrame.showDeviceName
+            prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
+            prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
+            prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
+        }
+    }
+
+    companion object {
+        private val KEY_LAST_PRESET_ID = stringPreferencesKey("last_selected_preset_id")
+        private val KEY_PRO_MODE_ENABLED = booleanPreferencesKey("pro_mode_enabled")
+        private val KEY_FRAME_ENABLED = booleanPreferencesKey("signature_frame_enabled")
+        private val KEY_FRAME_STYLE = stringPreferencesKey("signature_frame_style")
+        private val KEY_FRAME_SHOW_DEVICE = booleanPreferencesKey("signature_frame_show_device")
+        private val KEY_FRAME_SHOW_PRESET = booleanPreferencesKey("signature_frame_show_preset")
+        private val KEY_VIDEO_QUALITY = stringPreferencesKey("video_quality")
+        private val KEY_STANDARD_BANNER_DISMISSED = booleanPreferencesKey("standard_mode_banner_dismissed")
+
+        fun create(
+            context: Context,
+            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        ): NoctisSettingsDataStore {
+            val ds = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { context.preferencesDataStoreFile("noctis_settings") }
+            )
+            return NoctisSettingsDataStore(ds)
+        }
+
+        fun createForFile(
+            file: File,
+            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        ): NoctisSettingsDataStore {
+            val ds = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { file }
+            )
+            return NoctisSettingsDataStore(ds)
+        }
+    }
+}

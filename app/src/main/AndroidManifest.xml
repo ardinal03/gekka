@@ -8,16 +8,19 @@
         android:glEsVersion="0x00030002"
         android:required="true" />
 
+    <!--
+        Play Store Photo & Video Permissions Policy compliant:
+        - ZERO READ_MEDIA_IMAGES / READ_MEDIA_VIDEO / READ_EXTERNAL_STORAGE declarations.
+        - Gallery Re-Preset Editor uses Android System Photo Picker (PickVisualMedia).
+        - Saving to DCIM/Noctis & reading app-owned captures uses Scoped MediaStore (Android 12+).
+    -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
 
     <application
         android:name=".NoctisApplication"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -26,7 +29,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Noctis.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

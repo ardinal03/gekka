@@ -11,7 +11,7 @@
 ## 2. Locked Product Decisions
 | Area | Locked Choice |
 | :--- | :--- |
-| **Stack** | Native Android (`minSdk 31`): Kotlin, Jetpack Compose, Camera2/CameraX + Camera2 Extensions, OpenGL ES 3.2 / AGSL Shaders, Room/JSON, MediaStore |
+| **Stack** | Native Android (`minSdk 31`, `targetSdk 36`): Kotlin, Jetpack Compose + Navigation Compose, Jetpack DataStore Preferences, Gson, AndroidX ExifInterface, Camera2/CameraX + Extensions, OpenGL ES 3.2 Shaders, Scoped MediaStore + Android Photo Picker |
 | **Strategy** | Full Custom Camera2 Pro App maximizing Galaxy Flagship Camera2 HAL + Extensions + GPU LUT engine, PLUS Gallery Re-Preset Editor (so even Stock Camera 200MP/100x shots receive identical presets) |
 | **Device Support** | 3-Tier Support: Tier 1 Hero (`Galaxy S25 Ultra`), Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`), Tier 3 Standard Android (soft info banner, never hard-blocked) |
 | **Scenarios** | All daily scenarios: Portrait/Selfie, Travel/Street/Landscape, Night/Cafe/Concert Zoom, Food/Macro, Daily & Cinematic Video |

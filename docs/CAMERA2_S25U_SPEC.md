@@ -1,7 +1,7 @@
 # Galaxy Flagship Camera2, 3-Tier Support & Smart Hints Spec
 
 ## 1. 3-Tier Device Compatibility & Adaptive Discovery (`domain/device/DeviceTierClassifier.kt`)
-- **Minimum OS / Hardware**: Android 12 (`minSdk = 31`), Camera2 API, OpenGL ES 3.2, non-root standard permissions (`CAMERA`, `RECORD_AUDIO`, `READ_MEDIA_IMAGES`).
+- **Minimum OS / Hardware**: Android 12 (`minSdk = 31`), Camera2 API, OpenGL ES 3.2, non-root Play Store-compliant minimal permissions (**ONLY** `CAMERA` & `RECORD_AUDIO` — zero `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`; Gallery Editor uses Android System Photo Picker `PickVisualMedia`).
 - **Discovery Rule**: Never hardcode physical camera IDs and never hard-block non-flagship devices. `DeviceTierClassifier` classifies the handset, while `CameraCapabilityProber` dynamically discovers actual lenses, zoom ratios, and Camera2 Extensions at runtime.
 
 | `DeviceTier` | Target Models (`Build.MODEL` prefixes) | Behavior & Calibration | UI Badge (Indonesian) |

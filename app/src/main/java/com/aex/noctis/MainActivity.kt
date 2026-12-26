@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.aex.noctis.ui.theme.NoctisColors
@@ -68,7 +69,7 @@ private fun NoctisBootstrapScreen(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "by AEX",
+            text = stringResource(R.string.brand_attribution),
             style = MaterialTheme.typography.bodyMedium,
             color = NoctisColors.TextSecondary
         )

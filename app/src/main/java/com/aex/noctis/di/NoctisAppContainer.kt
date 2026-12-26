@@ -2,6 +2,7 @@ package com.aex.noctis.di
 
 import android.content.Context
 import com.aex.noctis.data.local.LocalPresetRepository
+import com.aex.noctis.data.local.NoctisSettingsDataStore
 import com.aex.noctis.data.media.AndroidMediaRepository
 import com.aex.noctis.data.media.GalleryPhotoReader
 import com.aex.noctis.data.media.MediaStoreSaver
@@ -31,8 +32,15 @@ class NoctisAppContainer(appContext: Context) {
 
     private val offscreenBitmapProcessor = OffscreenBitmapProcessor()
 
+    private val settingsDataStore by lazy {
+        NoctisSettingsDataStore.create(appContext)
+    }
+
     val presetRepository: PresetRepository by lazy {
-        LocalPresetRepository(File(appContext.filesDir, "noctis_store"))
+        LocalPresetRepository(
+            rootDir = File(appContext.filesDir, "noctis_store"),
+            settingsDataStore = settingsDataStore
+        )
     }
 
     val mediaRepository: MediaRepository by lazy {

@@ -6,14 +6,15 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
+import androidx.exifinterface.media.ExifInterface
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.ResolvedShaderGrade
@@ -42,6 +43,14 @@ fun interface BitmapGrader {
  */
 object SignatureFrameRenderer {
 
+    private const val COLOR_BG_WHITE = 0xFFFAFAFA.toInt()
+    private const val COLOR_BG_MATTE_BLACK = 0xFF0B0B0D.toInt()
+    private const val COLOR_PRIMARY_LIGHT_BG = 0xFF141416.toInt()
+    private const val COLOR_PRIMARY_DARK_BG = 0xFFF5F5F7.toInt()
+    private const val COLOR_SECONDARY_LIGHT_BG = 0xFF52525B.toInt()
+    private const val COLOR_SECONDARY_DARK_BG = 0xFFA1A1AA.toInt()
+    private const val COLOR_ACCENT_AMBER = 0xFFE5A93B.toInt()
+
     fun applyIfEnabled(
         source: Bitmap,
         config: SignatureFrameConfig,
@@ -58,13 +67,12 @@ object SignatureFrameRenderer {
             presetName = presetName
         )
 
-        val framed = Bitmap.createBitmap(layout.outputWidth, layout.outputHeight, Bitmap.Config.ARGB_8888)
+        val framed = createBitmap(layout.outputWidth, layout.outputHeight, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(framed)
 
         val isWhite = config.style == SignatureFrameStyle.CLEAN_WHITE
-        val bgColor = if (isWhite) Color.parseColor("#FAFAFA") else Color.parseColor("#0B0B0D")
-        val primaryTextColor = if (isWhite) Color.parseColor("#141416") else Color.parseColor("#F5F5F7")
-        val accentAmberColor = Color.parseColor("#E5A93B")
+        val bgColor = if (isWhite) COLOR_BG_WHITE else COLOR_BG_MATTE_BLACK
+        val primaryTextColor = if (isWhite) COLOR_PRIMARY_LIGHT_BG else COLOR_PRIMARY_DARK_BG
 
         canvas.drawColor(bgColor)
         canvas.drawBitmap(source, layout.photoOffsetX.toFloat(), layout.photoOffsetY.toFloat(), null)
@@ -83,7 +91,7 @@ object SignatureFrameRenderer {
         }
 
         val rightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isWhite) Color.parseColor("#52525B") else Color.parseColor("#A1A1AA")
+            color = if (isWhite) COLOR_SECONDARY_LIGHT_BG else COLOR_SECONDARY_DARK_BG
             textSize = textSizePx * 0.90f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
             letterSpacing = 0.10f
@@ -92,7 +100,7 @@ object SignatureFrameRenderer {
 
         if (layout.leftText.isNotEmpty()) {
             val dotRadius = textSizePx * 0.22f
-            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentAmberColor }
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_ACCENT_AMBER }
             val dotCx = marginX + dotRadius
             val dotCy = barCenterY - textSizePx * 0.30f
             canvas.drawCircle(dotCx, dotCy, dotRadius, dotPaint)
@@ -113,7 +121,8 @@ object SignatureFrameRenderer {
 }
 
 /**
- * Scoped MediaStore saver for Android 12+ writing Noctis photos & videos into DCIM/Noctis.
+ * Scoped MediaStore saver for Android 12+ writing Noctis photos & videos into DCIM/Noctis
+ * with ZERO broad storage permissions (Play Store compliant).
  */
 class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
@@ -185,11 +194,14 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
 }
 
 /**
- * Reads Samsung Gallery photos via MediaStore for the Gallery Re-Preset Editor.
+ * Play Store compliant media reader:
+ * - [listAppOwnedPhotos] reads Noctis's own DCIM/Noctis captures (requires ZERO storage permissions on Android 12+).
+ * - [decodeOrientedBitmap] decodes ANY photo URI returned by Android System Photo Picker (`PickVisualMedia`),
+ *   including Stock Samsung Camera 200MP / 100x shots, using AndroidX [ExifInterface].
  */
 class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
-    fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem> {
+    fun listAppOwnedPhotos(limit: Int = 60): List<GalleryPhotoItem> {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -197,14 +209,16 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT
         )
+        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+        val selectionArgs = arrayOf("${MediaStoreSaver.NOCTIS_RELATIVE_PATH}%")
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} DESC"
         val items = mutableListOf<GalleryPhotoItem>()
 
         contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             projection,
-            null,
-            null,
+            selection,
+            selectionArgs,
             sortOrder
         )?.use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -290,7 +304,7 @@ class AndroidMediaRepository(
 
     override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
         withContext(Dispatchers.IO) {
-            reader.listRecentPhotos(limit)
+            reader.listAppOwnedPhotos(limit)
         }
 
     override suspend fun exportGradedPhoto(
@@ -301,7 +315,7 @@ class AndroidMediaRepository(
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String
     ): MediaUri? = withContext(Dispatchers.IO) {
-        val decoded = reader.decodeOrientedBitmap(Uri.parse(sourceUri.value)) ?: return@withContext null
+        val decoded = reader.decodeOrientedBitmap(sourceUri.value.toUri()) ?: return@withContext null
         var graded: Bitmap? = null
         var finalBitmap: Bitmap? = null
         try {
@@ -328,8 +342,8 @@ class AndroidMediaRepository(
         saver.createPendingVideoUri(presetSlug)?.let { MediaUri(it.toString()) }
 
     override fun commitPendingVideo(uri: MediaUri) =
-        saver.commitPendingVideo(Uri.parse(uri.value))
+        saver.commitPendingVideo(uri.value.toUri())
 
     override fun discardPendingVideo(uri: MediaUri) =
-        saver.discardPendingUri(Uri.parse(uri.value))
+        saver.discardPendingUri(uri.value.toUri())
 }

@@ -5,6 +5,10 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -21,77 +25,106 @@ class LocalPresetStoreTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `persists favorites, custom presets, and settings across reloads`() {
+    fun `persists favorites, Gson custom presets, and Jetpack DataStore settings across reloads`() {
         val dir = tempFolder.newFolder("noctis_store")
-        val repo = LocalPresetRepository(dir)
+        val dsFile = File(dir, "noctis_settings.preferences_pb")
+        val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = NoctisSettingsDataStore.createForFile(dsFile, sharedScope)
 
-        assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
-        assertFalse(repo.settings.value.proModeEnabled)
-        assertFalse(repo.settings.value.signatureFrame.enabled)
-
-        repo.toggleFavorite(BuiltInPresets.NOIR_BW.id)
-        val saved = repo.saveCustomPreset(
-            name = "Senja Jakarta",
-            taglineId = "Hangat sore hari",
-            grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f)
-        )
-        repo.updateSettings {
-            it.copy(
-                proModeEnabled = true,
-                signatureFrame = SignatureFrameConfig(enabled = true, style = SignatureFrameStyle.MATTE_BLACK),
-                videoQuality = VideoQualityOption.UHD_4K_60
+        try {
+            val repo = LocalPresetRepository(
+                rootDir = dir,
+                settingsDataStore = dataStore,
+                ioScope = sharedScope
             )
+
+            assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
+            assertFalse(repo.settings.value.proModeEnabled)
+            assertFalse(repo.settings.value.signatureFrame.enabled)
+
+            repo.toggleFavorite(BuiltInPresets.NOIR_BW.id)
+            val saved = repo.saveCustomPreset(
+                name = "Senja Jakarta",
+                taglineId = "Hangat sore hari",
+                grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f)
+            )
+            repo.updateSettings {
+                it.copy(
+                    proModeEnabled = true,
+                    signatureFrame = SignatureFrameConfig(
+                        enabled = true,
+                        style = SignatureFrameStyle.MATTE_BLACK
+                    ),
+                    videoQuality = VideoQualityOption.UHD_4K_60
+                )
+            }
+
+            // Reload from disk with fresh repository instance backed by same DataStore file
+            val reloaded = LocalPresetRepository(
+                rootDir = dir,
+                settingsDataStore = dataStore,
+                ioScope = sharedScope
+            )
+            assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.NOIR_BW.id }.isFavorite)
+            val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
+            assertNotNull(reloadedCustom)
+            assertEquals("Senja Jakarta", reloadedCustom?.name)
+            assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
+            assertTrue(reloaded.settings.value.proModeEnabled)
+            assertTrue(reloaded.settings.value.signatureFrame.enabled)
+            assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
+            assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)
+
+            assertTrue(reloaded.renameCustomPreset(saved.id, "Senja Baru"))
+            assertEquals("Senja Baru", reloaded.presets.value.first { it.id == saved.id }.name)
+            assertTrue(reloaded.deleteCustomPreset(saved.id))
+            assertEquals(BuiltInPresets.ALL.size, reloaded.presets.value.size)
+        } finally {
+            sharedScope.cancel()
         }
-
-        val reloaded = LocalPresetRepository(dir)
-        assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.NOIR_BW.id }.isFavorite)
-        val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
-        assertNotNull(reloadedCustom)
-        assertEquals("Senja Jakarta", reloadedCustom?.name)
-        assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
-        assertTrue(reloaded.settings.value.proModeEnabled)
-        assertTrue(reloaded.settings.value.signatureFrame.enabled)
-        assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
-        assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)
-
-        assertTrue(reloaded.renameCustomPreset(saved.id, "Senja Baru"))
-        assertEquals("Senja Baru", reloaded.presets.value.first { it.id == saved.id }.name)
-        assertTrue(reloaded.deleteCustomPreset(saved.id))
-        assertEquals(BuiltInPresets.ALL.size, reloaded.presets.value.size)
     }
 
     @Test
     fun `imports 3D cube LUT into internal storage and cleans up file on delete`() {
         val dir = tempFolder.newFolder("noctis_lut")
-        val repo = LocalPresetRepository(dir)
-
-        val cubeData = """
-            TITLE "Tokyo Teal"
-            LUT_3D_SIZE 2
-            0.0 0.0 0.0
-            1.0 0.0 0.0
-            0.0 1.0 0.0
-            1.0 1.0 0.0
-            0.0 0.0 1.0
-            1.0 0.0 1.0
-            0.0 1.0 1.0
-            1.0 1.0 1.0
-        """.trimIndent()
-
-        val imported = repo.importCubeLutAsPreset(
-            presetName = null,
-            inputStream = ByteArrayInputStream(cubeData.toByteArray())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = NoctisSettingsDataStore.createForFile(
+            File(dir, "lut_settings.preferences_pb"),
+            scope
         )
-        assertEquals("Tokyo Teal", imported.name)
-        assertNotNull(imported.lutAssetPath)
-        val lutFile = File(imported.lutAssetPath!!)
-        assertTrue(lutFile.exists())
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
 
-        val loadedLut = repo.loadLut(imported.lutAssetPath!!)
-        assertNotNull(loadedLut)
-        assertEquals(2, loadedLut?.size)
+            val cubeData = """
+                TITLE "Tokyo Teal"
+                LUT_3D_SIZE 2
+                0.0 0.0 0.0
+                1.0 0.0 0.0
+                0.0 1.0 0.0
+                1.0 1.0 0.0
+                0.0 0.0 1.0
+                1.0 0.0 1.0
+                0.0 1.0 1.0
+                1.0 1.0 1.0
+            """.trimIndent()
 
-        assertTrue(repo.deleteCustomPreset(imported.id))
-        assertFalse(lutFile.exists())
+            val imported = repo.importCubeLutAsPreset(
+                presetName = null,
+                inputStream = ByteArrayInputStream(cubeData.toByteArray())
+            )
+            assertEquals("Tokyo Teal", imported.name)
+            assertNotNull(imported.lutAssetPath)
+            val lutFile = File(imported.lutAssetPath!!)
+            assertTrue(lutFile.exists())
+
+            val loadedLut = repo.loadLut(imported.lutAssetPath!!)
+            assertNotNull(loadedLut)
+            assertEquals(2, loadedLut?.size)
+
+            assertTrue(repo.deleteCustomPreset(imported.id))
+            assertFalse(lutFile.exists())
+        } finally {
+            scope.cancel()
+        }
     }
 }

@@ -3,56 +3,78 @@ package com.aex.noctis.data.local
 import com.aex.noctis.domain.model.AppSettings
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
-import com.aex.noctis.domain.model.ExtensionMode
 import com.aex.noctis.domain.model.HardwareRecipe
-import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.PresetCategory
-import com.aex.noctis.domain.model.SignatureFrameConfig
-import com.aex.noctis.domain.model.SignatureFrameStyle
-import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.CubeLutParser
 import com.aex.noctis.domain.repository.PresetRepository
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
 
-/**
- * 100% offline atomic JSON file-backed implementation of [PresetRepository].
- */
-class LocalPresetRepository(private val rootDir: File) : PresetRepository {
+private data class PresetCatalogSnapshot(
+    val favorites: List<String> = emptyList(),
+    val customPresets: List<CameraPreset> = emptyList()
+)
 
-    private val storeFile = File(rootDir, "noctis_store.json")
+/**
+ * 100% offline implementation of [PresetRepository]:
+ * - Persists custom presets & favorites atomically using Gson (`noctis_presets.json`).
+ * - Persists user preferences reactively via Jetpack DataStore ([NoctisSettingsDataStore]).
+ * - Stores imported `.cube` 3D LUT files safely inside app-internal `luts/`.
+ */
+class LocalPresetRepository(
+    private val rootDir: File,
+    private val settingsDataStore: NoctisSettingsDataStore = NoctisSettingsDataStore.createForFile(
+        File(rootDir, "noctis_settings.preferences_pb")
+    ),
+    private val ioScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+) : PresetRepository {
+
+    private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
+    private val storeFile = File(rootDir, "noctis_presets.json")
     private val lutsDir = File(rootDir, "luts")
 
     private val favoriteIds = mutableSetOf<String>()
     private val customPresets = mutableListOf<CameraPreset>()
-    private var currentSettings = AppSettings()
 
     private val _presets = MutableStateFlow<List<CameraPreset>>(emptyList())
     override val presets: StateFlow<List<CameraPreset>> = _presets.asStateFlow()
 
-    private val _settings = MutableStateFlow(currentSettings)
+    private val _settings = MutableStateFlow(AppSettings())
     override val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     init {
         rootDir.mkdirs()
         lutsDir.mkdirs()
-        loadFromDisk()
-        emitState()
+        loadCatalogFromDisk()
+        _settings.value = runBlocking { settingsDataStore.settingsFlow.first() }
+        emitPresets()
+
+        ioScope.launch {
+            settingsDataStore.settingsFlow.collect { latest ->
+                _settings.value = latest
+            }
+        }
     }
 
     override fun toggleFavorite(presetId: String) {
         if (!favoriteIds.add(presetId)) {
             favoriteIds.remove(presetId)
         }
-        persistAndEmit()
+        persistCatalogAndEmit()
     }
 
     override fun saveCustomPreset(
@@ -77,7 +99,7 @@ class LocalPresetRepository(private val rootDir: File) : PresetRepository {
         )
         customPresets.add(0, preset)
         favoriteIds.add(preset.id)
-        persistAndEmit()
+        persistCatalogAndEmit()
         return preset
     }
 
@@ -87,7 +109,7 @@ class LocalPresetRepository(private val rootDir: File) : PresetRepository {
         val index = customPresets.indexOfFirst { it.id == presetId }
         if (index < 0) return false
         customPresets[index] = customPresets[index].copy(name = cleanName)
-        persistAndEmit()
+        persistCatalogAndEmit()
         return true
     }
 
@@ -102,10 +124,10 @@ class LocalPresetRepository(private val rootDir: File) : PresetRepository {
                 lutFile.delete()
             }
         }
-        if (currentSettings.lastSelectedPresetId == presetId) {
-            currentSettings = currentSettings.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id)
+        if (_settings.value.lastSelectedPresetId == presetId) {
+            updateSettings { it.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id) }
         }
-        persistAndEmit()
+        persistCatalogAndEmit()
         return true
     }
 
@@ -137,16 +159,17 @@ class LocalPresetRepository(private val rootDir: File) : PresetRepository {
     }
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        currentSettings = transform(currentSettings)
-        persistAndEmit()
+        val updated = transform(_settings.value)
+        _settings.value = updated
+        runBlocking { settingsDataStore.write(updated) }
     }
 
-    private fun persistAndEmit() {
-        saveToDisk()
-        emitState()
+    private fun persistCatalogAndEmit() {
+        saveCatalogToDisk()
+        emitPresets()
     }
 
-    private fun emitState() {
+    private fun emitPresets() {
         val builtIns = BuiltInPresets.ALL.map { preset ->
             preset.copy(isFavorite = preset.id in favoriteIds)
         }
@@ -154,165 +177,35 @@ class LocalPresetRepository(private val rootDir: File) : PresetRepository {
             preset.copy(isFavorite = preset.id in favoriteIds)
         }
         _presets.value = customs + builtIns
-        _settings.value = currentSettings
     }
 
-    private fun loadFromDisk() {
+    private fun loadCatalogFromDisk() {
         if (!storeFile.exists()) {
             BuiltInPresets.ALL.filter { it.isFavorite }.forEach { favoriteIds.add(it.id) }
             return
         }
 
         runCatching {
-            val root = JSONObject(storeFile.readText(Charsets.UTF_8))
-
-            favoriteIds.clear()
-            val favArray = root.optJSONArray("favorites")
-            if (favArray != null) {
-                for (i in 0 until favArray.length()) {
-                    favoriteIds.add(favArray.getString(i))
-                }
-            }
-
-            customPresets.clear()
-            val customArray = root.optJSONArray("customPresets")
-            if (customArray != null) {
-                for (i in 0 until customArray.length()) {
-                    customPresets.add(deserializePreset(customArray.getJSONObject(i)))
-                }
-            }
-
-            root.optJSONObject("settings")?.let { s ->
-                val frameJson = s.optJSONObject("signatureFrame")
-                val frameStyle = runCatching {
-                    SignatureFrameStyle.valueOf(
-                        frameJson?.optString("style", SignatureFrameStyle.CLEAN_WHITE.name)
-                            ?: SignatureFrameStyle.CLEAN_WHITE.name
-                    )
-                }.getOrDefault(SignatureFrameStyle.CLEAN_WHITE)
-
-                val videoQuality = runCatching {
-                    VideoQualityOption.valueOf(
-                        s.optString("videoQuality", VideoQualityOption.UHD_4K_30.name)
-                    )
-                }.getOrDefault(VideoQualityOption.UHD_4K_30)
-
-                currentSettings = AppSettings(
-                    lastSelectedPresetId = s.optString("lastSelectedPresetId", BuiltInPresets.LEICA_NATURAL.id),
-                    proModeEnabled = s.optBoolean("proModeEnabled", false),
-                    signatureFrame = SignatureFrameConfig(
-                        enabled = frameJson?.optBoolean("enabled", false) ?: false,
-                        style = frameStyle,
-                        showDeviceName = frameJson?.optBoolean("showDeviceName", true) ?: true,
-                        showPresetName = frameJson?.optBoolean("showPresetName", true) ?: true
-                    ),
-                    videoQuality = videoQuality,
-                    standardModeBannerDismissed = s.optBoolean("standardModeBannerDismissed", false)
-                )
+            val snapshot = gson.fromJson(storeFile.readText(Charsets.UTF_8), PresetCatalogSnapshot::class.java)
+            if (snapshot != null) {
+                favoriteIds.clear()
+                favoriteIds.addAll(snapshot.favorites)
+                customPresets.clear()
+                customPresets.addAll(snapshot.customPresets.map { it.copy(isBuiltIn = false) })
             }
         }
     }
 
-    private fun saveToDisk() {
-        val root = JSONObject()
-        root.put("favorites", JSONArray(favoriteIds.toList()))
-        root.put("customPresets", JSONArray().apply {
-            customPresets.forEach { put(serializePreset(it)) }
-        })
-        root.put("settings", JSONObject().apply {
-            put("lastSelectedPresetId", currentSettings.lastSelectedPresetId)
-            put("proModeEnabled", currentSettings.proModeEnabled)
-            put("videoQuality", currentSettings.videoQuality.name)
-            put("standardModeBannerDismissed", currentSettings.standardModeBannerDismissed)
-            put("signatureFrame", JSONObject().apply {
-                put("enabled", currentSettings.signatureFrame.enabled)
-                put("style", currentSettings.signatureFrame.style.name)
-                put("showDeviceName", currentSettings.signatureFrame.showDeviceName)
-                put("showPresetName", currentSettings.signatureFrame.showPresetName)
-            })
-        })
-
-        val tempFile = File(rootDir, "noctis_store.json.tmp")
-        tempFile.writeText(root.toString(2), Charsets.UTF_8)
+    private fun saveCatalogToDisk() {
+        val snapshot = PresetCatalogSnapshot(
+            favorites = favoriteIds.toList(),
+            customPresets = customPresets.toList()
+        )
+        val tempFile = File(rootDir, "noctis_presets.json.tmp")
+        tempFile.writeText(gson.toJson(snapshot), Charsets.UTF_8)
         if (!tempFile.renameTo(storeFile)) {
             tempFile.copyTo(storeFile, overwrite = true)
             tempFile.delete()
         }
-    }
-
-    private fun serializePreset(preset: CameraPreset): JSONObject = JSONObject().apply {
-        put("id", preset.id)
-        put("name", preset.name)
-        put("taglineId", preset.taglineId)
-        put("category", preset.category.name)
-        put("lutAssetPath", preset.lutAssetPath ?: JSONObject.NULL)
-        put("grade", JSONObject().apply {
-            put("exposureBias", preset.grade.exposureBias.toDouble())
-            put("contrast", preset.grade.contrast.toDouble())
-            put("highlights", preset.grade.highlights.toDouble())
-            put("shadows", preset.grade.shadows.toDouble())
-            put("warmth", preset.grade.warmth.toDouble())
-            put("tint", preset.grade.tint.toDouble())
-            put("saturation", preset.grade.saturation.toDouble())
-            put("vibrance", preset.grade.vibrance.toDouble())
-            put("clarity", preset.grade.clarity.toDouble())
-            put("grainAmount", preset.grade.grainAmount.toDouble())
-            put("halationAmount", preset.grade.halationAmount.toDouble())
-            put("vignetteAmount", preset.grade.vignetteAmount.toDouble())
-            put("fadeBlack", preset.grade.fadeBlack.toDouble())
-        })
-        put("hardware", JSONObject().apply {
-            put("preferredLens", preset.hardware.preferredLens?.name ?: JSONObject.NULL)
-            put("preferredExtension", preset.hardware.preferredExtension.name)
-            put("cameraEvOffset", preset.hardware.cameraEvOffset)
-            put("reduceEdgeSharpening", preset.hardware.reduceEdgeSharpening)
-            put("preferredVideoFps", preset.hardware.preferredVideoFps ?: JSONObject.NULL)
-        })
-    }
-
-    private fun deserializePreset(obj: JSONObject): CameraPreset {
-        val g = obj.getJSONObject("grade")
-        val h = obj.optJSONObject("hardware")
-        val preferredLens = h?.optString("preferredLens", "")
-            ?.takeIf { it.isNotEmpty() && it != "null" }
-            ?.let { runCatching { LensType.valueOf(it) }.getOrNull() }
-        val preferredExt = h?.optString("preferredExtension", ExtensionMode.AUTO.name)
-            ?.let { runCatching { ExtensionMode.valueOf(it) }.getOrDefault(ExtensionMode.AUTO) }
-            ?: ExtensionMode.AUTO
-        val preferredFps = if (h != null && !h.isNull("preferredVideoFps")) h.optInt("preferredVideoFps") else null
-        val lutPath = if (obj.isNull("lutAssetPath")) null else obj.optString("lutAssetPath").takeIf { it.isNotEmpty() }
-
-        return CameraPreset(
-            id = obj.getString("id"),
-            name = obj.getString("name"),
-            taglineId = obj.optString("taglineId", "Preset racikan pribadi"),
-            category = runCatching {
-                PresetCategory.valueOf(obj.optString("category", PresetCategory.CUSTOM.name))
-            }.getOrDefault(PresetCategory.CUSTOM),
-            grade = ColorGradeParams(
-                exposureBias = g.optDouble("exposureBias", 0.0).toFloat(),
-                contrast = g.optDouble("contrast", 1.0).toFloat(),
-                highlights = g.optDouble("highlights", 0.0).toFloat(),
-                shadows = g.optDouble("shadows", 0.0).toFloat(),
-                warmth = g.optDouble("warmth", 0.0).toFloat(),
-                tint = g.optDouble("tint", 0.0).toFloat(),
-                saturation = g.optDouble("saturation", 1.0).toFloat(),
-                vibrance = g.optDouble("vibrance", 0.0).toFloat(),
-                clarity = g.optDouble("clarity", 0.0).toFloat(),
-                grainAmount = g.optDouble("grainAmount", 0.0).toFloat(),
-                halationAmount = g.optDouble("halationAmount", 0.0).toFloat(),
-                vignetteAmount = g.optDouble("vignetteAmount", 0.0).toFloat(),
-                fadeBlack = g.optDouble("fadeBlack", 0.0).toFloat()
-            ),
-            hardware = HardwareRecipe(
-                preferredLens = preferredLens,
-                preferredExtension = preferredExt,
-                cameraEvOffset = h?.optInt("cameraEvOffset", 0) ?: 0,
-                reduceEdgeSharpening = h?.optBoolean("reduceEdgeSharpening", true) ?: true,
-                preferredVideoFps = preferredFps
-            ),
-            lutAssetPath = lutPath,
-            isBuiltIn = false
-        )
     }
 }

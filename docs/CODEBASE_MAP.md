@@ -36,8 +36,9 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 
 | File Path | Status | Primary Symbols | Key Responsibilities / Public API |
 | :--- | :--- | :--- | :--- |
-| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Atomic JSON implementation of `:domain`'s `PresetRepository` + internal `.cube` LUT file manager |
-| `media/MediaStoreManager.kt` | `[ACTIVE]` | `AndroidMediaRepository`, `MediaStoreSaver`, `GalleryPhotoReader`, `SignatureFrameRenderer`, `BitmapGrader` | Android implementation of `:domain`'s `MediaRepository` (`DCIM/Noctis`, EXIF reader, Canvas Leica frame) |
+| `local/NoctisSettingsDataStore.kt` | `[ACTIVE]` | `NoctisSettingsDataStore` | Jetpack DataStore Preferences adapter for reactive `AppSettings` storage |
+| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Gson atomic JSON custom presets/favorites + Jetpack DataStore `AppSettings` + internal `.cube` LUT manager implementing `PresetRepository` |
+| `media/MediaStoreManager.kt` | `[ACTIVE]` | `AndroidMediaRepository`, `MediaStoreSaver`, `GalleryPhotoReader`, `SignatureFrameRenderer`, `BitmapGrader` | Play Store-compliant `MediaRepository`: scoped `DCIM/Noctis` saver, app-owned photo query + Android System Photo Picker decoder (`androidx.exifinterface`), Canvas Leica frame |
 
 ## `:engine` — Android Hardware & GPU Engine (`engine/src/main/java/com/aex/noctis/engine/...`)
 
@@ -56,7 +57,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `NoctisApplication.kt` | `[ACTIVE]` | `NoctisApplication` | Holds singleton `NoctisAppContainer` |
 | `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Entry activity consuming `:domain` Use Cases via `NoctisAppContainer` |
 | `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisTypography` | Dark Pro-Minimalist AMOLED (`#000000` + `#E5A93B`) theme tokens |
-| `res/drawable/ic_launcher_*.xml` | `[ACTIVE]` | Adaptive Vector Icon | Minimalist Gold Lens Ring (`#E5A93B` on `#000000`) + monochrome One UI layer |
+| `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Adaptive Icon & Backup Rules | Minimalist Gold Lens Ring (`#E5A93B` on `#000000`) + monochrome One UI layer + Android 12+ backup rules |
 | `ui/camera/CameraScreen.kt` | `[PLANNED]` | `CameraScreen`, `CameraViewModel` | *(M3)* Viewfinder, preset carousel, adaptive lens pills, Smart Hint chip, shutter |
 | `ui/camera/TweakAndProSheets.kt` | `[PLANNED]` | `SimpleTweakSheet`, `HiddenProDrawer` | *(M3/M5)* Jargon-free human sliders, save custom preset & hidden Mode Pro controls |
 | `ui/editor/GalleryEditorScreen.kt` | `[PLANNED]` | `GalleryEditorScreen`, `GalleryEditorViewModel` | *(M4)* Re-preset editor for Samsung Gallery photos + before/after + Signature Frame toggle |
