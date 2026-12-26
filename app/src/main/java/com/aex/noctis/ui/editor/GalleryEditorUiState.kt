@@ -31,5 +31,6 @@ data class GalleryEditorUiState(
     val isExporting: Boolean = false,
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
-    val feedback: EditorFeedback? = null
+    val feedback: EditorFeedback? = null,
+    val feedbackId: Long = 0L
 )

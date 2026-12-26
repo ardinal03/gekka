@@ -14,5 +14,6 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val customPresets: List<CameraPreset> = emptyList(),
     val renamingPreset: CameraPreset? = null,
-    val feedback: SettingsFeedback? = null
+    val feedback: SettingsFeedback? = null,
+    val feedbackId: Long = 0L
 )

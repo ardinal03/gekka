@@ -69,12 +69,14 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader (hardware-bitmap safe, `GL_MAX_TEXTURE_SIZE` validated) |
 | `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` (`keepScreenOn`, monotonic `System.nanoTime()` video PTS, `RecordableEglConfigChooser`, `attachRecordingSurfaceBlocking()`, `isGlThreadPaused` fast detach) |
 | `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching context `EGL_CONFIG_ID` with ES3->ES2 fallback for `MediaRecorder.surface` |
-| `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`"rwt"` retry, `OnErrorListener`, silent mic fallback, `unbindGlSurfaceHooks()`) |
+| `video/VideoEncoderSelector.kt` | `[ACTIVE]` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) portrait-4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
+| `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`VideoEncoderSelector`, `orientationHint`, `"rwt"` retry, `OnErrorListener`, silent mic fallback) |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
 | `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |
-| `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
+| `camera/FpsRangeSelector.kt` | `[ACTIVE]` | `FpsRangeSelector` | Selects Camera2 `CONTROL_AE_TARGET_FPS_RANGE` (`[60,60]`/`[30,30]`) in Video mode & `null` auto-FPS in Photo mode |
+| `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `TARGET_FPS_RANGE`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
-| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, `sessionGeneration`, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel, per-camera capability probing) |
+| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, `AE_PRECAPTURE_TRIGGER` flash state machine, `targetVideoFps`, `sessionGeneration`, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/noctis/...`)
 
@@ -133,3 +135,4 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:data` `LocalPresetStoreTest.kt` | `[ACTIVE]` | Disk reload persistence, favorites, custom CRUD, `.cube` import/cleanup, settings |
 | `:data` `MediaStoreSaverTest.kt` | `[ACTIVE]` | Filename slug sanitization for `DCIM/Noctis` |
 | `:engine` `ShaderSourcesTest.kt` | `[ACTIVE]` | OES & 2D single-source GLSL ES 3.00 parity & all 20 uniforms |
+| `:engine` `FpsRangeSelectorTest.kt` | `[ACTIVE]` | Photo `null` auto-FPS, fixed `[60,60]`/`[30,30]`, variable `[30,60]` & 30fps-capped fallbacks |

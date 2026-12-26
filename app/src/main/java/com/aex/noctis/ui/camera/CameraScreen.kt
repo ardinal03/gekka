@@ -146,7 +146,7 @@ fun CameraScreen(
         }
     }
 
-    LaunchedEffect(state.feedback) {
+    LaunchedEffect(state.feedback, state.feedbackId) {
         if (state.feedback != null) {
             delay(2_200L)
             viewModel.clearFeedback()

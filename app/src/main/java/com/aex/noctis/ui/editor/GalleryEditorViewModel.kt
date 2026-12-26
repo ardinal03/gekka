@@ -61,6 +61,7 @@ class GalleryEditorViewModel(
 
     private var previewRenderJob: Job? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
+    private var feedbackSeq: Long = 0L
 
     private val _uiState = MutableStateFlow(
         GalleryEditorUiState(
@@ -106,7 +107,9 @@ class GalleryEditorViewModel(
         schedulePreviewRender(debounceMs = 0L)
     }
 
-    fun toggleFavorite(presetId: String) = toggleFavoritePreset(presetId)
+    fun toggleFavorite(presetId: String) {
+        viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
+    }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
         _uiState.update { it.copy(tweak = transform(it.tweak).clamped()) }
@@ -143,17 +146,22 @@ class GalleryEditorViewModel(
 
     fun confirmSaveCustomPreset(name: String) {
         val state = _uiState.value
-        val saved = saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
-        _uiState.update {
-            it.copy(
-                activePreset = saved,
-                tweak = SimpleTweak.DEFAULT,
-                isSavePresetDialogOpen = false,
-                isTweakSheetOpen = false,
-                feedback = EditorFeedback.PresetSaved(saved.name)
-            )
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
+            }
+            _uiState.update {
+                it.copy(
+                    activePreset = saved,
+                    tweak = SimpleTweak.DEFAULT,
+                    isSavePresetDialogOpen = false,
+                    isTweakSheetOpen = false,
+                    feedback = EditorFeedback.PresetSaved(saved.name),
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            schedulePreviewRender(debounceMs = 0L)
         }
-        schedulePreviewRender(debounceMs = 0L)
     }
 
     fun importCubeLutFromUri(uriString: String, displayName: String? = null) {
@@ -170,12 +178,18 @@ class GalleryEditorViewModel(
                     it.copy(
                         activePreset = imported,
                         tweak = SimpleTweak.DEFAULT,
-                        feedback = EditorFeedback.LutImported(imported.name)
+                        feedback = EditorFeedback.LutImported(imported.name),
+                        feedbackId = ++feedbackSeq
                     )
                 }
                 schedulePreviewRender(debounceMs = 0L)
             } else {
-                _uiState.update { it.copy(feedback = EditorFeedback.LutImportFailed) }
+                _uiState.update {
+                    it.copy(
+                        feedback = EditorFeedback.LutImportFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
             }
         }
     }
@@ -195,7 +209,8 @@ class GalleryEditorViewModel(
                 )
                 _uiState.update {
                     it.copy(
-                        feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed
+                        feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed,
+                        feedbackId = ++feedbackSeq
                     )
                 }
             } finally {

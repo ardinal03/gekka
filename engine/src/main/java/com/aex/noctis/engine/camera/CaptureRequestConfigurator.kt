@@ -5,6 +5,7 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.RggbChannelVector
+import android.util.Range
 import com.aex.noctis.domain.camera.WhiteBalanceKelvinMapper
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.ProOverrides
@@ -24,6 +25,7 @@ internal data class RequestConfigSnapshot(
     val proOverrides: ProOverrides,
     val afRegion: MeteringRectangle?,
     val jpegOrientationDegrees: Int,
+    val targetFpsRange: Range<Int>? = null,
     val supportedKeys: Set<CaptureRequest.Key<*>>? = null
 )
 
@@ -73,7 +75,15 @@ internal object CaptureRequestConfigurator {
         }
 
         val manualFocusActive = config.proOverrides.enabled && config.proOverrides.manualFocusDiopters != null
+        val manualExposureActive = config.proOverrides.enabled && allowed == null &&
+            (config.proOverrides.iso != null || config.proOverrides.shutterTimeNanos != null)
         val manualWbKelvin = if (config.proOverrides.enabled) config.proOverrides.whiteBalanceKelvin else null
+
+        if (!manualExposureActive) {
+            config.targetFpsRange?.let { fpsRange ->
+                setIfSupported(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange)
+            }
+        }
 
         if (!manualFocusActive) {
             config.afRegion?.let { region ->

@@ -14,15 +14,19 @@ class StartVideoRecordingUseCase(
         presetName: String,
         quality: VideoQualityOption,
         preferredPresetFps: Int?,
-        withAudio: Boolean
+        withAudio: Boolean,
+        rotationDegrees: Int = 0
     ): MediaUri? {
         val pendingUri = mediaRepository.createPendingVideoUri(presetName) ?: return null
         val targetFps = preferredPresetFps?.takeIf { it > 0 } ?: quality.fps
+        val normalizedRotation = (((rotationDegrees % 360) + 360) % 360)
+            .let { (((it + 45) / 90) * 90) % 360 }
         val config = VideoRecordingConfig(
             width = quality.width,
             height = quality.height,
             fps = targetFps,
-            withAudio = withAudio
+            withAudio = withAudio,
+            rotationDegrees = normalizedRotation
         )
         val started = try {
             videoRecorder.startRecording(pendingUri, config)

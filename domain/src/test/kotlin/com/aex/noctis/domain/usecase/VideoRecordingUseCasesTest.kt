@@ -141,4 +141,30 @@ class VideoRecordingUseCasesTest {
         assertEquals(started, mediaRepo.discardedUri)
         assertNull(mediaRepo.committedUri)
     }
+
+    @Test
+    fun `normalizes landscape and negative rotation degrees into right-angle hints`() {
+        val mediaRepo = FakeMediaRepo()
+        val recorder = FakeVideoRecorder(shouldStart = true)
+        val startUseCase = StartVideoRecordingUseCase(mediaRepo, recorder)
+
+        startUseCase(
+            presetName = "Cinema Teal",
+            quality = VideoQualityOption.UHD_4K_30,
+            preferredPresetFps = null,
+            withAudio = true,
+            rotationDegrees = -90
+        )
+        assertEquals(270, recorder.lastConfig?.rotationDegrees)
+
+        recorder.stopRecording()
+        startUseCase(
+            presetName = "Cinema Teal",
+            quality = VideoQualityOption.UHD_4K_30,
+            preferredPresetFps = null,
+            withAudio = true,
+            rotationDegrees = 450
+        )
+        assertEquals(90, recorder.lastConfig?.rotationDegrees)
+    }
 }

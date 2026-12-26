@@ -73,6 +73,9 @@ class CameraViewModel(
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
     private var videoQualityOption = VideoQualityOption.UHD_4K_30
     private var lastBackLens: LensType = LensType.WIDE
+    @Volatile
+    private var deviceRotationDegrees: Int = 0
+    private var feedbackSeq: Long = 0L
     private var recordingTimerJob: Job? = null
     private var captureJob: Job? = null
     private var lutLoadJob: Job? = null
@@ -182,6 +185,7 @@ class CameraViewModel(
                         respectPreferredLens = false
                     )
                 }
+                syncCameraTargetVideoFps()
                 ensureLutHydrated(resolvedActive.lutAssetPath)
             }
         }
@@ -229,6 +233,7 @@ class CameraViewModel(
             )
         }
         updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
+        syncCameraTargetVideoFps()
         loadActiveLutAsync(preset.lutAssetPath)
     }
 
@@ -251,6 +256,7 @@ class CameraViewModel(
     fun setCaptureMode(mode: CaptureMode) {
         if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
         _uiState.update { it.copy(captureMode = mode) }
+        syncCameraTargetVideoFps()
     }
 
     fun cycleFlashMode() {
@@ -319,7 +325,8 @@ class CameraViewModel(
                     resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT),
                     isSavePresetDialogOpen = false,
                     isTweakSheetOpen = false,
-                    feedback = CameraFeedback.PresetSaved(saved.name)
+                    feedback = CameraFeedback.PresetSaved(saved.name),
+                    feedbackId = ++feedbackSeq
                 )
             }
             updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
@@ -359,8 +366,10 @@ class CameraViewModel(
     fun onTapToFocus(normalizedX: Float, normalizedY: Float) =
         cameraGateway.triggerTapToFocus(normalizedX, normalizedY)
 
-    fun onDeviceRotationChanged(degrees: Int) =
+    fun onDeviceRotationChanged(degrees: Int) {
+        deviceRotationDegrees = degrees
         cameraGateway.setDeviceRotationDegrees(degrees)
+    }
 
     fun onPhotoShutterClicked() {
         val state = _uiState.value
@@ -392,7 +401,8 @@ class CameraViewModel(
                 _uiState.update {
                     it.copy(
                         lastSavedUri = savedUri ?: it.lastSavedUri,
-                        feedback = if (savedUri != null) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed
+                        feedback = if (savedUri != null) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed,
+                        feedbackId = ++feedbackSeq
                     )
                 }
                 if (savedUri != null) {
@@ -448,16 +458,24 @@ class CameraViewModel(
             _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val preset = _uiState.value.activePreset
+                val targetFps = preset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+                cameraGateway.setTargetVideoFps(targetFps)
                 val startedUri = withContext(Dispatchers.IO) {
                     startVideoRecording(
                         presetName = preset.name,
                         quality = videoQualityOption,
                         preferredPresetFps = preset.hardware.preferredVideoFps,
-                        withAudio = hasAudioPermission
+                        withAudio = hasAudioPermission,
+                        rotationDegrees = deviceRotationDegrees
                     )
                 }
                 if (startedUri == null) {
-                    _uiState.update { it.copy(feedback = CameraFeedback.VideoFailed) }
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.VideoFailed,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
                     return@launch
                 }
                 // If host paused while MediaRecorder was preparing, abort immediately to prevent background leak
@@ -492,13 +510,25 @@ class CameraViewModel(
                     it.copy(
                         isRecordingVideo = false,
                         recordingSeconds = 0,
-                        feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed
+                        feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed,
+                        feedbackId = ++feedbackSeq
                     )
                 }
+                syncCameraTargetVideoFps()
             } finally {
                 _uiState.update { it.copy(isTransitioningVideo = false) }
             }
         }
+    }
+
+    private fun syncCameraTargetVideoFps() {
+        val state = _uiState.value
+        val fps = if (state.captureMode == CaptureMode.VIDEO || state.isRecordingVideo) {
+            state.activePreset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+        } else {
+            null
+        }
+        cameraGateway.setTargetVideoFps(fps)
     }
 
     private fun ensureLutHydrated(lutPath: String?) {

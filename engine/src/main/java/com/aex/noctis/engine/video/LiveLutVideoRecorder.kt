@@ -91,9 +91,10 @@ class LiveLutVideoRecorder(
             appContext.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rwt")
         }.getOrNull() ?: return false
 
-        val videoW = minOf(config.width, config.height)
-        val videoH = maxOf(config.width, config.height)
-        val bitrate = computeBitrate(videoW, videoH, config.fps)
+        val profile = VideoEncoderSelector.selectProfile(config)
+        val videoW = profile.width
+        val videoH = profile.height
+        val bitrate = computeBitrate(videoW, videoH, profile.fps)
 
         val recorder = MediaRecorder(appContext)
         return try {
@@ -108,8 +109,9 @@ class LiveLutVideoRecorder(
             recorder.setOutputFile(pfd.fileDescriptor)
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             recorder.setVideoSize(videoW, videoH)
-            recorder.setVideoFrameRate(config.fps)
+            recorder.setVideoFrameRate(profile.fps)
             recorder.setVideoEncodingBitRate(bitrate)
+            recorder.setOrientationHint(profile.orientationHint)
             if (withAudio) {
                 recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 recorder.setAudioSamplingRate(AUDIO_SAMPLE_RATE)

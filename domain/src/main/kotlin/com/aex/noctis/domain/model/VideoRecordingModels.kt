@@ -4,7 +4,8 @@ data class VideoRecordingConfig(
     val width: Int,
     val height: Int,
     val fps: Int,
-    val withAudio: Boolean
+    val withAudio: Boolean,
+    val rotationDegrees: Int = 0
 )
 
 sealed interface VideoRecordingState {

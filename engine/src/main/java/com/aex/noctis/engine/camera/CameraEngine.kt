@@ -12,6 +12,7 @@ import android.hardware.camera2.CameraExtensionSession
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.ExtensionSessionConfiguration
 import android.hardware.camera2.params.MeteringRectangle
@@ -21,6 +22,7 @@ import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Range
 import android.view.Surface
 import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.camera.LensSelectionPolicy
@@ -83,9 +85,13 @@ class CameraEngine(
     private var activeIsoRange: IntRange = 50..3200
     private var activeShutterRange: LongRange = 250_000L..1_000_000_000L
     private var activeMaxFocusDiopters: Float = 10.0f
+    private var activeHasFlashUnit: Boolean = false
+    private var activeFpsRanges: List<Range<Int>> = emptyList()
 
     @Volatile
     private var deviceRotationDegrees: Int = 0
+    @Volatile
+    private var targetVideoFps: Int? = null
     private var isSurfaceAttached: Boolean = false
     private var openGeneration: Long = 0L
     private var sessionGeneration: Long = 0L
@@ -119,6 +125,10 @@ class CameraEngine(
 
     @Volatile
     private var pendingCapture: CompletableDeferred<ByteArray?>? = null
+    @Volatile
+    private var pendingAePrecapture: CompletableDeferred<Unit>? = null
+    @Volatile
+    private var sawAePrecaptureState: Boolean = false
 
     private val _capabilities = MutableStateFlow(DeviceCameraCapabilities(null, null))
     override val capabilities: StateFlow<DeviceCameraCapabilities> = _capabilities.asStateFlow()
@@ -235,6 +245,13 @@ class CameraEngine(
         deviceRotationDegrees = ((degrees % 360) + 360) % 360
     }
 
+    override fun setTargetVideoFps(fps: Int?) {
+        val normalized = fps?.takeIf { it > 0 }
+        if (targetVideoFps == normalized) return
+        targetVideoFps = normalized
+        postIfAlive { updateRepeatingRequestLocked() }
+    }
+
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
         postIfAlive {
             if (activeMaxAfRegions <= 0) return@postIfAlive
@@ -254,6 +271,7 @@ class CameraEngine(
     }
 
     override suspend fun captureJpegBytes(): ByteArray? = captureMutex.withLock {
+        val ranPrecapture = runAePrecaptureIfNeeded()
         val deferred = CompletableDeferred<ByteArray?>()
         pendingCapture = deferred
 
@@ -314,8 +332,85 @@ class CameraEngine(
         }
 
         val timeoutMs = if (activeExtension == ExtensionMode.NIGHT) NIGHT_CAPTURE_TIMEOUT_MS else CAPTURE_TIMEOUT_MS
-        withTimeoutOrNull(timeoutMs) { deferred.await() }
-            .also { if (pendingCapture === deferred) pendingCapture = null }
+        try {
+            withTimeoutOrNull(timeoutMs) { deferred.await() }
+        } finally {
+            if (pendingCapture === deferred) pendingCapture = null
+            if (ranPrecapture) {
+                postIfAlive { cancelAePrecaptureLocked() }
+            }
+        }
+    }
+
+    private suspend fun runAePrecaptureIfNeeded(): Boolean {
+        val precapture = CompletableDeferred<Unit>()
+        var triggered = false
+        val posted = postIfAlive {
+            val device = cameraDevice
+            val prevSurface = previewSurface
+            val stdSession = captureSession
+            val localHandler = cameraHandler
+            val manualExposure = proOverrides.enabled &&
+                (proOverrides.iso != null || proOverrides.shutterTimeNanos != null)
+            val needsPrecapture = stdSession != null &&
+                extensionSession == null &&
+                device != null &&
+                prevSurface != null &&
+                localHandler != null &&
+                isSurfaceAttached &&
+                activeHasFlashUnit &&
+                !manualExposure &&
+                (flashMode == FlashMode.ON || flashMode == FlashMode.AUTO)
+
+            if (!needsPrecapture) {
+                precapture.complete(Unit)
+                return@postIfAlive
+            }
+
+            triggered = true
+            sawAePrecaptureState = false
+            pendingAePrecapture = precapture
+            runCatching {
+                val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                    addTarget(prevSurface)
+                    CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
+                    set(
+                        CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
+                        CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START
+                    )
+                }
+                stdSession.capture(builder.build(), previewCaptureCallback, localHandler)
+            }.onFailure {
+                pendingAePrecapture = null
+                precapture.complete(Unit)
+            }
+        }
+        if (!posted) return false
+        withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS) { precapture.await() }
+        if (pendingAePrecapture === precapture) {
+            pendingAePrecapture = null
+        }
+        return triggered
+    }
+
+    private fun cancelAePrecaptureLocked() {
+        val device = cameraDevice ?: return
+        val prevSurface = previewSurface ?: return
+        val stdSession = captureSession ?: return
+        val localHandler = synchronized(threadLock) { cameraHandler } ?: return
+        try {
+            val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                addTarget(prevSurface)
+                CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
+                set(
+                    CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
+                    CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_CANCEL
+                )
+            }
+            stdSession.capture(builder.build(), null, localHandler)
+        } catch (_: Exception) {
+            // Best-effort AE precapture reset
+        }
     }
 
     override fun release() {
@@ -343,6 +438,7 @@ class CameraEngine(
             exposureOffset = 0
             flashMode = FlashMode.OFF
             proOverrides = ProOverrides()
+            targetVideoFps = null
             pendingAfRegion = null
             _sessionState.value = CameraSessionState.Idle
         }
@@ -459,6 +555,8 @@ class CameraEngine(
         }
         activeMaxFocusDiopters = (chars?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 10.0f)
             .coerceAtLeast(1.0f)
+        activeHasFlashUnit = chars?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        activeFpsRanges = chars?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
         pendingAfRegion = null
     }
 
@@ -725,18 +823,40 @@ class CameraEngine(
             deviceRotationDegrees = deviceRotationDegrees,
             isFrontFacing = activeLens == LensType.FRONT
         ),
+        targetFpsRange = FpsRangeSelector.select(activeFpsRanges, targetVideoFps),
         supportedKeys = activeExtensionKeys
     )
 
     private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureProgressed(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            partialResult: CaptureResult
+        ) {
+            processAePrecaptureResult(partialResult)
+        }
+
         override fun onCaptureCompleted(
             session: CameraCaptureSession,
             request: CaptureRequest,
             result: TotalCaptureResult
         ) {
+            processAePrecaptureResult(result)
             metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
                 _sceneMetrics.value = metrics
             }
+        }
+    }
+
+    private fun processAePrecaptureResult(result: CaptureResult) {
+        val precapture = pendingAePrecapture ?: return
+        when (result.get(CaptureResult.CONTROL_AE_STATE)) {
+            null -> precapture.complete(Unit)
+            CaptureResult.CONTROL_AE_STATE_PRECAPTURE -> sawAePrecaptureState = true
+            CaptureResult.CONTROL_AE_STATE_CONVERGED,
+            CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED,
+            CaptureResult.CONTROL_AE_STATE_LOCKED -> precapture.complete(Unit)
+            else -> if (sawAePrecaptureState) precapture.complete(Unit)
         }
     }
 
@@ -749,6 +869,8 @@ class CameraEngine(
     }
 
     private fun closeSessionAndDeviceLocked() {
+        pendingAePrecapture?.complete(Unit)
+        pendingAePrecapture = null
         pendingCapture?.complete(null)
         pendingCapture = null
         closeSessionsOnlyLocked()
@@ -784,6 +906,7 @@ class CameraEngine(
         private const val CAMERA_THREAD_NAME = "NoctisCameraThread"
         private const val CAPTURE_TIMEOUT_MS = 8_000L
         private const val NIGHT_CAPTURE_TIMEOUT_MS = 15_000L
+        private const val AE_PRECAPTURE_TIMEOUT_MS = 2_000L
         private const val AF_LOCK_RESET_DELAY_MS = 4_000L
         private const val MAX_STILL_IMAGES = 2
     }

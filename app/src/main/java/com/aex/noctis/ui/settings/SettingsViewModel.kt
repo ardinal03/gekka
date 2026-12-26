@@ -36,6 +36,7 @@ class SettingsViewModel(
     private val resolveDisplayName: (String) -> String? = { null }
 ) : ViewModel() {
 
+    private var feedbackSeq: Long = 0L
     private val _uiState = MutableStateFlow(SettingsUiState(deviceIdentity = deviceIdentity))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -111,7 +112,8 @@ class SettingsViewModel(
                         SettingsFeedback.LutImported(imported.name)
                     } else {
                         SettingsFeedback.LutImportFailed
-                    }
+                    },
+                    feedbackId = ++feedbackSeq
                 )
             }
         }

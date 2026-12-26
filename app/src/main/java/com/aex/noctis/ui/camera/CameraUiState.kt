@@ -53,5 +53,6 @@ data class CameraUiState(
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
     val isSettingsSheetOpen: Boolean = false,
-    val feedback: CameraFeedback? = null
+    val feedback: CameraFeedback? = null,
+    val feedbackId: Long = 0L
 )
