@@ -14,10 +14,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
+import com.aex.noctis.ui.theme.NoctisSlider
 import kotlin.math.roundToInt
 
 /**
@@ -41,7 +41,7 @@ fun SimpleTweakSheet(
     onSaveNewPresetClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.PartiallyExpanded))
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -142,15 +142,10 @@ private fun HumanSliderRow(
                 color = NoctisColors.AccentAmber
             )
         }
-        Slider(
+        NoctisSlider(
             value = value,
             onValueChange = onValueChange,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = NoctisColors.AccentAmber,
-                activeTrackColor = NoctisColors.AccentAmber,
-                inactiveTrackColor = NoctisColors.DividerSubtle
-            )
+            valueRange = valueRange
         )
     }
 }

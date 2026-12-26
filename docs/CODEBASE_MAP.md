@@ -12,7 +12,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `AGENTS.md` | `[ACTIVE]` | Always-on workspace rules (token-saving protocol, mandatory doc sync, no premature deployment) |
 | `.agents/skills/*` | `[ACTIVE]` | 4 domain skills (`token-efficient-dev`, `preset-pipeline-authoring`, `s25u-camera2-engine`, `doc-sync-guardian`) + `refresh_tree.sh` |
 | `docs/*.md` | `[ACTIVE]` | Token-saving living documentation (`INDEX`, `PROJECT_BRIEF`, `ARCHITECTURE`, `CODEBASE_MAP`, `PRESET_SPEC`, `CAMERA2_S25U_SPEC`, `UI_UX_SPEC`, `WORKFLOW`, `PROGRESS`, `DECISIONS`) |
-| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 8.13 + Daemon Toolchain (JDK 21 + Foojay) + AGP 8.9.1 + Kotlin 2.1.20 (`:domain`, `:data`, `:engine`, `:app`) |
+| `settings.gradle.kts`, `build.gradle.kts`, `gradle/libs.versions.toml`, `gradle/gradle-daemon-jvm.properties` | `[ACTIVE]` | Multi-module Gradle 9.6.1 + Daemon Toolchain (JDK 21 + Foojay 1.0.0) + AGP 9.5.3 (Built-in Kotlin) + Kotlin 2.4.21 + Android 17 (`compileSdk 37.1`, `targetSdk 37`) (`:domain`, `:data`, `:engine`, `:app`) |
 
 ## `:domain` — Pure Kotlin JVM Module (`domain/src/main/kotlin/com/aex/noctis/domain/...`)
 
@@ -83,6 +83,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `NoctisApplication.kt` | `[ACTIVE]` | `NoctisApplication` | Holds singleton `NoctisAppContainer` |
 | `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Entry activity consuming `:domain` Use Cases via `NoctisAppContainer` |
 | `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisDimens`, `NoctisTypography` | Dark Pro-Minimalist AMOLED palette (sourced from `NoctisPalette`), spacing/dimens & typography tokens |
+| `ui/theme/NoctisSlider.kt` | `[ACTIVE]` | `NoctisSlider` | Reusable Warm-Amber slider built on Material 3 2026 `SliderState` API |
 | `ui/resources/NoctisStringMapper.kt` | `[ACTIVE]` | `NoctisStringMapper` | Centralized `@StringRes` mapper translating `:domain` enums/IDs to `res/values/strings.xml` |
 | `res/values/{colors,strings,themes}.xml`, `res/drawable/ic_launcher_*.xml`, `res/mipmap-anydpi/*`, `res/xml/data_extraction_rules.xml` | `[ACTIVE]` | Centralized XML Resources | All brand colors, localized strings/plurals, Gold Lens Ring adaptive icon (`@color/*`) & backup rules |
 | `ui/camera/CameraUiState.kt` | `[ACTIVE]` | `CameraUiState`, `CameraFeedback` | Immutable presentation state & feedback sealed events |

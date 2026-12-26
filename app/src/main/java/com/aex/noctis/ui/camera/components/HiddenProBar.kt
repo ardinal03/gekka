@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +27,7 @@ import com.aex.noctis.domain.camera.WhiteBalanceKelvinMapper
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
+import com.aex.noctis.ui.theme.NoctisSlider
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.exp
@@ -200,15 +199,14 @@ private fun ProControlSliderCard(
                     val minIso = isoRange.first.coerceAtLeast(50).toFloat()
                     val maxIso = isoRange.last.coerceAtLeast(isoRange.first + 100).toFloat()
                     val cur = (overrides.iso ?: 200).toFloat().coerceIn(minIso, maxIso)
-                    Slider(
+                    NoctisSlider(
                         value = cur,
                         onValueChange = { v ->
                             val snapped = ((v / 50f).roundToInt() * 50).coerceIn(isoRange.first, isoRange.last)
                             onUpdateOverrides { it.copy(iso = snapped) }
                         },
                         valueRange = minIso..maxIso,
-                        modifier = Modifier.weight(1f),
-                        colors = proSliderColors()
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -216,7 +214,7 @@ private fun ProControlSliderCard(
                     val minLog = ln(shutterRangeNanos.first.coerceAtLeast(100_000L).toDouble()).toFloat()
                     val maxLog = ln(shutterRangeNanos.last.coerceAtLeast(shutterRangeNanos.first + 1L).toDouble()).toFloat()
                     val curLog = ln((overrides.shutterTimeNanos ?: 8_000_000L).toDouble()).toFloat().coerceIn(minLog, maxLog)
-                    Slider(
+                    NoctisSlider(
                         value = curLog,
                         onValueChange = { v ->
                             val nanos = exp(v.toDouble()).toLong()
@@ -224,19 +222,17 @@ private fun ProControlSliderCard(
                             onUpdateOverrides { it.copy(shutterTimeNanos = nanos) }
                         },
                         valueRange = minLog..maxLog,
-                        modifier = Modifier.weight(1f),
-                        colors = proSliderColors()
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
                 ProControlTab.FOCUS -> {
                     val cur = (overrides.manualFocusDiopters ?: 0f).coerceIn(0f, maxFocusDiopters)
-                    Slider(
+                    NoctisSlider(
                         value = cur,
                         onValueChange = { v -> onUpdateOverrides { it.copy(manualFocusDiopters = v) } },
                         valueRange = 0f..maxFocusDiopters,
-                        modifier = Modifier.weight(1f),
-                        colors = proSliderColors()
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
@@ -244,7 +240,7 @@ private fun ProControlSliderCard(
                     val minK = WhiteBalanceKelvinMapper.MIN_KELVIN.toFloat()
                     val maxK = WhiteBalanceKelvinMapper.MAX_KELVIN.toFloat()
                     val cur = (overrides.whiteBalanceKelvin ?: 5200).toFloat().coerceIn(minK, maxK)
-                    Slider(
+                    NoctisSlider(
                         value = cur,
                         onValueChange = { v ->
                             val snapped = ((v / 100f).roundToInt() * 100)
@@ -252,21 +248,13 @@ private fun ProControlSliderCard(
                             onUpdateOverrides { it.copy(whiteBalanceKelvin = snapped) }
                         },
                         valueRange = minK..maxK,
-                        modifier = Modifier.weight(1f),
-                        colors = proSliderColors()
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
     }
 }
-
-@Composable
-private fun proSliderColors() = SliderDefaults.colors(
-    thumbColor = NoctisColors.AccentAmber,
-    activeTrackColor = NoctisColors.AccentAmber,
-    inactiveTrackColor = NoctisColors.DividerSubtle
-)
 
 private fun formatShutter(nanos: Long): String {
     val seconds = nanos / 1_000_000_000.0

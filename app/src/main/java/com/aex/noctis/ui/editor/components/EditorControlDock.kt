@@ -18,8 +18,6 @@ import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.ui.camera.components.PresetCarousel
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
+import com.aex.noctis.ui.theme.NoctisSlider
 import kotlin.math.roundToInt
 
 @Composable
@@ -68,16 +67,11 @@ fun EditorControlDock(
                 color = NoctisColors.TextSecondary
             )
             Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
-            Slider(
+            NoctisSlider(
                 value = intensity,
                 onValueChange = onIntensityChange,
                 valueRange = 0f..1f,
-                modifier = Modifier.weight(1f),
-                colors = SliderDefaults.colors(
-                    thumbColor = NoctisColors.AccentAmber,
-                    activeTrackColor = NoctisColors.AccentAmber,
-                    inactiveTrackColor = NoctisColors.DividerSubtle
-                )
+                modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
             Text(

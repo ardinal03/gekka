@@ -370,7 +370,6 @@ class CameraViewModel(
     override fun onCleared() {
         if (_uiState.value.isRecordingVideo) stopActiveRecording()
         cameraGateway.release()
-        super.onCleared()
     }
 
     private fun stopActiveRecording() {

@@ -203,7 +203,6 @@ class GalleryEditorViewModel(
         // Never call Bitmap.recycle() manually on Bitmaps rendered by Compose: Android 12+ ART
         // NativeAllocationRegistry safely frees native pixel buffers once RenderThread drops them.
         _uiState.update { it.copy(gradedBitmap = null, originalBitmap = null) }
-        super.onCleared()
     }
 
     private fun schedulePreviewRender(debounceMs: Long) {
