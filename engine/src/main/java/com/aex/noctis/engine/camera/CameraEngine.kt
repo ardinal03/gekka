@@ -148,6 +148,10 @@ class CameraEngine(
     @Volatile
     private var pendingAePrecapture: CompletableDeferred<Unit>? = null
     @Volatile
+    private var precaptureTriggerFrameNumber: Long = -1L
+    @Volatile
+    private var precapturePostTriggerFrames: Int = 0
+    @Volatile
     private var sawAePrecaptureState: Boolean = false
 
     private val _capabilities = MutableStateFlow(DeviceCameraCapabilities(null, null))
@@ -250,24 +254,8 @@ class CameraEngine(
     override fun setExtensionMode(mode: ExtensionMode) {
         postToCamera {
             val resolved = LensSelectionPolicy.resolveExtension(mode, _capabilities.value)
-            val effectiveCurrent = configuringExtension ?: activeExtension
             requestedExtension = resolved
-
-            if (!isSurfaceAttached || cameraDevice == null) return@postToCamera
-            if (isClosingExtensionSession) {
-                pendingReconfigureAfterClose = true
-                return@postToCamera
-            }
-            if (resolved == effectiveCurrent && (extensionSession != null || captureSession != null || configuringExtension != null)) {
-                return@postToCamera
-            }
-            if (extensionSession != null) {
-                beginExtensionCloseForTransitionLocked(reopenCamera = false)
-            } else {
-                closeSessionsOnlyLocked()
-                rebuildStreamsForCurrentConfigLocked()
-                configureCaptureSessionLocked(cameraDevice!!)
-            }
+            reconcileSessionExtensionLocked()
         }
     }
 
@@ -286,8 +274,17 @@ class CameraEngine(
     }
 
     override fun setFlashMode(mode: FlashMode) {
-        flashMode = mode
-        postIfAlive { updateRepeatingRequestLocked() }
+        postToCamera {
+            if (flashMode == mode) return@postToCamera
+            flashMode = mode
+            if (!isSurfaceAttached || cameraDevice == null) return@postToCamera
+            // Samsung Camera2 Extensions (Night/HDR/Bokeh) do not perform 2-stage AE flash
+            // precapture metering and blow out highlights; seamlessly switch to standard Camera2
+            // when flash is AUTO/ON, and restore the preset's Extension when flash returns to OFF.
+            if (!reconcileSessionExtensionLocked()) {
+                updateRepeatingRequestLocked()
+            }
+        }
     }
 
     override fun setProOverrides(overrides: ProOverrides) {
@@ -423,6 +420,8 @@ class CameraEngine(
 
             triggered = true
             sawAePrecaptureState = false
+            precaptureTriggerFrameNumber = -1L
+            precapturePostTriggerFrames = 0
             pendingAePrecapture = precapture
             runCatching {
                 val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -433,7 +432,38 @@ class CameraEngine(
                         CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START
                     )
                 }
-                stdSession.capture(builder.build(), previewCaptureCallback, localHandler)
+                stdSession.capture(
+                    builder.build(),
+                    object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureStarted(
+                            session: CameraCaptureSession,
+                            request: CaptureRequest,
+                            timestamp: Long,
+                            frameNumber: Long
+                        ) {
+                            if (pendingAePrecapture === precapture && precaptureTriggerFrameNumber < 0L) {
+                                precaptureTriggerFrameNumber = frameNumber
+                            }
+                        }
+
+                        override fun onCaptureProgressed(
+                            session: CameraCaptureSession,
+                            request: CaptureRequest,
+                            partialResult: CaptureResult
+                        ) {
+                            processAePrecaptureResult(partialResult)
+                        }
+
+                        override fun onCaptureCompleted(
+                            session: CameraCaptureSession,
+                            request: CaptureRequest,
+                            result: TotalCaptureResult
+                        ) {
+                            processAePrecaptureResult(result)
+                        }
+                    },
+                    localHandler
+                )
             }.onFailure {
                 pendingAePrecapture = null
                 precapture.complete(Unit)
@@ -444,6 +474,8 @@ class CameraEngine(
         if (pendingAePrecapture === precapture) {
             pendingAePrecapture = null
         }
+        precaptureTriggerFrameNumber = -1L
+        precapturePostTriggerFrames = 0
         return triggered
     }
 
@@ -616,11 +648,48 @@ class CameraEngine(
         pendingAfRegion = null
     }
 
+    private fun effectiveSessionExtension(): ExtensionMode =
+        if (activeLens == LensType.FRONT || flashMode != FlashMode.OFF) {
+            ExtensionMode.AUTO
+        } else {
+            requestedExtension
+        }
+
+    /**
+     * Reconciles the active session with [effectiveSessionExtension].
+     * Returns `true` if a session transition was triggered or queued.
+     */
+    private fun reconcileSessionExtensionLocked(): Boolean {
+        val device = cameraDevice ?: return false
+        if (!isSurfaceAttached) return false
+        val desired = effectiveSessionExtension()
+        val effectiveCurrent = configuringExtension ?: activeExtension
+
+        if (isClosingExtensionSession) {
+            pendingReconfigureAfterClose = true
+            return true
+        }
+        if (desired == effectiveCurrent &&
+            (extensionSession != null || captureSession != null || configuringExtension != null)
+        ) {
+            return false
+        }
+        if (extensionSession != null) {
+            beginExtensionCloseForTransitionLocked(reopenCamera = false)
+        } else {
+            closeSessionsOnlyLocked()
+            rebuildStreamsForCurrentConfigLocked()
+            configureCaptureSessionLocked(device)
+        }
+        return true
+    }
+
     private fun rebuildStreamsForCurrentConfigLocked() {
         val st = previewSurfaceTexture ?: return
         val chars = activeCharacteristics
         val cameraId = activeCameraId
-        val extConstant = if (activeLens != LensType.FRONT) mapExtensionConstant(requestedExtension) else null
+        val desiredExt = effectiveSessionExtension()
+        val extConstant = mapExtensionConstant(desiredExt)
         val useExtSizes = cameraId != null && extConstant != null && isExtensionSupportedOnCamera(cameraId, extConstant)
 
         val extPreviewSizes = if (useExtSizes) {
@@ -681,12 +750,12 @@ class CameraEngine(
         val localExecutor = synchronized(threadLock) { cameraExecutor } ?: return
         val currentSessionGen = ++sessionGeneration
 
-        val extensionConstant = mapExtensionConstant(requestedExtension)
-        val canUseExtension = activeLens != LensType.FRONT &&
-            extensionConstant != null &&
+        val desiredExt = effectiveSessionExtension()
+        val extensionConstant = mapExtensionConstant(desiredExt)
+        val canUseExtension = extensionConstant != null &&
             isExtensionSupportedOnCamera(camera.id, extensionConstant)
 
-        val targetExtension = if (canUseExtension) requestedExtension else ExtensionMode.AUTO
+        val targetExtension = if (canUseExtension) desiredExt else ExtensionMode.AUTO
         configuringExtension = targetExtension
 
         if (canUseExtension) {
@@ -714,8 +783,8 @@ class CameraEngine(
                         activeExtensionKeys = supportedExtKeys
                         activeExtension = targetExtension
                         lastAppliedRequestConfig = null
-                        if (requestedExtension != targetExtension) {
-                            // User switched presets while initSession was in flight: transition cleanly now
+                        if (effectiveSessionExtension() != targetExtension) {
+                            // User switched preset or enabled flash while initSession was in flight
                             beginExtensionCloseForTransitionLocked(reopenCamera = false)
                         } else {
                             updateRepeatingRequestLocked(force = true)
@@ -776,8 +845,9 @@ class CameraEngine(
                     activeExtensionKeys = null
                     activeExtension = ExtensionMode.AUTO
                     lastAppliedRequestConfig = null
-                    if (activeLens != LensType.FRONT && requestedExtension != ExtensionMode.AUTO &&
-                        mapExtensionConstant(requestedExtension)?.let { isExtensionSupportedOnCamera(camera.id, it) } == true
+                    val desiredNow = effectiveSessionExtension()
+                    if (desiredNow != ExtensionMode.AUTO &&
+                        mapExtensionConstant(desiredNow)?.let { isExtensionSupportedOnCamera(camera.id, it) } == true
                     ) {
                         closeSessionsOnlyLocked()
                         rebuildStreamsForCurrentConfigLocked()
@@ -971,13 +1041,31 @@ class CameraEngine(
 
     private fun processAePrecaptureResult(result: CaptureResult) {
         val precapture = pendingAePrecapture ?: return
+        val triggerFrame = precaptureTriggerFrameNumber
+        // Ignore stale in-flight preview frames captured BEFORE CONTROL_AE_PRECAPTURE_TRIGGER_START
+        if (triggerFrame < 0L || result.frameNumber < triggerFrame) return
+
+        precapturePostTriggerFrames++
         when (result.get(CaptureResult.CONTROL_AE_STATE)) {
             null -> precapture.complete(Unit)
-            CaptureResult.CONTROL_AE_STATE_PRECAPTURE -> sawAePrecaptureState = true
+            CaptureResult.CONTROL_AE_STATE_PRECAPTURE,
+            CaptureResult.CONTROL_AE_STATE_SEARCHING -> {
+                sawAePrecaptureState = true
+            }
             CaptureResult.CONTROL_AE_STATE_CONVERGED,
             CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED,
-            CaptureResult.CONTROL_AE_STATE_LOCKED -> precapture.complete(Unit)
-            else -> if (sawAePrecaptureState) precapture.complete(Unit)
+            CaptureResult.CONTROL_AE_STATE_LOCKED -> {
+                val settledWithoutPrecapture = when (flashMode) {
+                    FlashMode.ON -> precapturePostTriggerFrames >= PRECAPTURE_ON_FALLBACK_FRAMES
+                    else -> precapturePostTriggerFrames >= PRECAPTURE_AUTO_SETTLE_FRAMES
+                }
+                if (sawAePrecaptureState || settledWithoutPrecapture) {
+                    precapture.complete(Unit)
+                }
+            }
+            else -> {
+                if (sawAePrecaptureState) precapture.complete(Unit)
+            }
         }
     }
 
@@ -1101,7 +1189,9 @@ class CameraEngine(
         private const val CAMERA_THREAD_NAME = "NoctisCameraThread"
         private const val CAPTURE_TIMEOUT_MS = 8_000L
         private const val NIGHT_CAPTURE_TIMEOUT_MS = 15_000L
-        private const val AE_PRECAPTURE_TIMEOUT_MS = 2_000L
+        private const val AE_PRECAPTURE_TIMEOUT_MS = 2_500L
+        private const val PRECAPTURE_AUTO_SETTLE_FRAMES = 5
+        private const val PRECAPTURE_ON_FALLBACK_FRAMES = 12
         private const val AF_LOCK_RESET_DELAY_MS = 4_000L
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L

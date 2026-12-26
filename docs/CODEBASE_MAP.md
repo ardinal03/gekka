@@ -76,7 +76,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `camera/FpsRangeSelector.kt` | `[ACTIVE]` | `FpsRangeSelector` | Selects Camera2 `CONTROL_AE_TARGET_FPS_RANGE` (`[60,60]`/`[30,30]`) in Video mode & `null` auto-FPS in Photo mode |
 | `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `TARGET_FPS_RANGE`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
-| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, `AE_PRECAPTURE_TRIGGER` flash state machine, `targetVideoFps`, `sessionGeneration`, async `CameraExtensionSession.onClosed()` handoff + 650ms watchdog, Extension `setRepeatingRequest` deduplication/70ms throttling, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel) |
+| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, frameNumber-synchronized `AE_PRECAPTURE_TRIGGER` flash metering + automatic Extension bypass when Flash ON/AUTO, `targetVideoFps`, `sessionGeneration`, async `CameraExtensionSession.onClosed()` handoff + 650ms watchdog, Extension `setRepeatingRequest` deduplication/70ms throttling, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/noctis/...`)
 
