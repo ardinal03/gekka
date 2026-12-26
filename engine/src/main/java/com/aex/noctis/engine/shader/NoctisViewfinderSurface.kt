@@ -6,17 +6,19 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.Surface
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.SliderMapper
+import com.aex.noctis.engine.video.EglRecordingSurface
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
  * Live OpenGL ES 3.2 viewfinder [GLSurfaceView] hosting [PresetGlRenderer].
  * - Deduplicates 3D LUT texture uploads so slider drags never thrash GPU texture memory.
- * - Cleanly supports host Activity/Compose ON_PAUSE & ON_RESUME camera handoffs.
+ * - Supports zero-copy secondary [EglRecordingSurface] rendering for live-LUT MP4 video recording.
  */
 class NoctisViewfinderSurface @JvmOverloads constructor(
     context: Context,
@@ -59,17 +61,27 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         }
     }
 
+    fun attachRecordingSurface(surface: Surface, width: Int, height: Int) {
+        queueEvent { renderer.attachRecordingOnGlThread(surface, width, height) }
+    }
+
+    fun detachRecordingSurface() {
+        queueEvent { renderer.detachRecordingOnGlThread() }
+    }
+
     fun onHostResume() {
         onResume()
         renderer.reattachIfReady()
     }
 
     fun onHostPause() {
+        detachRecordingSurface()
         onSurfaceTextureDestroyed?.invoke()
         onPause()
     }
 
     override fun onDetachedFromWindow() {
+        detachRecordingSurface()
         onSurfaceTextureDestroyed?.invoke()
         queueEvent { renderer.releaseOnGlThread() }
         super.onDetachedFromWindow()
@@ -77,6 +89,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     private inner class ViewfinderGlRenderer : Renderer {
         private val glRenderer = PresetGlRenderer()
+        private var recordingSurface: EglRecordingSurface? = null
+
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
         private val texMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
@@ -110,18 +124,49 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         override fun onDrawFrame(gl: GL10?) {
             val st = surfaceTexture ?: return
+            var timestampNs = System.nanoTime()
             runCatching {
                 st.updateTexImage()
                 st.getTransformMatrix(texMatrix)
+                val ts = st.timestamp
+                if (ts > 0L) timestampNs = ts
             }
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
+            val grade = activeGrade
+
+            // 1. Render to onscreen viewfinder
             glRenderer.drawFrame(
                 texMatrix = texMatrix,
-                grade = activeGrade,
+                grade = grade,
                 viewportWidth = viewportWidth.coerceAtLeast(1),
                 viewportHeight = viewportHeight.coerceAtLeast(1),
                 timeSec = elapsedSec
             )
+
+            // 2. Render identical GPU-graded frame to MediaRecorder surface when recording
+            val rec = recordingSurface
+            if (rec != null) {
+                rec.renderFrameOnGlThread(timestampNs) {
+                    glRenderer.drawFrame(
+                        texMatrix = texMatrix,
+                        grade = grade,
+                        viewportWidth = rec.width,
+                        viewportHeight = rec.height,
+                        timeSec = elapsedSec
+                    )
+                }
+            }
+        }
+
+        fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int) {
+            recordingSurface?.releaseOnGlThread()
+            val next = EglRecordingSurface(surface, width, height)
+            recordingSurface = if (next.initOnGlThread()) next else null
+        }
+
+        fun detachRecordingOnGlThread() {
+            recordingSurface?.releaseOnGlThread()
+            recordingSurface = null
         }
 
         fun reattachIfReady() {
@@ -136,6 +181,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         }
 
         fun releaseOnGlThread() {
+            detachRecordingOnGlThread()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null

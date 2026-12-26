@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -49,7 +50,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.noctis.R
+import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.ui.camera.components.AdaptiveLensPills
 import com.aex.noctis.ui.camera.components.BottomThumbBar
@@ -58,6 +61,7 @@ import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.ModeToggleRow
 import com.aex.noctis.ui.camera.components.PresetCarousel
 import com.aex.noctis.ui.camera.components.PresetTaglineBar
+import com.aex.noctis.ui.camera.components.RecordingTimerPill
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SimpleTweakSheet
 import com.aex.noctis.ui.camera.components.SmartHintChip
@@ -71,12 +75,15 @@ import kotlin.math.roundToInt
 
 /**
  * Lean top-level Noctis Viewfinder screen coordinator.
- * Observes [Lifecycle] ON_PAUSE/ON_RESUME to cleanly release & re-attach Camera2 + GLSurfaceView.
+ * - Play Store compliant: uses Android System Photo Picker (`PickVisualMedia`) with zero storage permissions.
+ * - Gracefully requests `RECORD_AUDIO` only when starting video recording (records silent video if denied).
+ * - Observes [Lifecycle] ON_PAUSE/ON_RESUME to cleanly release & re-attach Camera2 + GLSurfaceView.
  */
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
-    createViewfinderSurface: (Context) -> NoctisViewfinderSurface
+    createViewfinderSurface: (Context) -> NoctisViewfinderSurface,
+    onOpenGalleryEditor: (MediaUri) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -88,9 +95,21 @@ fun CameraScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    val permissionLauncher = rememberLauncherForActivityResult(
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted -> hasCameraPermission = granted }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.toggleVideoRecording(hasAudioPermission = granted)
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { onOpenGalleryEditor(MediaUri(it.toString())) }
+    }
 
     LaunchedEffect(state.feedback) {
         if (state.feedback != null) {
@@ -101,7 +120,7 @@ fun CameraScreen(
 
     if (!hasCameraPermission) {
         CameraPermissionGate(
-            onRequestPermission = { permissionLauncher.launch(Manifest.permission.CAMERA) }
+            onRequestPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) }
         )
         return
     }
@@ -111,7 +130,10 @@ fun CameraScreen(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> viewfinderRef?.onHostResume()
-                Lifecycle.Event.ON_PAUSE -> viewfinderRef?.onHostPause()
+                Lifecycle.Event.ON_PAUSE -> {
+                    viewModel.onHostPaused()
+                    viewfinderRef?.onHostPause()
+                }
                 else -> Unit
             }
         }
@@ -180,7 +202,8 @@ fun CameraScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm)
+                .padding(horizontal = NoctisDimens.SpaceMd, vertical = NoctisDimens.SpaceSm),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             TopMinimalBar(
                 activePresetName = state.activePreset.name,
@@ -191,6 +214,12 @@ fun CameraScreen(
                 onPresetBadgeClick = viewModel::openTweakSheet,
                 onSettingsClick = viewModel::onSettingsClicked
             )
+
+            AnimatedVisibility(visible = state.isRecordingVideo, enter = fadeIn(), exit = fadeOut()) {
+                Box(modifier = Modifier.padding(top = NoctisDimens.SpaceXs)) {
+                    RecordingTimerPill(elapsedSeconds = state.recordingSeconds)
+                }
+            }
 
             AnimatedVisibility(visible = state.showStandardModeBanner, enter = fadeIn(), exit = fadeOut()) {
                 StandardModeBanner(
@@ -269,9 +298,30 @@ fun CameraScreen(
             BottomThumbBar(
                 captureMode = state.captureMode,
                 isCapturing = state.isCapturing,
+                isRecordingVideo = state.isRecordingVideo,
                 hasFrontCamera = state.hasFrontCamera,
-                onGalleryClick = viewModel::onGalleryClicked,
-                onShutterClick = viewModel::onShutterClicked,
+                onGalleryClick = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onShutterClick = {
+                    if (state.captureMode == CaptureMode.PHOTO) {
+                        viewModel.onPhotoShutterClicked()
+                    } else if (state.isRecordingVideo) {
+                        viewModel.toggleVideoRecording(hasAudioPermission = false)
+                    } else {
+                        val hasAudio = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasAudio) {
+                            viewModel.toggleVideoRecording(hasAudioPermission = true)
+                        } else {
+                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                },
                 onFlipClick = viewModel::flipCamera
             )
         }
@@ -299,9 +349,9 @@ fun CameraScreen(
 @Composable
 private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedback) {
     CameraFeedback.PhotoSaved -> stringResource(R.string.feedback_photo_saved)
+    CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
+    CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
     is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
-    CameraFeedback.VideoComingInM4 -> stringResource(R.string.feedback_video_m4)
-    CameraFeedback.GalleryComingInM4 -> stringResource(R.string.feedback_gallery_m4)
     CameraFeedback.SettingsComingInM5 -> stringResource(R.string.feedback_settings_m5)
 }

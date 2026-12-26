@@ -23,10 +23,12 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/PresetModels.kt` | `[ACTIVE]` | `CameraPreset`, `ColorGradeParams`, `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `PresetCategory`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core immutable preset, tweak, GPU uniform bundle & Signature Frame entities |
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
+| `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
 | `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/extension/EV/flash/focus control & JPEG capture |
+| `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`) & graceful fallback policy across 3 device tiers |
 | `device/DeviceTierClassifier.kt` | `[ACTIVE]` | `DeviceTierClassifier.classify(manufacturer, model)` | Pure 3-Tier classifier (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`) |
 | `preset/BuiltInPresets.kt` | `[ACTIVE]` | `BuiltInPresets.ALL`, `BuiltInPresets.findById(id)` | 12 curated Galaxy Flagship presets (`leica_natural` .. `noir_bw`) |
@@ -37,6 +39,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `usecase/PresetUseCases.kt` | `[ACTIVE]` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, slider baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `[ACTIVE]` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
 | `usecase/CameraUseCases.kt` | `[ACTIVE]` | `ApplyPresetToCameraUseCase`, `CaptureGradedPhotoUseCase` | Applies preset hardware recipes with graceful fallbacks & captures WYSIWYG graded JPEG to `DCIM/Noctis` |
+| `usecase/VideoRecordingUseCases.kt` | `[ACTIVE]` | `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` | Creates/commits/discards scoped `DCIM/Noctis` MP4 URIs around `VideoRecorderGateway` |
 
 ## `:data` — Android Data Adapter Module (`data/src/main/java/com/aex/noctis/data/...`)
 
@@ -49,6 +52,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
 | `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Noctis` JPEG/MP4 MediaStore writer (zero storage permissions) |
 | `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` | App-owned `DCIM/Noctis` query + Photo Picker / JPEG byte 8-way EXIF decoder (`androidx.exifinterface`) |
+| `media/GalleryPreviewLoader.kt` | `[ACTIVE]` | `GalleryPreviewLoader` | Fast downsampled (`<=1280px`) original + GPU-graded + Signature Frame bitmap preview loader |
 | `media/AndroidMediaRepository.kt` | `[ACTIVE]` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, `BitmapGrader`, `SignatureFrameRenderer`, & saver |
 
 ## `:engine` — Android Hardware & GPU Engine (`engine/src/main/java/com/aex/noctis/engine/...`)
@@ -60,7 +64,9 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with LUT upload deduplication & `onHostPause`/`onHostResume` |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with LUT dedup, `onHostPause`/`onHostResume` & dual-surface `EglRecordingSurface` bake-in |
+| `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface rendering GPU-graded frames straight into `MediaRecorder.surface` |
+| `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Android 12+ `MediaRecorder` impl of `VideoRecorderGateway` (H264/AAC MP4 into `DCIM/Noctis`) |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
 | `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |
 | `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
@@ -88,7 +94,14 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/camera/components/CameraBottomDock.kt` | `[ACTIVE]` | `PresetTaglineBar`, `ModeToggleRow`, `BottomThumbBar` | Tagline + Atur pill, Foto/Video toggle, Leica dual-ring shutter & flip button |
 | `ui/camera/components/SimpleTweakSheet.kt` | `[ACTIVE]` | `SimpleTweakSheet` | Jargon-free 4-slider Indonesian modal bottom sheet (`Kekuatan`, `Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) |
 | `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog` | Dialog for naming and persisting a new custom user preset |
-| `ui/editor/GalleryEditorScreen.kt` | `[PLANNED]` | `GalleryEditorScreen`, `GalleryEditorViewModel` | *(M4)* Re-preset editor for Samsung Gallery photos + before/after + Signature Frame toggle |
+| `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` |
+| `ui/camera/components/RecordingTimerPill.kt` | `[ACTIVE]` | `RecordingTimerPill` | Red REC dot + `MM:SS` live timer badge during video recording |
+| `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Re-Preset Editor state & feedback events |
+| `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Debounced GPU preview, Before/After compare, Signature Frame toggle, `.cube` import & full-res export |
+| `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Dark Pro-Minimalist Gallery Re-Preset Editor screen coordinator |
+| `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | `Batal` \| `Tahan foto untuk lihat asli` \| `Simpan` header |
+| `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + `ASLI` pill |
+| `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, `Atur`, Signature Frame Off/Putih/Hitam cycle, `Impor .cube` & `PresetCarousel` |
 | `ui/settings/SettingsSheet.kt` | `[PLANNED]` | `SettingsSheet` | *(M5)* Device Tier badge, Import `.cube` LUT, manage presets, Signature Frame, hidden Mode Pro, `Noctis by AEX` |
 
 ## Unit Test Map (All 4 Modules)
@@ -103,6 +116,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `SmartHintEvaluatorTest.kt` | `[ACTIVE]` | Dwell debounce, cooldown, dismiss, adaptive 3x/non-3x portrait, concert, 0.6x macro |
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
 | `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery, Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
+| `:domain` `VideoRecordingUseCasesTest.kt` | `[ACTIVE]` | Preset FPS override, pending MP4 commit on stop & automatic discard on start failure |
 | `:data` `LocalPresetStoreTest.kt` | `[ACTIVE]` | Disk reload persistence, favorites, custom CRUD, `.cube` import/cleanup, settings |
 | `:data` `MediaStoreSaverTest.kt` | `[ACTIVE]` | Filename slug sanitization for `DCIM/Noctis` |
 | `:engine` `ShaderSourcesTest.kt` | `[ACTIVE]` | OES & 2D single-source GLSL ES 3.00 parity & all 20 uniforms |

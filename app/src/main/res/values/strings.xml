@@ -41,11 +41,25 @@
 
     <!-- Feedback Toasts -->
     <string name="feedback_photo_saved">Tersimpan ke Galeri (DCIM/Noctis)</string>
+    <string name="feedback_video_saved">Video tersimpan ke Galeri (DCIM/Noctis)</string>
+    <string name="feedback_video_failed">Gagal merekam video, coba lagi</string>
     <string name="feedback_capture_failed">Gagal mengambil foto, coba lagi</string>
     <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
-    <string name="feedback_video_m4">Rekam Video dengan Live LUT hadir di tahap M4</string>
-    <string name="feedback_gallery_m4">Gallery Re-Preset Editor hadir di tahap M4</string>
+    <string name="feedback_lut_imported">Filter LUT \"%1$s\" berhasil diimpor</string>
+    <string name="feedback_lut_failed">File .cube tidak valid atau terlalu besar</string>
     <string name="feedback_settings_m5">Pengaturan &amp; Mode Pro hadir di tahap M5</string>
+
+    <!-- Gallery Re-Preset Editor -->
+    <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>
+    <string name="editor_badge_original">ASLI</string>
+    <string name="editor_frame_off">Frame: Mati</string>
+    <string name="editor_frame_white">Frame: Putih</string>
+    <string name="editor_frame_black">Frame: Hitam</string>
+    <string name="editor_import_cube">Impor .cube</string>
+    <string name="editor_loading_photo">Memuat foto…</string>
+    <string name="editor_load_failed">Foto tidak dapat dibuka</string>
+    <string name="editor_export_saved">Foto baru tersimpan di DCIM/Noctis</string>
+    <string name="editor_export_failed">Gagal menyimpan foto</string>
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_flash">Mode Flash</string>

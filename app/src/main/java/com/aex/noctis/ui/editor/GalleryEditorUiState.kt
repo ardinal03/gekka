@@ -1,0 +1,35 @@
+package com.aex.noctis.ui.editor
+
+import android.graphics.Bitmap
+import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.domain.preset.BuiltInPresets
+
+sealed interface EditorFeedback {
+    data object ExportSaved : EditorFeedback
+    data object ExportFailed : EditorFeedback
+    data class PresetSaved(val name: String) : EditorFeedback
+    data class LutImported(val name: String) : EditorFeedback
+    data object LutImportFailed : EditorFeedback
+}
+
+data class GalleryEditorUiState(
+    val sourceUri: MediaUri,
+    val deviceIdentity: DeviceIdentity,
+    val presets: List<CameraPreset> = BuiltInPresets.ALL,
+    val activePreset: CameraPreset = BuiltInPresets.LEICA_NATURAL,
+    val tweak: SimpleTweak = SimpleTweak.DEFAULT,
+    val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
+    val originalBitmap: Bitmap? = null,
+    val gradedBitmap: Bitmap? = null,
+    val isLoadingPhoto: Boolean = true,
+    val loadFailed: Boolean = false,
+    val isComparingOriginal: Boolean = false,
+    val isExporting: Boolean = false,
+    val isTweakSheetOpen: Boolean = false,
+    val isSavePresetDialogOpen: Boolean = false,
+    val feedback: EditorFeedback? = null
+)

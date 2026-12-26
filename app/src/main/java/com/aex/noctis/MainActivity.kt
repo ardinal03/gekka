@@ -7,8 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.aex.noctis.ui.camera.CameraScreen
 import com.aex.noctis.ui.camera.CameraViewModel
+import com.aex.noctis.ui.navigation.NoctisNavHost
 import com.aex.noctis.ui.theme.NoctisTheme
 
 class MainActivity : ComponentActivity() {
@@ -32,9 +32,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NoctisTheme {
-                CameraScreen(
-                    viewModel = cameraViewModel,
-                    createViewfinderSurface = container::createViewfinderSurface
+                NoctisNavHost(
+                    container = container,
+                    cameraViewModel = cameraViewModel
                 )
             }
         }

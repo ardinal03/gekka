@@ -11,6 +11,7 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHintAction
 import com.aex.noctis.domain.model.TimerOption
+import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.repository.CameraGateway
@@ -21,14 +22,18 @@ import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.noctis.domain.usecase.ObservePresetsUseCase
 import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
+import com.aex.noctis.domain.usecase.StartVideoRecordingUseCase
+import com.aex.noctis.domain.usecase.StopVideoRecordingUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -47,11 +52,15 @@ class CameraViewModel(
     private val evaluateSmartHint: EvaluateSmartHintUseCase,
     private val applyPresetToCamera: ApplyPresetToCameraUseCase,
     private val captureGradedPhoto: CaptureGradedPhotoUseCase,
+    private val startVideoRecording: StartVideoRecordingUseCase,
+    private val stopVideoRecording: StopVideoRecordingUseCase,
     private val loadLut: (String) -> CubeLutData?
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
+    private var videoQualityOption = VideoQualityOption.UHD_4K_30
     private var lastBackLens: LensType = LensType.WIDE
+    private var recordingTimerJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         CameraUiState(
@@ -94,6 +103,7 @@ class CameraViewModel(
         viewModelScope.launch {
             observeAppSettings().collect { settings ->
                 signatureFrameConfig = settings.signatureFrame
+                videoQualityOption = settings.videoQuality
                 val desiredPreset = _uiState.value.presets.firstOrNull { it.id == settings.lastSelectedPresetId }
                 _uiState.update { state ->
                     val nextActive = desiredPreset ?: state.activePreset
@@ -112,7 +122,9 @@ class CameraViewModel(
         viewModelScope.launch {
             cameraGateway.sceneMetrics.collect { metrics ->
                 val state = _uiState.value
-                if (state.isCapturing || state.activeLens == LensType.FRONT) return@collect
+                if (state.isCapturing || state.isRecordingVideo || state.activeLens == LensType.FRONT) {
+                    return@collect
+                }
                 val hint = evaluateSmartHint(
                     metrics = metrics,
                     activePreset = state.activePreset,
@@ -133,7 +145,7 @@ class CameraViewModel(
             preset = preset,
             currentLens = _uiState.value.activeLens,
             deviceIdentity = deviceIdentity,
-            respectPreferredLens = respectPreferredLens
+            respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo
         )
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
 
@@ -160,11 +172,14 @@ class CameraViewModel(
 
     fun flipCamera() {
         val state = _uiState.value
-        if (!state.hasFrontCamera) return
+        if (!state.hasFrontCamera || state.isRecordingVideo) return
         selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
     }
 
-    fun setCaptureMode(mode: CaptureMode) = _uiState.update { it.copy(captureMode = mode) }
+    fun setCaptureMode(mode: CaptureMode) {
+        if (_uiState.value.isRecordingVideo) return
+        _uiState.update { it.copy(captureMode = mode) }
+    }
 
     fun cycleFlashMode() {
         val next = when (_uiState.value.flashMode) {
@@ -250,13 +265,9 @@ class CameraViewModel(
     fun onTapToFocus(normalizedX: Float, normalizedY: Float) =
         cameraGateway.triggerTapToFocus(normalizedX, normalizedY)
 
-    fun onShutterClicked() {
+    fun onPhotoShutterClicked() {
         val state = _uiState.value
-        if (state.isCapturing) return
-        if (state.captureMode == CaptureMode.VIDEO) {
-            _uiState.update { it.copy(feedback = CameraFeedback.VideoComingInM4) }
-            return
-        }
+        if (state.isCapturing || state.isRecordingVideo) return
 
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
@@ -285,13 +296,58 @@ class CameraViewModel(
         }
     }
 
-    fun onGalleryClicked() = _uiState.update { it.copy(feedback = CameraFeedback.GalleryComingInM4) }
+    fun toggleVideoRecording(hasAudioPermission: Boolean) {
+        if (_uiState.value.isRecordingVideo) {
+            stopActiveRecording()
+        } else {
+            val preset = _uiState.value.activePreset
+            val startedUri = startVideoRecording(
+                presetName = preset.name,
+                quality = videoQualityOption,
+                preferredPresetFps = preset.hardware.preferredVideoFps,
+                withAudio = hasAudioPermission
+            )
+            if (startedUri == null) {
+                _uiState.update { it.copy(feedback = CameraFeedback.VideoFailed) }
+                return
+            }
+            _uiState.update { it.copy(isRecordingVideo = true, recordingSeconds = 0, activeHint = null) }
+            recordingTimerJob?.cancel()
+            recordingTimerJob = viewModelScope.launch {
+                while (isActive) {
+                    delay(1_000L)
+                    _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                }
+            }
+        }
+    }
+
+    fun onHostPaused() {
+        if (_uiState.value.isRecordingVideo) {
+            stopActiveRecording()
+        }
+    }
+
     fun onSettingsClicked() = _uiState.update { it.copy(feedback = CameraFeedback.SettingsComingInM5) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
     override fun onCleared() {
+        if (_uiState.value.isRecordingVideo) stopActiveRecording()
         cameraGateway.release()
         super.onCleared()
+    }
+
+    private fun stopActiveRecording() {
+        recordingTimerJob?.cancel()
+        recordingTimerJob = null
+        val savedUri = stopVideoRecording()
+        _uiState.update {
+            it.copy(
+                isRecordingVideo = false,
+                recordingSeconds = 0,
+                feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed
+            )
+        }
     }
 
     private fun loadActiveLutAsync(lutPath: String?) {

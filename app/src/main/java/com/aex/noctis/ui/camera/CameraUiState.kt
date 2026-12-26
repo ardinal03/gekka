@@ -15,10 +15,10 @@ import com.aex.noctis.domain.preset.CubeLutData
 
 sealed interface CameraFeedback {
     data object PhotoSaved : CameraFeedback
+    data object VideoSaved : CameraFeedback
+    data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
     data class PresetSaved(val name: String) : CameraFeedback
-    data object VideoComingInM4 : CameraFeedback
-    data object GalleryComingInM4 : CameraFeedback
     data object SettingsComingInM5 : CameraFeedback
 }
 
@@ -38,6 +38,8 @@ data class CameraUiState(
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
     val isCapturing: Boolean = false,
+    val isRecordingVideo: Boolean = false,
+    val recordingSeconds: Int = 0,
     val countdownSeconds: Int = 0,
     val lastSavedUri: MediaUri? = null,
     val isTweakSheetOpen: Boolean = false,

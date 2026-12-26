@@ -1,6 +1,6 @@
 # Progress Tracker — Noctis (`com.aex.noctis`)
 
-- **Current Milestone**: `M3: Camera2 Engine & Viewfinder UI` (Completed) -> Ready for `M4: Video Live-LUT & Gallery Re-Preset Editor`
+- **Current Milestone**: `M4: Video Live-LUT & Gallery Re-Preset Editor` (Completed) -> Ready for `M5: Hidden Pro Mode & Settings Sheet`
 - **Deployment Gate**: `PAUSED` (Feature-first mode until user triggers deployment)
 - **Last Updated**: 2026-12-26
 
@@ -33,14 +33,20 @@
 - [x] `:data` `AndroidMediaRepository.saveCapturedJpeg` (8-way EXIF -> shared `OffscreenBitmapProcessor` -> optional `SignatureFrameRenderer` -> `DCIM/Noctis`)
 - [x] `:app` Dark Pro-Minimalist `CameraScreen`, `CameraViewModel`, `PresetCarousel`, `AdaptiveLensPills`, `SmartHintChip`, `SimpleTweakSheet`, & `SaveCustomPresetDialog`
 
-### M4–M5: Video Live-LUT, Gallery Re-Preset Editor & Hidden Pro Mode
-- [ ] **M4 (NEXT)**: Video live-LUT recording + Gallery Re-Preset Editor (System Photo Picker + before/after + Signature Frame toggle) + `.cube` import UI
-- [ ] M5: Hidden optional Mode Pro + Settings sheet (Device Tier badge, `Noctis by AEX`) + final polish
+### M4: Video Live-LUT Recording & Gallery Re-Preset Editor (DONE)
+- [x] `:domain` `VideoRecordingModels`, `VideoRecorderGateway`, `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` + `VideoRecordingUseCasesTest`
+- [x] `:engine` `EglRecordingSurface`, `LiveLutVideoRecorder` (Android 12+ `MediaRecorder` H264/AAC into `DCIM/Noctis`), & dual-surface `NoctisViewfinderSurface`
+- [x] `:data` `GalleryPreviewLoader` (fast `<=1280px` EXIF + GPU + Signature Frame preview)
+- [x] `:app` `NoctisNavHost`, `RecordingTimerPill`, Android System Photo Picker (`PickVisualMedia`, zero storage permissions), & SRP `GalleryEditorScreen` (Before/After hold-to-compare, Signature Frame Off/Putih/Hitam, `.cube` import, save custom preset & full-res export)
+
+### M5: Hidden Pro Mode, Settings Sheet & Final Polish (NEXT)
+- [ ] **M5 (NEXT)**: Opt-in `HiddenProBar` (ISO/Shutter/MF/WB) + `SettingsSheet` (Device Tier badge, manage/rename/delete custom presets, Import `.cube`, Video quality, default Signature Frame, hidden **Mode Pro** toggle, `Noctis by AEX`) + final audit & polish
 
 ### M6: Deployment & Real S25 Ultra Calibration (Gated)
 - [ ] *(Paused until user triggers deployment)*
 
 ## Changelog
+- **2026-12-26**: Completed **M4** — implemented GPU live-LUT video recording (`EglRecordingSurface`, `LiveLutVideoRecorder`, dual-surface `NoctisViewfinderSurface`, `Start/StopVideoRecordingUseCase`), Play Store-compliant **Gallery Re-Preset Editor** (`PickVisualMedia` System Photo Picker, press-and-hold Before/After, Signature Frame Off/Putih/Hitam, `.cube` LUT import, full-res export to `DCIM/Noctis`), and `NoctisNavHost`. All 4 modules compiled, passed 12 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed **M3 SRP Refactor & Hardening** — split all oversized/multi-class files into single-responsibility files (`:data/media/` 5 files, `:data/local/PresetCatalogDiskStore`, `:engine/shader/` 4 files, `:engine/camera/` 4 files, `:app/ui/camera/components/` 8 focused Compose files + `CameraUiState`). Hardened 6 M3 bugs: `LifecycleEventObserver` `ON_PAUSE`/`ON_RESUME` camera release/reattach, `openGeneration` stale-`CameraDevice` leak guard, upright `JPEG_ORIENTATION` + `JPEG_QUALITY`, `CONTROL_AF_TRIGGER_START` tap-to-focus, `NoctisViewfinderSurface` 3D LUT upload deduplication, and `ViewModel.onCleared()` release. Added permanent Auto-Commit & Strict SRP rules (ADR-015). All tests & Lint `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed **M3** — implemented `:domain` `LensSelectionPolicy` & `CameraGateway`, `:engine` `CameraCapabilityProber`, `CameraEngine` (multi-lens optical zoom, Camera2 Extensions auto-fallback, 2Hz `SceneMetrics`, still JPEG capture) & `NoctisViewfinderSurface`, `:data` `saveCapturedJpeg`, and `:app` Dark Pro-Minimalist `CameraScreen` + `PresetCarousel` + `SimpleTweakSheet`. All 4 modules compiled, passed 11 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed ruthless pre-M3 security/graphics/concurrency audit & hardening across all 4 modules (13 fixes): fixed 3D LUT half-texel shift (`uLutSize`), centered vignette/grain under OES crop (`vScreenUv`), skipped redundant 4-tap GPU fetches, hardened EGL3/pbuffer/`GL_MAX_TEXTURE_SIZE` checks, removed `runBlocking` ANR bombs from `LocalPresetRepository` with `catalogLock` + `Mutex`, added 12 MB LUT OOM cap + `canonicalFile` check + JSON corruption recovery + DataStore `ReplaceFileCorruptionHandler`, handled all 8 EXIF orientations (selfie flips), added Signature Frame anti-collision auto-scaling, and fixed lowercase/tab `.cube` parser bugs. All tests & Lint `ZERO_CODE_WARNINGS`.

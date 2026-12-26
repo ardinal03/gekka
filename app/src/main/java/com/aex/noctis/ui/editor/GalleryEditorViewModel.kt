@@ -1,0 +1,241 @@
+package com.aex.noctis.ui.editor
+
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.ResolvedShaderGrade
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.SignatureFrameStyle
+import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.domain.preset.BuiltInPresets
+import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
+import com.aex.noctis.domain.usecase.ImportCubeLutUseCase
+import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
+import com.aex.noctis.domain.usecase.ObservePresetsUseCase
+import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
+import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
+
+/**
+ * ViewModel for the Gallery Re-Preset Editor.
+ * Reuses the exact same GLSL shader math via injected preview renderer & `:domain` export Use Case.
+ */
+class GalleryEditorViewModel(
+    private val sourceUri: MediaUri,
+    private val deviceIdentity: DeviceIdentity,
+    private val observePresets: ObservePresetsUseCase,
+    private val observeAppSettings: ObserveAppSettingsUseCase,
+    private val resolveShaderGrade: ResolveShaderGradeUseCase,
+    private val toggleFavoritePreset: ToggleFavoritePresetUseCase,
+    private val saveCustomPreset: SaveCustomPresetUseCase,
+    private val importCubeLut: ImportCubeLutUseCase,
+    private val exportGradedPhoto: ExportGradedPhotoUseCase,
+    private val loadLut: (String) -> CubeLutData?,
+    private val loadOriginalPreview: suspend (MediaUri) -> Bitmap?,
+    private val renderPreview: suspend (
+        Bitmap,
+        ResolvedShaderGrade,
+        CubeLutData?,
+        SignatureFrameConfig,
+        String,
+        String
+    ) -> Bitmap?,
+    private val openContentStream: (String) -> InputStream?
+) : ViewModel() {
+
+    private var previewRenderJob: Job? = null
+    private var activeLutCache: Pair<String?, CubeLutData?> = null to null
+
+    private val _uiState = MutableStateFlow(
+        GalleryEditorUiState(
+            sourceUri = sourceUri,
+            deviceIdentity = deviceIdentity
+        )
+    )
+    val uiState: StateFlow<GalleryEditorUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val initialSettings = observeAppSettings().first()
+            _uiState.update { it.copy(signatureFrame = initialSettings.signatureFrame) }
+        }
+
+        viewModelScope.launch {
+            observePresets().collect { presetList ->
+                val activeId = _uiState.value.activePreset.id
+                val current = presetList.firstOrNull { it.id == activeId }
+                    ?: presetList.firstOrNull()
+                    ?: BuiltInPresets.LEICA_NATURAL
+                _uiState.update { it.copy(presets = presetList, activePreset = current) }
+            }
+        }
+
+        viewModelScope.launch {
+            val loaded = loadOriginalPreview(sourceUri)
+            if (loaded == null) {
+                _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
+            } else {
+                _uiState.update { it.copy(originalBitmap = loaded, isLoadingPhoto = false) }
+                schedulePreviewRender(debounceMs = 0L)
+            }
+        }
+    }
+
+    fun selectPreset(preset: CameraPreset) {
+        _uiState.update { it.copy(activePreset = preset, tweak = SimpleTweak.DEFAULT) }
+        schedulePreviewRender(debounceMs = 0L)
+    }
+
+    fun toggleFavorite(presetId: String) = toggleFavoritePreset(presetId)
+
+    fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
+        _uiState.update { it.copy(tweak = transform(it.tweak).clamped()) }
+        schedulePreviewRender(debounceMs = 45L)
+    }
+
+    fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
+
+    fun cycleSignatureFrame() {
+        _uiState.update { state ->
+            val current = state.signatureFrame
+            val next = when {
+                !current.enabled -> current.copy(enabled = true, style = SignatureFrameStyle.CLEAN_WHITE)
+                current.style == SignatureFrameStyle.CLEAN_WHITE -> current.copy(
+                    enabled = true,
+                    style = SignatureFrameStyle.MATTE_BLACK
+                )
+                else -> current.copy(enabled = false)
+            }
+            state.copy(signatureFrame = next)
+        }
+        schedulePreviewRender(debounceMs = 0L)
+    }
+
+    fun setComparingOriginal(comparing: Boolean) {
+        _uiState.update { it.copy(isComparingOriginal = comparing) }
+    }
+
+    fun openTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = true) }
+    fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
+    fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
+    fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
+    fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
+
+    fun confirmSaveCustomPreset(name: String) {
+        val state = _uiState.value
+        val saved = saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
+        _uiState.update {
+            it.copy(
+                activePreset = saved,
+                tweak = SimpleTweak.DEFAULT,
+                isSavePresetDialogOpen = false,
+                isTweakSheetOpen = false,
+                feedback = EditorFeedback.PresetSaved(saved.name)
+            )
+        }
+        schedulePreviewRender(debounceMs = 0L)
+    }
+
+    fun importCubeLutFromUri(uriString: String, displayName: String? = null) {
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stream = openContentStream(uriString) ?: return@runCatching null
+                    stream.use { importCubeLut(displayName, it) }
+                }.getOrNull()
+            }
+            if (imported != null) {
+                _uiState.update {
+                    it.copy(
+                        activePreset = imported,
+                        tweak = SimpleTweak.DEFAULT,
+                        feedback = EditorFeedback.LutImported(imported.name)
+                    )
+                }
+                schedulePreviewRender(debounceMs = 0L)
+            } else {
+                _uiState.update { it.copy(feedback = EditorFeedback.LutImportFailed) }
+            }
+        }
+    }
+
+    fun exportToGallery() {
+        val state = _uiState.value
+        if (state.isExporting || state.originalBitmap == null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isExporting = true) }
+            try {
+                val exported = exportGradedPhoto(
+                    sourceUri = state.sourceUri,
+                    preset = state.activePreset,
+                    tweak = state.tweak,
+                    frameConfig = state.signatureFrame,
+                    deviceMarketingName = deviceIdentity.marketingName
+                )
+                _uiState.update {
+                    it.copy(
+                        feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isExporting = false) }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        previewRenderJob?.cancel()
+        val state = _uiState.value
+        state.gradedBitmap?.takeIf { it != state.originalBitmap && !it.isRecycled }?.recycle()
+        state.originalBitmap?.takeIf { !it.isRecycled }?.recycle()
+        super.onCleared()
+    }
+
+    private fun schedulePreviewRender(debounceMs: Long) {
+        previewRenderJob?.cancel()
+        previewRenderJob = viewModelScope.launch {
+            if (debounceMs > 0L) delay(debounceMs)
+            val state = _uiState.value
+            val original = state.originalBitmap ?: return@launch
+            val grade = resolveShaderGrade(state.activePreset, state.tweak)
+            val lutPath = state.activePreset.lutAssetPath
+            val lutData = if (lutPath == activeLutCache.first) {
+                activeLutCache.second
+            } else {
+                withContext(Dispatchers.IO) { lutPath?.let { loadLut(it) } }.also {
+                    activeLutCache = lutPath to it
+                }
+            }
+
+            val nextGraded = renderPreview(
+                original,
+                grade,
+                lutData,
+                state.signatureFrame,
+                deviceIdentity.marketingName,
+                state.activePreset.name
+            ) ?: return@launch
+
+            val oldGraded = _uiState.value.gradedBitmap
+            _uiState.update { it.copy(gradedBitmap = nextGraded) }
+            if (oldGraded != null && oldGraded != original && oldGraded != nextGraded && !oldGraded.isRecycled) {
+                oldGraded.recycle()
+            }
+        }
+    }
+}

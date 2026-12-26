@@ -107,6 +107,7 @@ fun ModeToggleRow(
 fun BottomThumbBar(
     captureMode: CaptureMode,
     isCapturing: Boolean,
+    isRecordingVideo: Boolean,
     hasFrontCamera: Boolean,
     onGalleryClick: () -> Unit,
     onShutterClick: () -> Unit,
@@ -151,10 +152,12 @@ fun BottomThumbBar(
                 isCapturing -> NoctisColors.AccentAmber
                 else -> NoctisColors.TextPrimary
             }
+            val innerShape = if (isRecordingVideo) RoundedCornerShape(8.dp) else CircleShape
+            val innerSize = if (isRecordingVideo) 28.dp else NoctisDimens.ShutterInnerSize
             Box(
                 modifier = Modifier
-                    .size(NoctisDimens.ShutterInnerSize)
-                    .clip(CircleShape)
+                    .size(innerSize)
+                    .clip(innerShape)
                     .background(innerColor)
             )
         }

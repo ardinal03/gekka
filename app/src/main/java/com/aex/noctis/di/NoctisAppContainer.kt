@@ -3,15 +3,19 @@ package com.aex.noctis.di
 import android.content.Context
 import android.hardware.camera2.CameraManager
 import android.os.Build
+import androidx.core.net.toUri
 import com.aex.noctis.data.local.LocalPresetRepository
 import com.aex.noctis.data.local.NoctisSettingsDataStore
 import com.aex.noctis.data.media.AndroidMediaRepository
 import com.aex.noctis.data.media.GalleryPhotoReader
+import com.aex.noctis.data.media.GalleryPreviewLoader
 import com.aex.noctis.data.media.MediaStoreSaver
+import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.repository.MediaRepository
 import com.aex.noctis.domain.repository.PresetRepository
+import com.aex.noctis.domain.repository.VideoRecorderGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
@@ -25,33 +29,39 @@ import com.aex.noctis.domain.usecase.ObservePresetsUseCase
 import com.aex.noctis.domain.usecase.RenameCustomPresetUseCase
 import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
+import com.aex.noctis.domain.usecase.StartVideoRecordingUseCase
+import com.aex.noctis.domain.usecase.StopVideoRecordingUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
 import com.aex.noctis.engine.camera.CameraEngine
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.engine.shader.OffscreenBitmapProcessor
+import com.aex.noctis.engine.video.LiveLutVideoRecorder
 import com.aex.noctis.ui.camera.CameraViewModel
+import com.aex.noctis.ui.editor.GalleryEditorViewModel
 import java.io.File
 
 /**
  * Manual DI Composition Root — the ONLY class allowed to instantiate concrete `:data` and `:engine`
  * implementations and bind them to `:domain` contracts. UI screens & ViewModels receive Use Cases only.
  */
-class NoctisAppContainer(appContext: Context) {
+class NoctisAppContainer(private val appContext: Context) {
 
     private val offscreenBitmapProcessor = OffscreenBitmapProcessor()
-
-    private val settingsDataStore by lazy {
-        NoctisSettingsDataStore.create(appContext)
-    }
+    private val galleryPhotoReader by lazy { GalleryPhotoReader(appContext.contentResolver) }
+    private val settingsDataStore by lazy { NoctisSettingsDataStore.create(appContext) }
 
     private val cameraEngineImpl by lazy {
         val manager = appContext.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         CameraEngine(manager)
     }
 
-    val cameraGateway: CameraGateway
-        get() = cameraEngineImpl
+    private val videoRecorderImpl by lazy {
+        LiveLutVideoRecorder(appContext)
+    }
+
+    val cameraGateway: CameraGateway get() = cameraEngineImpl
+    val videoRecorderGateway: VideoRecorderGateway get() = videoRecorderImpl
 
     val presetRepository: PresetRepository by lazy {
         LocalPresetRepository(
@@ -63,7 +73,14 @@ class NoctisAppContainer(appContext: Context) {
     val mediaRepository: MediaRepository by lazy {
         AndroidMediaRepository(
             saver = MediaStoreSaver(appContext.contentResolver),
-            reader = GalleryPhotoReader(appContext.contentResolver),
+            reader = galleryPhotoReader,
+            bitmapGrader = offscreenBitmapProcessor::render
+        )
+    }
+
+    private val galleryPreviewLoader by lazy {
+        GalleryPreviewLoader(
+            reader = galleryPhotoReader,
             bitmapGrader = offscreenBitmapProcessor::render
         )
     }
@@ -86,6 +103,12 @@ class NoctisAppContainer(appContext: Context) {
     val captureGradedPhoto by lazy {
         CaptureGradedPhotoUseCase(cameraGateway, presetRepository, mediaRepository)
     }
+    val startVideoRecording by lazy {
+        StartVideoRecordingUseCase(mediaRepository, videoRecorderGateway)
+    }
+    val stopVideoRecording by lazy {
+        StopVideoRecordingUseCase(mediaRepository, videoRecorderGateway)
+    }
 
     fun createViewfinderSurface(context: Context): NoctisViewfinderSurface =
         NoctisViewfinderSurface(context).apply {
@@ -96,6 +119,10 @@ class NoctisAppContainer(appContext: Context) {
                 onDestroyed = {
                     cameraEngineImpl.detachPreviewSurface()
                 }
+            )
+            videoRecorderImpl.bindGlSurfaceHooks(
+                onAttach = { surface, w, h -> attachRecordingSurface(surface, w, h) },
+                onDetach = { detachRecordingSurface() }
             )
         }
 
@@ -111,6 +138,29 @@ class NoctisAppContainer(appContext: Context) {
         evaluateSmartHint = evaluateSmartHint,
         applyPresetToCamera = applyPresetToCamera,
         captureGradedPhoto = captureGradedPhoto,
+        startVideoRecording = startVideoRecording,
+        stopVideoRecording = stopVideoRecording,
         loadLut = presetRepository::loadLut
     )
+
+    fun createGalleryEditorViewModel(sourceUri: MediaUri): GalleryEditorViewModel =
+        GalleryEditorViewModel(
+            sourceUri = sourceUri,
+            deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
+            observePresets = observePresets,
+            observeAppSettings = observeAppSettings,
+            resolveShaderGrade = resolveShaderGrade,
+            toggleFavoritePreset = toggleFavoritePreset,
+            saveCustomPreset = saveCustomPreset,
+            importCubeLut = importCubeLut,
+            exportGradedPhoto = exportGradedPhoto,
+            loadLut = presetRepository::loadLut,
+            loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri) },
+            renderPreview = { bmp, grade, lut, frame, device, preset ->
+                galleryPreviewLoader.renderGradedPreview(bmp, grade, lut, frame, device, preset)
+            },
+            openContentStream = { uriString ->
+                runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
+            }
+        )
 }

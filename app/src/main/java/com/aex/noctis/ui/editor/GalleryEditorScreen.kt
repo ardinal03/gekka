@@ -1,0 +1,123 @@
+package com.aex.noctis.ui.editor
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.aex.noctis.R
+import com.aex.noctis.ui.camera.components.FeedbackBanner
+import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
+import com.aex.noctis.ui.camera.components.SimpleTweakSheet
+import com.aex.noctis.ui.editor.components.EditorControlDock
+import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
+import com.aex.noctis.ui.editor.components.EditorTopBar
+import com.aex.noctis.ui.theme.NoctisColors
+import kotlinx.coroutines.delay
+
+/**
+ * Dark Pro-Minimalist Gallery Re-Preset Editor supporting any Samsung Gallery photo
+ * (including Stock Camera 200MP / 100x shots picked via Android System Photo Picker).
+ */
+@Composable
+fun GalleryEditorScreen(
+    viewModel: GalleryEditorViewModel,
+    onNavigateBack: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    val cubePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { viewModel.importCubeLutFromUri(it.toString()) }
+    }
+
+    LaunchedEffect(state.feedback) {
+        if (state.feedback != null) {
+            delay(2_200L)
+            viewModel.clearFeedback()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NoctisColors.BackgroundPure)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        EditorTopBar(
+            isExporting = state.isExporting,
+            canExport = state.originalBitmap != null,
+            onCancel = onNavigateBack,
+            onExport = viewModel::exportToGallery
+        )
+
+        AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
+            state.feedback?.let { fb ->
+                FeedbackBanner(text = resolveEditorFeedback(fb))
+            }
+        }
+
+        EditorPhotoCanvas(
+            originalBitmap = state.originalBitmap,
+            gradedBitmap = state.gradedBitmap,
+            isLoading = state.isLoadingPhoto,
+            loadFailed = state.loadFailed,
+            isComparingOriginal = state.isComparingOriginal,
+            onCompareChange = viewModel::setComparingOriginal,
+            modifier = Modifier.weight(1f)
+        )
+
+        EditorControlDock(
+            presets = state.presets,
+            activePresetId = state.activePreset.id,
+            intensity = state.tweak.intensity,
+            signatureFrame = state.signatureFrame,
+            onSelectPreset = viewModel::selectPreset,
+            onToggleFavorite = viewModel::toggleFavorite,
+            onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+            onOpenTweakSheet = viewModel::openTweakSheet,
+            onCycleSignatureFrame = viewModel::cycleSignatureFrame,
+            onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
+        )
+    }
+
+    if (state.isTweakSheetOpen) {
+        SimpleTweakSheet(
+            presetName = state.activePreset.name,
+            tweak = state.tweak,
+            onUpdateTweak = viewModel::updateTweak,
+            onReset = viewModel::resetTweak,
+            onSaveNewPresetClick = viewModel::openSavePresetDialog,
+            onDismiss = viewModel::closeTweakSheet
+        )
+    }
+
+    if (state.isSavePresetDialogOpen) {
+        SaveCustomPresetDialog(
+            onConfirm = viewModel::confirmSaveCustomPreset,
+            onDismiss = viewModel::closeSavePresetDialog
+        )
+    }
+}
+
+@Composable
+private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feedback) {
+    EditorFeedback.ExportSaved -> stringResource(R.string.editor_export_saved)
+    EditorFeedback.ExportFailed -> stringResource(R.string.editor_export_failed)
+    is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
+    is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
+    EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
+}
