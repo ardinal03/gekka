@@ -37,6 +37,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.Dp
@@ -54,7 +56,8 @@ import kotlin.math.roundToInt
  * - 2 fingers: smooth pinch-to-zoom (`onPinchZoom`) with zero tap/swipe false triggers.
  * - 1-finger tap: tap-to-focus & metering (`onTapFocus`).
  * - 1-finger vertical drag while focus reticle is active: live exposure EV adjustment (`onEvDragDeltaPx`).
- * - 1-finger horizontal swipe (>56dp, horizontal dominance): fast preset cycling (`onHorizontalSwipe`).
+ * - 1-finger vertical swipe (>64dp) when focus reticle is idle: flip Front/Back camera (`onVerticalSwipeFlip`).
+ * - 1-finger horizontal swipe (>64dp, horizontal dominance): fast preset cycling (`onHorizontalSwipe`).
  */
 internal suspend fun PointerInputScope.detectViewfinderGestures(
     isFocusReticleActive: () -> Boolean,
@@ -63,9 +66,10 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
     onPinchZoom: (Float) -> Unit,
     onPinchEnd: () -> Unit,
     onEvDragDeltaPx: (Float) -> Unit,
-    onHorizontalSwipe: (Int) -> Unit
+    onHorizontalSwipe: (Int) -> Unit,
+    onVerticalSwipeFlip: () -> Unit
 ) {
-    val swipeThresholdPx = 56.dp.toPx()
+    val swipeThresholdPx = 64.dp.toPx()
     val slopPx = viewConfiguration.touchSlop
 
     awaitEachGesture {
@@ -122,7 +126,7 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
             }
 
             if (movedBeyondSlop && !hasFiredSwipe) {
-                val verticalDominant = abs(totalDy) > abs(totalDx) * 1.2f
+                val verticalDominant = abs(totalDy) > abs(totalDx) * 1.4f
                 val horizontalDominant = abs(totalDx) > abs(totalDy) * 1.6f
 
                 if (!isEvDragging && verticalDominant && isFocusReticleActive()) {
@@ -136,6 +140,10 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
                     hasFiredSwipe = true
                     // Swiping left (negative dx) moves to next preset (+1); right moves to previous (-1)
                     onHorizontalSwipe(if (totalDx < 0f) 1 else -1)
+                    change.consume()
+                } else if (verticalDominant && abs(totalDy) >= swipeThresholdPx) {
+                    hasFiredSwipe = true
+                    onVerticalSwipeFlip()
                     change.consume()
                 }
             }
@@ -153,6 +161,7 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 @Composable
 fun ViewfinderHudOverlays(
     gridEnabled: Boolean,
+    horizonTiltDegrees: Float?,
     focusIndicatorOffset: Offset?,
     exposureOffset: Int,
     evRange: IntRange,
@@ -163,6 +172,12 @@ fun ViewfinderHudOverlays(
 ) {
     if (gridEnabled) {
         RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
+        if (horizonTiltDegrees != null) {
+            HorizonLevelIndicator(
+                tiltDeviationDegrees = horizonTiltDegrees,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 
     focusIndicatorOffset?.let { pt ->
@@ -285,6 +300,54 @@ private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
         drawLine(lineColor, Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height), stroke)
         drawLine(lineColor, Offset(0f, thirdH), Offset(size.width, thirdH), stroke)
         drawLine(lineColor, Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f), stroke)
+    }
+}
+
+@Composable
+private fun HorizonLevelIndicator(
+    tiltDeviationDegrees: Float,
+    modifier: Modifier = Modifier
+) {
+    val isLevel = abs(tiltDeviationDegrees) <= 1.2f
+    val displayAngle = if (isLevel) 0f else -tiltDeviationDegrees
+
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val refGap = 36.dp.toPx()
+        val refLen = 12.dp.toPx()
+        val refStroke = 1.25.dp.toPx()
+        val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.55f)
+
+        // Fixed horizontal reference ticks left & right of center
+        drawLine(
+            color = refColor,
+            start = Offset(cx - refGap - refLen, cy),
+            end = Offset(cx - refGap, cy),
+            strokeWidth = refStroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = refColor,
+            start = Offset(cx + refGap, cy),
+            end = Offset(cx + refGap + refLen, cy),
+            strokeWidth = refStroke,
+            cap = StrokeCap.Round
+        )
+
+        // Live rotating center horizon bar — snaps & glows Amber when perfectly level
+        val barHalf = 28.dp.toPx()
+        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.85f)
+        val barStroke = if (isLevel) 2.2.dp.toPx() else 1.5.dp.toPx()
+        rotate(degrees = displayAngle, pivot = Offset(cx, cy)) {
+            drawLine(
+                color = barColor,
+                start = Offset(cx - barHalf, cy),
+                end = Offset(cx + barHalf, cy),
+                strokeWidth = barStroke,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 

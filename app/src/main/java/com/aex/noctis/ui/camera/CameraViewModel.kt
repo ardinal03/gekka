@@ -289,7 +289,13 @@ class CameraViewModel(
     fun onPinchZoomBy(zoomFactor: Float) {
         val state = _uiState.value
         if (state.activeLens == LensType.FRONT || !zoomFactor.isFinite() || zoomFactor <= 0f) return
-        val nextZoom = (state.currentZoomRatio * zoomFactor).coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        setAbsoluteZoomRatio(state.currentZoomRatio * zoomFactor)
+    }
+
+    fun setAbsoluteZoomRatio(targetZoom: Float) {
+        val state = _uiState.value
+        if (state.activeLens == LensType.FRONT || !targetZoom.isFinite() || targetZoom <= 0f) return
+        val nextZoom = targetZoom.coerceIn(state.minZoomRatio, state.maxZoomRatio)
         val rounded = (nextZoom * 100f).toInt() / 100f
         if (rounded == state.currentZoomRatio) return
         cameraGateway.setZoomRatio(rounded)

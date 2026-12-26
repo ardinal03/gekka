@@ -1,9 +1,8 @@
 package com.aex.noctis.ui.camera.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,66 +11,62 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.FlashAuto
-import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Ultra-minimal 3-slot Leica Top Matte Bar:
- * `[ Flash ]` — `[ 3:4 · 12MP ▾ / 4K 30 ▾ ]` — `[ Settings ]`.
- * All controls meet Android 48dp minimum touch target guidelines.
+ * Samsung One UI 7 inspired Active-Only Whisper Top Status Strip:
+ * - Zero reachable buttons up top (all interactive controls live in the bottom thumb zone).
+ * - Shows a whisper-subtle format label (`3:4` / `4K 30`) and ONLY surfaces active overrides
+ *   (`⚡ Auto/On`, `⏱ 3d/10d`, `EV +1`, `Frame`, `PRO`). Tapping any chip opens the bottom Flying Menu.
  */
 @Composable
-fun TopMinimalBar(
+fun WhisperTopStatusStrip(
     captureMode: CaptureMode,
     photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
-    isQuickTrayOpen: Boolean,
-    hasActiveQuickOverrides: Boolean,
-    controlsEnabled: Boolean = true,
-    onFlashClick: () -> Unit,
-    onQuickTrayToggle: () -> Unit,
-    onSettingsClick: () -> Unit
+    timerOption: TimerOption,
+    exposureOffset: Int,
+    signatureFrame: SignatureFrameConfig,
+    proModeEnabled: Boolean,
+    controlsEnabled: Boolean,
+    onOpenFlyingMenu: () -> Unit
 ) {
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isQuickTrayOpen) 180f else 0f,
-        label = "quick_tray_chevron"
-    )
-    val telemetryLabel = when {
+    val formatLabel = when {
         captureMode == CaptureMode.PHOTO -> when (photoAspectRatio) {
-            PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.telemetry_photo_3_4)
-            PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.telemetry_photo_9_16)
-            PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.telemetry_photo_1_1)
-            PhotoAspectRatio.FULL -> stringResource(R.string.telemetry_photo_full)
+            PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.ratio_3_4)
+            PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.ratio_9_16)
+            PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
+            PhotoAspectRatio.FULL -> stringResource(R.string.ratio_full)
         }
         videoQuality == VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
         videoQuality == VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
@@ -79,106 +74,88 @@ fun TopMinimalBar(
         else -> stringResource(R.string.telemetry_video_1080_60)
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 36.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            IconButton(
-                onClick = onFlashClick,
-                enabled = controlsEnabled,
-                modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-            ) {
-                Icon(
-                    imageVector = when (flashMode) {
-                        FlashMode.OFF -> Icons.Outlined.FlashOff
-                        FlashMode.AUTO -> Icons.Outlined.FlashAuto
-                        FlashMode.ON -> Icons.Outlined.FlashOn
-                    },
-                    contentDescription = stringResource(R.string.cd_flash),
-                    tint = when {
-                        !controlsEnabled -> NoctisColors.TextSecondary.copy(alpha = 0.5f)
-                        flashMode == FlashMode.OFF -> NoctisColors.TextPrimary
-                        else -> NoctisColors.AccentAmber
-                    }
-                )
-            }
-        }
-
-        Box(
+        Row(
             modifier = Modifier
-                .defaultMinSize(minWidth = 112.dp, minHeight = NoctisDimens.MinTouchTarget)
                 .clip(RoundedCornerShape(NoctisDimens.PillCorner))
-                .clickable(
-                    enabled = controlsEnabled,
-                    role = Role.Button,
-                    onClick = onQuickTrayToggle
-                ),
-            contentAlignment = Alignment.Center
+                .clickable(enabled = controlsEnabled, role = Role.Button, onClick = onOpenFlyingMenu)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = RoundedCornerShape(NoctisDimens.PillCorner),
-                color = if (isQuickTrayOpen) NoctisColors.SurfaceElevated else NoctisColors.SurfacePill,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = if (isQuickTrayOpen || hasActiveQuickOverrides) {
-                        NoctisColors.AccentAmber.copy(alpha = 0.65f)
-                    } else {
-                        NoctisColors.DividerSubtle
-                    }
+            Text(
+                text = formatLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = NoctisColors.TextSecondary
+            )
+
+            if (flashMode != FlashMode.OFF) {
+                WhisperChip(
+                    icon = if (flashMode == FlashMode.ON) Icons.Outlined.FlashOn else Icons.Outlined.FlashAuto,
+                    text = stringResource(if (flashMode == FlashMode.ON) R.string.flash_on else R.string.flash_auto)
                 )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (hasActiveQuickOverrides) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(NoctisColors.AccentAmber)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = telemetryLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (controlsEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            }
+
+            if (timerOption != TimerOption.OFF) {
+                WhisperChip(
+                    icon = Icons.Outlined.Timer,
+                    text = stringResource(
+                        if (timerOption == TimerOption.THREE_SEC) R.string.timer_3s else R.string.timer_10s
                     )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = stringResource(R.string.cd_quick_tray),
-                        tint = if (isQuickTrayOpen) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .rotate(chevronRotation)
-                    )
-                }
+                )
+            }
+
+            if (exposureOffset != 0) {
+                WhisperChip(
+                    icon = Icons.Outlined.WbSunny,
+                    text = if (exposureOffset > 0) "+$exposureOffset" else "$exposureOffset"
+                )
+            }
+
+            if (captureMode == CaptureMode.PHOTO && signatureFrame.enabled) {
+                WhisperChip(
+                    icon = Icons.Outlined.CropFree,
+                    text = stringResource(R.string.tray_frame)
+                )
+            }
+
+            if (proModeEnabled) {
+                WhisperChip(icon = null, text = "PRO")
             }
         }
+    }
+}
 
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterEnd
+@Composable
+private fun WhisperChip(icon: ImageVector?, text: String) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = NoctisColors.SurfaceElevated.copy(alpha = 0.85f),
+        border = BorderStroke(0.75.dp, NoctisColors.AccentAmber.copy(alpha = 0.55f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = onSettingsClick,
-                enabled = controlsEnabled,
-                modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-            ) {
+            if (icon != null) {
                 Icon(
-                    imageVector = Icons.Outlined.Settings,
-                    contentDescription = stringResource(R.string.cd_settings),
-                    tint = if (controlsEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary.copy(alpha = 0.5f)
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = NoctisColors.AccentAmber,
+                    modifier = Modifier.size(12.dp)
                 )
+                Spacer(modifier = Modifier.width(3.dp))
             }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = NoctisColors.AccentAmber
+            )
         }
     }
 }

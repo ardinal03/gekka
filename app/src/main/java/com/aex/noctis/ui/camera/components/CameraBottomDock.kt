@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -53,19 +54,20 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Clean 1-row idle Bottom Matte Deck utility bar combining:
- * - Left: Sleek active Look Pill (`● Kyoto Night ⌃`) opening the collapsible [LookDrawer].
- * - Right: Compact monochrome segmented `[ Foto | Video ]` switcher.
- * All touch hitboxes meet Android 48dp minimum accessibility sizing.
+ * Samsung One UI 7 Bottom Thumb Hub Row 1:
+ * - Left: Sleek active Look Pill (`● Kyoto Night ⌃`) opening the inline Filter Studio ([LookDrawer]).
+ * - Right: `48dp` Flying Menu button (`⊞`) opening the bottom `2x4` [QuickControlTray] with an
+ *   Amber active indicator dot whenever Flash/Timer/EV/Grid/Frame/Pro overrides are active.
  */
 @Composable
-fun LookAndModeBar(
+fun BottomLookAndMenuRow(
     activePresetName: String,
     isLookDrawerOpen: Boolean,
-    captureMode: CaptureMode,
-    modeSwitchEnabled: Boolean,
+    isQuickTrayOpen: Boolean,
+    hasActiveQuickOverrides: Boolean,
+    quickMenuEnabled: Boolean,
     onToggleLookDrawer: () -> Unit,
-    onSelectMode: (CaptureMode) -> Unit
+    onToggleQuickTray: () -> Unit
 ) {
     val chevronRotation by animateFloatAsState(
         targetValue = if (isLookDrawerOpen) 180f else 0f,
@@ -133,16 +135,54 @@ fun LookAndModeBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        SegmentedModeSwitch(
-            activeMode = captureMode,
-            enabled = modeSwitchEnabled,
-            onSelectMode = onSelectMode
-        )
+        // One UI 7 Flying Quick Menu Trigger (⊞)
+        Surface(
+            shape = CircleShape,
+            color = if (isQuickTrayOpen) NoctisColors.BackgroundPure else NoctisColors.SurfaceElevated,
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = when {
+                    isQuickTrayOpen -> NoctisColors.AccentAmber
+                    hasActiveQuickOverrides -> NoctisColors.AccentAmber.copy(alpha = 0.55f)
+                    else -> NoctisColors.DividerSubtle
+                }
+            ),
+            modifier = Modifier
+                .size(NoctisDimens.MinTouchTarget)
+                .clip(CircleShape)
+                .clickable(enabled = quickMenuEnabled, role = Role.Button, onClick = onToggleQuickTray)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Outlined.Apps,
+                    contentDescription = stringResource(R.string.cd_flying_menu),
+                    tint = when {
+                        !quickMenuEnabled -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
+                        isQuickTrayOpen || hasActiveQuickOverrides -> NoctisColors.AccentAmber
+                        else -> NoctisColors.TextPrimary
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+                if (hasActiveQuickOverrides && !isQuickTrayOpen) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(NoctisColors.AccentAmber)
+                    )
+                }
+            }
+        }
     }
 }
 
+/**
+ * Centered Samsung One UI 7 style `[ Foto | Video ]` segmented pill right above the Shutter.
+ */
 @Composable
-private fun SegmentedModeSwitch(
+fun CenteredModeRow(
     activeMode: CaptureMode,
     enabled: Boolean,
     onSelectMode: (CaptureMode) -> Unit
@@ -160,7 +200,7 @@ private fun SegmentedModeSwitch(
                 val selected = mode == activeMode
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 66.dp, minHeight = 42.dp)
+                        .defaultMinSize(minWidth = 76.dp, minHeight = 40.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(if (selected) NoctisColors.BackgroundPure else Color.Transparent)
                         .border(
@@ -184,7 +224,7 @@ private fun SegmentedModeSwitch(
                             enabled -> NoctisColors.TextSecondary
                             else -> NoctisColors.TextSecondary.copy(alpha = 0.4f)
                         },
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
             }
