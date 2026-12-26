@@ -155,7 +155,8 @@ class CameraEngine(
             val h = height.coerceAtLeast(240)
             val sameTexture = previewSurfaceTexture === surfaceTexture
             val sameSize = previewWidth == w && previewHeight == h
-            if (isSurfaceAttached && sameTexture && sameSize && cameraDevice != null) {
+            val isOpeningOrOpen = cameraDevice != null || _sessionState.value == CameraSessionState.Opening
+            if (isSurfaceAttached && sameTexture && sameSize && isOpeningOrOpen) {
                 return@postToCamera
             }
             previewSurfaceTexture = surfaceTexture
@@ -184,10 +185,10 @@ class CameraEngine(
     }
 
     override fun setLens(lens: LensType) {
-        activeLens = lens
         postToCamera {
-            val resolved = LensSelectionPolicy.resolveLens(lens, activeLens, _capabilities.value)
-            val wasFront = activeLens == LensType.FRONT
+            val previousLens = activeLens
+            val resolved = LensSelectionPolicy.resolveLens(lens, previousLens, _capabilities.value)
+            val wasFront = previousLens == LensType.FRONT
             val isNowFront = resolved == LensType.FRONT
             activeLens = resolved
             pendingAfRegion = null

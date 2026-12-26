@@ -35,7 +35,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 ) : GLSurfaceView(context, attrs) {
 
     private var onSurfaceTextureReady: ((SurfaceTexture, Int, Int) -> Unit)? = null
-    private var onSurfaceTextureDestroyed: (() -> Unit)? = null
+    private var onSurfaceTextureDestroyed: ((permanent: Boolean) -> Unit)? = null
 
     @Volatile
     private var lastUploadedLut: CubeLutData? = null
@@ -59,7 +59,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     fun setSurfaceCallbacks(
         onReady: (SurfaceTexture, Int, Int) -> Unit,
-        onDestroyed: () -> Unit
+        onDestroyed: (permanent: Boolean) -> Unit
     ) {
         onSurfaceTextureReady = onReady
         onSurfaceTextureDestroyed = onDestroyed
@@ -137,14 +137,14 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     fun onHostPause() {
         detachRecordingSurfaceBlocking()
-        onSurfaceTextureDestroyed?.invoke()
+        onSurfaceTextureDestroyed?.invoke(false)
         isGlThreadPaused = true
         onPause()
     }
 
     override fun onDetachedFromWindow() {
         detachRecordingSurfaceBlocking()
-        onSurfaceTextureDestroyed?.invoke()
+        onSurfaceTextureDestroyed?.invoke(true)
         if (!isGlThreadPaused) {
             queueEvent { renderer.releaseOnGlThread() }
         }
@@ -295,6 +295,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         fun reattachIfReady() {
             val st = surfaceTexture ?: return
             if (viewportWidth > 0 && viewportHeight > 0) {
+                // Drain any frame queued right before ON_PAUSE so BufferQueue never stalls on resume
+                hasNewCameraFrame.set(true)
+                requestRender()
                 onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
             }
         }

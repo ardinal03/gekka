@@ -134,23 +134,30 @@ class NoctisAppContainer(private val appContext: Context) {
                         if (activeViewfinder !== surfaceRef) return@setSurfaceCallbacks
                         activeSurfaceTexture = surfaceTexture
                     }
+                    videoRecorderImpl.bindGlSurfaceHooks(
+                        onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
+                        onDetachBlocking = { detachRecordingSurfaceBlocking() }
+                    )
                     cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
                         updateCameraBufferSize(uprightW, uprightH)
                     }
                     cameraEngineImpl.attachPreviewSurface(surfaceTexture, width, height)
                 },
-                onDestroyed = {
+                onDestroyed = { permanent ->
                     val expectedTexture: android.graphics.SurfaceTexture?
                     val isStillActive = synchronized(surfaceLock) {
                         val active = activeViewfinder === surfaceRef
                         expectedTexture = if (active) activeSurfaceTexture else null
                         if (active) {
-                            activeViewfinder = null
                             activeSurfaceTexture = null
+                            if (permanent) {
+                                activeViewfinder = null
+                            }
                         }
                         active
                     }
-                    // Only tear down Camera2 & unbind recorder if this surface is still the active owner
+                    // Release Camera2 on both pause & permanent detach; keep activeViewfinder ownership
+                    // across temporary ON_PAUSE so ON_RESUME immediately re-opens Camera2.
                     if (isStillActive) {
                         videoRecorderImpl.unbindGlSurfaceHooks()
                         cameraEngineImpl.setPreviewBufferListener(null)
