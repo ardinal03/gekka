@@ -618,6 +618,19 @@ fun CameraScreen(
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
                 onGalleryClick = {
                     if (!state.isRecordingVideo && !state.isCapturing) {
+                        val latestUri = state.lastSavedUri
+                        if (latestUri != null) {
+                            onOpenGalleryEditor(latestUri)
+                        } else {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    }
+                },
+                onGalleryLongClick = {
+                    if (!state.isRecordingVideo && !state.isCapturing) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         photoPickerLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )

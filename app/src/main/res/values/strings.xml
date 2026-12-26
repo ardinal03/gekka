@@ -106,6 +106,8 @@
 
     <!-- Gallery Re-Preset Editor -->
     <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>
+    <string name="editor_preview_hint">Pilih preset untuk edit ulang</string>
+    <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="editor_frame_off">Frame: Mati</string>
     <string name="editor_frame_white">Frame: Putih</string>

@@ -2,6 +2,7 @@ package com.aex.noctis.ui.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
+import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SimpleTweakSheet
@@ -47,6 +49,12 @@ fun GalleryEditorScreen(
         uri?.let { viewModel.importCubeLutFromUri(it.toString()) }
     }
 
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { viewModel.loadNewSourcePhoto(MediaUri(it.toString())) }
+    }
+
     LaunchedEffect(state.feedback, state.feedbackId) {
         if (state.feedback != null) {
             delay(2_200L)
@@ -64,7 +72,13 @@ fun GalleryEditorScreen(
         EditorTopBar(
             isExporting = state.isExporting,
             canExport = state.originalBitmap != null,
+            hasAppliedEdit = state.hasAppliedEdit,
             onCancel = onNavigateBack,
+            onPickOtherPhoto = {
+                photoPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            },
             onExport = viewModel::exportToGallery
         )
 

@@ -698,9 +698,20 @@ class CameraViewModel(
         viewModelScope.launch {
             val targetUri = explicitUri ?: runCatching {
                 listGalleryPhotos(limit = 1).firstOrNull()?.uri
-            }.getOrNull() ?: return@launch
-            val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull() ?: return@launch
-            _uiState.update { it.copy(lastSavedUri = targetUri, lastPhotoThumbnail = thumb) }
+            }.getOrNull()
+            if (targetUri == null) {
+                if (explicitUri == null) {
+                    _uiState.update { it.copy(lastSavedUri = null, lastPhotoThumbnail = null) }
+                }
+                return@launch
+            }
+            val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull()
+            _uiState.update {
+                it.copy(
+                    lastSavedUri = targetUri,
+                    lastPhotoThumbnail = thumb ?: it.lastPhotoThumbnail
+                )
+            }
         }
     }
 }

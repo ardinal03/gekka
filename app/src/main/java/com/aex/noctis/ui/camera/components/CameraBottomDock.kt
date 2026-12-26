@@ -3,10 +3,12 @@ package com.aex.noctis.ui.camera.components
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -190,6 +192,7 @@ private fun SegmentedModeSwitch(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BottomThumbBar(
     captureMode: CaptureMode,
@@ -198,6 +201,7 @@ fun BottomThumbBar(
     hasFrontCamera: Boolean,
     lastPhotoThumbnail: Bitmap?,
     onGalleryClick: () -> Unit,
+    onGalleryLongClick: () -> Unit = onGalleryClick,
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit
 ) {
@@ -224,7 +228,12 @@ fun BottomThumbBar(
             modifier = Modifier
                 .size(54.dp)
                 .clip(CircleShape)
-                .clickable(enabled = secondaryEnabled, role = Role.Button, onClick = onGalleryClick)
+                .combinedClickable(
+                    enabled = secondaryEnabled,
+                    role = Role.Button,
+                    onClick = onGalleryClick,
+                    onLongClick = onGalleryLongClick
+                )
         ) {
             Box(contentAlignment = Alignment.Center) {
                 if (thumbImage != null) {

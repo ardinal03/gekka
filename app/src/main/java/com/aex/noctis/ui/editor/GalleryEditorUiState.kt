@@ -27,6 +27,7 @@ data class GalleryEditorUiState(
     val gradedBitmap: Bitmap? = null,
     val isLoadingPhoto: Boolean = true,
     val loadFailed: Boolean = false,
+    val hasAppliedEdit: Boolean = false,
     val isComparingOriginal: Boolean = false,
     val isExporting: Boolean = false,
     val isTweakSheetOpen: Boolean = false,

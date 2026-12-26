@@ -91,19 +91,48 @@ class GalleryEditorViewModel(
             }
         }
 
+        loadPhotoInternal(sourceUri)
+    }
+
+    fun loadNewSourcePhoto(newUri: MediaUri) {
+        previewRenderJob?.cancel()
+        _uiState.update {
+            it.copy(
+                sourceUri = newUri,
+                originalBitmap = null,
+                gradedBitmap = null,
+                isLoadingPhoto = true,
+                loadFailed = false,
+                hasAppliedEdit = false,
+                isComparingOriginal = false,
+                tweak = SimpleTweak.DEFAULT
+            )
+        }
+        loadPhotoInternal(newUri)
+    }
+
+    private fun loadPhotoInternal(uri: MediaUri) {
         viewModelScope.launch {
-            val loaded = loadOriginalPreview(sourceUri)
+            val loaded = loadOriginalPreview(uri)
             if (loaded == null) {
                 _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
             } else {
-                _uiState.update { it.copy(originalBitmap = loaded, isLoadingPhoto = false) }
-                schedulePreviewRender(debounceMs = 0L)
+                // Show exact photo immediately without double-grading until the user chooses a preset/tweak/frame
+                _uiState.update {
+                    it.copy(
+                        originalBitmap = loaded,
+                        gradedBitmap = loaded,
+                        isLoadingPhoto = false,
+                        loadFailed = false,
+                        hasAppliedEdit = false
+                    )
+                }
             }
         }
     }
 
     fun selectPreset(preset: CameraPreset) {
-        _uiState.update { it.copy(activePreset = preset, tweak = SimpleTweak.DEFAULT) }
+        _uiState.update { it.copy(activePreset = preset, tweak = SimpleTweak.DEFAULT, hasAppliedEdit = true) }
         schedulePreviewRender(debounceMs = 0L)
     }
 
@@ -112,7 +141,7 @@ class GalleryEditorViewModel(
     }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
-        _uiState.update { it.copy(tweak = transform(it.tweak).clamped()) }
+        _uiState.update { it.copy(tweak = transform(it.tweak).clamped(), hasAppliedEdit = true) }
         schedulePreviewRender(debounceMs = 45L)
     }
 
@@ -129,7 +158,7 @@ class GalleryEditorViewModel(
                 )
                 else -> current.copy(enabled = false)
             }
-            state.copy(signatureFrame = next)
+            state.copy(signatureFrame = next, hasAppliedEdit = true)
         }
         schedulePreviewRender(debounceMs = 0L)
     }
@@ -178,6 +207,7 @@ class GalleryEditorViewModel(
                     it.copy(
                         activePreset = imported,
                         tweak = SimpleTweak.DEFAULT,
+                        hasAppliedEdit = true,
                         feedback = EditorFeedback.LutImported(imported.name),
                         feedbackId = ++feedbackSeq
                     )
