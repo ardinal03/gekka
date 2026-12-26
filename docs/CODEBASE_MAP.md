@@ -63,7 +63,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | :--- | :--- | :--- | :--- |
 | `shader/ShaderSources.kt` | `[ACTIVE]` | `ShaderSources.VERTEX_SHADER_QUAD`, `GRADE_COMMON_GLSL`, `buildFragmentShader(isExternalOes)` | Single-source GLSL ES 3.00 color grading + half-texel 3D LUT + `vScreenUv` vignette + 4-tap skip |
 | `shader/LutTextureLoader.kt` | `[ACTIVE]` | `LutTextureLoader` | Uploads parsed `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` with linear filtering |
-| `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding & fullscreen quad renderer |
+| `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
 | `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Live GLES 3.2 `GLSurfaceView` with aspect-ratio center-crop, LUT dedup, `onHostPause`/`onHostResume` & blocking `detachRecordingSurfaceBlocking()` |

@@ -14,6 +14,7 @@ import java.nio.FloatBuffer
 class NoctisShaderProgram(private val isExternalOes: Boolean) {
 
     private var programId: Int = 0
+    private var dummyLutTexId: Int = 0
     private val quadBuffer: FloatBuffer = createQuadBuffer()
 
     private var uTexMatrixLoc = -1
@@ -86,6 +87,14 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         uFadeBlackLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.FADE_BLACK)
         uTimeSecLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TIME_SEC)
         uTexelSizeLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEXEL_SIZE)
+        dummyLutTexId = createDummy3dTexture()
+
+        // Bind distinct texture units immediately so samplerExternalOES/sampler2D (unit 0)
+        // and sampler3D (unit 1) can NEVER collide and trigger GL_INVALID_OPERATION (0x502).
+        GLES30.glUseProgram(programId)
+        GLES30.glUniform1i(uInputTexLoc, 0)
+        GLES30.glUniform1i(uLutTexLoc, 1)
+        GLES30.glUseProgram(0)
     }
 
     fun draw(
@@ -132,18 +141,22 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
         GLES30.glBindTexture(texTarget, inputTextureId)
         GLES30.glUniform1i(uInputTexLoc, 0)
 
+        // Always bind uLutTex to unit 1 (distinct from unit 0) with a valid GL_TEXTURE_3D
+        // so strict Adreno/GLES 3.0 drivers never throw GL_INVALID_OPERATION (0x502).
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glUniform1i(uLutTexLoc, 1)
         if (lutTextureId != 0 && lutSize >= 2) {
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTextureId)
-            GLES30.glUniform1i(uLutTexLoc, 1)
             GLES30.glUniform1i(uHasLutLoc, 1)
             GLES30.glUniform1f(uLutSizeLoc, lutSize.toFloat())
             GLES30.glUniform3fv(uLutDomainMinLoc, 1, lutDomainMin, 0)
             GLES30.glUniform3fv(uLutDomainMaxLoc, 1, lutDomainMax, 0)
         } else {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, dummyLutTexId)
             GLES30.glUniform1i(uHasLutLoc, 0)
             GLES30.glUniform1f(uLutSizeLoc, 0f)
         }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 
         val strideBytes = 4 * 4
         quadBuffer.position(0)
@@ -158,18 +171,52 @@ class NoctisShaderProgram(private val isExternalOes: Boolean) {
 
         GLES30.glDisableVertexAttribArray(0)
         GLES30.glDisableVertexAttribArray(1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(texTarget, 0)
-        if (lutTextureId != 0) {
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
-        }
     }
 
     fun release() {
+        if (dummyLutTexId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(dummyLutTexId), 0)
+            dummyLutTexId = 0
+        }
         if (programId != 0) {
             GLES30.glDeleteProgram(programId)
             programId = 0
         }
+    }
+
+    private fun createDummy3dTexture(): Int {
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        val texId = ids[0]
+        if (texId == 0) return 0
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, texId)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+        val pixel = ByteBuffer.allocateDirect(4).apply {
+            put(0); put(0); put(0); put(-1)
+            position(0)
+        }
+        GLES30.glTexImage3D(
+            GLES30.GL_TEXTURE_3D,
+            0,
+            GLES30.GL_RGBA8,
+            1,
+            1,
+            1,
+            0,
+            GLES30.GL_RGBA,
+            GLES30.GL_UNSIGNED_BYTE,
+            pixel
+        )
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
+        return texId
     }
 
     private fun compileShader(type: Int, source: String): Int {
