@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -62,58 +63,62 @@ fun GalleryEditorScreen(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
-            .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
-        EditorTopBar(
-            isExporting = state.isExporting,
-            canExport = state.originalBitmap != null,
-            hasAppliedEdit = state.hasAppliedEdit,
-            onCancel = onNavigateBack,
-            onPickOtherPhoto = {
-                photoPickerLauncher.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
-            },
-            onExport = viewModel::exportToGallery
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            EditorTopBar(
+                isExporting = state.isExporting,
+                canExport = state.originalBitmap != null,
+                hasAppliedEdit = state.hasAppliedEdit,
+                onCancel = onNavigateBack,
+                onPickOtherPhoto = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onExport = viewModel::exportToGallery
+            )
 
-        AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
-            state.feedback?.let { fb ->
-                FeedbackBanner(text = resolveEditorFeedback(fb))
+            AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
+                state.feedback?.let { fb ->
+                    FeedbackBanner(text = resolveEditorFeedback(fb))
+                }
             }
+
+            EditorPhotoCanvas(
+                originalBitmap = state.originalBitmap,
+                gradedBitmap = state.gradedBitmap,
+                isLoading = state.isLoadingPhoto,
+                loadFailed = state.loadFailed,
+                isComparingOriginal = state.isComparingOriginal,
+                onCompareChange = viewModel::setComparingOriginal,
+                modifier = Modifier.weight(1f)
+            )
+
+            EditorControlDock(
+                presets = state.presets,
+                activePresetId = state.activePreset.id,
+                intensity = state.tweak.intensity,
+                signatureFrame = state.signatureFrame,
+                onSelectPreset = viewModel::selectPreset,
+                onToggleFavorite = viewModel::toggleFavorite,
+                onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+                onOpenTweakSheet = viewModel::openTweakSheet,
+                onCycleSignatureFrame = viewModel::cycleSignatureFrame,
+                onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
+            )
         }
 
-        EditorPhotoCanvas(
-            originalBitmap = state.originalBitmap,
-            gradedBitmap = state.gradedBitmap,
-            isLoading = state.isLoadingPhoto,
-            loadFailed = state.loadFailed,
-            isComparingOriginal = state.isComparingOriginal,
-            onCompareChange = viewModel::setComparingOriginal,
-            modifier = Modifier.weight(1f)
-        )
-
-        EditorControlDock(
-            presets = state.presets,
-            activePresetId = state.activePreset.id,
-            intensity = state.tweak.intensity,
-            signatureFrame = state.signatureFrame,
-            onSelectPreset = viewModel::selectPreset,
-            onToggleFavorite = viewModel::toggleFavorite,
-            onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
-            onOpenTweakSheet = viewModel::openTweakSheet,
-            onCycleSignatureFrame = viewModel::cycleSignatureFrame,
-            onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
-        )
-    }
-
-    if (state.isTweakSheetOpen) {
         SimpleTweakSheet(
+            visible = state.isTweakSheetOpen,
             presetName = state.activePreset.name,
             tweak = state.tweak,
             onUpdateTweak = viewModel::updateTweak,

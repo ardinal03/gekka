@@ -37,10 +37,10 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,18 +108,11 @@ fun QuickControlTray(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                InlineEvRulerBar(
-                    exposureOffset = exposureOffset,
-                    evRange = evRange,
-                    onExposureOffsetChange = onExposureOffsetChange
-                )
-                HorizontalDivider(
-                    color = Color.White.copy(alpha = 0.08f),
-                    thickness = 0.5.dp,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
+            InlineEvRulerBar(
+                exposureOffset = exposureOffset,
+                evRange = evRange,
+                onExposureOffsetChange = onExposureOffsetChange
+            )
         }
 
         // Row 1: Flash | Rasio (or Kualitas in Video) | Timer | EV
@@ -286,7 +279,12 @@ private fun InlineEvRulerBar(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 52.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clickable(enabled = exposureOffset != 0, role = Role.Button) {
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = false, radius = 26.dp, color = NoctisColors.AccentAmber.copy(alpha = 0.28f)),
+                    enabled = exposureOffset != 0,
+                    role = Role.Button
+                ) {
                     onExposureOffsetChange(0)
                 },
             contentAlignment = Alignment.Center
@@ -343,7 +341,11 @@ private fun QuickTrayTile(
             .background(tileBg)
             .clickable(
                 interactionSource = interaction,
-                indication = null,
+                indication = ripple(
+                    bounded = false,
+                    radius = 30.dp,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                ),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick

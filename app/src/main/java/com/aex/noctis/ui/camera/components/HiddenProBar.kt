@@ -2,6 +2,7 @@ package com.aex.noctis.ui.camera.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,15 +12,17 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,22 +42,27 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-private enum class ProControlTab {
+enum class ProControlTab {
     ISO, SHUTTER, FOCUS, WB
 }
 
 /**
  * Seamless Zero-Pill Manual Pro Bar (strictly hidden unless `Mode Pro (Lanjutan)` is enabled).
+ * - Hoists [activeTab] so tapping the viewfinder outside the Pro bar cleanly closes the open Pro
+ *   slider instead of triggering tap-to-focus.
+ * - Includes a dedicated 1-tap `×` exit button on the trailing edge to exit Mode Pro directly.
  */
 @Composable
 fun HiddenProBar(
     overrides: ProOverrides,
+    activeTab: ProControlTab?,
     isoRange: IntRange,
     shutterRangeNanos: LongRange,
     maxFocusDiopters: Float,
-    onUpdateOverrides: ((ProOverrides) -> ProOverrides) -> Unit
+    onSelectTab: (ProControlTab?) -> Unit,
+    onUpdateOverrides: ((ProOverrides) -> ProOverrides) -> Unit,
+    onExitProMode: () -> Unit
 ) {
-    var activeTab by remember { mutableStateOf<ProControlTab?>(null) }
     val autoLabel = stringResource(R.string.pro_value_auto)
 
     Column(
@@ -77,7 +85,7 @@ fun HiddenProBar(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ProColumnTab(
@@ -85,7 +93,7 @@ fun HiddenProBar(
                 value = overrides.iso?.toString() ?: autoLabel,
                 selected = activeTab == ProControlTab.ISO,
                 isManual = overrides.iso != null,
-                onClick = { activeTab = if (activeTab == ProControlTab.ISO) null else ProControlTab.ISO },
+                onClick = { onSelectTab(if (activeTab == ProControlTab.ISO) null else ProControlTab.ISO) },
                 modifier = Modifier.weight(1f)
             )
             ProColumnTab(
@@ -93,7 +101,7 @@ fun HiddenProBar(
                 value = overrides.shutterTimeNanos?.let(::formatShutter) ?: autoLabel,
                 selected = activeTab == ProControlTab.SHUTTER,
                 isManual = overrides.shutterTimeNanos != null,
-                onClick = { activeTab = if (activeTab == ProControlTab.SHUTTER) null else ProControlTab.SHUTTER },
+                onClick = { onSelectTab(if (activeTab == ProControlTab.SHUTTER) null else ProControlTab.SHUTTER) },
                 modifier = Modifier.weight(1f)
             )
             ProColumnTab(
@@ -101,7 +109,7 @@ fun HiddenProBar(
                 value = overrides.manualFocusDiopters?.let { String.format(Locale.US, "%.1f", it) } ?: autoLabel,
                 selected = activeTab == ProControlTab.FOCUS,
                 isManual = overrides.manualFocusDiopters != null,
-                onClick = { activeTab = if (activeTab == ProControlTab.FOCUS) null else ProControlTab.FOCUS },
+                onClick = { onSelectTab(if (activeTab == ProControlTab.FOCUS) null else ProControlTab.FOCUS) },
                 modifier = Modifier.weight(1f)
             )
             ProColumnTab(
@@ -109,9 +117,32 @@ fun HiddenProBar(
                 value = overrides.whiteBalanceKelvin?.let { "${it}K" } ?: autoLabel,
                 selected = activeTab == ProControlTab.WB,
                 isManual = overrides.whiteBalanceKelvin != null,
-                onClick = { activeTab = if (activeTab == ProControlTab.WB) null else ProControlTab.WB },
+                onClick = { onSelectTab(if (activeTab == ProControlTab.WB) null else ProControlTab.WB) },
                 modifier = Modifier.weight(1f)
             )
+            // Direct 1-tap exit point out of Mode Pro
+            Box(
+                modifier = Modifier
+                    .size(NoctisDimens.MinTouchTarget)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = false,
+                            radius = 22.dp,
+                            color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
+                        ),
+                        role = Role.Button,
+                        onClick = onExitProMode
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.cd_exit_pro),
+                    tint = NoctisColors.TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -130,8 +161,17 @@ private fun ProColumnTab(
             .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
             .clip(RoundedCornerShape(8.dp))
             .background(if (selected) Color.White.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(
+                    bounded = false,
+                    radius = 28.dp,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.26f)
+                ),
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -182,7 +222,15 @@ private fun ProControlSliderStrip(
         Box(
             modifier = Modifier
                 .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clickable(role = Role.Button) {
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 26.dp,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
+                    ),
+                    role = Role.Button
+                ) {
                     onUpdateOverrides { current ->
                         when (tab) {
                             ProControlTab.ISO -> current.copy(iso = null)

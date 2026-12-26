@@ -317,36 +317,62 @@ private fun HorizonLevelIndicator(
     Canvas(modifier = modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val refGap = 36.dp.toPx()
-        val refLen = 12.dp.toPx()
-        val refStroke = 1.25.dp.toPx()
+        val innerGap = 38.dp.toPx()
+        val outerEnd = 68.dp.toPx()
+        val capHalf = 4.dp.toPx()
+        val refStroke = 1.2.dp.toPx()
+        val shadowColor = Color.Black.copy(alpha = 0.45f)
         val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.65f)
+        val guideColor = if (isLevel) NoctisColors.AccentAmber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.24f)
 
+        // Subtle fixed horizontal reference guide across center + tiny vertical center mark
         drawLine(
-            color = refColor,
-            start = Offset(cx - refGap - refLen, cy),
-            end = Offset(cx - refGap, cy),
-            strokeWidth = refStroke,
+            color = guideColor,
+            start = Offset(cx - innerGap, cy),
+            end = Offset(cx + innerGap, cy),
+            strokeWidth = 0.9.dp.toPx(),
             cap = StrokeCap.Round
         )
         drawLine(
-            color = refColor,
-            start = Offset(cx + refGap, cy),
-            end = Offset(cx + refGap + refLen, cy),
-            strokeWidth = refStroke,
+            color = refColor.copy(alpha = 0.65f),
+            start = Offset(cx, cy - 4.dp.toPx()),
+            end = Offset(cx, cy + 4.dp.toPx()),
+            strokeWidth = 1.dp.toPx(),
             cap = StrokeCap.Round
         )
 
-        val barHalf = 28.dp.toPx()
-        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.90f)
+        // Left & right fixed reference wings + crisp vertical end-caps `[ —   +   — ]`
+        drawLine(shadowColor, Offset(cx - outerEnd, cy + 0.8.dp.toPx()), Offset(cx - innerGap, cy + 0.8.dp.toPx()), refStroke + 0.8.dp.toPx(), StrokeCap.Round)
+        drawLine(refColor, Offset(cx - outerEnd, cy), Offset(cx - innerGap, cy), refStroke, StrokeCap.Round)
+        drawLine(refColor, Offset(cx - outerEnd, cy - capHalf), Offset(cx - outerEnd, cy + capHalf), refStroke, StrokeCap.Round)
+
+        drawLine(shadowColor, Offset(cx + innerGap, cy + 0.8.dp.toPx()), Offset(cx + outerEnd, cy + 0.8.dp.toPx()), refStroke + 0.8.dp.toPx(), StrokeCap.Round)
+        drawLine(refColor, Offset(cx + innerGap, cy), Offset(cx + outerEnd, cy), refStroke, StrokeCap.Round)
+        drawLine(refColor, Offset(cx + outerEnd, cy - capHalf), Offset(cx + outerEnd, cy + capHalf), refStroke, StrokeCap.Round)
+
+        // Live rotating center level bar — aligns flush with the guide & glows Warm Amber when level
+        val barHalf = 34.dp.toPx()
+        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.92f)
         val barStroke = if (isLevel) 2.2.dp.toPx() else 1.5.dp.toPx()
         rotate(degrees = displayAngle, pivot = Offset(cx, cy)) {
+            drawLine(
+                color = shadowColor,
+                start = Offset(cx - barHalf, cy + 0.9.dp.toPx()),
+                end = Offset(cx + barHalf, cy + 0.9.dp.toPx()),
+                strokeWidth = barStroke + 1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
             drawLine(
                 color = barColor,
                 start = Offset(cx - barHalf, cy),
                 end = Offset(cx + barHalf, cy),
                 strokeWidth = barStroke,
                 cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = barColor,
+                radius = 2.4.dp.toPx(),
+                center = Offset(cx, cy)
             )
         }
     }
@@ -389,100 +415,83 @@ private fun FocusEvReticle(
     val discreteFraction = ((exposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
     val evFraction = (continuousEvFraction ?: discreteFraction).coerceIn(0f, 1f)
     val zeroFraction = ((0 - evRange.first).toFloat() / span).coerceIn(0f, 1f)
-    val evLabel = when {
-        exposureOffset > 0 -> "+$exposureOffset"
-        else -> exposureOffset.toString()
-    }
+    val evLabel = if (exposureOffset > 0) "+$exposureOffset" else exposureOffset.toString()
 
     val density = LocalDensity.current
     val ringSizeDp = 64.dp
-    val evColWidthDp = 30.dp
+    val evColWidthDp = 36.dp
     val gapDp = 10.dp
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxWpx = with(density) { maxWidth.toPx() }
         val maxHpx = with(density) { maxHeight.toPx() }
-        val ringHalfPx = with(density) { (ringSizeDp / 2).toPx() }
-        val evTotalWidthPx = with(density) { (evColWidthDp + gapDp).toPx() }
-        val sliderHalfPx = with(density) { 46.dp.toPx() }
+        val ringSizePx = with(density) { ringSizeDp.toPx() }
+        val ringHalfPx = ringSizePx / 2f
+        val evColWidthPx = with(density) { evColWidthDp.toPx() }
+        val gapPx = with(density) { gapDp.toPx() }
+        val evRailHalfPx = with(density) { 38.dp.toPx() }
 
-        // Flip EV rail to the LEFT side when tapping near the right edge or Zoom Rail
-        val placeEvOnLeft = point.x > (maxWpx - ringHalfPx - evTotalWidthPx - with(density) { 44.dp.toPx() })
-        val rowOriginX = if (placeEvOnLeft) {
-            (point.x - ringHalfPx - evTotalWidthPx).coerceIn(8f, (maxWpx - ringHalfPx * 2f - evTotalWidthPx).coerceAtLeast(8f))
+        // Focus ring is anchored independently at EXACT (ringX, ringY) so EV label/drag NEVER moves it by 1px!
+        val ringX = (point.x - ringHalfPx).coerceIn(8f, (maxWpx - ringSizePx - 8f).coerceAtLeast(8f))
+        val ringY = (point.y - ringHalfPx).coerceIn(8f, (maxHpx - ringSizePx - 8f).coerceAtLeast(8f))
+        val ringCenterY = ringY + ringHalfPx
+
+        val placeEvOnLeft = (ringX + ringSizePx + gapPx + evColWidthPx) > (maxWpx - with(density) { 44.dp.toPx() })
+        val evX = if (placeEvOnLeft) {
+            (ringX - gapPx - evColWidthPx).coerceAtLeast(6f)
         } else {
-            (point.x - ringHalfPx).coerceIn(8f, (maxWpx - ringHalfPx * 2f - evTotalWidthPx).coerceAtLeast(8f))
+            (ringX + ringSizePx + gapPx).coerceAtMost((maxWpx - evColWidthPx - 6f).coerceAtLeast(6f))
         }
-        val rowOriginY = (point.y - sliderHalfPx).coerceIn(8f, (maxHpx - sliderHalfPx * 2f).coerceAtLeast(8f))
+        val evY = (ringCenterY - evRailHalfPx).coerceIn(8f, (maxHpx - with(density) { 98.dp.toPx() }).coerceAtLeast(8f))
 
-        Row(
-            modifier = Modifier.offset { IntOffset(rowOriginX.roundToInt(), rowOriginY.roundToInt()) },
-            verticalAlignment = Alignment.CenterVertically
+        // 1. Immovable Focus Ring
+        Canvas(
+            modifier = Modifier
+                .offset { IntOffset(ringX.roundToInt(), ringY.roundToInt()) }
+                .size(ringSizeDp)
+                .graphicsLayer {
+                    scaleX = lockScale.value
+                    scaleY = lockScale.value
+                    alpha = ringAlpha
+                }
         ) {
-            if (placeEvOnLeft) {
-                VerticalEvSliderColumn(
-                    evFraction = evFraction,
-                    zeroFraction = zeroFraction,
-                    evLabel = evLabel,
-                    showLabel = isDraggingEv || exposureOffset != 0,
-                    trackAlpha = trackAlpha,
-                    textShadow = textShadow,
-                    modifier = Modifier.width(evColWidthDp)
-                )
-                Spacer(modifier = Modifier.width(gapDp))
-            }
+            val radius = size.minDimension / 2f - 2.dp.toPx()
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val center = Offset(cx, cy)
+            val tickLen = 4.dp.toPx()
 
-            // Crisp Leica rangefinder reticle with cardinal micro-ticks & zero bounce
-            Canvas(
-                modifier = Modifier
-                    .size(ringSizeDp)
-                    .graphicsLayer {
-                        scaleX = lockScale.value
-                        scaleY = lockScale.value
-                        alpha = ringAlpha
-                    }
-            ) {
-                val radius = size.minDimension / 2f - 2.dp.toPx()
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val center = Offset(cx, cy)
-                val tickLen = 4.dp.toPx()
-
-                // Shadow pass
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.45f),
-                    radius = radius,
-                    center = center + Offset(0f, 1.dp.toPx()),
-                    style = Stroke(width = 2.4.dp.toPx())
-                )
-                // Main Warm Amber ring
-                drawCircle(
-                    color = NoctisColors.AccentAmber,
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 1.4.dp.toPx())
-                )
-                // 4 subtle inward rangefinder cardinal ticks
-                val tickStroke = 1.2.dp.toPx()
-                drawLine(NoctisColors.AccentAmber, Offset(cx, cy - radius), Offset(cx, cy - radius + tickLen), tickStroke)
-                drawLine(NoctisColors.AccentAmber, Offset(cx, cy + radius), Offset(cx, cy + radius - tickLen), tickStroke)
-                drawLine(NoctisColors.AccentAmber, Offset(cx - radius, cy), Offset(cx - radius + tickLen, cy), tickStroke)
-                drawLine(NoctisColors.AccentAmber, Offset(cx + radius, cy), Offset(cx + radius - tickLen, cy), tickStroke)
-            }
-
-            if (!placeEvOnLeft) {
-                Spacer(modifier = Modifier.width(gapDp))
-                VerticalEvSliderColumn(
-                    evFraction = evFraction,
-                    zeroFraction = zeroFraction,
-                    evLabel = evLabel,
-                    showLabel = isDraggingEv || exposureOffset != 0,
-                    trackAlpha = trackAlpha,
-                    textShadow = textShadow,
-                    modifier = Modifier.width(evColWidthDp)
-                )
-            }
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.45f),
+                radius = radius,
+                center = center + Offset(0f, 1.dp.toPx()),
+                style = Stroke(width = 2.4.dp.toPx())
+            )
+            drawCircle(
+                color = NoctisColors.AccentAmber,
+                radius = radius,
+                center = center,
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+            val tickStroke = 1.2.dp.toPx()
+            drawLine(NoctisColors.AccentAmber, Offset(cx, cy - radius), Offset(cx, cy - radius + tickLen), tickStroke)
+            drawLine(NoctisColors.AccentAmber, Offset(cx, cy + radius), Offset(cx, cy + radius - tickLen), tickStroke)
+            drawLine(NoctisColors.AccentAmber, Offset(cx - radius, cy), Offset(cx - radius + tickLen, cy), tickStroke)
+            drawLine(NoctisColors.AccentAmber, Offset(cx + radius, cy), Offset(cx + radius - tickLen, cy), tickStroke)
         }
+
+        // 2. Independent Fixed-Footprint Vertical EV Rail
+        VerticalEvSliderColumn(
+            evFraction = evFraction,
+            zeroFraction = zeroFraction,
+            evLabel = evLabel,
+            showLabel = isDraggingEv || exposureOffset != 0,
+            trackAlpha = trackAlpha,
+            textShadow = textShadow,
+            modifier = Modifier
+                .offset { IntOffset(evX.roundToInt(), evY.roundToInt()) }
+                .width(evColWidthDp)
+        )
     }
 }
 
@@ -586,8 +595,13 @@ private fun VerticalEvSliderColumn(
             )
         }
 
-        if (showLabel) {
-            Spacer(modifier = Modifier.height(2.dp))
+        // Fixed-height 18dp label slot (alpha toggle prevents any height jump)
+        Box(
+            modifier = Modifier
+                .height(18.dp)
+                .graphicsLayer { alpha = if (showLabel) 1f else 0f },
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = evLabel,
                 style = MaterialTheme.typography.labelMedium.copy(

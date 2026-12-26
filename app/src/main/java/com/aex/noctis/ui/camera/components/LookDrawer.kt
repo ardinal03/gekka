@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,16 +17,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -54,9 +55,10 @@ private enum class InlineTweakTab {
 
 /**
  * Seamless Full-Width Zero-Pill Inline Filter Studio:
- * - Melts edge-to-edge into the bottom AMOLED gradient veil with zero floating card borders.
- * - Borderless typographic tabs (`Kekuatan | Terang | Hangat | Tajam`) with a crisp Warm Amber
- *   underline under the active parameter + single precision slider + borderless [PresetCarousel].
+ * - Zero redundant `×` button (tap viewfinder or press Back to dismiss).
+ * - Dead-center symmetrical [NoctisSlider] with centered value readout and zero horizontal divider
+ *   between the slider and [PresetCarousel].
+ * - Preserves scroll offset cleanly via hoisted [presetListState].
  */
 @Composable
 fun LookDrawer(
@@ -69,7 +71,7 @@ fun LookDrawer(
     onUpdateTweak: ((SimpleTweak) -> SimpleTweak) -> Unit,
     onResetTweak: () -> Unit,
     onSaveCustomPresetClick: () -> Unit,
-    onClose: () -> Unit
+    presetListState: LazyListState = rememberLazyListState()
 ) {
     var activeTab by remember { mutableStateOf(InlineTweakTab.STRENGTH) }
     val hasModifiedTweak = tweak != SimpleTweak.DEFAULT
@@ -77,13 +79,14 @@ fun LookDrawer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 6.dp)
+            .padding(top = 4.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Header: Active Look name + tagline | Reset (if tweaked) | Save Preset | Close
+        // Clean Header: Active Look name + tagline | Reset (if tweaked) | Save Preset
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = NoctisDimens.SpaceMd, end = 4.dp),
+                .padding(start = NoctisDimens.SpaceMd, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -128,21 +131,9 @@ fun LookDrawer(
                     modifier = Modifier.size(20.dp)
                 )
             }
-
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = stringResource(R.string.cd_close_drawer),
-                    tint = NoctisColors.TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
 
-        // Borderless 4-Parameter Tabs (Kekuatan | Terang | Hangat | Tajam)
+        // Borderless 4-Parameter Tabs (Kekuatan | Terang | Hangat | Tajam) with radial ripples
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -202,45 +193,37 @@ fun LookDrawer(
             )
         }
 
-        Row(
+        // Centered readout + 100% horizontally symmetrical edge-to-edge slider (zero divider below)
+        Text(
+            text = displayVal,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = NoctisColors.AccentAmber
+        )
+
+        NoctisSlider(
+            value = sliderVal,
+            onValueChange = { next ->
+                when (activeTab) {
+                    InlineTweakTab.STRENGTH -> onUpdateTweak { it.copy(intensity = next) }
+                    InlineTweakTab.BRIGHTNESS -> onUpdateTweak { it.copy(brightness = next) }
+                    InlineTweakTab.WARMTH -> onUpdateTweak { it.copy(warmth = next) }
+                    InlineTweakTab.CLARITY -> onUpdateTweak { it.copy(clarity = next) }
+                }
+            },
+            valueRange = sliderRange,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = NoctisDimens.SpaceMd),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NoctisSlider(
-                value = sliderVal,
-                onValueChange = { next ->
-                    when (activeTab) {
-                        InlineTweakTab.STRENGTH -> onUpdateTweak { it.copy(intensity = next) }
-                        InlineTweakTab.BRIGHTNESS -> onUpdateTweak { it.copy(brightness = next) }
-                        InlineTweakTab.WARMTH -> onUpdateTweak { it.copy(warmth = next) }
-                        InlineTweakTab.CLARITY -> onUpdateTweak { it.copy(clarity = next) }
-                    }
-                },
-                valueRange = sliderRange,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = displayVal,
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.AccentAmber
-            )
-        }
-
-        HorizontalDivider(
-            color = Color.White.copy(alpha = 0.08f),
-            thickness = 0.5.dp,
-            modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd, vertical = 2.dp)
+                .padding(horizontal = NoctisDimens.SpaceMd)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         PresetCarousel(
             presets = presets,
             activePresetId = activePreset.id,
             onSelectPreset = onSelectPreset,
-            onToggleFavorite = onToggleFavorite
+            onToggleFavorite = onToggleFavorite,
+            listState = presetListState
         )
     }
 }
@@ -271,7 +254,17 @@ private fun TweakParamTab(
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = 40.dp)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(
+                    bounded = false,
+                    radius = 28.dp,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                ),
+                role = Role.Tab,
+                onClick = onClick
+            )
             .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

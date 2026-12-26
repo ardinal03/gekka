@@ -1,32 +1,32 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.ui.theme.NoctisBottomSheet
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisSlider
@@ -34,10 +34,11 @@ import kotlin.math.roundToInt
 
 /**
  * Jargon-free Indonesian human-slider sheet (`Kekuatan`, `Terang / Gelap`, `Hangat / Dingin`, `Tajam / Lembut`).
+ * Hosted in [NoctisBottomSheet] so dragging sliders never triggers accidental sheet dismissal.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SimpleTweakSheet(
+    visible: Boolean,
     presetName: String,
     tweak: SimpleTweak,
     onUpdateTweak: ((SimpleTweak) -> SimpleTweak) -> Unit,
@@ -45,31 +46,17 @@ fun SimpleTweakSheet(
     onSaveNewPresetClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        scrimColor = Color.Black.copy(alpha = 0.68f),
-        containerColor = NoctisColors.SurfaceElevated,
-        shape = RoundedCornerShape(topStart = NoctisDimens.SheetCorner, topEnd = NoctisDimens.SheetCorner)
+    NoctisBottomSheet(
+        visible = visible,
+        title = stringResource(R.string.tweak_sheet_title, presetName),
+        onDismiss = onDismiss
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = NoctisDimens.SpaceXl, vertical = NoctisDimens.SpaceMd)
+                .padding(horizontal = NoctisDimens.SpaceXl, vertical = NoctisDimens.SpaceSm)
         ) {
-            Text(
-                text = stringResource(R.string.tweak_sheet_title, presetName),
-                style = MaterialTheme.typography.titleMedium,
-                color = NoctisColors.TextPrimary
-            )
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
-
             HumanSliderRow(
                 label = stringResource(R.string.slider_intensity),
                 value = tweak.intensity,
@@ -102,27 +89,47 @@ fun SimpleTweakSheet(
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NoctisDimens.SpaceSm)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = onReset,
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = NoctisDimens.MinTouchTarget)
+                        .defaultMinSize(minWidth = 80.dp, minHeight = NoctisDimens.MinTouchTarget)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(bounded = false, radius = 32.dp),
+                            role = Role.Button,
+                            onClick = onReset
+                        ),
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(text = stringResource(R.string.action_reset), color = NoctisColors.TextPrimary)
-                }
-                Button(
-                    onClick = onSaveNewPresetClick,
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .heightIn(min = NoctisDimens.MinTouchTarget),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NoctisColors.AccentAmber,
-                        contentColor = NoctisColors.BackgroundPure
+                    Text(
+                        text = stringResource(R.string.action_reset),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = NoctisColors.TextSecondary
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 120.dp, minHeight = NoctisDimens.MinTouchTarget)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(
+                                bounded = false,
+                                radius = 40.dp,
+                                color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
+                            ),
+                            role = Role.Button,
+                            onClick = onSaveNewPresetClick
+                        ),
+                    contentAlignment = Alignment.CenterEnd
                 ) {
-                    Text(text = stringResource(R.string.action_save_preset))
+                    Text(
+                        text = stringResource(R.string.action_save_preset),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = NoctisColors.AccentAmber
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))

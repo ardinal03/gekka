@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +88,7 @@ import com.aex.noctis.ui.camera.components.CameraPermissionGate
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.LookDrawer
+import com.aex.noctis.ui.camera.components.ProControlTab
 import com.aex.noctis.ui.camera.components.QuickControlTray
 import com.aex.noctis.ui.camera.components.RecordingTimerPill
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
@@ -277,6 +280,34 @@ fun CameraScreen(
     var isDraggingEv by remember { mutableStateOf(false) }
     var evDragContinuousValue by remember { mutableStateOf<Float?>(null) }
     var isPinchingZoom by remember { mutableStateOf(false) }
+    var activeProTab by remember { mutableStateOf<ProControlTab?>(null) }
+    val presetListState = rememberLazyListState()
+    var hasInitializedPresetScroll by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.presets, state.activePreset.id) {
+        if (!hasInitializedPresetScroll && state.presets.isNotEmpty()) {
+            val idx = state.presets.indexOfFirst { it.id == state.activePreset.id }
+            if (idx >= 0) {
+                presetListState.scrollToItem(idx)
+                hasInitializedPresetScroll = true
+            }
+        }
+    }
+
+    LaunchedEffect(state.proModeEnabled, state.isLookDrawerOpen, state.isQuickTrayOpen) {
+        if (!state.proModeEnabled || state.isLookDrawerOpen || state.isQuickTrayOpen) {
+            activeProTab = null
+        }
+    }
+
+    // Clean system Back dismissal for inline drawers & active Pro slider
+    BackHandler(enabled = !state.isSettingsSheetOpen && (state.isLookDrawerOpen || state.isQuickTrayOpen || activeProTab != null)) {
+        when {
+            activeProTab != null -> activeProTab = null
+            state.isLookDrawerOpen -> viewModel.closeLookDrawer()
+            state.isQuickTrayOpen -> viewModel.closeQuickTray()
+        }
+    }
 
     LaunchedEffect(focusIndicatorOffset, focusActivitySeq, isDraggingEv) {
         if (focusIndicatorOffset != null && !isDraggingEv) {
@@ -288,7 +319,9 @@ fun CameraScreen(
 
     val currentEvOffset by rememberUpdatedState(state.exposureOffset)
     val currentEvRange by rememberUpdatedState(state.evRange)
-    val isAnyOverlayOpen by rememberUpdatedState(state.isQuickTrayOpen || state.isLookDrawerOpen)
+    val isAnyOverlayOpen by rememberUpdatedState(
+        state.isQuickTrayOpen || state.isLookDrawerOpen || activeProTab != null
+    )
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
     val isFramedMatte = isPhotoMode &&
         (state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 || state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1)
@@ -432,6 +465,7 @@ fun CameraScreen(
                                 isFocusReticleActive = { focusIndicatorOffset != null },
                                 onTapFocus = { offset, boxSize ->
                                     if (isAnyOverlayOpen) {
+                                        activeProTab = null
                                         viewModel.closeQuickTray()
                                         viewModel.closeLookDrawer()
                                         return@detectViewfinderGestures
@@ -615,12 +649,12 @@ fun CameraScreen(
             }
         }
 
-        // Ultra-Airy Zero-Pill Bottom Deck (0px Shutter shift invariant):
+        // Ultra-Airy Zero-Pill Bottom Deck (0px Shutter shift & zero solid-black snap on 3:4 / 1:1):
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(if (isFramedMatte && !isPanelElevated) solidBlackVeil else dynamicBottomVeil)
+                .background(dynamicBottomVeil)
                 .pointerInput(Unit) { detectTapGestures { /* Consume stray chrome taps */ } }
                 .navigationBarsPadding()
                 .displayCutoutPadding()
@@ -675,7 +709,7 @@ fun CameraScreen(
                             onUpdateTweak = viewModel::updateTweak,
                             onResetTweak = viewModel::resetTweak,
                             onSaveCustomPresetClick = viewModel::openSavePresetDialog,
-                            onClose = viewModel::closeLookDrawer
+                            presetListState = presetListState
                         )
                     }
 
@@ -687,10 +721,16 @@ fun CameraScreen(
                             if (state.proModeEnabled) {
                                 HiddenProBar(
                                     overrides = state.proOverrides,
+                                    activeTab = activeProTab,
                                     isoRange = state.isoRange,
                                     shutterRangeNanos = state.shutterRangeNanos,
                                     maxFocusDiopters = state.maxFocusDiopters,
-                                    onUpdateOverrides = viewModel::updateProOverrides
+                                    onSelectTab = { activeProTab = it },
+                                    onUpdateOverrides = viewModel::updateProOverrides,
+                                    onExitProMode = {
+                                        activeProTab = null
+                                        viewModel.toggleProModeQuick()
+                                    }
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
@@ -768,19 +808,19 @@ fun CameraScreen(
                 onSelectMode = viewModel::setCaptureMode
             )
         }
+
+        // In-tree SettingsSheet: zero separate Dialog window (zero 3:4/1:1 inset twitch & zero back squish)
+        SettingsSheet(
+            visible = state.isSettingsSheetOpen,
+            viewModel = settingsViewModel,
+            onDismiss = viewModel::closeSettingsSheet
+        )
     }
 
     if (state.isSavePresetDialogOpen) {
         SaveCustomPresetDialog(
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
-        )
-    }
-
-    if (state.isSettingsSheetOpen) {
-        SettingsSheet(
-            viewModel = settingsViewModel,
-            onDismiss = viewModel::closeSettingsSheet
         )
     }
 }

@@ -1,12 +1,16 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,15 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -40,11 +44,12 @@ import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
- * 100% Background-Free Floating Smart Hint:
- * - Zero background veil or pill chrome: pure floating typography with crisp dark drop shadow
- *   and a softly breathing Warm Amber indicator dot.
+ * 100% Background-Free Floating Smart Hint with Swipe-to-Dismiss:
+ * - Zero `×` button: swipe left or right (>56dp) to smoothly dismiss, or tap directly to apply.
  */
 @Composable
 fun SmartHintChip(
@@ -52,6 +57,12 @@ fun SmartHintChip(
     onApply: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 56.dp.toPx() }
+    val flyOutPx = with(density) { 180.dp.toPx() }
+    val dragX = remember(hint.type) { Animatable(0f) }
+
     val pulseTransition = rememberInfiniteTransition(label = "hint_dot_pulse")
     val dotAlpha by pulseTransition.animateFloat(
         initialValue = 0.45f,
@@ -70,50 +81,79 @@ fun SmartHintChip(
         )
     }
 
+    val dragAlpha = (1f - abs(dragX.value) / flyOutPx).coerceIn(0f, 1f)
+
     Row(
-        modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd),
+        modifier = Modifier
+            .graphicsLayer {
+                translationX = dragX.value
+                alpha = dragAlpha
+            }
+            .pointerInput(hint.type) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            if (abs(dragX.value) >= dismissThresholdPx) {
+                                val target = if (dragX.value >= 0f) flyOutPx else -flyOutPx
+                                dragX.animateTo(target, animationSpec = tween(140))
+                                onDismiss()
+                            } else {
+                                dragX.animateTo(
+                                    0f,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f)
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        scope.launch {
+                            dragX.animateTo(
+                                0f,
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f)
+                            )
+                        }
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        scope.launch { dragX.snapTo(dragX.value + dragAmount) }
+                    }
+                )
+            }
+            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(
+                    bounded = false,
+                    radius = 40.dp,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                ),
+                role = Role.Button,
+                onClick = onApply
+            )
+            .padding(horizontal = NoctisDimens.SpaceMd),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-                .clickable(role = Role.Button, onClick = onApply)
-                .padding(start = 6.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .graphicsLayer { alpha = dotAlpha }
-                    .clip(CircleShape)
-                    .background(NoctisColors.AccentAmber)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
-                style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
-                color = NoctisColors.TextPrimary
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.action_apply),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    shadow = textShadow
-                ),
-                color = NoctisColors.AccentAmber
-            )
-        }
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.cd_dismiss),
-                tint = NoctisColors.TextPrimary.copy(alpha = 0.78f),
-                modifier = Modifier.size(17.dp)
-            )
-        }
+                .size(5.dp)
+                .graphicsLayer { alpha = dotAlpha }
+                .clip(CircleShape)
+                .background(NoctisColors.AccentAmber)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
+            style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
+            color = NoctisColors.TextPrimary
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = stringResource(R.string.action_apply),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                shadow = textShadow
+            ),
+            color = NoctisColors.AccentAmber
+        )
     }
 }

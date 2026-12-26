@@ -2,6 +2,7 @@ package com.aex.noctis.ui.camera.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -92,7 +94,17 @@ fun WhisperTopStatusStrip(
     ) {
         Row(
             modifier = Modifier
-                .clickable(enabled = controlsEnabled, role = Role.Button, onClick = onOpenFlyingMenu)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 32.dp,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                    ),
+                    enabled = controlsEnabled,
+                    role = Role.Button,
+                    onClick = onOpenFlyingMenu
+                )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically

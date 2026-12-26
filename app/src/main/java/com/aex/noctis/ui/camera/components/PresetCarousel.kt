@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
@@ -28,9 +29,13 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,22 +54,29 @@ import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
  * Seamless Borderless Matte Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
- * - Zero outline borders: distinguishes active vs inactive purely via soft matte surface luminance
- *   (`White 10%` vs `White 4.5%`), a crisp `2.5dp` tonal accent bar, and Warm Amber typography.
- * - Preserves a generous `40dp` favorite star hitbox to prevent accidental preset selection.
+ * - Accepts an externally hoisted [listState] so reopening [LookDrawer] stays 100% steady at the
+ *   user's exact last scroll offset (never sliding/jumping from index 0 on open).
+ * - Uses radial unbounded ripples on interactive targets and preserves a `40dp` ★ favorite hitbox.
  */
 @Composable
 fun PresetCarousel(
     presets: List<CameraPreset>,
     activePresetId: String,
     onSelectPreset: (CameraPreset) -> Unit,
-    onToggleFavorite: (String) -> Unit
+    onToggleFavorite: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState()
 ) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(activePresetId, presets.size) {
-        val index = presets.indexOfFirst { it.id == activePresetId }
-        if (index >= 0) {
-            listState.animateScrollToItem(index)
+    var previousPresetId by remember { mutableStateOf(activePresetId) }
+    LaunchedEffect(activePresetId) {
+        if (activePresetId != previousPresetId) {
+            previousPresetId = activePresetId
+            val index = presets.indexOfFirst { it.id == activePresetId }
+            if (index >= 0) {
+                val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == index }
+                if (!visible) {
+                    listState.animateScrollToItem(index)
+                }
+            }
         }
     }
 
@@ -97,6 +109,11 @@ fun PresetCarousel(
                     .background(cardTint)
                     .selectable(
                         selected = isSelected,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = true,
+                            color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
+                        ),
                         role = Role.Tab,
                         onClick = { onSelectPreset(preset) }
                     )
@@ -135,13 +152,20 @@ fun PresetCarousel(
                     )
                 }
 
-                // Generous 40dp touch zone for favorite toggle
+                // Generous 40dp touch zone with radial ripple for favorite toggle
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Checkbox) { onToggleFavorite(preset.id) },
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(
+                                bounded = false,
+                                radius = 20.dp,
+                                color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
+                            ),
+                            role = Role.Checkbox
+                        ) { onToggleFavorite(preset.id) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

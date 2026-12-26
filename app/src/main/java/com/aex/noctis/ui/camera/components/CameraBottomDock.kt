@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,7 +108,16 @@ fun BottomLookAndMenuRow(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-                .clickable(role = Role.Button, onClick = onToggleLookDrawer)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 36.dp,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                    ),
+                    role = Role.Button,
+                    onClick = onToggleLookDrawer
+                )
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -146,7 +156,17 @@ fun BottomLookAndMenuRow(
         Box(
             modifier = Modifier
                 .size(NoctisDimens.MinTouchTarget)
-                .clickable(enabled = quickMenuEnabled, role = Role.Button, onClick = onToggleQuickTray),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 24.dp,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.26f)
+                    ),
+                    enabled = quickMenuEnabled,
+                    role = Role.Button,
+                    onClick = onToggleQuickTray
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -218,6 +238,12 @@ fun BottomModeRow(
                     .defaultMinSize(minWidth = 72.dp, minHeight = NoctisDimens.MinTouchTarget)
                     .selectable(
                         selected = selected,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = false,
+                            radius = 30.dp,
+                            color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                        ),
                         enabled = enabled,
                         role = Role.Tab,
                         onClick = { onSelectMode(mode) }
@@ -302,11 +328,11 @@ fun BottomThumbBar(
         label = "shutter_inner_color"
     )
 
-    // Smooth 180° spring spin on Flip Camera tap
+    // Full 360° spring spin on Flip Camera tap so the camera glyph ALWAYS lands upright
     var flipTargetRotation by remember { mutableFloatStateOf(0f) }
     val flipRotation by animateFloatAsState(
         targetValue = flipTargetRotation,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 340f),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
         label = "flip_camera_spin"
     )
 
@@ -325,8 +351,13 @@ fun BottomThumbBar(
                     scaleX = thumbPopScale.value
                     scaleY = thumbPopScale.value
                 }
-                .clip(CircleShape)
                 .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 28.dp,
+                        color = Color.White.copy(alpha = 0.24f)
+                    ),
                     enabled = secondaryEnabled,
                     role = Role.Button,
                     onClick = onGalleryClick,
@@ -389,12 +420,17 @@ fun BottomThumbBar(
         Box(
             modifier = Modifier
                 .size(54.dp)
-                .clip(CircleShape)
                 .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = false,
+                        radius = 28.dp,
+                        color = Color.White.copy(alpha = 0.24f)
+                    ),
                     enabled = flipEnabled,
                     role = Role.Button,
                     onClick = {
-                        flipTargetRotation += 180f
+                        flipTargetRotation += 360f
                         onFlipClick()
                     }
                 ),
