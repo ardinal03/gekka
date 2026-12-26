@@ -30,6 +30,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/extension/EV/flash/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`) & graceful fallback policy across 3 device tiers |
+| `camera/WhiteBalanceKelvinMapper.kt` | `[ACTIVE]` | `WhiteBalanceKelvinMapper`, `RggbGains` | Pure Tanner-curve Kelvin (`2500K..8000K`) -> normalized RGGB white-balance gain mapper |
 | `device/DeviceTierClassifier.kt` | `[ACTIVE]` | `DeviceTierClassifier.classify(manufacturer, model)` | Pure 3-Tier classifier (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`) |
 | `preset/BuiltInPresets.kt` | `[ACTIVE]` | `BuiltInPresets.ALL`, `BuiltInPresets.findById(id)` | 12 curated Galaxy Flagship presets (`leica_natural` .. `noir_bw`) |
 | `preset/SliderMapper.kt` | `[ACTIVE]` | `SliderMapper.resolveGrade(preset/base, tweak)` | Maps 4 Indonesian human sliders to clamped `ResolvedShaderGrade` |
@@ -96,13 +97,19 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog` | Dialog for naming and persisting a new custom user preset |
 | `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` |
 | `ui/camera/components/RecordingTimerPill.kt` | `[ACTIVE]` | `RecordingTimerPill` | Red REC dot + `MM:SS` live timer badge during video recording |
+| `ui/camera/components/HiddenProBar.kt` | `[ACTIVE]` | `HiddenProBar` | Opt-in Leica manual Pro bar (`ISO`, `SS`, `MF`, `WB Kelvin`) visible ONLY when `proModeEnabled == true` |
 | `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Re-Preset Editor state & feedback events |
 | `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Debounced GPU preview, Before/After compare, Signature Frame toggle, `.cube` import & full-res export |
 | `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Dark Pro-Minimalist Gallery Re-Preset Editor screen coordinator |
 | `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | `Batal` \| `Tahan foto untuk lihat asli` \| `Simpan` header |
 | `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + `ASLI` pill |
 | `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, `Atur`, Signature Frame Off/Putih/Hitam cycle, `Impor .cube` & `PresetCarousel` |
-| `ui/settings/SettingsSheet.kt` | `[PLANNED]` | `SettingsSheet` | *(M5)* Device Tier badge, Import `.cube` LUT, manage presets, Signature Frame, hidden Mode Pro, `Noctis by AEX` |
+| `ui/settings/SettingsUiState.kt` | `[ACTIVE]` | `SettingsUiState`, `SettingsFeedback` | Immutable Settings sheet state & `.cube` import feedback |
+| `ui/settings/SettingsViewModel.kt` | `[ACTIVE]` | `SettingsViewModel` | Pure `:domain` Use Case ViewModel for settings, `.cube` import & custom preset management |
+| `ui/settings/SettingsSheet.kt` | `[ACTIVE]` | `SettingsSheet` | Modal bottom sheet assembling Device Tier card, LUT import, Video quality, Signature Frame, hidden Mode Pro, custom presets & `Noctis — by AEX` |
+| `ui/settings/components/DeviceTierStatusCard.kt` | `[ACTIVE]` | `DeviceTierStatusCard` | Displays active 3-Tier calibration badge (`Galaxy S25 Ultra` / `Verified Galaxy Flagship` / `Mode Standar`) |
+| `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `ImportLutActionRow`, `VideoQualitySelectorRow`, `SignatureFrameSettingsRow`, `SettingsSwitchRow` | Reusable dark Leica settings rows & switches |
+| `ui/settings/components/CustomPresetManagerSection.kt` | `[ACTIVE]` | `CustomPresetManagerSection`, `RenamePresetDialog` | Lists, renames & deletes user-created and imported `.cube` presets |
 
 ## Unit Test Map (All 4 Modules)
 
@@ -117,6 +124,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
 | `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery, Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
 | `:domain` `VideoRecordingUseCasesTest.kt` | `[ACTIVE]` | Preset FPS override, pending MP4 commit on stop & automatic discard on start failure |
+| `:domain` `WhiteBalanceKelvinMapperTest.kt` | `[ACTIVE]` | Warm/cool RGGB gain physics & out-of-range Kelvin clamping |
 | `:data` `LocalPresetStoreTest.kt` | `[ACTIVE]` | Disk reload persistence, favorites, custom CRUD, `.cube` import/cleanup, settings |
 | `:data` `MediaStoreSaverTest.kt` | `[ACTIVE]` | Filename slug sanitization for `DCIM/Noctis` |
 | `:engine` `ShaderSourcesTest.kt` | `[ACTIVE]` | OES & 2D single-source GLSL ES 3.00 parity & all 20 uniforms |

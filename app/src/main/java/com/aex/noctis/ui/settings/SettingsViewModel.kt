@@ -1,0 +1,109 @@
+package com.aex.noctis.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.SignatureFrameStyle
+import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
+import com.aex.noctis.domain.usecase.ImportCubeLutUseCase
+import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
+import com.aex.noctis.domain.usecase.ObservePresetsUseCase
+import com.aex.noctis.domain.usecase.RenameCustomPresetUseCase
+import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
+
+/**
+ * Pure Clean Architecture ViewModel for Noctis Settings Sheet consuming ONLY `:domain` Use Cases.
+ */
+class SettingsViewModel(
+    deviceIdentity: DeviceIdentity,
+    private val observeAppSettings: ObserveAppSettingsUseCase,
+    private val updateAppSettings: UpdateAppSettingsUseCase,
+    private val observePresets: ObservePresetsUseCase,
+    private val renameCustomPreset: RenameCustomPresetUseCase,
+    private val deleteCustomPreset: DeleteCustomPresetUseCase,
+    private val importCubeLut: ImportCubeLutUseCase,
+    private val openContentStream: (String) -> InputStream?
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SettingsUiState(deviceIdentity = deviceIdentity))
+    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            observeAppSettings().collect { appSettings ->
+                _uiState.update { it.copy(settings = appSettings) }
+            }
+        }
+        viewModelScope.launch {
+            observePresets().collect { all ->
+                _uiState.update { it.copy(customPresets = all.filter { p -> !p.isBuiltIn }) }
+            }
+        }
+    }
+
+    fun setVideoQuality(option: VideoQualityOption) {
+        updateAppSettings { it.copy(videoQuality = option) }
+    }
+
+    fun setSignatureFrameEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(signatureFrame = it.signatureFrame.copy(enabled = enabled)) }
+    }
+
+    fun setSignatureFrameStyle(style: SignatureFrameStyle) {
+        updateAppSettings { it.copy(signatureFrame = it.signatureFrame.copy(style = style)) }
+    }
+
+    fun setProModeEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(proModeEnabled = enabled) }
+    }
+
+    fun startRenamePreset(preset: CameraPreset) {
+        _uiState.update { it.copy(renamingPreset = preset) }
+    }
+
+    fun dismissRenameDialog() {
+        _uiState.update { it.copy(renamingPreset = null) }
+    }
+
+    fun confirmRenamePreset(newName: String) {
+        val target = _uiState.value.renamingPreset ?: return
+        renameCustomPreset(target.id, newName)
+        _uiState.update { it.copy(renamingPreset = null) }
+    }
+
+    fun deletePreset(presetId: String) {
+        deleteCustomPreset(presetId)
+    }
+
+    fun importCubeLutFromUri(uriString: String) {
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stream = openContentStream(uriString) ?: return@runCatching null
+                    stream.use { importCubeLut(null, it) }
+                }.getOrNull()
+            }
+            _uiState.update {
+                it.copy(
+                    feedback = if (imported != null) {
+                        SettingsFeedback.LutImported(imported.name)
+                    } else {
+                        SettingsFeedback.LutImportFailed
+                    }
+                )
+            }
+        }
+    }
+
+    fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
+}

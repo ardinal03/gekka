@@ -39,6 +39,7 @@ import com.aex.noctis.engine.shader.OffscreenBitmapProcessor
 import com.aex.noctis.engine.video.LiveLutVideoRecorder
 import com.aex.noctis.ui.camera.CameraViewModel
 import com.aex.noctis.ui.editor.GalleryEditorViewModel
+import com.aex.noctis.ui.settings.SettingsViewModel
 import java.io.File
 
 /**
@@ -163,4 +164,17 @@ class NoctisAppContainer(private val appContext: Context) {
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
             }
         )
+
+    fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
+        deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
+        observeAppSettings = observeAppSettings,
+        updateAppSettings = updateAppSettings,
+        observePresets = observePresets,
+        renameCustomPreset = renameCustomPreset,
+        deleteCustomPreset = deleteCustomPreset,
+        importCubeLut = importCubeLut,
+        openContentStream = { uriString ->
+            runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
+        }
+    )
 }

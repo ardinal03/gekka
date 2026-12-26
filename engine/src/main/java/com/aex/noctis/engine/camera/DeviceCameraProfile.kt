@@ -69,6 +69,16 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         val isoRangeRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val isoRange = if (isoRangeRaw != null) isoRangeRaw.lower..isoRangeRaw.upper else 50..3200
 
+        val shutterRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+        val shutterRange = if (shutterRaw != null) {
+            shutterRaw.lower.coerceAtLeast(100_000L)..shutterRaw.upper.coerceAtMost(4_000_000_000L)
+        } else {
+            250_000L..1_000_000_000L
+        }
+
+        val maxFocusDiopters = (backChars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 10.0f)
+            .coerceAtLeast(1.0f)
+
         val evRangeRaw = backChars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
         val evRange = if (evRangeRaw != null) evRangeRaw.lower..evRangeRaw.upper else -2..2
 
@@ -82,6 +92,8 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             supportedExtensions = extensions,
             supportsOpticalStabilization = supportsOis,
             isoRange = isoRange,
+            shutterRangeNanos = shutterRange,
+            maxFocusDiopters = maxFocusDiopters,
             exposureCompRange = evRange
         )
     }.getOrElse {

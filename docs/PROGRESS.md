@@ -1,6 +1,6 @@
 # Progress Tracker — Noctis (`com.aex.noctis`)
 
-- **Current Milestone**: `M4: Video Live-LUT & Gallery Re-Preset Editor` (Completed) -> Ready for `M5: Hidden Pro Mode & Settings Sheet`
+- **Current Milestone**: `M5: Hidden Pro Mode, Settings Sheet & Polish` (Completed — **100% Feature Complete M0–M5**) -> Awaiting User Trigger for `M6: Deployment & S25U Calibration`
 - **Deployment Gate**: `PAUSED` (Feature-first mode until user triggers deployment)
 - **Last Updated**: 2026-12-26
 
@@ -39,13 +39,16 @@
 - [x] `:data` `GalleryPreviewLoader` (fast `<=1280px` EXIF + GPU + Signature Frame preview)
 - [x] `:app` `NoctisNavHost`, `RecordingTimerPill`, Android System Photo Picker (`PickVisualMedia`, zero storage permissions), & SRP `GalleryEditorScreen` (Before/After hold-to-compare, Signature Frame Off/Putih/Hitam, `.cube` import, save custom preset & full-res export)
 
-### M5: Hidden Pro Mode, Settings Sheet & Final Polish (NEXT)
-- [ ] **M5 (NEXT)**: Opt-in `HiddenProBar` (ISO/Shutter/MF/WB) + `SettingsSheet` (Device Tier badge, manage/rename/delete custom presets, Import `.cube`, Video quality, default Signature Frame, hidden **Mode Pro** toggle, `Noctis by AEX`) + final audit & polish
+### M5: Hidden Pro Mode, Settings Sheet & Final Polish (DONE)
+- [x] `:domain` `WhiteBalanceKelvinMapper` (`2500K..8000K` -> RGGB gains) + hardware shutter/focus bounds on `DeviceCameraCapabilities` + `WhiteBalanceKelvinMapperTest`
+- [x] `:engine` `CaptureRequestConfigurator` manual WB Kelvin (`COLOR_CORRECTION_GAINS`) + `CameraCapabilityProber` real shutter & min-focus probing
+- [x] `:app` Opt-in `HiddenProBar` (`ISO`, `SS`, `MF`, `WB` — hidden by default), SRP `SettingsSheet` (`SettingsViewModel`, `DeviceTierStatusCard`, `SettingsToggleRows`, `CustomPresetManagerSection`, `Noctis — by AEX`), & tactile haptics on shutter/lens/preset selection
 
 ### M6: Deployment & Real S25 Ultra Calibration (Gated)
-- [ ] *(Paused until user triggers deployment)*
+- [ ] *(Paused until user explicitly triggers deployment)*
 
 ## Changelog
+- **2026-12-26**: Completed **M5 (100% Feature Complete M0–M5)** — added `WhiteBalanceKelvinMapper` + Camera2 manual WB Kelvin (`COLOR_CORRECTION_GAINS`) & real shutter/focus bounds, opt-in `HiddenProBar` (`ISO`/`SS`/`MF`/`WB`, default OFF), SRP `SettingsSheet` (Device Tier status card, `.cube` LUT import, Video quality `4K30/4K60/1080p`, default Signature Frame Putih/Hitam, hidden Mode Pro switch, custom preset rename/delete manager, `Noctis — by AEX`), and tactile haptics. All 4 modules compiled, passed 13 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed **M4** — implemented GPU live-LUT video recording (`EglRecordingSurface`, `LiveLutVideoRecorder`, dual-surface `NoctisViewfinderSurface`, `Start/StopVideoRecordingUseCase`), Play Store-compliant **Gallery Re-Preset Editor** (`PickVisualMedia` System Photo Picker, press-and-hold Before/After, Signature Frame Off/Putih/Hitam, `.cube` LUT import, full-res export to `DCIM/Noctis`), and `NoctisNavHost`. All 4 modules compiled, passed 12 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed **M3 SRP Refactor & Hardening** — split all oversized/multi-class files into single-responsibility files (`:data/media/` 5 files, `:data/local/PresetCatalogDiskStore`, `:engine/shader/` 4 files, `:engine/camera/` 4 files, `:app/ui/camera/components/` 8 focused Compose files + `CameraUiState`). Hardened 6 M3 bugs: `LifecycleEventObserver` `ON_PAUSE`/`ON_RESUME` camera release/reattach, `openGeneration` stale-`CameraDevice` leak guard, upright `JPEG_ORIENTATION` + `JPEG_QUALITY`, `CONTROL_AF_TRIGGER_START` tap-to-focus, `NoctisViewfinderSurface` 3D LUT upload deduplication, and `ViewModel.onCleared()` release. Added permanent Auto-Commit & Strict SRP rules (ADR-015). All tests & Lint `ZERO_CODE_WARNINGS`.
 - **2026-12-26**: Completed **M3** — implemented `:domain` `LensSelectionPolicy` & `CameraGateway`, `:engine` `CameraCapabilityProber`, `CameraEngine` (multi-lens optical zoom, Camera2 Extensions auto-fallback, 2Hz `SceneMetrics`, still JPEG capture) & `NoctisViewfinderSurface`, `:data` `saveCapturedJpeg`, and `:app` Dark Pro-Minimalist `CameraScreen` + `PresetCarousel` + `SimpleTweakSheet`. All 4 modules compiled, passed 11 unit test suites & Android Lint with `ZERO_CODE_WARNINGS`.

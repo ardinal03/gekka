@@ -16,6 +16,7 @@ import com.aex.noctis.ui.camera.CameraScreen
 import com.aex.noctis.ui.camera.CameraViewModel
 import com.aex.noctis.ui.editor.GalleryEditorScreen
 import com.aex.noctis.ui.editor.GalleryEditorViewModel
+import com.aex.noctis.ui.settings.SettingsViewModel
 
 private object NoctisRoutes {
     const val CAMERA = "camera"
@@ -36,9 +37,18 @@ fun NoctisNavHost(
         navController = navController,
         startDestination = NoctisRoutes.CAMERA
     ) {
-        composable(NoctisRoutes.CAMERA) {
+        composable(NoctisRoutes.CAMERA) { backStackEntry ->
+            val settingsViewModel: SettingsViewModel = viewModel(
+                viewModelStoreOwner = backStackEntry,
+                factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        container.createSettingsViewModel() as T
+                }
+            )
             CameraScreen(
                 viewModel = cameraViewModel,
+                settingsViewModel = settingsViewModel,
                 createViewfinderSurface = container::createViewfinderSurface,
                 onOpenGalleryEditor = { mediaUri ->
                     navController.navigate(NoctisRoutes.editorRoute(mediaUri))

@@ -1,0 +1,279 @@
+package com.aex.noctis.ui.camera.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.aex.noctis.R
+import com.aex.noctis.domain.camera.WhiteBalanceKelvinMapper
+import com.aex.noctis.domain.model.ProOverrides
+import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisDimens
+import java.util.Locale
+import kotlin.math.ln
+import kotlin.math.exp
+import kotlin.math.roundToInt
+
+private enum class ProControlTab {
+    ISO, SHUTTER, FOCUS, WB
+}
+
+/**
+ * Compact Leica-style manual Pro bar.
+ * Strictly hidden unless the user explicitly enables `Mode Pro (Lanjutan)` in Settings.
+ */
+@Composable
+fun HiddenProBar(
+    overrides: ProOverrides,
+    isoRange: IntRange,
+    shutterRangeNanos: LongRange,
+    maxFocusDiopters: Float,
+    onUpdateOverrides: ((ProOverrides) -> ProOverrides) -> Unit
+) {
+    var activeTab by remember { mutableStateOf<ProControlTab?>(null) }
+    val autoLabel = stringResource(R.string.pro_value_auto)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NoctisDimens.SpaceMd),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        activeTab?.let { tab ->
+            ProControlSliderCard(
+                tab = tab,
+                overrides = overrides,
+                isoRange = isoRange,
+                shutterRangeNanos = shutterRangeNanos,
+                maxFocusDiopters = maxFocusDiopters,
+                onUpdateOverrides = onUpdateOverrides
+            )
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
+        }
+
+        Surface(
+            shape = RoundedCornerShape(NoctisDimens.PillCorner),
+            color = NoctisColors.SurfaceElevated.copy(alpha = 0.92f),
+            border = BorderStroke(1.dp, NoctisColors.DividerSubtle)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ProPill(
+                    label = stringResource(R.string.pro_label_iso),
+                    value = overrides.iso?.toString() ?: autoLabel,
+                    selected = activeTab == ProControlTab.ISO,
+                    isManual = overrides.iso != null,
+                    onClick = { activeTab = if (activeTab == ProControlTab.ISO) null else ProControlTab.ISO }
+                )
+                ProPill(
+                    label = stringResource(R.string.pro_label_shutter),
+                    value = overrides.shutterTimeNanos?.let(::formatShutter) ?: autoLabel,
+                    selected = activeTab == ProControlTab.SHUTTER,
+                    isManual = overrides.shutterTimeNanos != null,
+                    onClick = { activeTab = if (activeTab == ProControlTab.SHUTTER) null else ProControlTab.SHUTTER }
+                )
+                ProPill(
+                    label = stringResource(R.string.pro_label_focus),
+                    value = overrides.manualFocusDiopters?.let { String.format(Locale.US, "%.1f", it) } ?: autoLabel,
+                    selected = activeTab == ProControlTab.FOCUS,
+                    isManual = overrides.manualFocusDiopters != null,
+                    onClick = { activeTab = if (activeTab == ProControlTab.FOCUS) null else ProControlTab.FOCUS }
+                )
+                ProPill(
+                    label = stringResource(R.string.pro_label_wb),
+                    value = overrides.whiteBalanceKelvin?.let { "${it}K" } ?: autoLabel,
+                    selected = activeTab == ProControlTab.WB,
+                    isManual = overrides.whiteBalanceKelvin != null,
+                    onClick = { activeTab = if (activeTab == ProControlTab.WB) null else ProControlTab.WB }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProPill(
+    label: String,
+    value: String,
+    selected: Boolean,
+    isManual: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) NoctisColors.BackgroundPure else NoctisColors.SurfaceElevated,
+        border = BorderStroke(
+            width = 1.dp,
+            color = when {
+                selected -> NoctisColors.AccentAmber
+                isManual -> NoctisColors.AccentAmber.copy(alpha = 0.45f)
+                else -> NoctisColors.DividerSubtle
+            }
+        ),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = NoctisColors.TextSecondary
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isManual || selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProControlSliderCard(
+    tab: ProControlTab,
+    overrides: ProOverrides,
+    isoRange: IntRange,
+    shutterRangeNanos: LongRange,
+    maxFocusDiopters: Float,
+    onUpdateOverrides: ((ProOverrides) -> ProOverrides) -> Unit
+) {
+    val autoLabel = stringResource(R.string.pro_value_auto)
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = NoctisColors.SurfaceElevated.copy(alpha = 0.95f),
+        border = BorderStroke(1.dp, NoctisColors.DividerSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = autoLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = NoctisColors.AccentAmber,
+                modifier = Modifier
+                    .clickable {
+                        onUpdateOverrides { current ->
+                            when (tab) {
+                                ProControlTab.ISO -> current.copy(iso = null)
+                                ProControlTab.SHUTTER -> current.copy(shutterTimeNanos = null)
+                                ProControlTab.FOCUS -> current.copy(manualFocusDiopters = null)
+                                ProControlTab.WB -> current.copy(whiteBalanceKelvin = null)
+                            }
+                        }
+                    }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
+
+            when (tab) {
+                ProControlTab.ISO -> {
+                    val minIso = isoRange.first.coerceAtLeast(50).toFloat()
+                    val maxIso = isoRange.last.coerceAtLeast(isoRange.first + 100).toFloat()
+                    val cur = (overrides.iso ?: 200).toFloat().coerceIn(minIso, maxIso)
+                    Slider(
+                        value = cur,
+                        onValueChange = { v ->
+                            val snapped = ((v / 50f).roundToInt() * 50).coerceIn(isoRange.first, isoRange.last)
+                            onUpdateOverrides { it.copy(iso = snapped) }
+                        },
+                        valueRange = minIso..maxIso,
+                        modifier = Modifier.weight(1f),
+                        colors = proSliderColors()
+                    )
+                }
+
+                ProControlTab.SHUTTER -> {
+                    val minLog = ln(shutterRangeNanos.first.coerceAtLeast(100_000L).toDouble()).toFloat()
+                    val maxLog = ln(shutterRangeNanos.last.coerceAtLeast(shutterRangeNanos.first + 1L).toDouble()).toFloat()
+                    val curLog = ln((overrides.shutterTimeNanos ?: 8_000_000L).toDouble()).toFloat().coerceIn(minLog, maxLog)
+                    Slider(
+                        value = curLog,
+                        onValueChange = { v ->
+                            val nanos = exp(v.toDouble()).toLong()
+                                .coerceIn(shutterRangeNanos.first, shutterRangeNanos.last)
+                            onUpdateOverrides { it.copy(shutterTimeNanos = nanos) }
+                        },
+                        valueRange = minLog..maxLog,
+                        modifier = Modifier.weight(1f),
+                        colors = proSliderColors()
+                    )
+                }
+
+                ProControlTab.FOCUS -> {
+                    val cur = (overrides.manualFocusDiopters ?: 0f).coerceIn(0f, maxFocusDiopters)
+                    Slider(
+                        value = cur,
+                        onValueChange = { v -> onUpdateOverrides { it.copy(manualFocusDiopters = v) } },
+                        valueRange = 0f..maxFocusDiopters,
+                        modifier = Modifier.weight(1f),
+                        colors = proSliderColors()
+                    )
+                }
+
+                ProControlTab.WB -> {
+                    val minK = WhiteBalanceKelvinMapper.MIN_KELVIN.toFloat()
+                    val maxK = WhiteBalanceKelvinMapper.MAX_KELVIN.toFloat()
+                    val cur = (overrides.whiteBalanceKelvin ?: 5200).toFloat().coerceIn(minK, maxK)
+                    Slider(
+                        value = cur,
+                        onValueChange = { v ->
+                            val snapped = ((v / 100f).roundToInt() * 100)
+                                .coerceIn(WhiteBalanceKelvinMapper.MIN_KELVIN, WhiteBalanceKelvinMapper.MAX_KELVIN)
+                            onUpdateOverrides { it.copy(whiteBalanceKelvin = snapped) }
+                        },
+                        valueRange = minK..maxK,
+                        modifier = Modifier.weight(1f),
+                        colors = proSliderColors()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun proSliderColors() = SliderDefaults.colors(
+    thumbColor = NoctisColors.AccentAmber,
+    activeTrackColor = NoctisColors.AccentAmber,
+    inactiveTrackColor = NoctisColors.DividerSubtle
+)
+
+private fun formatShutter(nanos: Long): String {
+    val seconds = nanos / 1_000_000_000.0
+    return if (seconds >= 0.5) {
+        String.format(Locale.US, "%.1fs", seconds)
+    } else {
+        val denom = (1.0 / seconds.coerceAtLeast(1e-5)).roundToInt().coerceAtLeast(1)
+        "1/${denom}s"
+    }
+}

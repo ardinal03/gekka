@@ -27,6 +27,6 @@
 ## Current Project State
 - **Brand & ID**: **Noctis** (*by AEX*) | Package: `com.aex.noctis` | Album: `DCIM/Noctis`
 - **Supported Devices**: Tier 1 Hero (`Galaxy S25 Ultra`) | Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`) | Tier 3 Standard Android (`minSdk 31`)
-- **Current Phase**: `M4` Complete (Video Live-LUT Recording, Gallery Re-Preset Editor w/ System Photo Picker, Before/After, Signature Frame & `.cube` Import, `NoctisNavHost` — GREEN & `ZERO_CODE_WARNINGS`) -> Ready for `M5: Hidden Pro Mode & Settings Sheet`
+- **Current Phase**: **ALL FEATURE MILESTONES (M0–M5) COMPLETE & GREEN (`ZERO_CODE_WARNINGS`)** — Ready for User Deployment Trigger (`M6: Device Calibration & Deployment`)
 - **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`
 - **Deployment Status**: **PAUSED** (Feature-first only until user triggers deployment)

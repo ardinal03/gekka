@@ -47,7 +47,32 @@
     <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
     <string name="feedback_lut_imported">Filter LUT \"%1$s\" berhasil diimpor</string>
     <string name="feedback_lut_failed">File .cube tidak valid atau terlalu besar</string>
-    <string name="feedback_settings_m5">Pengaturan &amp; Mode Pro hadir di tahap M5</string>
+
+    <!-- Hidden Optional Mode Pro (Visible Only When Enabled) -->
+    <string name="pro_label_iso">ISO</string>
+    <string name="pro_label_shutter">SS</string>
+    <string name="pro_label_focus">MF</string>
+    <string name="pro_label_wb">WB</string>
+    <string name="pro_value_auto">Auto</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Pengaturan Noctis</string>
+    <string name="settings_device_section">Profil Perangkat</string>
+    <string name="settings_import_lut_title">Impor Filter (.cube LUT)</string>
+    <string name="settings_import_lut_subtitle">Tambahkan file 3D LUT .cube dari penyimpanan HP</string>
+    <string name="settings_video_quality_title">Kualitas Video</string>
+    <string name="settings_signature_frame_title">Frame Signature</string>
+    <string name="settings_signature_frame_subtitle">Tambahkan border estetik nama HP &amp; preset saat jepret</string>
+    <string name="settings_frame_style_white">Putih Bersih</string>
+    <string name="settings_frame_style_black">Hitam Matte</string>
+    <string name="settings_pro_mode_title">Mode Pro (Lanjutan)</string>
+    <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB di kamera</string>
+    <string name="settings_custom_presets_title">Preset Saya</string>
+    <string name="settings_custom_presets_empty">Belum ada preset pribadi. Simpan lewat menu Atur atau impor file .cube.</string>
+    <string name="settings_rename_title">Ubah Nama Preset</string>
+    <string name="settings_rename_hint">Nama baru preset</string>
+    <string name="cd_rename_preset">Ubah nama preset</string>
+    <string name="cd_delete_preset">Hapus preset</string>
 
     <!-- Gallery Re-Preset Editor -->
     <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>

@@ -7,6 +7,7 @@ import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHintAction
@@ -76,7 +77,10 @@ class CameraViewModel(
         _uiState.update { state ->
             state.copy(
                 availableBackLenses = caps.availableBackLenses,
-                hasFrontCamera = caps.hasFrontCamera
+                hasFrontCamera = caps.hasFrontCamera,
+                isoRange = caps.isoRange,
+                shutterRangeNanos = caps.shutterRangeNanos,
+                maxFocusDiopters = caps.maxFocusDiopters
             )
         }
         observeCatalogAndSettings()
@@ -105,11 +109,19 @@ class CameraViewModel(
                 signatureFrameConfig = settings.signatureFrame
                 videoQualityOption = settings.videoQuality
                 val desiredPreset = _uiState.value.presets.firstOrNull { it.id == settings.lastSelectedPresetId }
+                val updatedPro = if (settings.proModeEnabled) {
+                    _uiState.value.proOverrides.copy(enabled = true)
+                } else {
+                    ProOverrides(enabled = false)
+                }
+                cameraGateway.setProOverrides(updatedPro)
                 _uiState.update { state ->
                     val nextActive = desiredPreset ?: state.activePreset
                     state.copy(
                         activePreset = nextActive,
                         resolvedGrade = resolveShaderGrade(nextActive, state.tweak),
+                        proModeEnabled = settings.proModeEnabled,
+                        proOverrides = updatedPro,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
                             !settings.standardModeBannerDismissed
                     )
@@ -204,7 +216,17 @@ class CameraViewModel(
     fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
     fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
+    fun openSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = true) }
+    fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
     fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
+
+    fun updateProOverrides(transform: (ProOverrides) -> ProOverrides) {
+        _uiState.update { state ->
+            val updated = transform(state.proOverrides).copy(enabled = state.proModeEnabled)
+            cameraGateway.setProOverrides(updated)
+            state.copy(proOverrides = updated)
+        }
+    }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
         _uiState.update { state ->
@@ -328,7 +350,6 @@ class CameraViewModel(
         }
     }
 
-    fun onSettingsClicked() = _uiState.update { it.copy(feedback = CameraFeedback.SettingsComingInM5) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
     override fun onCleared() {

@@ -6,6 +6,7 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHint
@@ -19,7 +20,6 @@ sealed interface CameraFeedback {
     data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
     data class PresetSaved(val name: String) : CameraFeedback
-    data object SettingsComingInM5 : CameraFeedback
 }
 
 data class CameraUiState(
@@ -37,6 +37,11 @@ data class CameraUiState(
     val timerOption: TimerOption = TimerOption.OFF,
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
+    val proModeEnabled: Boolean = false,
+    val proOverrides: ProOverrides = ProOverrides(),
+    val isoRange: IntRange = 50..3200,
+    val shutterRangeNanos: LongRange = 250_000L..1_000_000_000L,
+    val maxFocusDiopters: Float = 10.0f,
     val isCapturing: Boolean = false,
     val isRecordingVideo: Boolean = false,
     val recordingSeconds: Int = 0,
@@ -44,5 +49,6 @@ data class CameraUiState(
     val lastSavedUri: MediaUri? = null,
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,
+    val isSettingsSheetOpen: Boolean = false,
     val feedback: CameraFeedback? = null
 )

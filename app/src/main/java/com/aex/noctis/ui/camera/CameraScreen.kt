@@ -39,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,7 @@ import com.aex.noctis.ui.camera.components.AdaptiveLensPills
 import com.aex.noctis.ui.camera.components.BottomThumbBar
 import com.aex.noctis.ui.camera.components.CameraPermissionGate
 import com.aex.noctis.ui.camera.components.FeedbackBanner
+import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.ModeToggleRow
 import com.aex.noctis.ui.camera.components.PresetCarousel
 import com.aex.noctis.ui.camera.components.PresetTaglineBar
@@ -68,6 +71,8 @@ import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.TopMinimalBar
 import com.aex.noctis.ui.resources.NoctisStringMapper
+import com.aex.noctis.ui.settings.SettingsSheet
+import com.aex.noctis.ui.settings.SettingsViewModel
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import kotlinx.coroutines.delay
@@ -82,10 +87,12 @@ import kotlin.math.roundToInt
 @Composable
 fun CameraScreen(
     viewModel: CameraViewModel,
+    settingsViewModel: SettingsViewModel,
     createViewfinderSurface: (Context) -> NoctisViewfinderSurface,
     onOpenGalleryEditor: (MediaUri) -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsState()
 
@@ -212,7 +219,7 @@ fun CameraScreen(
                 onFlashClick = viewModel::cycleFlashMode,
                 onTimerClick = viewModel::cycleTimer,
                 onPresetBadgeClick = viewModel::openTweakSheet,
-                onSettingsClick = viewModel::onSettingsClicked
+                onSettingsClick = viewModel::openSettingsSheet
             )
 
             AnimatedVisibility(visible = state.isRecordingVideo, enter = fadeIn(), exit = fadeOut()) {
@@ -262,11 +269,27 @@ fun CameraScreen(
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
 
+            AnimatedVisibility(visible = state.proModeEnabled, enter = fadeIn(), exit = fadeOut()) {
+                Column {
+                    HiddenProBar(
+                        overrides = state.proOverrides,
+                        isoRange = state.isoRange,
+                        shutterRangeNanos = state.shutterRangeNanos,
+                        maxFocusDiopters = state.maxFocusDiopters,
+                        onUpdateOverrides = viewModel::updateProOverrides
+                    )
+                    Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+                }
+            }
+
             if (state.activeLens != LensType.FRONT && state.availableBackLenses.isNotEmpty()) {
                 AdaptiveLensPills(
                     lenses = state.availableBackLenses,
                     activeLens = state.activeLens,
-                    onSelectLens = viewModel::selectLens
+                    onSelectLens = { lens ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.selectLens(lens)
+                    }
                 )
             }
 
@@ -282,7 +305,10 @@ fun CameraScreen(
             PresetCarousel(
                 presets = state.presets,
                 activePresetId = state.activePreset.id,
-                onSelectPreset = { viewModel.selectPreset(it) },
+                onSelectPreset = { preset ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.selectPreset(preset)
+                },
                 onToggleFavorite = viewModel::toggleFavorite
             )
 
@@ -306,6 +332,7 @@ fun CameraScreen(
                     )
                 },
                 onShutterClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (state.captureMode == CaptureMode.PHOTO) {
                         viewModel.onPhotoShutterClicked()
                     } else if (state.isRecordingVideo) {
@@ -344,6 +371,13 @@ fun CameraScreen(
             onDismiss = viewModel::closeSavePresetDialog
         )
     }
+
+    if (state.isSettingsSheetOpen) {
+        SettingsSheet(
+            viewModel = settingsViewModel,
+            onDismiss = viewModel::closeSettingsSheet
+        )
+    }
 }
 
 @Composable
@@ -353,5 +387,4 @@ private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedba
     CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
     is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
-    CameraFeedback.SettingsComingInM5 -> stringResource(R.string.feedback_settings_m5)
 }

@@ -4,6 +4,8 @@ import android.graphics.Rect
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
+import android.hardware.camera2.params.RggbChannelVector
+import com.aex.noctis.domain.camera.WhiteBalanceKelvinMapper
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.ProOverrides
 
@@ -69,6 +71,18 @@ internal object CaptureRequestConfigurator {
             config.proOverrides.manualFocusDiopters?.let { focus ->
                 builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                 builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, focus)
+            }
+            config.proOverrides.whiteBalanceKelvin?.let { kelvin ->
+                val gains = WhiteBalanceKelvinMapper.toRggbGains(kelvin)
+                builder.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
+                builder.set(
+                    CaptureRequest.COLOR_CORRECTION_MODE,
+                    CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
+                )
+                builder.set(
+                    CaptureRequest.COLOR_CORRECTION_GAINS,
+                    RggbChannelVector(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
+                )
             }
         }
 
