@@ -272,18 +272,22 @@ fun CameraScreen(
     }
 
     var focusIndicatorOffset by remember { mutableStateOf<Offset?>(null) }
-    var focusTriggerSeq by remember { mutableLongStateOf(0L) }
-    var evDragAccumulatorPx by remember { mutableFloatStateOf(0f) }
+    var focusTapSeq by remember { mutableLongStateOf(0L) }
+    var focusActivitySeq by remember { mutableLongStateOf(0L) }
+    var isDraggingEv by remember { mutableStateOf(false) }
+    var evDragContinuousValue by remember { mutableStateOf<Float?>(null) }
     var isPinchingZoom by remember { mutableStateOf(false) }
 
-    LaunchedEffect(focusIndicatorOffset, focusTriggerSeq) {
-        if (focusIndicatorOffset != null) {
+    LaunchedEffect(focusIndicatorOffset, focusActivitySeq, isDraggingEv) {
+        if (focusIndicatorOffset != null && !isDraggingEv) {
             delay(3_000L)
             focusIndicatorOffset = null
+            evDragContinuousValue = null
         }
     }
 
     val currentEvOffset by rememberUpdatedState(state.exposureOffset)
+    val currentEvRange by rememberUpdatedState(state.evRange)
     val isAnyOverlayOpen by rememberUpdatedState(state.isQuickTrayOpen || state.isLookDrawerOpen)
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
     val isFramedMatte = isPhotoMode &&
@@ -433,8 +437,9 @@ fun CameraScreen(
                                         return@detectViewfinderGestures
                                     }
                                     focusIndicatorOffset = offset
-                                    focusTriggerSeq++
-                                    evDragAccumulatorPx = 0f
+                                    focusTapSeq++
+                                    focusActivitySeq++
+                                    evDragContinuousValue = null
                                     val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                     val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                                     viewModel.onTapToFocus(nx, ny)
@@ -442,15 +447,31 @@ fun CameraScreen(
                                 onPinchStart = { isPinchingZoom = true },
                                 onPinchZoom = { zoomFactor -> viewModel.onPinchZoomBy(zoomFactor) },
                                 onPinchEnd = { isPinchingZoom = false },
+                                onEvDragStart = {
+                                    isDraggingEv = true
+                                    evDragContinuousValue = currentEvOffset.toFloat()
+                                    focusActivitySeq++
+                                },
                                 onEvDragDeltaPx = { dy ->
-                                    evDragAccumulatorPx -= dy
-                                    val stepPx = 38.dp.toPx()
-                                    val deltaSteps = (evDragAccumulatorPx / stepPx).toInt()
-                                    if (deltaSteps != 0) {
-                                        evDragAccumulatorPx -= deltaSteps * stepPx
-                                        viewModel.setExposureOffsetSteps(currentEvOffset + deltaSteps)
-                                        focusTriggerSeq++
+                                    val range = currentEvRange
+                                    val span = (range.last - range.first).coerceAtLeast(1).toFloat()
+                                    val fullDragPx = 210.dp.toPx()
+                                    val base = evDragContinuousValue ?: currentEvOffset.toFloat()
+                                    val nextContinuous = (base - (dy / fullDragPx) * span)
+                                        .coerceIn(range.first.toFloat(), range.last.toFloat())
+                                    evDragContinuousValue = nextContinuous
+                                    val nextStep = nextContinuous.roundToInt().coerceIn(range)
+                                    if (nextStep != currentEvOffset) {
+                                        if (nextStep == 0) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        viewModel.setExposureOffsetSteps(nextStep)
                                     }
+                                },
+                                onEvDragEnd = {
+                                    isDraggingEv = false
+                                    evDragContinuousValue = null
+                                    focusActivitySeq++
                                 },
                                 onHorizontalSwipe = { dir ->
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -474,11 +495,17 @@ fun CameraScreen(
                     )
                 }
 
+                val evSpan = (state.evRange.last - state.evRange.first).coerceAtLeast(1).toFloat()
+                val continuousEvFraction = evDragContinuousValue?.let { v ->
+                    ((v - state.evRange.first) / evSpan).coerceIn(0f, 1f)
+                }
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
                     horizonTiltDegrees = horizonTiltDegrees,
                     focusIndicatorOffset = focusIndicatorOffset,
-                    focusTriggerSeq = focusTriggerSeq,
+                    focusTapSeq = focusTapSeq,
+                    isDraggingEv = isDraggingEv,
+                    continuousEvFraction = continuousEvFraction,
                     exposureOffset = state.exposureOffset,
                     evRange = state.evRange,
                     isPinchingZoom = isPinchingZoom,

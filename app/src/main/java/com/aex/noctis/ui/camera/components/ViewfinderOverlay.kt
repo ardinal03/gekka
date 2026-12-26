@@ -2,6 +2,8 @@ package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,6 +15,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,9 +32,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -41,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -54,7 +62,7 @@ import kotlin.math.roundToInt
  * Smart directional gesture arbitrator for the live viewfinder:
  * - 2 fingers: smooth pinch-to-zoom (`onPinchZoom`) with zero tap/swipe false triggers.
  * - 1-finger tap: tap-to-focus & metering (`onTapFocus`).
- * - 1-finger vertical drag while focus reticle is active: live exposure EV adjustment (`onEvDragDeltaPx`).
+ * - 1-finger vertical drag while focus reticle is active: continuous 1:1 EV adjustment (`onEvDragDeltaPx`).
  * - 1-finger vertical swipe (>64dp) when focus reticle is idle: flip Front/Back camera (`onVerticalSwipeFlip`).
  * - 1-finger horizontal swipe (>64dp, horizontal dominance): fast preset cycling (`onHorizontalSwipe`).
  */
@@ -64,7 +72,9 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
     onPinchStart: () -> Unit,
     onPinchZoom: (Float) -> Unit,
     onPinchEnd: () -> Unit,
+    onEvDragStart: () -> Unit,
     onEvDragDeltaPx: (Float) -> Unit,
+    onEvDragEnd: () -> Unit,
     onHorizontalSwipe: (Int) -> Unit,
     onVerticalSwipeFlip: () -> Unit
 ) {
@@ -89,13 +99,19 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
                 val consumedByChild = event.changes.any { it.isConsumed }
                 if (isPinching) {
                     onPinchEnd()
-                } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe && !isEvDragging) {
+                } else if (isEvDragging) {
+                    onEvDragEnd()
+                } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe) {
                     onTapFocus(downPos, size)
                 }
                 break
             }
 
             if (pressedChanges.size >= 2) {
+                if (isEvDragging) {
+                    isEvDragging = false
+                    onEvDragEnd()
+                }
                 if (!isPinching) {
                     isPinching = true
                     movedBeyondSlop = true
@@ -124,11 +140,12 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
             }
 
             if (movedBeyondSlop && !hasFiredSwipe) {
-                val verticalDominant = abs(totalDy) > abs(totalDx) * 1.4f
+                val verticalDominant = abs(totalDy) > abs(totalDx) * 1.35f
                 val horizontalDominant = abs(totalDx) > abs(totalDy) * 1.6f
 
                 if (!isEvDragging && verticalDominant && isFocusReticleActive()) {
                     isEvDragging = true
+                    onEvDragStart()
                 }
 
                 if (isEvDragging) {
@@ -149,9 +166,10 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 }
 
 /**
- * 100% Background-Free Floating Viewfinder HUDs with Tactile Optical Animations:
+ * 100% Background-Free Floating Viewfinder HUDs:
  * - Subtle 3x3 Rule-of-Thirds grid + live Horizon Level waterpass (optional).
- * - Spring-animated optical focus lock reticle (`1.38x -> 1.0x`) + shadowed EV bar.
+ * - Critically-damped (zero-bounce) Leica focus reticle + continuous 1:1 vertical EV rail with
+ *   smart left/right edge-flip and rotating Sun thumb.
  * - Pure floating Warm Amber pinch zoom (`2.4×`) & horizontal preset swipe banner with soft shadows.
  */
 @Composable
@@ -159,7 +177,9 @@ fun ViewfinderHudOverlays(
     gridEnabled: Boolean,
     horizonTiltDegrees: Float?,
     focusIndicatorOffset: Offset?,
-    focusTriggerSeq: Long,
+    focusTapSeq: Long,
+    isDraggingEv: Boolean,
+    continuousEvFraction: Float?,
     exposureOffset: Int,
     evRange: IntRange,
     isPinchingZoom: Boolean,
@@ -185,14 +205,29 @@ fun ViewfinderHudOverlays(
         }
     }
 
-    focusIndicatorOffset?.let { pt ->
-        FocusEvReticle(
-            point = pt,
-            focusTriggerSeq = focusTriggerSeq,
-            exposureOffset = exposureOffset,
-            evRange = evRange,
-            textShadow = hudShadow
-        )
+    // Preserve last point during graceful 260ms fade-out
+    var lastFocusPoint by remember { mutableStateOf<Offset?>(null) }
+    if (focusIndicatorOffset != null) {
+        lastFocusPoint = focusIndicatorOffset
+    }
+
+    AnimatedVisibility(
+        visible = focusIndicatorOffset != null,
+        enter = fadeIn(tween(110)),
+        exit = fadeOut(tween(260)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        lastFocusPoint?.let { pt ->
+            FocusEvReticle(
+                point = pt,
+                focusTapSeq = focusTapSeq,
+                isDraggingEv = isDraggingEv,
+                continuousEvFraction = continuousEvFraction,
+                exposureOffset = exposureOffset,
+                evRange = evRange,
+                textShadow = hudShadow
+            )
+        }
     }
 
     AnimatedVisibility(
@@ -320,102 +355,248 @@ private fun HorizonLevelIndicator(
 @Composable
 private fun FocusEvReticle(
     point: Offset,
-    focusTriggerSeq: Long,
+    focusTapSeq: Long,
+    isDraggingEv: Boolean,
+    continuousEvFraction: Float?,
     exposureOffset: Int,
     evRange: IntRange,
     textShadow: Shadow
 ) {
-    val lockScale = remember { Animatable(1.38f) }
-    LaunchedEffect(focusTriggerSeq) {
-        lockScale.snapTo(1.38f)
-        lockScale.animateTo(
-            targetValue = 1.0f,
-            animationSpec = spring(dampingRatio = 0.60f, stiffness = 460f)
-        )
-    }
-
-    val span = (evRange.last - evRange.first).coerceAtLeast(1)
-    val evFraction = ((exposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
-    val evLabel = if (exposureOffset > 0) "+$exposureOffset" else exposureOffset.toString()
-
-    Row(
-        modifier = Modifier.offset {
-            val halfPx = 34.dp.toPx()
-            IntOffset((point.x - halfPx).roundToInt(), (point.y - halfPx).roundToInt())
-        },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Canvas(
-            modifier = Modifier
-                .size(68.dp)
-                .graphicsLayer {
-                    scaleX = lockScale.value
-                    scaleY = lockScale.value
-                }
-        ) {
-            val radius = size.minDimension / 2f - 2.dp.toPx()
-            val center = Offset(size.width / 2f, size.height / 2f)
-            // Subtle shadow ring for daylight contrast
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.48f),
-                radius = radius,
-                center = center + Offset(0f, 1.dp.toPx()),
-                style = Stroke(width = 2.6.dp.toPx())
-            )
-            drawCircle(
-                color = NoctisColors.AccentAmber,
-                radius = radius,
-                center = center,
-                style = Stroke(width = 1.6.dp.toPx())
+    // Crisp zero-bounce optical focus settle (ONLY fires on new tap-to-focus, NEVER on EV drag!)
+    val lockScale = remember { Animatable(1.0f) }
+    LaunchedEffect(focusTapSeq) {
+        if (focusTapSeq > 0L) {
+            lockScale.snapTo(1.22f)
+            lockScale.animateTo(
+                targetValue = 1.0f,
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    }
+
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (isDraggingEv) 0.58f else 1.0f,
+        animationSpec = tween(140),
+        label = "focus_ring_alpha"
+    )
+    val trackAlpha by animateFloatAsState(
+        targetValue = if (isDraggingEv || exposureOffset != 0) 0.95f else 0.55f,
+        animationSpec = tween(140),
+        label = "ev_track_alpha"
+    )
+
+    val span = (evRange.last - evRange.first).coerceAtLeast(1)
+    val discreteFraction = ((exposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
+    val evFraction = (continuousEvFraction ?: discreteFraction).coerceIn(0f, 1f)
+    val zeroFraction = ((0 - evRange.first).toFloat() / span).coerceIn(0f, 1f)
+    val evLabel = when {
+        exposureOffset > 0 -> "+$exposureOffset"
+        else -> exposureOffset.toString()
+    }
+
+    val density = LocalDensity.current
+    val ringSizeDp = 64.dp
+    val evColWidthDp = 30.dp
+    val gapDp = 10.dp
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxWpx = with(density) { maxWidth.toPx() }
+        val maxHpx = with(density) { maxHeight.toPx() }
+        val ringHalfPx = with(density) { (ringSizeDp / 2).toPx() }
+        val evTotalWidthPx = with(density) { (evColWidthDp + gapDp).toPx() }
+        val sliderHalfPx = with(density) { 46.dp.toPx() }
+
+        // Flip EV rail to the LEFT side when tapping near the right edge or Zoom Rail
+        val placeEvOnLeft = point.x > (maxWpx - ringHalfPx - evTotalWidthPx - with(density) { 44.dp.toPx() })
+        val rowOriginX = if (placeEvOnLeft) {
+            (point.x - ringHalfPx - evTotalWidthPx).coerceIn(8f, (maxWpx - ringHalfPx * 2f - evTotalWidthPx).coerceAtLeast(8f))
+        } else {
+            (point.x - ringHalfPx).coerceIn(8f, (maxWpx - ringHalfPx * 2f - evTotalWidthPx).coerceAtLeast(8f))
+        }
+        val rowOriginY = (point.y - sliderHalfPx).coerceIn(8f, (maxHpx - sliderHalfPx * 2f).coerceAtLeast(8f))
+
+        Row(
+            modifier = Modifier.offset { IntOffset(rowOriginX.roundToInt(), rowOriginY.roundToInt()) },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (placeEvOnLeft) {
+                VerticalEvSliderColumn(
+                    evFraction = evFraction,
+                    zeroFraction = zeroFraction,
+                    evLabel = evLabel,
+                    showLabel = isDraggingEv || exposureOffset != 0,
+                    trackAlpha = trackAlpha,
+                    textShadow = textShadow,
+                    modifier = Modifier.width(evColWidthDp)
+                )
+                Spacer(modifier = Modifier.width(gapDp))
+            }
+
+            // Crisp Leica rangefinder reticle with cardinal micro-ticks & zero bounce
+            Canvas(
+                modifier = Modifier
+                    .size(ringSizeDp)
+                    .graphicsLayer {
+                        scaleX = lockScale.value
+                        scaleY = lockScale.value
+                        alpha = ringAlpha
+                    }
+            ) {
+                val radius = size.minDimension / 2f - 2.dp.toPx()
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val center = Offset(cx, cy)
+                val tickLen = 4.dp.toPx()
+
+                // Shadow pass
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    radius = radius,
+                    center = center + Offset(0f, 1.dp.toPx()),
+                    style = Stroke(width = 2.4.dp.toPx())
+                )
+                // Main Warm Amber ring
+                drawCircle(
+                    color = NoctisColors.AccentAmber,
+                    radius = radius,
+                    center = center,
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
+                // 4 subtle inward rangefinder cardinal ticks
+                val tickStroke = 1.2.dp.toPx()
+                drawLine(NoctisColors.AccentAmber, Offset(cx, cy - radius), Offset(cx, cy - radius + tickLen), tickStroke)
+                drawLine(NoctisColors.AccentAmber, Offset(cx, cy + radius), Offset(cx, cy + radius - tickLen), tickStroke)
+                drawLine(NoctisColors.AccentAmber, Offset(cx - radius, cy), Offset(cx - radius + tickLen, cy), tickStroke)
+                drawLine(NoctisColors.AccentAmber, Offset(cx + radius, cy), Offset(cx + radius - tickLen, cy), tickStroke)
+            }
+
+            if (!placeEvOnLeft) {
+                Spacer(modifier = Modifier.width(gapDp))
+                VerticalEvSliderColumn(
+                    evFraction = evFraction,
+                    zeroFraction = zeroFraction,
+                    evLabel = evLabel,
+                    showLabel = isDraggingEv || exposureOffset != 0,
+                    trackAlpha = trackAlpha,
+                    textShadow = textShadow,
+                    modifier = Modifier.width(evColWidthDp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalEvSliderColumn(
+    evFraction: Float,
+    zeroFraction: Float,
+    evLabel: String,
+    showLabel: Boolean,
+    trackAlpha: Float,
+    textShadow: Shadow,
+    modifier: Modifier = Modifier
+) {
+    val railHeight = 76.dp
+    val sunSize = 16.dp
+    val sunRotation = (evFraction - 0.5f) * 180f
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .width(24.dp)
+                .height(railHeight),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            // Split rail with daylight shadow + active Warm Amber fill from 0 to current EV
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = trackAlpha }
+            ) {
+                val cx = size.width / 2f
+                val padY = 8.dp.toPx()
+                val usableH = (size.height - padY * 2f).coerceAtLeast(1f)
+                val thumbY = padY + usableH * (1f - evFraction)
+                val zeroY = padY + usableH * (1f - zeroFraction)
+                val sunGap = 10.dp.toPx()
+
+                // Upper rail segment above sun thumb
+                if (thumbY - sunGap > padY) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.50f),
+                        start = Offset(cx, padY),
+                        end = Offset(cx, thumbY - sunGap),
+                        strokeWidth = 2.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.55f),
+                        start = Offset(cx, padY),
+                        end = Offset(cx, thumbY - sunGap),
+                        strokeWidth = 1.2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                // Lower rail segment below sun thumb
+                if (thumbY + sunGap < size.height - padY) {
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.50f),
+                        start = Offset(cx, thumbY + sunGap),
+                        end = Offset(cx, size.height - padY),
+                        strokeWidth = 2.4.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.55f),
+                        start = Offset(cx, thumbY + sunGap),
+                        end = Offset(cx, size.height - padY),
+                        strokeWidth = 1.2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                // Subtle center 0-EV reference tick when away from sun
+                if (abs(thumbY - zeroY) > sunGap + 2.dp.toPx()) {
+                    drawLine(
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.75f),
+                        start = Offset(cx - 3.dp.toPx(), zeroY),
+                        end = Offset(cx + 3.dp.toPx(), zeroY),
+                        strokeWidth = 1.2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+
+            // Sliding & rotating Sun icon riding 1:1 with user's finger
             Icon(
                 imageVector = Icons.Outlined.WbSunny,
                 contentDescription = null,
                 tint = NoctisColors.AccentAmber,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Canvas(
                 modifier = Modifier
-                    .width(8.dp)
-                    .height(42.dp)
-            ) {
-                val cx = size.width / 2f
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    start = Offset(cx, 0f),
-                    end = Offset(cx, size.height),
-                    strokeWidth = 2.2.dp.toPx()
-                )
-                drawLine(
-                    color = Color.White.copy(alpha = 0.65f),
-                    start = Offset(cx, 0f),
-                    end = Offset(cx, size.height),
-                    strokeWidth = 1.dp.toPx()
-                )
-                val dotY = size.height * (1f - evFraction)
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.65f),
-                    radius = 4.dp.toPx(),
-                    center = Offset(cx, dotY + 0.5.dp.toPx())
-                )
-                drawCircle(
-                    color = NoctisColors.AccentAmber,
-                    radius = 3.dp.toPx(),
-                    center = Offset(cx, dotY)
-                )
-            }
-            if (exposureOffset != 0) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = evLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
-                    color = NoctisColors.AccentAmber
-                )
-            }
+                    .offset {
+                        val padY = 8.dp.toPx()
+                        val usableH = (railHeight.toPx() - padY * 2f).coerceAtLeast(1f)
+                        val centerY = padY + usableH * (1f - evFraction)
+                        IntOffset(0, (centerY - sunSize.toPx() / 2f).roundToInt())
+                    }
+                    .size(sunSize)
+                    .rotate(sunRotation)
+            )
+        }
+
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = evLabel,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = textShadow
+                ),
+                color = NoctisColors.AccentAmber,
+                maxLines = 1
+            )
         }
     }
 }
