@@ -80,6 +80,7 @@ class GalleryEditorViewModel(
     private var sourceDateTakenMs: Long? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
     private var feedbackSeq: Long = 0L
+    private var nextExternalId: Long = -1L
     private val inFlightPreviews = mutableSetOf<String>()
     private val inFlightThumbnails = mutableSetOf<String>()
 
@@ -139,7 +140,7 @@ class GalleryEditorViewModel(
             } else {
                 val dateMs = loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
                 val externalItem = GalleryPhotoItem(
-                    id = EXTERNAL_PHOTO_ID,
+                    id = nextExternalId--,
                     uri = focusUri,
                     displayName = resolveDisplayName(focusUri.value) ?: "Photo",
                     dateTakenMs = dateMs,
@@ -287,7 +288,7 @@ class GalleryEditorViewModel(
         viewModelScope.launch {
             val dateMs = loadPhotoDateTakenMs(newUri) ?: System.currentTimeMillis()
             val externalItem = GalleryPhotoItem(
-                id = System.nanoTime(),
+                id = nextExternalId--,
                 uri = newUri,
                 displayName = resolveDisplayName(newUri.value) ?: "Photo",
                 dateTakenMs = dateMs,
@@ -505,11 +506,21 @@ class GalleryEditorViewModel(
     fun deleteActiveNoctisPhoto(onGalleryBecameEmpty: () -> Unit) {
         val state = _uiState.value
         val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
-        if (active.id < 0L) return
+        val isExternal = active.id < 0L
 
         viewModelScope.launch {
-            val deleted = deleteGalleryPhoto(active.uri)
-            if (!deleted) return@launch
+            if (!isExternal) {
+                val deleted = deleteGalleryPhoto(active.uri)
+                if (!deleted) {
+                    _uiState.update {
+                        it.copy(
+                            feedback = EditorFeedback.DeleteFailed,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                    return@launch
+                }
+            }
 
             val updatedList = _uiState.value.galleryPhotos.filterNot { it.uri == active.uri }
             if (updatedList.isEmpty()) {
@@ -540,7 +551,9 @@ class GalleryEditorViewModel(
                     isLoadingPhoto = cached == null,
                     isInfoSheetOpen = false,
                     previewBitmaps = st.previewBitmaps - active.uri.value,
-                    thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value
+                    thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value,
+                    feedback = if (isExternal) EditorFeedback.RemovedFromPreview else EditorFeedback.PhotoDeleted,
+                    feedbackId = ++feedbackSeq
                 )
             }
             preloadCarouselWindow(nextIndex)
@@ -710,6 +723,5 @@ class GalleryEditorViewModel(
     private companion object {
         private const val MAX_GALLERY_ITEMS = 100
         private const val CACHE_EVICT_RADIUS = 3
-        private const val EXTERNAL_PHOTO_ID = -1L
     }
 }

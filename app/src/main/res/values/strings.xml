@@ -137,6 +137,12 @@
     <string name="editor_info_location_device">Galeri Perangkat</string>
     <string name="editor_delete_confirm_title">Hapus Foto?</string>
     <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="editor_remove_preview_title">Keluarkan dari Pratinjau?</string>
+    <string name="editor_remove_preview_body">Foto ini berasal dari galeri perangkat. Menghapus hanya mengeluarkannya dari pratinjau Noctis — file asli di galeri tetap aman.</string>
+    <string name="action_remove_preview">Keluarkan</string>
+    <string name="editor_photo_deleted">Foto dihapus dari Noctis</string>
+    <string name="editor_photo_removed_preview">Dikeluarkan dari pratinjau</string>
+    <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_empty_gallery">Belum ada foto Noctis</string>
     <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>
     <string name="editor_preview_hint">Pilih preset untuk edit ulang</string>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.aex.noctis.R
@@ -130,6 +132,9 @@ fun GalleryEditorScreen(
         ) { editing ->
             if (!editing) {
                 var showChrome by remember { mutableStateOf(true) }
+                BackHandler(enabled = !showChrome) {
+                    showChrome = true
+                }
                 val pagerState = rememberPagerState(
                     initialPage = state.currentPhotoIndex.coerceIn(0, (state.galleryPhotos.size - 1).coerceAtLeast(0)),
                     pageCount = { state.galleryPhotos.size }
@@ -186,7 +191,7 @@ fun GalleryEditorScreen(
                             currentIndex = state.currentPhotoIndex,
                             thumbnailBitmaps = state.thumbnailBitmaps,
                             canEdit = activePhoto != null,
-                            canDelete = activePhoto != null && activePhoto.id >= 0L,
+                            canDelete = activePhoto != null,
                             onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                             onSelectIndex = { idx ->
                                 scope.launch { pagerState.animateScrollToPage(idx) }
@@ -213,12 +218,6 @@ fun GalleryEditorScreen(
                         onPickOtherPhoto = openDevicePicker,
                         onExport = viewModel::exportToGallery
                     )
-
-                    AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
-                        state.feedback?.let { fb ->
-                            FeedbackBanner(text = resolveEditorFeedback(fb))
-                        }
-                    }
 
                     EditorPhotoCanvas(
                         originalBitmap = state.originalBitmap,
@@ -269,13 +268,36 @@ fun GalleryEditorScreen(
             onSaveNewPresetClick = viewModel::openSavePresetDialog,
             onDismiss = viewModel::closeTweakSheet
         )
+
+        AnimatedVisibility(
+            visible = state.feedback != null,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 60.dp)
+        ) {
+            state.feedback?.let { fb ->
+                FeedbackBanner(text = resolveEditorFeedback(fb))
+            }
+        }
     }
 
-    if (showDeleteConfirm && !state.isEditing) {
+    if (showDeleteConfirm && !state.isEditing && activePhoto != null) {
+        val isExternalPhoto = activePhoto.id < 0L
         NoctisEditorialDialog(
-            title = stringResource(R.string.editor_delete_confirm_title),
-            confirmLabel = stringResource(R.string.action_delete),
-            destructive = true,
+            title = stringResource(
+                if (isExternalPhoto) {
+                    R.string.editor_remove_preview_title
+                } else {
+                    R.string.editor_delete_confirm_title
+                }
+            ),
+            confirmLabel = stringResource(
+                if (isExternalPhoto) R.string.action_remove_preview else R.string.action_delete
+            ),
+            destructive = !isExternalPhoto,
             onConfirm = {
                 showDeleteConfirm = false
                 viewModel.deleteActiveNoctisPhoto(onGalleryBecameEmpty = onNavigateBack)
@@ -283,7 +305,13 @@ fun GalleryEditorScreen(
             onDismiss = { showDeleteConfirm = false }
         ) {
             Text(
-                text = stringResource(R.string.editor_delete_confirm_body),
+                text = stringResource(
+                    if (isExternalPhoto) {
+                        R.string.editor_remove_preview_body
+                    } else {
+                        R.string.editor_delete_confirm_body
+                    }
+                ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = NoctisColors.TextSecondary
             )
@@ -303,6 +331,9 @@ fun GalleryEditorScreen(
 private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feedback) {
     EditorFeedback.ExportSaved -> stringResource(R.string.editor_export_saved)
     EditorFeedback.ExportFailed -> stringResource(R.string.editor_export_failed)
+    EditorFeedback.PhotoDeleted -> stringResource(R.string.editor_photo_deleted)
+    EditorFeedback.RemovedFromPreview -> stringResource(R.string.editor_photo_removed_preview)
+    EditorFeedback.DeleteFailed -> stringResource(R.string.editor_photo_delete_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

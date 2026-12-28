@@ -14,6 +14,9 @@ import com.aex.noctis.domain.preset.BuiltInPresets
 sealed interface EditorFeedback {
     data object ExportSaved : EditorFeedback
     data object ExportFailed : EditorFeedback
+    data object PhotoDeleted : EditorFeedback
+    data object RemovedFromPreview : EditorFeedback
+    data object DeleteFailed : EditorFeedback
     data class PresetSaved(val name: String) : EditorFeedback
     data class LutImported(val name: String) : EditorFeedback
     data object LutImportFailed : EditorFeedback
