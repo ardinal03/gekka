@@ -2,6 +2,7 @@ package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -296,33 +298,38 @@ private fun QuickTrayTile(
         label = "quick_tile_scale"
     )
     val tileBg by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.055f),
+        targetValue = if (active) Color.White.copy(alpha = 0.09f) else Color.Transparent,
         animationSpec = tween(180),
         label = "quick_tile_bg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (active) NoctisColors.BackgroundPure else NoctisColors.TextPrimary.copy(alpha = 0.80f),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.68f),
         animationSpec = tween(180),
         label = "quick_tile_tint"
     )
     val labelColor by animateColorAsState(
         targetValue = if (active) {
-            NoctisColors.BackgroundPure.copy(alpha = 0.72f)
+            NoctisColors.TextPrimary.copy(alpha = 0.90f)
         } else {
-            NoctisColors.TextSecondary.copy(alpha = 0.78f)
+            NoctisColors.TextSecondary.copy(alpha = 0.68f)
         },
         animationSpec = tween(180),
         label = "quick_tile_label"
     )
     val valueColor by animateColorAsState(
-        targetValue = if (active) NoctisColors.BackgroundPure else NoctisColors.TextSecondary.copy(alpha = 0.62f),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextSecondary.copy(alpha = 0.46f),
         animationSpec = tween(180),
         label = "quick_tile_value"
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (active) 16.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "quick_tile_led_width"
     )
 
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 62.dp)
+            .defaultMinSize(minHeight = 64.dp)
             .graphicsLayer {
                 scaleX = tileScale
                 scaleY = tileScale
@@ -338,7 +345,7 @@ private fun QuickTrayTile(
                     onClick()
                 }
             )
-            .padding(horizontal = 6.dp, vertical = 9.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -368,6 +375,14 @@ private fun QuickTrayTile(
             color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .width(indicatorWidth)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(NoctisColors.AccentAmber)
         )
     }
 }
