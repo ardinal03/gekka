@@ -1,6 +1,7 @@
 package com.aex.noctis.di
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.OpenableColumns
@@ -206,10 +207,14 @@ class NoctisAppContainer(private val appContext: Context) {
         teardownScope = appScope
     )
 
-    fun createGalleryEditorViewModel(sourceUri: MediaUri): GalleryEditorViewModel =
+    fun createGalleryEditorViewModel(
+        sourceUri: MediaUri,
+        initialThumbnail: Bitmap? = null
+    ): GalleryEditorViewModel =
         GalleryEditorViewModel(
             sourceUri = sourceUri,
             deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
+            initialThumbnail = initialThumbnail,
             listGalleryPhotos = listGalleryPhotos,
             deleteGalleryPhoto = deleteGalleryPhoto,
             observePresets = observePresets,

@@ -47,6 +47,7 @@ import kotlin.math.abs
 class GalleryEditorViewModel(
     private val sourceUri: MediaUri,
     private val deviceIdentity: DeviceIdentity,
+    initialThumbnail: Bitmap? = null,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
     private val deleteGalleryPhoto: DeleteGalleryPhotoUseCase,
     private val observePresets: ObservePresetsUseCase,
@@ -85,12 +86,40 @@ class GalleryEditorViewModel(
     private val inFlightThumbnails = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(
-        GalleryEditorUiState(
+        buildInitialUiState(
             sourceUri = sourceUri,
-            deviceIdentity = deviceIdentity
+            deviceIdentity = deviceIdentity,
+            initialThumbnail = initialThumbnail
         )
     )
     val uiState: StateFlow<GalleryEditorUiState> = _uiState.asStateFlow()
+
+    private fun buildInitialUiState(
+        sourceUri: MediaUri,
+        deviceIdentity: DeviceIdentity,
+        initialThumbnail: Bitmap?
+    ): GalleryEditorUiState {
+        val validThumb = initialThumbnail?.takeUnless { it.isRecycled }
+        if (validThumb == null || sourceUri.value.isBlank()) {
+            return GalleryEditorUiState(sourceUri = sourceUri, deviceIdentity = deviceIdentity)
+        }
+        val seedItem = GalleryPhotoItem(
+            id = 0L,
+            uri = sourceUri,
+            displayName = "",
+            dateTakenMs = 0L,
+            width = validThumb.width,
+            height = validThumb.height
+        )
+        return GalleryEditorUiState(
+            sourceUri = sourceUri,
+            deviceIdentity = deviceIdentity,
+            galleryPhotos = listOf(seedItem),
+            currentPhotoIndex = 0,
+            isLoadingGallery = false,
+            thumbnailBitmaps = mapOf(sourceUri.value to validThumb)
+        )
+    }
 
     init {
         viewModelScope.launch {

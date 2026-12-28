@@ -819,6 +819,11 @@ class CameraViewModel(
 
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
+    fun peekCachedThumbnail(uri: MediaUri): Bitmap? {
+        val state = _uiState.value
+        return if (state.lastSavedUri == uri) state.lastPhotoThumbnail else null
+    }
+
     override fun onCleared() {
         recordingTimerJob?.cancel()
         captureJob?.cancel()

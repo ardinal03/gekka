@@ -1,15 +1,14 @@
 package com.aex.noctis.ui.navigation
 
 import android.net.Uri
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -35,10 +34,8 @@ private object NoctisRoutes {
     fun editorRoute(uri: MediaUri): String = "editor?uri=${Uri.encode(uri.value)}"
 }
 
-private val FlagshipDecelerate = CubicBezierEasing(0.05f, 0.70f, 0.10f, 1.0f)
-private val FlagshipAccelerate = CubicBezierEasing(0.30f, 0.0f, 0.80f, 0.15f)
-// Anchors Gallery enter/exit bloom directly to the Camera bottom-left gallery thumbnail
-private val GalleryThumbnailOrigin = TransformOrigin(0.14f, 0.90f)
+private val SheetEaseOut = CubicBezierEasing(0.16f, 1.0f, 0.30f, 1.0f)
+private val SheetEaseIn = CubicBezierEasing(0.32f, 0.0f, 0.67f, 0.0f)
 
 @Composable
 fun NoctisNavHost(
@@ -52,20 +49,12 @@ fun NoctisNavHost(
         navController = navController,
         startDestination = NoctisRoutes.CAMERA
     ) {
+        // Keep CameraScreen 100% stationary (no alpha/scale on GLSurfaceView) so the opaque
+        // Gallery Preview glides cleanly over it with zero hardware SurfaceView tearing.
         composable(
             route = NoctisRoutes.CAMERA,
-            exitTransition = {
-                scaleOut(
-                    targetScale = 0.94f,
-                    animationSpec = tween(durationMillis = 260, easing = FlagshipDecelerate)
-                ) + fadeOut(animationSpec = tween(durationMillis = 190))
-            },
-            popEnterTransition = {
-                scaleIn(
-                    initialScale = 0.94f,
-                    animationSpec = tween(durationMillis = 260, easing = FlagshipDecelerate)
-                ) + fadeIn(animationSpec = tween(durationMillis = 210))
-            }
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None }
         ) { backStackEntry ->
             DisposableEffect(Unit) {
                 onCameraRouteActiveChange(true)
@@ -93,18 +82,16 @@ fun NoctisNavHost(
             route = NoctisRoutes.EDITOR_PATTERN,
             arguments = listOf(navArgument(NoctisRoutes.ARG_URI) { type = NavType.StringType }),
             enterTransition = {
-                scaleIn(
-                    initialScale = 0.82f,
-                    transformOrigin = GalleryThumbnailOrigin,
-                    animationSpec = tween(durationMillis = 300, easing = FlagshipDecelerate)
-                ) + fadeIn(animationSpec = tween(durationMillis = 210))
+                slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = tween(durationMillis = 280, easing = SheetEaseOut)
+                )
             },
             popExitTransition = {
-                scaleOut(
-                    targetScale = 0.82f,
-                    transformOrigin = GalleryThumbnailOrigin,
-                    animationSpec = tween(durationMillis = 240, easing = FlagshipAccelerate)
-                ) + fadeOut(animationSpec = tween(durationMillis = 200))
+                slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(durationMillis = 230, easing = SheetEaseIn)
+                )
             }
         ) { backStackEntry ->
             // Navigation Compose already URL-decodes NavType.StringType arguments once;
@@ -116,7 +103,10 @@ fun NoctisNavHost(
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                        container.createGalleryEditorViewModel(sourceUri) as T
+                        container.createGalleryEditorViewModel(
+                            sourceUri = sourceUri,
+                            initialThumbnail = cameraViewModel.peekCachedThumbnail(sourceUri)
+                        ) as T
                 }
             )
             GalleryEditorScreen(

@@ -122,13 +122,12 @@ fun GalleryEditorScreen(
     }
 
     var previewDismissProgress by remember { mutableFloatStateOf(0f) }
-    val backdropAlpha = if (state.isEditing) 1f else (1f - previewDismissProgress * 0.65f).coerceIn(0.25f, 1f)
     val chromeDismissAlpha = (1f - previewDismissProgress * 2.5f).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NoctisColors.BackgroundPure.copy(alpha = backdropAlpha))
+            .background(NoctisColors.BackgroundPure)
     ) {
         AnimatedContent(
             targetState = state.isEditing,
