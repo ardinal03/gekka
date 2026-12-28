@@ -98,7 +98,6 @@
     <string name="video_quality_seg_1080_60">1080·60</string>
     <string name="video_quality_seg_4k_30">4K·30</string>
     <string name="video_quality_seg_4k_60">4K·60</string>
-    <string name="video_quality_caption_format">%1$s — %2$s</string>
     <string name="video_quality_hint_4k_30">Tajam &amp; hemat ruang</string>
     <string name="video_quality_hint_4k_60">Paling mulus</string>
     <string name="video_quality_hint_1080_30">Ringan &amp; awet baterai</string>

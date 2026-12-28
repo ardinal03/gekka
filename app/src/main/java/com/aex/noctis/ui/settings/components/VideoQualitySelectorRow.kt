@@ -11,13 +11,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +37,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.VideoQualityOption
-import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 
 private val SEGMENT_ACTIVE_SHAPE = RoundedCornerShape(7.dp)
@@ -61,11 +64,33 @@ fun VideoQualitySelectorRow(
             .fillMaxWidth()
             .padding(vertical = 14.dp)
     ) {
-        Text(
-            text = stringResource(R.string.settings_video_quality_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = NoctisColors.TextPrimary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_video_quality_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = NoctisColors.TextPrimary
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+                label = "video_quality_caption",
+                modifier = Modifier.weight(1f, fill = false)
+            ) { current ->
+                Text(
+                    text = stringResource(videoQualityHintRes(current)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NoctisColors.TextSecondary,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         SettingsSegmentedContainer {
@@ -77,23 +102,6 @@ fun VideoQualitySelectorRow(
                     modifier = Modifier.weight(1f)
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        AnimatedContent(
-            targetState = selected,
-            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
-            label = "video_quality_caption"
-        ) { current ->
-            val qualityName = stringResource(NoctisStringMapper.videoQualityRes(current))
-            val hintText = stringResource(videoQualityHintRes(current))
-            Text(
-                text = stringResource(R.string.video_quality_caption_format, qualityName, hintText),
-                style = MaterialTheme.typography.bodyMedium,
-                color = NoctisColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
