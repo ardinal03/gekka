@@ -197,6 +197,7 @@ class CameraViewModel(
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
+                        volumeShutterEnabled = settings.volumeShutterEnabled,
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
@@ -260,6 +261,7 @@ class CameraViewModel(
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
 
         _uiState.update { state ->
+            val flashPrompt = evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
             state.copy(
                 activePreset = preset,
                 tweak = nextTweak,
@@ -268,7 +270,7 @@ class CameraViewModel(
                 activeLens = nextLens,
                 currentZoomRatio = if (nextLens == LensType.FRONT) 1.0f else nextLens.nominalZoom,
                 exposureOffset = preset.hardware.cameraEvOffset.coerceIn(state.evRange),
-                activeHint = null
+                activeHint = flashPrompt
             )
         }
         updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
@@ -544,6 +546,10 @@ class CameraViewModel(
     fun applySmartHint() {
         val hint = _uiState.value.activeHint ?: return
         when (val action = hint.action) {
+            SmartHintAction.EnableFlash -> {
+                cameraGateway.setFlashMode(FlashMode.ON)
+                _uiState.update { it.copy(flashMode = FlashMode.ON) }
+            }
             is SmartHintAction.ApplyPreset -> {
                 _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
                     selectPreset(it, respectPreferredLens = true)
@@ -558,6 +564,23 @@ class CameraViewModel(
             }
         }
         _uiState.update { it.copy(activeHint = null) }
+    }
+
+    fun canHandleVolumeShutter(): Boolean {
+        val s = _uiState.value
+        return s.volumeShutterEnabled &&
+            !s.isSettingsSheetOpen &&
+            !s.isSavePresetDialogOpen &&
+            !s.isTweakSheetOpen
+    }
+
+    fun onVolumeShutterPressed(hasAudioPermission: Boolean) {
+        if (!canHandleVolumeShutter()) return
+        if (_uiState.value.captureMode == CaptureMode.PHOTO) {
+            onPhotoShutterClicked()
+        } else {
+            toggleVideoRecording(hasAudioPermission = hasAudioPermission)
+        }
     }
 
     fun dismissSmartHint() {

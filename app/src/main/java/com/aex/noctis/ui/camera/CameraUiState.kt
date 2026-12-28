@@ -50,6 +50,7 @@ data class CameraUiState(
     val flashMode: FlashMode = FlashMode.OFF,
     val timerOption: TimerOption = TimerOption.OFF,
     val gridEnabled: Boolean = false,
+    val volumeShutterEnabled: Boolean = true,
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,

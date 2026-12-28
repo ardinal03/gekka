@@ -3,7 +3,7 @@ package com.aex.noctis.domain.model
 enum class LensType(val pillLabel: String, val nominalZoom: Float) {
     ULTRAWIDE("0.6x", 0.6f),
     WIDE("1x", 1.0f),
-    CROP_2X("2x", 2.0f),
+    STREET_1_5X("1.5x", 1.5f),
     TELE_3X("3x", 3.0f),
     PERISCOPE_5X("5x", 5.0f),
     ZOOM_10X("10x", 10.0f),
@@ -50,6 +50,7 @@ data class SceneMetrics(
 )
 
 enum class SmartHintType {
+    ENABLE_FLASH_PARTY,
     CONCERT_5X,
     MACRO_ULTRAWIDE,
     PORTRAIT_3X,
@@ -58,6 +59,7 @@ enum class SmartHintType {
 }
 
 sealed interface SmartHintAction {
+    data object EnableFlash : SmartHintAction
     data class ApplyPreset(val presetId: String) : SmartHintAction
     data class SwitchLens(val lens: LensType) : SmartHintAction
     data class SwitchLensAndPreset(val lens: LensType, val presetId: String) : SmartHintAction
@@ -74,6 +76,5 @@ data class ProOverrides(
     val iso: Int? = null,
     val shutterTimeNanos: Long? = null,
     val manualFocusDiopters: Float? = null,
-    val whiteBalanceKelvin: Int? = null,
-    val captureRawDng: Boolean = false
+    val whiteBalanceKelvin: Int? = null
 )

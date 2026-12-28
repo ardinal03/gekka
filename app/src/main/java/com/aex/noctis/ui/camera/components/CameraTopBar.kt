@@ -45,6 +45,7 @@ import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
@@ -66,12 +67,7 @@ fun WhisperTopStatusStrip(
     onOpenFlyingMenu: () -> Unit
 ) {
     val formatLabel = when {
-        captureMode == CaptureMode.PHOTO -> when (photoAspectRatio) {
-            PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.ratio_3_4)
-            PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.ratio_9_16)
-            PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
-            PhotoAspectRatio.FULL -> stringResource(R.string.ratio_full)
-        }
+        captureMode == CaptureMode.PHOTO -> stringResource(NoctisStringMapper.photoAspectRatioRes(photoAspectRatio))
         videoQuality == VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
         videoQuality == VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
         videoQuality == VideoQualityOption.FHD_1080_30 -> stringResource(R.string.telemetry_video_1080_30)

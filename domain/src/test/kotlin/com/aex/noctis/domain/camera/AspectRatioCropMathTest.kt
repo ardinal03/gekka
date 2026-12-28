@@ -83,5 +83,15 @@ class AspectRatioCropMathTest {
             PixelCropRect(0, 375, 4000, 2250),
             AspectRatioCropMath.computeStillCropRect(4000, 3000, 9f / 16f)
         )
+        // Portrait 3:4 (3000x4000) -> 3:2 film ratio (2666x4000 centered)
+        assertEquals(
+            PixelCropRect(167, 0, 2666, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 2f / 3f)
+        )
+        // Landscape 4:3 (4000x3000) with 2:3 portrait target -> natural 3:2 landscape (4000x2666)
+        assertEquals(
+            PixelCropRect(0, 167, 4000, 2666),
+            AspectRatioCropMath.computeStillCropRect(4000, 3000, 2f / 3f)
+        )
     }
 }

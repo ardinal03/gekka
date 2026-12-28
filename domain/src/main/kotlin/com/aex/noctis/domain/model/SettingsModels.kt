@@ -11,8 +11,9 @@ enum class VideoQualityOption(val width: Int, val height: Int, val fps: Int) {
 
 enum class PhotoAspectRatio(val portraitWidthRatio: Float, val portraitHeightRatio: Float) {
     RATIO_3_4(3f, 4f),
-    RATIO_9_16(9f, 16f),
+    RATIO_2_3(2f, 3f),
     RATIO_1_1(1f, 1f),
+    RATIO_9_16(9f, 16f),
     FULL(9f, 19.5f);
 
     val portraitAspect: Float
@@ -23,6 +24,7 @@ data class AppSettings(
     val lastSelectedPresetId: String = BuiltInPresets.DEFAULT.id,
     val proModeEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
+    val volumeShutterEnabled: Boolean = true,
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,

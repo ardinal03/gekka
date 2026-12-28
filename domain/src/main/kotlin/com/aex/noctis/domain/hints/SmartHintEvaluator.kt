@@ -1,6 +1,7 @@
 package com.aex.noctis.domain.hints
 
 import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.NoctisConstants.SmartHint as HintConfig
 import com.aex.noctis.domain.model.SceneMetrics
@@ -62,6 +63,20 @@ class SmartHintEvaluator(
         }
 
         return null
+    }
+
+    @Synchronized
+    fun partyFlashPrompt(activePreset: CameraPreset, flashMode: FlashMode): SmartHint? {
+        if (activePreset.id != BuiltInPresets.PARTY_FLASH.id || flashMode != FlashMode.OFF) {
+            return null
+        }
+        val hintId = "hint_party_flash"
+        if (hintId in dismissedHintIds) return null
+        return SmartHint(
+            id = hintId,
+            type = SmartHintType.ENABLE_FLASH_PARTY,
+            action = SmartHintAction.EnableFlash
+        )
     }
 
     @Synchronized

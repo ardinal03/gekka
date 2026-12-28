@@ -313,8 +313,11 @@ fun CameraScreen(
         state.isQuickTrayOpen || state.isLookDrawerOpen || activeProTab != null
     )
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
-    val isFramedMatte = isPhotoMode &&
-        (state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 || state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1)
+    val isFramedMatte = isPhotoMode && (
+        state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 ||
+            state.photoAspectRatio == PhotoAspectRatio.RATIO_2_3 ||
+            state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1
+        )
 
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
     var rootWidthPx by remember { mutableFloatStateOf(0f) }
@@ -331,6 +334,7 @@ fun CameraScreen(
     val resolvedTargetAspect = when {
         !isPhotoMode -> fullScreenAspect
         state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 -> 3f / 4f
+        state.photoAspectRatio == PhotoAspectRatio.RATIO_2_3 -> 2f / 3f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1 -> 1f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_9_16 -> 9f / 16f
         else -> fullScreenAspect
@@ -701,7 +705,6 @@ fun CameraScreen(
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
                             videoQuality = state.videoQuality,
-                            proModeEnabled = state.proModeEnabled,
                             onCycleFlash = viewModel::cycleFlashMode,
                             onCyclePhotoAspectRatio = viewModel::cyclePhotoAspectRatio,
                             onCycleTimer = viewModel::cycleTimer,
@@ -709,7 +712,6 @@ fun CameraScreen(
                             onToggleGrid = viewModel::toggleGrid,
                             onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
                             onCycleVideoQuality = viewModel::cycleVideoQualityQuick,
-                            onToggleProMode = viewModel::toggleProModeQuick,
                             onOpenSettings = viewModel::openSettingsSheet
                         )
                     }

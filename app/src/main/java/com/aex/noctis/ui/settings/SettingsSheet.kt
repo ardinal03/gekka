@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
 import com.aex.noctis.ui.camera.components.FeedbackBanner
+import com.aex.noctis.ui.settings.components.AdvancedLabSection
 import com.aex.noctis.ui.settings.components.CustomPresetManagerSection
 import com.aex.noctis.ui.settings.components.DeviceTierStatusCard
 import com.aex.noctis.ui.settings.components.ImportLutActionRow
@@ -104,10 +105,10 @@ fun SettingsSheet(
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_pro_mode_title),
-                subtitle = stringResource(R.string.settings_pro_mode_subtitle),
-                checked = state.settings.proModeEnabled,
-                onCheckedChange = viewModel::setProModeEnabled
+                title = stringResource(R.string.settings_volume_shutter_title),
+                subtitle = stringResource(R.string.settings_volume_shutter_subtitle),
+                checked = state.settings.volumeShutterEnabled,
+                onCheckedChange = viewModel::setVolumeShutterEnabled
             )
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
@@ -115,6 +116,12 @@ fun SettingsSheet(
                 customPresets = state.customPresets,
                 onRenameClick = viewModel::startRenamePreset,
                 onDeleteClick = viewModel::deletePreset
+            )
+
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
+            AdvancedLabSection(
+                proModeEnabled = state.settings.proModeEnabled,
+                onProModeChange = viewModel::setProModeEnabled
             )
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceXl))

@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +63,7 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisSlider
@@ -85,7 +85,6 @@ fun QuickControlTray(
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
     videoQuality: VideoQualityOption,
-    proModeEnabled: Boolean,
     onCycleFlash: () -> Unit,
     onCyclePhotoAspectRatio: () -> Unit,
     onCycleTimer: () -> Unit,
@@ -93,7 +92,6 @@ fun QuickControlTray(
     onToggleGrid: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
     onCycleVideoQuality: () -> Unit,
-    onToggleProMode: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
@@ -141,12 +139,7 @@ fun QuickControlTray(
                 QuickTrayTile(
                     icon = Icons.Outlined.AspectRatio,
                     label = stringResource(R.string.tray_ratio),
-                    value = when (photoAspectRatio) {
-                        PhotoAspectRatio.RATIO_3_4 -> stringResource(R.string.ratio_3_4)
-                        PhotoAspectRatio.RATIO_9_16 -> stringResource(R.string.ratio_9_16)
-                        PhotoAspectRatio.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
-                        PhotoAspectRatio.FULL -> stringResource(R.string.ratio_full)
-                    },
+                    value = stringResource(NoctisStringMapper.photoAspectRatioRes(photoAspectRatio)),
                     active = photoAspectRatio != PhotoAspectRatio.RATIO_3_4,
                     onClick = onCyclePhotoAspectRatio,
                     modifier = Modifier.weight(1f)
@@ -192,7 +185,7 @@ fun QuickControlTray(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Row 2: Grid+Level | Frame | Mode Pro | Setelan
+        // Row 2 (Zero-Jargon): Grid+Level | Frame | Setelan (Mode Pro lives strictly in Settings > Lanjutan & Lab)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -217,15 +210,6 @@ fun QuickControlTray(
                 active = captureMode == CaptureMode.PHOTO && signatureFrame.enabled,
                 enabled = captureMode == CaptureMode.PHOTO,
                 onClick = onCycleSignatureFrame,
-                modifier = Modifier.weight(1f)
-            )
-
-            QuickTrayTile(
-                icon = Icons.Outlined.Tune,
-                label = stringResource(R.string.tray_pro),
-                value = stringResource(if (proModeEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
-                active = proModeEnabled,
-                onClick = onToggleProMode,
                 modifier = Modifier.weight(1f)
             )
 

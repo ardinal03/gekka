@@ -31,10 +31,18 @@
     <string name="timer_off">Off</string>
     <string name="timer_3s">3d</string>
     <string name="timer_10s">10d</string>
-    <string name="ratio_3_4">3:4</string>
-    <string name="ratio_9_16">9:16</string>
+    <string name="ratio_3_4">4:3</string>
+    <string name="ratio_2_3">3:2</string>
+    <string name="ratio_9_16">16:9</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
+    <string name="lens_label_ultrawide">Wide</string>
+    <string name="lens_label_wide">Normal</string>
+    <string name="lens_label_street">Street 35mm</string>
+    <string name="lens_label_portrait">Portrait 67mm</string>
+    <string name="lens_label_zoom">Zoom 115mm</string>
+    <string name="lens_label_super_zoom">Super Zoom</string>
+    <string name="lens_label_front">Depan</string>
     <string name="telemetry_video_4k_30">4K 30</string>
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
@@ -42,11 +50,10 @@
     <string name="tray_flash">Flash</string>
     <string name="tray_ratio">Rasio</string>
     <string name="tray_timer">Timer</string>
-    <string name="tray_ev">EV</string>
+    <string name="tray_ev">Terang</string>
     <string name="tray_grid">Grid</string>
     <string name="tray_frame">Frame</string>
     <string name="tray_video_quality">Kualitas</string>
-    <string name="tray_pro">Mode Pro</string>
     <string name="tray_settings">Setelan</string>
     <string name="flash_off">Mati</string>
     <string name="flash_auto">Auto</string>
@@ -94,7 +101,11 @@
     <string name="settings_signature_frame_subtitle">Tambahkan border estetik nama HP &amp; preset saat jepret</string>
     <string name="settings_frame_style_white">Putih Bersih</string>
     <string name="settings_frame_style_black">Hitam Matte</string>
-    <string name="settings_pro_mode_title">Mode Pro (Lanjutan)</string>
+    <string name="settings_volume_shutter_title">Tombol Volume untuk Jepret</string>
+    <string name="settings_volume_shutter_subtitle">Tekan tombol volume HP sebagai shutter fisik satu tangan</string>
+    <string name="settings_advanced_lab_title">Lanjutan &amp; Lab</string>
+    <string name="settings_advanced_lab_subtitle">Kontrol manual untuk pengguna mahir (tersembunyi dari layar utama)</string>
+    <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
     <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB di kamera</string>
     <string name="settings_custom_presets_title">Preset Saya</string>
     <string name="settings_custom_presets_empty">Belum ada preset pribadi. Simpan lewat menu Atur atau impor file .cube.</string>
@@ -152,6 +163,7 @@
     <string name="video_quality_1080_60">1080p 60fps</string>
 
     <!-- Smart Hints (Jargon-Free Indonesian) -->
+    <string name="hint_party_flash">Nyalakan Flash untuk Party Flash?</string>
     <string name="hint_concert_5x">Zoom malam — coba Cine 800T</string>
     <string name="hint_macro_ultrawide">Objek dekat — pindah ke Wide Macro</string>
     <string name="hint_portrait_3x">Foto orang? Coba Portrait 3x</string>

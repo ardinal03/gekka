@@ -23,8 +23,8 @@ object LensSelectionPolicy {
             lenses += LensType.ULTRAWIDE
         }
         lenses += LensType.WIDE
-        if (maxZoomRatio >= 2.0f) {
-            lenses += LensType.CROP_2X
+        if (maxZoomRatio >= 1.5f) {
+            lenses += LensType.STREET_1_5X
         }
         if (maxZoomRatio >= 3.0f && (physicalFocalLengthsMm.size >= 3 || tier != DeviceTier.STANDARD_ANDROID || maxZoomRatio >= 5.0f)) {
             lenses += LensType.TELE_3X

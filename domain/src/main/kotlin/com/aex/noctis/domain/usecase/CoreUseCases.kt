@@ -5,6 +5,7 @@ import com.aex.noctis.domain.hints.SmartHintEvaluator
 import com.aex.noctis.domain.model.AppSettings
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
@@ -42,6 +43,9 @@ class EvaluateSmartHintUseCase(
         availableLenses: Set<LensType>,
         nowMs: Long
     ): SmartHint? = evaluator.evaluate(metrics, activePreset, availableLenses, nowMs)
+
+    fun partyFlashPrompt(activePreset: CameraPreset, flashMode: FlashMode): SmartHint? =
+        evaluator.partyFlashPrompt(activePreset, flashMode)
 
     fun dismiss(hintId: String, nowMs: Long) = evaluator.dismiss(hintId, nowMs)
     fun resetSession() = evaluator.resetSession()

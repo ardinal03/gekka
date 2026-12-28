@@ -2,6 +2,7 @@ package com.aex.noctis.ui.navigation
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -30,7 +31,8 @@ private object NoctisRoutes {
 @Composable
 fun NoctisNavHost(
     container: NoctisAppContainer,
-    cameraViewModel: CameraViewModel
+    cameraViewModel: CameraViewModel,
+    onCameraRouteActiveChange: (Boolean) -> Unit = {}
 ) {
     val navController = rememberNavController()
 
@@ -39,6 +41,10 @@ fun NoctisNavHost(
         startDestination = NoctisRoutes.CAMERA
     ) {
         composable(NoctisRoutes.CAMERA) { backStackEntry ->
+            DisposableEffect(Unit) {
+                onCameraRouteActiveChange(true)
+                onDispose { onCameraRouteActiveChange(false) }
+            }
             val settingsViewModel: SettingsViewModel = viewModel(
                 viewModelStoreOwner = backStackEntry,
                 factory = object : ViewModelProvider.Factory {

@@ -24,7 +24,7 @@ class LensSelectionPolicyTest {
             listOf(
                 LensType.ULTRAWIDE,
                 LensType.WIDE,
-                LensType.CROP_2X,
+                LensType.STREET_1_5X,
                 LensType.TELE_3X,
                 LensType.PERISCOPE_5X,
                 LensType.ZOOM_10X

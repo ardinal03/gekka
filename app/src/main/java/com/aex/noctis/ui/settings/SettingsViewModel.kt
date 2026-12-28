@@ -65,6 +65,10 @@ class SettingsViewModel(
         updateAppSettings { it.copy(signatureFrame = it.signatureFrame.copy(style = style)) }
     }
 
+    fun setVolumeShutterEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(volumeShutterEnabled = enabled) }
+    }
+
     fun setProModeEnabled(enabled: Boolean) {
         updateAppSettings { it.copy(proModeEnabled = enabled) }
     }

@@ -1,5 +1,6 @@
 package com.aex.noctis.domain.hints
 
+import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.SceneMetrics
 import com.aex.noctis.domain.model.SmartHintAction
@@ -14,7 +15,7 @@ class SmartHintEvaluatorTest {
     private val s25UltraLenses = setOf(
         LensType.ULTRAWIDE,
         LensType.WIDE,
-        LensType.CROP_2X,
+        LensType.STREET_1_5X,
         LensType.TELE_3X,
         LensType.PERISCOPE_5X,
         LensType.ZOOM_10X,
@@ -78,5 +79,15 @@ class SmartHintEvaluatorTest {
         evaluator.evaluate(macroScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 0L)
         val hint = evaluator.evaluate(macroScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L)
         assertEquals(SmartHintAction.SwitchLens(LensType.ULTRAWIDE), hint?.action)
+    }
+
+    @Test
+    fun `emits EnableFlash prompt when Party Flash is selected while flash is OFF`() {
+        val evaluator = SmartHintEvaluator()
+        val prompt = evaluator.partyFlashPrompt(BuiltInPresets.PARTY_FLASH, FlashMode.OFF)
+        assertNotNull(prompt)
+        assertEquals(SmartHintAction.EnableFlash, prompt?.action)
+        assertNull(evaluator.partyFlashPrompt(BuiltInPresets.PARTY_FLASH, FlashMode.ON))
+        assertNull(evaluator.partyFlashPrompt(BuiltInPresets.DOCU_NEUTRAL, FlashMode.OFF))
     }
 }

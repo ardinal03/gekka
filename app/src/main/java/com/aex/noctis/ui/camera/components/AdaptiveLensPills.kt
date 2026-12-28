@@ -55,10 +55,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -90,6 +92,8 @@ fun AdaptiveLensPills(
     var isRulerExpanded by remember { mutableStateOf(false) }
     var isDraggingRuler by remember { mutableStateOf(false) }
     var rulerActivitySeq by remember { mutableIntStateOf(0) }
+    var showFriendlyReadout by remember { mutableStateOf(false) }
+    var friendlyReadoutSeq by remember { mutableIntStateOf(0) }
     var lastDetentBucket by remember { mutableIntStateOf((currentZoomRatio * 2f).roundToInt()) }
 
     val orderedLenses = remember(lenses) { lenses.sortedByDescending { it.nominalZoom } }
@@ -104,6 +108,14 @@ fun AdaptiveLensPills(
         if (isRulerExpanded && !isDraggingRuler) {
             delay(1_800L)
             isRulerExpanded = false
+        }
+    }
+
+    LaunchedEffect(friendlyReadoutSeq) {
+        if (friendlyReadoutSeq > 0) {
+            showFriendlyReadout = true
+            delay(1_600L)
+            showFriendlyReadout = false
         }
     }
 
@@ -166,6 +178,7 @@ fun AdaptiveLensPills(
             if (expanded) {
                 VerticalPrecisionZoomRuler(
                     lenses = orderedLenses,
+                    activeLens = activeLens,
                     currentZoomRatio = currentZoomRatio,
                     safeMin = safeMin,
                     safeMax = safeMax,
@@ -235,7 +248,10 @@ fun AdaptiveLensPills(
                                         color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
                                     ),
                                     role = Role.Tab,
-                                    onClick = { onSelectLens(lens) },
+                                    onClick = {
+                                        friendlyReadoutSeq++
+                                        onSelectLens(lens)
+                                    },
                                     onLongClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         isRulerExpanded = true
@@ -289,12 +305,38 @@ fun AdaptiveLensPills(
                 }
             }
         }
+
+        // Beginner-friendly floating readout ("Street 35mm · 1.5×") shown briefly on lens tap
+        if (!isRulerExpanded && showFriendlyReadout) {
+            val friendlyName = stringResource(NoctisStringMapper.lensFriendlyRes(activeLens))
+            val readoutShadow = remember {
+                Shadow(
+                    color = Color.Black.copy(alpha = 0.94f),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 10f
+                )
+            }
+            Text(
+                text = "$friendlyName · ${activeLens.pillLabel}",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    shadow = readoutShadow
+                ),
+                color = NoctisColors.AccentAmber,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .wrapContentSize(unbounded = true)
+                    .offset(x = (-68).dp)
+            )
+        }
     }
 }
 
 @Composable
 private fun VerticalPrecisionZoomRuler(
     lenses: List<LensType>,
+    activeLens: LensType,
     currentZoomRatio: Float,
     safeMin: Float,
     safeMax: Float,
@@ -315,25 +357,39 @@ private fun VerticalPrecisionZoomRuler(
             blurRadius = 10f
         )
     }
+    val friendlyName = stringResource(NoctisStringMapper.lensFriendlyRes(activeLens))
 
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterEnd
     ) {
-        // 0% background live Warm Amber readout floating to the LEFT of the right thumb
-        Text(
-            text = String.format(Locale.US, "%.1f×", currentZoomRatio),
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                shadow = readoutShadow
-            ),
-            color = NoctisColors.AccentAmber,
-            maxLines = 1,
+        // 0% background live Warm Amber beginner-friendly readout floating to the LEFT of the right thumb
+        Column(
+            horizontalAlignment = Alignment.End,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .wrapContentSize(unbounded = true)
-                .offset(x = (-42).dp)
-        )
+                .offset(x = (-62).dp)
+        ) {
+            Text(
+                text = String.format(Locale.US, "%.1f×", currentZoomRatio),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    shadow = readoutShadow
+                ),
+                color = NoctisColors.AccentAmber,
+                maxLines = 1
+            )
+            Text(
+                text = friendlyName,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    shadow = readoutShadow
+                ),
+                color = NoctisColors.TextPrimary.copy(alpha = 0.9f),
+                maxLines = 1
+            )
+        }
 
         Canvas(
             modifier = Modifier
