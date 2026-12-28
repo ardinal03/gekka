@@ -119,7 +119,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog`, `suggestCustomPresetName` | Custom preset save dialog pre-filled with a smart Indonesian mood name (e.g. `Gold 200 · Hangat`) for 1-tap saving |
 | `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` |
 | `ui/camera/components/RecordingTimerPill.kt` | `[ACTIVE]` | `RecordingTimerPill` | 100% background-free pulsing red REC dot + shadowed `MM:SS` live timer during video recording |
-| `ui/camera/components/HiddenProBar.kt` | `[ACTIVE]` | `HiddenProBar`, `ProControlTab` | Opt-in borderless manual Pro bar (`ISO`, `SS`, `MF`, `WB Kelvin`, hoisted `activeTab` so outside taps dismiss slider instead of focusing, & trailing 1-tap `×` exit Mode Pro button) |
+| `ui/camera/components/HiddenProBar.kt` | `[ACTIVE]` | `HiddenProBar`, `ProControlTab` | Opt-in symmetrical 4-column Dark Leica Hardware manual Pro bar (`ISO`, `SS`, `MF`, `WB` with `16×2dp` LED indicator & animated 120Hz `NoctisExpressiveSlider` + right `Auto` reset) |
 | `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Re-Preset Editor state & feedback events |
 | `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Debounced GPU preview, Before/After compare, Signature Frame toggle, `.cube` import & full-res export |
 | `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Dark Pro-Minimalist Gallery Re-Preset Editor screen coordinator |

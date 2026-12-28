@@ -732,8 +732,10 @@ fun CameraScreen(
                             },
                             onToggleProMode = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val enabling = !state.proModeEnabled
                                 activeProTab = null
                                 viewModel.toggleProModeQuick()
+                                if (enabling) viewModel.closeQuickTray()
                             },
                             onCycleGrain = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -782,11 +784,7 @@ fun CameraScreen(
                                     shutterRangeNanos = state.shutterRangeNanos,
                                     maxFocusDiopters = state.maxFocusDiopters,
                                     onSelectTab = { activeProTab = it },
-                                    onUpdateOverrides = viewModel::updateProOverrides,
-                                    onExitProMode = {
-                                        activeProTab = null
-                                        viewModel.toggleProModeQuick()
-                                    }
+                                    onUpdateOverrides = viewModel::updateProOverrides
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                             }

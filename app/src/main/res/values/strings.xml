@@ -57,7 +57,6 @@
     <string name="frame_short_black">Hitam</string>
     <string name="cd_flying_menu">Menu kontrol cepat</string>
     <string name="cd_look_drawer">Pilih preset warna</string>
-    <string name="cd_exit_pro">Keluar Mode Pro</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
     <string name="slider_intensity">Kekuatan</string>
