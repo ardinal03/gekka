@@ -25,7 +25,7 @@ After completing ANY task (feature, refactor, bugfix, schema change, or mileston
 - Focus exclusively on feature implementation, architecture, shader/preset quality, and local verification (Gradle compile / unit tests when the project is scaffolded).
 
 ## 5. Product & Engineering Guardrails
-- **Brand & IDs**: App name **Noctis** (*by AEX*), package `com.aex.noctis`, gallery album `DCIM/Noctis`, Minimalist Gold Lens Ring icon (`#E5A93B` on `#000000`).
+- **Brand & IDs**: App name **Gekka** (*by AEX*, rebranded from Noctis), `applicationId` `com.aex.gekka` (internal Kotlin namespace `com.aex.noctis`), gallery album `DCIM/Gekka`, Golden Gecko Eye (vertical 3-pinhole slit iris `#E5A93B` on `#000000`) adaptive & monochrome icon.
 - **Target & Compatibility**: Personal-first (release-ready), 100% offline native Android app (`minSdk 31`, Kotlin + Jetpack Compose + Camera2/CameraX + OpenGL ES 3.2/AGSL). **Tiered Support**: Hero calibration for **Samsung Galaxy S25 Ultra**, Verified support for **Samsung Galaxy Flagships (S22–S25 & Z Fold/Flip)**, graceful Standard Mode on other Android 12+ Camera2 devices.
 - **Surface UX**: Zero camera jargon. Users pick curated presets ("filter pintar") and adjust simple human sliders (*Kekuatan, Terang/Gelap, Hangat/Dingin, Tajam/Lembut*). Optional Leica-style Signature Frame (default OFF). Pro controls (ISO/Shutter/MF/WB/RAW) live strictly behind a hidden optional **Mode Pro** toggle (off by default).
 - **Aesthetic & Language**: Dark Pro-Minimalist (AMOLED pure black + Warm Amber/Gold `#E5A93B`, Leica/Halide vibe, one-handed layout). Mixed language: aesthetic English preset names + clear casual Indonesian UI labels & Smart Hints.

@@ -24,7 +24,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Noctis"
+rootProject.name = "Gekka"
 include(":domain")
 include(":data")
 include(":engine")

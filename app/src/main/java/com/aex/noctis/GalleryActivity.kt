@@ -107,8 +107,8 @@ class GalleryActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val EXTRA_SOURCE_URI = "com.aex.noctis.EXTRA_SOURCE_URI"
-        private const val STATE_ACTIVE_URI = "com.aex.noctis.STATE_ACTIVE_URI"
+        private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_SOURCE_URI"
+        private const val STATE_ACTIVE_URI = "com.aex.gekka.STATE_ACTIVE_URI"
 
         fun createIntent(context: Context, sourceUri: MediaUri): Intent =
             Intent(context, GalleryActivity::class.java).apply {

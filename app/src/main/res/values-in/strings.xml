@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Brand -->
-    <string name="app_name">Noctis</string>
-    <string name="brand_wordmark">NOCTIS</string>
-    <string name="brand_attribution">Noctis — by AEX</string>
+    <string name="app_name">Gekka</string>
+    <string name="brand_wordmark">GEKKA</string>
+    <string name="brand_attribution">Gekka — by AEX</string>
 
     <!-- Device Tier Badges -->
     <string name="device_badge_hero">Terkalibrasi Penuh: %1$s</string>
@@ -12,7 +12,7 @@
 
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Izinkan Akses Kamera</string>
-    <string name="permission_camera_body" formatted="false">Izinkan kamera agar Noctis bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
+    <string name="permission_camera_body" formatted="false">Izinkan kamera agar Gekka bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
     <string name="permission_camera_button">Aktifkan Kamera</string>
     <string name="permission_camera_settings_button">Buka Pengaturan</string>
 
@@ -164,7 +164,7 @@
     <string name="editor_info_resolution">Resolusi</string>
     <string name="editor_info_size">Ukuran</string>
     <string name="editor_info_location">Lokasi</string>
-    <string name="editor_info_location_noctis">DCIM/Noctis</string>
+    <string name="editor_info_location_noctis">DCIM/Gekka</string>
     <string name="editor_info_location_device">Galeri Perangkat</string>
     <string name="fallback_photo_name">Foto</string>
     <string name="placeholder_dash">—</string>
@@ -175,21 +175,21 @@
     <string name="format_megabytes">%1$.2f MB</string>
     <string name="format_kilobytes">%1$.0f KB</string>
     <string name="editor_delete_confirm_title">Hapus Foto?</string>
-    <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Gekka.</string>
     <string name="editor_delete_video_confirm_title">Hapus Video?</string>
-    <string name="editor_delete_video_confirm_body">Video ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="editor_delete_video_confirm_body">Video ini akan dihapus permanen dari DCIM/Gekka.</string>
     <string name="cd_play_video">Putar video</string>
     <string name="cd_pause_video">Jeda video</string>
     <string name="cd_toggle_mute">Bisu atau bunyikan audio</string>
     <string name="editor_remove_preview_title">Keluarkan dari Pratinjau?</string>
-    <string name="editor_remove_preview_body">Foto ini dari galeri perangkat. Hanya dikeluarkan dari pratinjau Noctis — file asli tetap aman.</string>
+    <string name="editor_remove_preview_body">Foto ini dari galeri perangkat. Hanya dikeluarkan dari pratinjau Gekka — file asli tetap aman.</string>
     <string name="action_remove_preview">Keluarkan</string>
     <string name="editor_photo_deleted">Foto dihapus</string>
     <string name="editor_video_deleted">Video dihapus</string>
     <string name="editor_photo_removed_preview">Dikeluarkan dari pratinjau</string>
     <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_video_delete_failed">Gagal menghapus video</string>
-    <string name="editor_empty_gallery">Belum ada foto Noctis</string>
+    <string name="editor_empty_gallery">Belum ada foto Gekka</string>
     <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="editor_badge_edited">EDIT</string>

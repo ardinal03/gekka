@@ -6,21 +6,21 @@ package com.aex.noctis.domain.model
 object NoctisConstants {
 
     object Brand {
-        const val APP_NAME = "Noctis"
-        const val FRAME_BRAND_MARK = "NOCTIS"
+        const val APP_NAME = "Gekka"
+        const val FRAME_BRAND_MARK = "GEKKA"
         const val FRAME_SEPARATOR = "  •  "
     }
 
     object Storage {
-        const val ALBUM_SUBFOLDER = "Noctis"
-        const val PRESET_STORE_DIR = "noctis_store"
-        const val PRESET_CATALOG_FILE = "noctis_presets.json"
-        const val PRESET_CATALOG_TEMP_FILE = "noctis_presets.json.tmp"
-        const val SETTINGS_DATASTORE_NAME = "noctis_settings"
-        const val SETTINGS_DATASTORE_FILE = "noctis_settings.preferences_pb"
+        const val ALBUM_SUBFOLDER = "Gekka"
+        const val PRESET_STORE_DIR = "gekka_store"
+        const val PRESET_CATALOG_FILE = "gekka_presets.json"
+        const val PRESET_CATALOG_TEMP_FILE = "gekka_presets.json.tmp"
+        const val SETTINGS_DATASTORE_NAME = "gekka_settings"
+        const val SETTINGS_DATASTORE_FILE = "gekka_settings.preferences_pb"
         const val LUTS_SUBDIR = "luts"
-        const val PHOTO_PREFIX = "NOCTIS"
-        const val VIDEO_PREFIX = "NOCTIS_VID"
+        const val PHOTO_PREFIX = "GEKKA"
+        const val VIDEO_PREFIX = "GEKKA_VID"
         const val JPEG_EXT = "jpg"
         const val MP4_EXT = "mp4"
         const val MIME_JPEG = "image/jpeg"

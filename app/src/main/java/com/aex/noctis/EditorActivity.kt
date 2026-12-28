@@ -70,8 +70,8 @@ class EditorActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val EXTRA_SOURCE_URI = "com.aex.noctis.EXTRA_EDITOR_SOURCE_URI"
-        const val EXTRA_EXPORTED_URI = "com.aex.noctis.EXTRA_EDITOR_EXPORTED_URI"
+        private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_EDITOR_SOURCE_URI"
+        const val EXTRA_EXPORTED_URI = "com.aex.gekka.EXTRA_EDITOR_EXPORTED_URI"
 
         fun createIntent(context: Context, sourceUri: MediaUri): Intent =
             Intent(context, EditorActivity::class.java).apply {

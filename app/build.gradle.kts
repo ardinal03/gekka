@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aex.noctis"
+        applicationId = "com.aex.gekka"
         minSdk = 31
         targetSdk = 37
         versionCode = 1

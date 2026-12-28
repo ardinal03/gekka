@@ -4,20 +4,45 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer Minimalist Gold Lens Ring -->
-    <path
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="@color/noctis_accent_amber"
-        android:strokeWidth="3.2"
-        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z" />
-    <!-- Inner Subtle Aperture Ring -->
+
+    <!-- Outer Minimalist Optical Lens Halo -->
     <path
         android:fillColor="@android:color/transparent"
         android:strokeColor="@color/noctis_accent_amber_subtle"
-        android:strokeWidth="1.2"
-        android:pathData="M54,37 A17,17 0 1,0 54,71 A17,17 0 1,0 54,37 Z" />
-    <!-- Signature Golden Lens Glint Dot (top-right inside glass) -->
+        android:strokeWidth="1.4"
+        android:pathData="M54,25.5 A28.5,28.5 0 1,0 54,82.5 A28.5,28.5 0 1,0 54,25.5 Z" />
+
+    <!-- Luminous Golden Nocturnal Gecko Iris (outer amber base) -->
     <path
         android:fillColor="@color/noctis_accent_amber"
-        android:pathData="M62.5,42.5 A3.2,3.2 0 1,0 62.5,48.9 A3.2,3.2 0 1,0 62.5,42.5 Z" />
+        android:pathData="M54,30.5 A23.5,23.5 0 1,0 54,77.5 A23.5,23.5 0 1,0 54,30.5 Z" />
+
+    <!-- Subtle Deep Amber Iris Rim Ring for Optical Depth -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/noctis_accent_amber_deep"
+        android:strokeWidth="2.0"
+        android:pathData="M54,32.2 A21.8,21.8 0 1,0 54,75.8 A21.8,21.8 0 1,0 54,32.2 Z" />
+
+    <!-- Subtle Inner Bright Amber Highlight Ring -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/noctis_accent_amber_bright"
+        android:strokeWidth="1.1"
+        android:pathData="M54,36.8 A17.2,17.2 0 1,0 54,71.2 A17.2,17.2 0 1,0 54,36.8 Z" />
+
+    <!-- Signature Vertical Scalloped Gecko Pinhole Slit Pupil (3 optical apertures) -->
+    <path
+        android:fillColor="@color/noctis_bg_pure"
+        android:pathData="M54,34.5 C54.8,37.8 57.8,40.0 57.8,43.0 C57.8,45.2 55.9,46.0 55.9,47.6 C55.9,49.4 59.5,50.8 59.5,54.0 C59.5,57.2 55.9,58.6 55.9,60.4 C55.9,62.0 57.8,62.8 57.8,65.0 C57.8,68.0 54.8,70.2 54.0,73.5 C53.2,70.2 50.2,68.0 50.2,65.0 C50.2,62.8 52.1,62.0 52.1,60.4 C52.1,58.6 48.5,57.2 48.5,54.0 C48.5,50.8 52.1,49.4 52.1,47.6 C52.1,46.0 50.2,45.2 50.2,43.0 C50.2,40.0 53.2,37.8 54.0,34.5 Z" />
+
+    <!-- Primary Optical Cornea Catchlight Glint -->
+    <path
+        android:fillColor="@color/noctis_eye_catchlight"
+        android:pathData="M64.2,41.6 A2.7,2.7 0 1,0 64.2,47.0 A2.7,2.7 0 1,0 64.2,41.6 Z" />
+
+    <!-- Secondary Micro Glass Reflection Dot -->
+    <path
+        android:fillColor="@color/noctis_eye_catchlight"
+        android:pathData="M67.8,48.0 A1.1,1.1 0 1,0 67.8,50.2 A1.1,1.1 0 1,0 67.8,48.0 Z" />
 </vector>

@@ -37,6 +37,16 @@ class WholeAppIntegrityTest {
         val idStrings = parseStrings(idFile)
         assertEquals("Missing keys in ID strings", emptySet<String>(), enStrings.keys - idStrings.keys)
         assertEquals("Extra keys in ID strings", emptySet<String>(), idStrings.keys - enStrings.keys)
+        assertEquals("Gekka", enStrings["app_name"])
+        assertEquals("Gekka", idStrings["app_name"])
+        assertEquals("GEKKA", enStrings["brand_wordmark"])
+        assertEquals("DCIM/Gekka", enStrings["editor_info_location_noctis"])
+        for ((key, value) in enStrings) {
+            assertFalse("Legacy Noctis brand text leaked in EN '$key': $value", value.contains("Noctis", ignoreCase = true))
+        }
+        for ((key, value) in idStrings) {
+            assertFalse("Legacy Noctis brand text leaked in ID '$key': $value", value.contains("Noctis", ignoreCase = true))
+        }
 
         val placeholderRegex = Regex("%\\d+\\$(?:\\.\\d+)?[sdf]")
         for ((key, enVal) in enStrings) {

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Brand -->
-    <string name="app_name">Noctis</string>
-    <string name="brand_wordmark">NOCTIS</string>
-    <string name="brand_attribution">Noctis — by AEX</string>
+    <string name="app_name">Gekka</string>
+    <string name="brand_wordmark">GEKKA</string>
+    <string name="brand_attribution">Gekka — by AEX</string>
 
     <!-- Device Tier Badges -->
     <string name="device_badge_hero">Fully Calibrated: %1$s</string>
@@ -12,7 +12,7 @@
 
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Allow Camera Access</string>
-    <string name="permission_camera_body" formatted="false">Allow camera access so Noctis can preview color looks live. 100% offline, with no broad gallery access.</string>
+    <string name="permission_camera_body" formatted="false">Allow camera access so Gekka can preview color looks live. 100% offline, with no broad gallery access.</string>
     <string name="permission_camera_button">Enable Camera</string>
     <string name="permission_camera_settings_button">Open Settings</string>
 
@@ -165,7 +165,7 @@
     <string name="editor_info_resolution">Resolution</string>
     <string name="editor_info_size">Size</string>
     <string name="editor_info_location">Location</string>
-    <string name="editor_info_location_noctis">DCIM/Noctis</string>
+    <string name="editor_info_location_noctis">DCIM/Gekka</string>
     <string name="editor_info_location_device">Device Gallery</string>
     <string name="fallback_photo_name">Photo</string>
     <string name="placeholder_dash">—</string>
@@ -176,21 +176,21 @@
     <string name="format_megabytes">%1$.2f MB</string>
     <string name="format_kilobytes">%1$.0f KB</string>
     <string name="editor_delete_confirm_title">Delete Photo?</string>
-    <string name="editor_delete_confirm_body">This photo will be permanently deleted from DCIM/Noctis.</string>
+    <string name="editor_delete_confirm_body">This photo will be permanently deleted from DCIM/Gekka.</string>
     <string name="editor_delete_video_confirm_title">Delete Video?</string>
-    <string name="editor_delete_video_confirm_body">This video will be permanently deleted from DCIM/Noctis.</string>
+    <string name="editor_delete_video_confirm_body">This video will be permanently deleted from DCIM/Gekka.</string>
     <string name="cd_play_video">Play video</string>
     <string name="cd_pause_video">Pause video</string>
     <string name="cd_toggle_mute">Mute or unmute audio</string>
     <string name="editor_remove_preview_title">Remove from Preview?</string>
-    <string name="editor_remove_preview_body">This photo is from your device gallery. Removing only clears it from Noctis preview — the original file stays safe.</string>
+    <string name="editor_remove_preview_body">This photo is from your device gallery. Removing only clears it from Gekka preview — the original file stays safe.</string>
     <string name="action_remove_preview">Remove</string>
     <string name="editor_photo_deleted">Photo deleted</string>
     <string name="editor_video_deleted">Video deleted</string>
     <string name="editor_photo_removed_preview">Removed from preview</string>
     <string name="editor_photo_delete_failed">Couldn\'t delete photo</string>
     <string name="editor_video_delete_failed">Couldn\'t delete video</string>
-    <string name="editor_empty_gallery">No Noctis photos yet</string>
+    <string name="editor_empty_gallery">No Gekka photos yet</string>
     <string name="cd_pick_other_photo">Pick another photo from Gallery</string>
     <string name="editor_badge_original">ORIG</string>
     <string name="editor_badge_edited">EDIT</string>

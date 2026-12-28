@@ -12,6 +12,7 @@ import android.os.StatFs
 import android.provider.MediaStore
 import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
+import com.aex.noctis.domain.model.NoctisConstants
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -165,7 +166,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 val exif = ExifInterface(pfd.fileDescriptor)
                 val fallbackDate = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date(timestampMs))
                 exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
-                exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Noctis")
+                exif.setAttribute(ExifInterface.TAG_SOFTWARE, NoctisConstants.Brand.APP_NAME)
                 exif.setAttribute(ExifInterface.TAG_MAKE, exifMetadata?.make ?: Build.MANUFACTURER)
                 exif.setAttribute(ExifInterface.TAG_MODEL, exifMetadata?.model ?: Build.MODEL)
                 exif.setAttribute(ExifInterface.TAG_DATETIME, exifMetadata?.dateTimeOriginal ?: fallbackDate)

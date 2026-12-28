@@ -34,6 +34,6 @@ class SignatureFrameLayoutTest {
         assertTrue(layout.outputWidth > 4000)
         assertTrue(layout.outputHeight > 3000)
         assertEquals("GALAXY S25 ULTRA", layout.leftText)
-        assertEquals("KYOTO NIGHT  •  NOCTIS", layout.rightText)
+        assertEquals("KYOTO NIGHT  •  GEKKA", layout.rightText)
     }
 }
