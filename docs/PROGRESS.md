@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Revamped **UI Component #5 (`SimpleTweakSheet` & `NoctisBottomSheet`)** (`NoctisBottomSheet.kt`, `NoctisExpressiveSlider.kt`, `SimpleTweakSheet.kt`): enabled tap-outside scrim dismiss on `NoctisBottomSheet` + configurable `scrimAlpha = 0f` for crystal-clear unobstructed live preview during tweaking; upgraded `NoctisExpressiveSlider` to support bipolar `-1..1` center-outward Warm Amber fill with gentle magnetic snap-to-zero; streamlined `SimpleTweakSheet` to 3 unique sliders (`Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) with consistent icons, signed `%` readouts, and smart `Reset` enabled state.
 - **2026-12-28**: Improved viewfinder swipe preset banner spacing (`ViewfinderOverlay.kt`, `CameraScreen.kt`): added real `statusTopDp + 64dp` (`24dp` matte) top clearance, `36dp` horizontal margins, `4dp` title/description gap, and centered 2-line wrap.
 - **2026-12-28**: Made **`LookDrawer`** Title + Description hint persistent while drawer is open and upgraded viewfinder swipe preset banner (`ViewfinderOverlay.kt`, `CameraScreen.kt`) to display **Preset Name + Description** with 2.0s auto-hide and safe `Full`/`16:9` top inset (fixes top-bar overlap).
 - **2026-12-28**: Split **`LookDrawer`** transient preset hint cleanly into **Title + Description** lines (removing raw `;` punctuation across all 17 presets in `strings.xml` & `LookDrawer.kt`).

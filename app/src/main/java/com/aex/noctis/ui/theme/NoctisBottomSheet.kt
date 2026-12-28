@@ -56,15 +56,18 @@ import kotlinx.coroutines.launch
  * In-hierarchy Noctis Editorial Bottom Sheet:
  * - Lives directly inside the screen's Compose tree (zero separate Dialog window -> zero
  *   WindowInsets/SurfaceView 3:4/1:1 twitch on dismiss & zero predictive-back scale squish).
- * - Prevents accidental dismissal from stray background taps or content scrolling: closes only
- *   via the explicit `Selesai` action, system Back (`BackHandler`), or a deliberate downward drag
- *   (>110dp) started strictly on the top header/drag-handle zone.
+ * - Dismisses via outside tap (when [dismissOnScrimTap] is true), `Selesai`, system Back,
+ *   or a deliberate downward drag (>110dp) on the top handle/header zone.
+ * - Supports [scrimAlpha] = `0f` for live-grading sheets like `SimpleTweakSheet` so the
+ *   viewfinder/photo remains 100% bright and true-color while tweaking sliders.
  */
 @Composable
 fun NoctisBottomSheet(
     visible: Boolean,
     title: String,
     onDismiss: () -> Unit,
+    scrimAlpha: Float = 0.68f,
+    dismissOnScrimTap: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -89,9 +92,12 @@ fun NoctisBottomSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.68f))
-                // Consume background taps deliberately without accidentally closing the sheet
-                .pointerInput(Unit) { detectTapGestures { } },
+                .background(Color.Black.copy(alpha = scrimAlpha.coerceIn(0f, 1f)))
+                .pointerInput(dismissOnScrimTap) {
+                    detectTapGestures {
+                        if (dismissOnScrimTap) onDismiss()
+                    }
+                },
             contentAlignment = Alignment.BottomCenter
         ) {
             Column(

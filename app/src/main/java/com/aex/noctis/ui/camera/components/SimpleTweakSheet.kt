@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -36,12 +39,15 @@ import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisBottomSheet
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
-import com.aex.noctis.ui.theme.NoctisSlider
+import com.aex.noctis.ui.theme.NoctisExpressiveSlider
 import kotlin.math.roundToInt
 
 /**
- * Jargon-free Indonesian human-slider sheet (`Kekuatan`, `Terang / Gelap`, `Hangat / Dingin`, `Tajam / Lembut`).
- * Hosted in [NoctisBottomSheet] so dragging sliders never triggers accidental sheet dismissal.
+ * Unobstructed Fine-Tune Sheet (`Terang / Gelap`, `Hangat / Dingin`, `Tajam / Lembut`):
+ * - Uses `scrimAlpha = 0f` + `dismissOnScrimTap = true` so the live viewfinder/photo stays
+ *   100% clear and true-color while tweaking, and tapping outside dismisses cleanly.
+ * - Uses the unified Material 3 Expressive bipolar [NoctisExpressiveSlider] (zero duplicate
+ *   intensity slider since it already lives in `LookDrawer` / `EditorControlDock`).
  */
 @Composable
 fun SimpleTweakSheet(
@@ -53,48 +59,41 @@ fun SimpleTweakSheet(
     onSaveNewPresetClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val hasChanges = tweak != SimpleTweak.DEFAULT
+
     NoctisBottomSheet(
         visible = visible,
         title = stringResource(R.string.tweak_sheet_title, presetName),
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        scrimAlpha = 0f,
+        dismissOnScrimTap = true
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = NoctisDimens.SpaceXl, vertical = NoctisDimens.SpaceSm)
+                .padding(horizontal = NoctisDimens.SpaceXl, vertical = NoctisDimens.SpaceXs)
         ) {
             HumanSliderRow(
-                label = stringResource(R.string.slider_intensity),
-                value = tweak.intensity,
-                valueRange = 0f..1f,
-                displayText = "${(tweak.intensity * 100f).roundToInt()}%",
-                onValueChange = { v -> onUpdateTweak { it.copy(intensity = v) } }
-            )
-            HumanSliderRow(
+                icon = Icons.Outlined.WbSunny,
                 label = stringResource(R.string.slider_brightness),
                 value = tweak.brightness,
-                valueRange = -1f..1f,
-                displayText = formatSignedPercent(tweak.brightness),
-                showSunIcon = true,
                 onValueChange = { v -> onUpdateTweak { it.copy(brightness = v) } }
             )
             HumanSliderRow(
+                icon = Icons.Outlined.Thermostat,
                 label = stringResource(R.string.slider_warmth),
                 value = tweak.warmth,
-                valueRange = -1f..1f,
-                displayText = formatSignedPercent(tweak.warmth),
                 onValueChange = { v -> onUpdateTweak { it.copy(warmth = v) } }
             )
             HumanSliderRow(
+                icon = Icons.Outlined.AutoFixHigh,
                 label = stringResource(R.string.slider_clarity),
                 value = tweak.clarity,
-                valueRange = -1f..1f,
-                displayText = formatSignedPercent(tweak.clarity),
                 onValueChange = { v -> onUpdateTweak { it.copy(clarity = v) } }
             )
 
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -107,6 +106,7 @@ fun SimpleTweakSheet(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = true),
+                            enabled = hasChanges,
                             role = Role.Button,
                             onClick = onReset
                         )
@@ -116,7 +116,7 @@ fun SimpleTweakSheet(
                     Text(
                         text = stringResource(R.string.action_reset),
                         style = MaterialTheme.typography.titleMedium,
-                        color = NoctisColors.TextSecondary
+                        color = if (hasChanges) NoctisColors.TextPrimary else NoctisColors.TextSecondary.copy(alpha = 0.45f)
                     )
                 }
 
@@ -143,18 +143,16 @@ fun SimpleTweakSheet(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
         }
     }
 }
 
 @Composable
 private fun HumanSliderRow(
+    icon: ImageVector,
     label: String,
     value: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    displayText: String,
-    showSunIcon: Boolean = false,
     onValueChange: (Float) -> Unit
 ) {
     Column(
@@ -164,40 +162,34 @@ private fun HumanSliderRow(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showSunIcon) {
-                    Icon(
-                        imageVector = Icons.Outlined.WbSunny,
-                        contentDescription = null,
-                        tint = NoctisColors.AccentAmber,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NoctisColors.TextPrimary
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (kotlin.math.abs(value) > 0.005f) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = displayText,
+                text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.AccentAmber
+                color = NoctisColors.TextPrimary
             )
         }
-        NoctisSlider(
+        NoctisExpressiveSlider(
             value = value,
             onValueChange = onValueChange,
-            valueRange = valueRange
+            valueRange = -1f..1f,
+            formatValue = ::formatSignedPercent
         )
     }
 }
 
 private fun formatSignedPercent(value: Float): String {
     val pct = (value * 100f).roundToInt()
-    return if (pct > 0) "+$pct" else "$pct"
+    return when {
+        pct > 0 -> "+$pct%"
+        else -> "$pct%"
+    }
 }

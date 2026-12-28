@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -37,23 +38,32 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Material 3 Expressive Split-Track Vertical-Bar Slider (`0f..1f`):
+ * Material 3 Expressive Split-Track Vertical-Bar Slider (supports both unipolar `0f..1f` and
+ * bipolar `-1f..1f` ranges):
  * - `16dp` split track (`8dp` outer semicircular caps, `2dp` inner cut corners separated by a
- *   crisp `6dp` gap around the vertical Amber handle) + 5 subtle stop dots (`0/25/50/75/100%`).
- * - Tactile vertical handle (`4dp×32dp` idle -> `3dp×36dp` squeeze-bloom while dragging).
- * - Clean tabular `%` readout vertically centered on the right edge.
+ *   crisp `6dp` gap around the vertical Amber handle) + 5 subtle stop dots.
+ * - In bipolar mode, Warm Amber highlights outward from the neutral `0` center with a gentle
+ *   magnetic snap-to-zero (`±0.035`) and mechanical micro-haptic detents.
+ * - Clean right-aligned tabular readout.
  */
 @Composable
 fun NoctisExpressiveSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    formatValue: (Float) -> String = { "${(it * 100f).roundToInt()}%" }
 ) {
     val haptic = LocalHapticFeedback.current
-    val clamped = value.coerceIn(0f, 1f)
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val isBipolar = valueRange.start < 0f && valueRange.endInclusive > 0f
+    val clamped = value.coerceIn(valueRange.start, valueRange.endInclusive)
+    val fraction = ((clamped - valueRange.start) / span).coerceIn(0f, 1f)
+    val zeroFraction = if (isBipolar) ((0f - valueRange.start) / span).coerceIn(0f, 1f) else 0f
+
     val latestOnChange by rememberUpdatedState(onValueChange)
     var isDragging by remember { mutableStateOf(false) }
-    var lastHapticBucket by remember { mutableIntStateOf((clamped * 4f).roundToInt()) }
+    var lastHapticBucket by remember { mutableIntStateOf((fraction * 4f).roundToInt()) }
 
     val handleWidth by animateDpAsState(
         targetValue = if (isDragging) 3.dp else 4.dp,
@@ -66,8 +76,8 @@ fun NoctisExpressiveSlider(
         label = "expr_handle_h"
     )
 
-    val activePath = remember { Path() }
-    val inactivePath = remember { Path() }
+    val leftPath = remember { Path() }
+    val rightPath = remember { Path() }
 
     Row(
         modifier = modifier
@@ -79,18 +89,24 @@ fun NoctisExpressiveSlider(
             modifier = Modifier
                 .weight(1f)
                 .height(NoctisDimens.MinTouchTarget)
-                .pointerInput(Unit) {
+                .pointerInput(valueRange.start, valueRange.endInclusive) {
                     val insetPx = 8.dp.toPx()
-                    fun xToValue(xPx: Float): Float {
+                    fun xToMappedValue(xPx: Float): Pair<Float, Float> {
                         val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
-                        return ((xPx - insetPx) / usable).coerceIn(0f, 1f)
+                        val frac = ((xPx - insetPx) / usable).coerceIn(0f, 1f)
+                        var mapped = valueRange.start + frac * span
+                        if (isBipolar && abs(mapped) < span * 0.018f) {
+                            mapped = 0f
+                        }
+                        val snappedFrac = ((mapped - valueRange.start) / span).coerceIn(0f, 1f)
+                        return mapped to snappedFrac
                     }
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = true)
                         down.consume()
                         isDragging = true
-                        val initial = xToValue(down.position.x)
-                        val initialBucket = (initial * 4f).roundToInt()
+                        val (initial, initialFrac) = xToMappedValue(down.position.x)
+                        val initialBucket = (initialFrac * 4f).roundToInt()
                         if (initialBucket != lastHapticBucket) {
                             lastHapticBucket = initialBucket
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -105,8 +121,8 @@ fun NoctisExpressiveSlider(
                                 break
                             }
                             active.consume()
-                            val next = xToValue(active.position.x)
-                            val bucket = (next * 4f).roundToInt()
+                            val (next, nextFrac) = xToMappedValue(active.position.x)
+                            val bucket = (nextFrac * 4f).roundToInt()
                             if (bucket != lastHapticBucket) {
                                 lastHapticBucket = bucket
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -125,17 +141,19 @@ fun NoctisExpressiveSlider(
 
             val inset = trackH / 2f
             val usableW = (size.width - inset * 2f).coerceAtLeast(1f)
-            val handleX = inset + clamped * usableW
+            val handleX = inset + fraction * usableW
+            val zeroX = inset + zeroFraction * usableW
             val hW = handleWidth.toPx()
             val hH = handleHeight.toPx()
             val gap = 6.dp.toPx()
             val halfClearance = hW / 2f + gap
+            val matteTrackColor = Color.White.copy(alpha = 0.14f)
 
-            // 1. Active left split segment (Warm Amber)
+            // 1. Left split segment (`0..leftEnd`)
             val leftEnd = (handleX - halfClearance).coerceIn(0f, size.width)
             if (leftEnd > 2.dp.toPx()) {
-                activePath.reset()
-                activePath.addRoundRect(
+                leftPath.reset()
+                leftPath.addRoundRect(
                     RoundRect(
                         left = 0f,
                         top = trackTop,
@@ -147,14 +165,27 @@ fun NoctisExpressiveSlider(
                         bottomRightCornerRadius = innerR
                     )
                 )
-                drawPath(path = activePath, color = NoctisColors.AccentAmber)
+                if (!isBipolar) {
+                    drawPath(path = leftPath, color = NoctisColors.AccentAmber)
+                } else {
+                    drawPath(path = leftPath, color = matteTrackColor)
+                    if (clamped > 0f && leftEnd > zeroX) {
+                        clipPath(leftPath) {
+                            drawRect(
+                                color = NoctisColors.AccentAmber,
+                                topLeft = Offset(zeroX, trackTop),
+                                size = Size(leftEnd - zeroX, trackH)
+                            )
+                        }
+                    }
+                }
             }
 
-            // 2. Inactive right split segment (Matte dark track)
+            // 2. Right split segment (`rightStart..size.width`)
             val rightStart = (handleX + halfClearance).coerceIn(0f, size.width)
             if (size.width - rightStart > 2.dp.toPx()) {
-                inactivePath.reset()
-                inactivePath.addRoundRect(
+                rightPath.reset()
+                rightPath.addRoundRect(
                     RoundRect(
                         left = rightStart,
                         top = trackTop,
@@ -166,17 +197,31 @@ fun NoctisExpressiveSlider(
                         bottomRightCornerRadius = outerR
                     )
                 )
-                drawPath(path = inactivePath, color = Color.White.copy(alpha = 0.14f))
+                drawPath(path = rightPath, color = matteTrackColor)
+                if (isBipolar && clamped < 0f && zeroX > rightStart) {
+                    clipPath(rightPath) {
+                        drawRect(
+                            color = NoctisColors.AccentAmber,
+                            topLeft = Offset(rightStart, trackTop),
+                            size = Size(zeroX - rightStart, trackH)
+                        )
+                    }
+                }
             }
 
-            // 3. Five subtle stop dots (0%, 25%, 50%, 75%, 100%)
+            // 3. Five subtle stop dots (`0%, 25%, 50%, 75%, 100%`)
             val dotRadius = 2.dp.toPx()
             val dotClearance = halfClearance + 3.dp.toPx()
             for (step in 0..4) {
                 val frac = step / 4f
                 val dotX = inset + frac * usableW
                 if (abs(dotX - handleX) > dotClearance) {
-                    val isOnActive = dotX < handleX
+                    val isOnActive = if (!isBipolar) {
+                        dotX < handleX
+                    } else {
+                        (clamped > 0f && dotX in zeroX..leftEnd) ||
+                            (clamped < 0f && dotX in rightStart..zeroX)
+                    }
                     drawCircle(
                         color = if (isOnActive) {
                             Color(0xFF14110B).copy(alpha = 0.72f)
@@ -201,15 +246,19 @@ fun NoctisExpressiveSlider(
         Spacer(modifier = Modifier.width(10.dp))
 
         Text(
-            text = "${(clamped * 100f).roundToInt()}%",
+            text = formatValue(clamped),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum"
             ),
-            color = if (isDragging) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.90f),
+            color = if (isDragging || (isBipolar && abs(clamped) > 0.005f)) {
+                NoctisColors.AccentAmber
+            } else {
+                NoctisColors.TextPrimary.copy(alpha = 0.90f)
+            },
             textAlign = TextAlign.End,
             maxLines = 1,
-            modifier = Modifier.width(38.dp)
+            modifier = Modifier.width(44.dp)
         )
     }
 }
