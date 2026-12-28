@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -164,6 +165,7 @@ fun GalleryPreviewBottomBar(
     photos: List<GalleryPhotoItem>,
     currentIndex: Int,
     thumbnailBitmaps: Map<String, Bitmap>,
+    hasActiveItem: Boolean,
     canEdit: Boolean,
     canDelete: Boolean,
     onRequestThumbnail: (MediaUri) -> Unit,
@@ -223,6 +225,7 @@ fun GalleryPreviewBottomBar(
                         }
                         PartedFilmstripItem(
                             bitmap = thumbnailBitmaps[item.uri.value],
+                            isVideo = item.isVideo,
                             selected = index == currentIndex,
                             onClick = {
                                 if (index != currentIndex) {
@@ -248,7 +251,7 @@ fun GalleryPreviewBottomBar(
             PreviewIconAction(
                 icon = Icons.Outlined.Share,
                 contentDescription = stringResource(R.string.cd_share_photo),
-                enabled = canEdit,
+                enabled = hasActiveItem,
                 onClick = onShare
             )
             PreviewIconAction(
@@ -260,7 +263,7 @@ fun GalleryPreviewBottomBar(
             PreviewIconAction(
                 icon = Icons.Outlined.Info,
                 contentDescription = stringResource(R.string.cd_photo_info),
-                enabled = canEdit,
+                enabled = hasActiveItem,
                 onClick = onShowInfo
             )
             PreviewIconAction(
@@ -276,6 +279,7 @@ fun GalleryPreviewBottomBar(
 @Composable
 private fun PartedFilmstripItem(
     bitmap: Bitmap?,
+    isVideo: Boolean,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -324,6 +328,23 @@ private fun PartedFilmstripItem(
                     .fillMaxSize()
                     .graphicsLayer { alpha = if (selected) 1f else 0.60f }
             )
+        }
+        if (isVideo) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(2.dp)
+                    .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(3.dp))
+                    .padding(1.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.94f),
+                    modifier = Modifier.size(10.dp)
+                )
+            }
         }
     }
 }

@@ -6,9 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Size
 import androidx.exifinterface.media.ExifInterface
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
@@ -27,6 +29,14 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
     fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> {
         val safeLimit = limit.coerceAtLeast(1)
+        val images = queryAppOwnedImages(safeLimit)
+        val videos = queryAppOwnedVideos(safeLimit)
+        return (images + videos)
+            .sortedWith(compareByDescending<GalleryPhotoItem> { it.dateTakenMs }.thenByDescending { it.id })
+            .take(safeLimit)
+    }
+
+    private fun queryAppOwnedImages(limit: Int): List<GalleryPhotoItem> {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -35,27 +45,10 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT
         )
-        val queryArgs = Bundle().apply {
-            putString(
-                ContentResolver.QUERY_ARG_SQL_SELECTION,
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-                    "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
-                    "${MediaStore.MediaColumns.IS_TRASHED} = 0"
-            )
-            putStringArray(
-                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                arrayOf(MediaStoreSaver.NOCTIS_RELATIVE_PATH)
-            )
-            putStringArray(
-                ContentResolver.QUERY_ARG_SORT_COLUMNS,
-                arrayOf(MediaStore.Images.Media.DATE_ADDED)
-            )
-            putInt(
-                ContentResolver.QUERY_ARG_SORT_DIRECTION,
-                ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
-            )
-            putInt(ContentResolver.QUERY_ARG_LIMIT, safeLimit)
-        }
+        val queryArgs = buildNoctisQueryArgs(
+            sortColumn = MediaStore.Images.Media.DATE_ADDED,
+            limit = limit
+        )
         val items = mutableListOf<GalleryPhotoItem>()
 
         try {
@@ -72,7 +65,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                 val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
                 val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
 
-                while (cursor.moveToNext() && items.size < safeLimit) {
+                while (cursor.moveToNext() && items.size < limit) {
                     val id = cursor.getLong(idIdx)
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                     val rawTaken = cursor.getLong(dateTakenIdx)
@@ -83,7 +76,9 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                         displayName = cursor.getString(nameIdx) ?: "IMG_$id",
                         dateTakenMs = resolvedDateMs,
                         width = cursor.getInt(widthIdx),
-                        height = cursor.getInt(heightIdx)
+                        height = cursor.getInt(heightIdx),
+                        isVideo = false,
+                        durationMs = 0L
                     )
                 }
             }
@@ -91,6 +86,82 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             // Gracefully return any items read so far if MediaStore is temporarily unavailable
         }
         return items
+    }
+
+    private fun queryAppOwnedVideos(limit: Int): List<GalleryPhotoItem> {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATE_TAKEN,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.DURATION
+        )
+        val queryArgs = buildNoctisQueryArgs(
+            sortColumn = MediaStore.Video.Media.DATE_ADDED,
+            limit = limit
+        )
+        val items = mutableListOf<GalleryPhotoItem>()
+
+        try {
+            contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                queryArgs,
+                null
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val dateTakenIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_TAKEN)
+                val dateAddedIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
+                val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+                val durationIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+
+                while (cursor.moveToNext() && items.size < limit) {
+                    val id = cursor.getLong(idIdx)
+                    val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+                    val rawTaken = cursor.getLong(dateTakenIdx)
+                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else cursor.getLong(dateAddedIdx) * 1_000L
+                    items += GalleryPhotoItem(
+                        id = id,
+                        uri = MediaUri(uri.toString()),
+                        displayName = cursor.getString(nameIdx) ?: "VID_$id",
+                        dateTakenMs = resolvedDateMs,
+                        width = cursor.getInt(widthIdx),
+                        height = cursor.getInt(heightIdx),
+                        isVideo = true,
+                        durationMs = cursor.getLong(durationIdx).coerceAtLeast(0L)
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // Gracefully return any items read so far if MediaStore is temporarily unavailable
+        }
+        return items
+    }
+
+    private fun buildNoctisQueryArgs(sortColumn: String, limit: Int): Bundle = Bundle().apply {
+        putString(
+            ContentResolver.QUERY_ARG_SQL_SELECTION,
+            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                "${MediaStore.MediaColumns.IS_PENDING} = 0 AND " +
+                "${MediaStore.MediaColumns.IS_TRASHED} = 0"
+        )
+        putStringArray(
+            ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+            arrayOf(MediaStoreSaver.NOCTIS_RELATIVE_PATH)
+        )
+        putStringArray(
+            ContentResolver.QUERY_ARG_SORT_COLUMNS,
+            arrayOf(sortColumn)
+        )
+        putInt(
+            ContentResolver.QUERY_ARG_SORT_DIRECTION,
+            ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
+        )
+        putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
     }
 
     fun deleteAppOwnedPhoto(uri: Uri): Boolean = runCatching {
@@ -130,6 +201,9 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
     fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
         runCatching {
             val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
+            if (isVideoUri(uri)) {
+                return@runCatching decodeVideoPosterBitmap(uri, safeMaxEdge)
+            }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -154,6 +228,38 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
             applyOrientationAndScale(raw, orientation, safeMaxEdge)
         }.getOrNull()
+
+    private fun isVideoUri(uri: Uri): Boolean {
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull()
+        return mime?.startsWith("video/") == true || uri.toString().contains("/video/")
+    }
+
+    private fun decodeVideoPosterBitmap(uri: Uri, maxEdgePx: Int): Bitmap? {
+        val retrieved = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                    retriever.getScaledFrameAtTime(
+                        0L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        maxEdgePx,
+                        maxEdgePx
+                    )
+                }
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                    // Best-effort MediaMetadataRetriever release
+                }
+            }
+        }.getOrNull()
+        if (retrieved != null) return retrieved
+        return runCatching {
+            contentResolver.loadThumbnail(uri, Size(maxEdgePx, maxEdgePx), null)
+        }.getOrNull()
+    }
 
     fun decodeOrientedBytes(jpegBytes: ByteArray, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
         runCatching {

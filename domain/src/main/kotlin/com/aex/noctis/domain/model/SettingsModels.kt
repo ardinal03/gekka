@@ -44,5 +44,7 @@ data class GalleryPhotoItem(
     val displayName: String,
     val dateTakenMs: Long,
     val width: Int,
-    val height: Int
+    val height: Int,
+    val isVideo: Boolean = false,
+    val durationMs: Long = 0L
 )

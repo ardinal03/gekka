@@ -128,8 +128,10 @@
     <string name="cd_delete_photo">Hapus foto</string>
     <string name="editor_share_chooser">Bagikan foto</string>
     <string name="editor_info_title">Detail Foto</string>
+    <string name="editor_info_video_title">Detail Video</string>
     <string name="editor_info_filename">File</string>
     <string name="editor_info_date">Diambil</string>
+    <string name="editor_info_duration">Durasi</string>
     <string name="editor_info_resolution">Resolusi</string>
     <string name="editor_info_size">Ukuran</string>
     <string name="editor_info_location">Lokasi</string>
@@ -137,6 +139,11 @@
     <string name="editor_info_location_device">Galeri Perangkat</string>
     <string name="editor_delete_confirm_title">Hapus Foto?</string>
     <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="editor_delete_video_confirm_title">Hapus Video?</string>
+    <string name="editor_delete_video_confirm_body">Video ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="cd_play_video">Putar video</string>
+    <string name="cd_pause_video">Jeda video</string>
+    <string name="cd_toggle_mute">Bisu atau bunyikan audio</string>
     <string name="editor_remove_preview_title">Keluarkan dari Pratinjau?</string>
     <string name="editor_remove_preview_body">Foto ini berasal dari galeri perangkat. Menghapus hanya mengeluarkannya dari pratinjau Noctis — file asli di galeri tetap aman.</string>
     <string name="action_remove_preview">Keluarkan</string>

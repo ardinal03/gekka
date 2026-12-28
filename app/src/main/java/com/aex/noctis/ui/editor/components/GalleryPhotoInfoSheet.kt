@@ -50,18 +50,30 @@ fun GalleryPhotoInfoSheet(
             SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.forLanguageTag("id-ID")).format(Date(ms))
         } ?: "—"
     }
+    val isVideo = photo?.isVideo == true
     val width = (photo?.width?.takeIf { it > 0 } ?: previewBitmap?.width ?: 0)
     val height = (photo?.height?.takeIf { it > 0 } ?: previewBitmap?.height ?: 0)
     val resolutionLabel = if (width > 0 && height > 0) {
-        val mp = (width.toLong() * height.toLong()) / 1_000_000.0
-        if (mp >= 1.0) {
-            String.format(Locale.US, "%d × %d · %.1f MP", width, height, mp)
+        if (isVideo) {
+            val longEdge = maxOf(width, height)
+            val tier = when {
+                longEdge >= 3800 -> " · 4K"
+                longEdge >= 1900 -> " · FHD"
+                else -> ""
+            }
+            "$width × $height$tier"
         } else {
-            "$width × $height"
+            val mp = (width.toLong() * height.toLong()) / 1_000_000.0
+            if (mp >= 1.0) {
+                String.format(Locale.US, "%d × %d · %.1f MP", width, height, mp)
+            } else {
+                "$width × $height"
+            }
         }
     } else {
         "—"
     }
+    val durationLabel = photo?.durationMs?.takeIf { isVideo && it > 0L }?.let(::formatVideoDuration)
     val sizeLabel = fileSizeBytes?.let(::formatBytes) ?: "—"
     val locationLabel = stringResource(
         if ((photo?.id ?: -1L) >= 0L) R.string.editor_info_location_noctis else R.string.editor_info_location_device
@@ -69,7 +81,7 @@ fun GalleryPhotoInfoSheet(
 
     NoctisBottomSheet(
         visible = visible,
-        title = stringResource(R.string.editor_info_title),
+        title = stringResource(if (isVideo) R.string.editor_info_video_title else R.string.editor_info_title),
         onDismiss = onDismiss,
         scrimAlpha = 0.56f,
         showDoneAction = false
@@ -88,6 +100,13 @@ fun GalleryPhotoInfoSheet(
                 label = stringResource(R.string.editor_info_date),
                 value = dateFormatted
             )
+            if (durationLabel != null) {
+                PhotoSpecHairline()
+                PhotoSpecRow(
+                    label = stringResource(R.string.editor_info_duration),
+                    value = durationLabel
+                )
+            }
             PhotoSpecHairline()
             PhotoSpecRow(
                 label = stringResource(R.string.editor_info_resolution),

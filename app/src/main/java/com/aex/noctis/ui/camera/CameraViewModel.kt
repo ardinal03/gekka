@@ -895,10 +895,12 @@ class CameraViewModel(
                     it.copy(
                         isRecordingVideo = false,
                         recordingSeconds = 0,
+                        lastSavedUri = savedUri ?: it.lastSavedUri,
                         feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed,
                         feedbackId = ++feedbackSeq
                     )
                 }
+                savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
                 recomputePowerPolicy()
                 syncCameraTargetVideoFps()
             } finally {

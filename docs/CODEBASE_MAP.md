@@ -60,7 +60,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `media/DateStampRenderer.kt` | `[ACTIVE]` | `DateStampRenderer.applyIfEnabled(source, dateStampText)` | Retro amber-orange monospace `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` (upright portrait/landscape) |
 | `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
 | `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Noctis` JPEG/MP4 MediaStore writer (zero storage permissions) |
-| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` (`readPhotoDateTakenMs`) | App-owned `DCIM/Noctis` query, EXIF/MediaStore capture-date reader & Photo Picker / JPEG byte 8-way sRGB EXIF decoder (`androidx.exifinterface`) |
+| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` (`readPhotoDateTakenMs`) | App-owned `DCIM/Noctis` unified photo + MP4 video query, video frame extractor (`MediaMetadataRetriever`), EXIF/MediaStore capture-date reader & Photo Picker / JPEG byte 8-way sRGB EXIF decoder |
 | `media/GalleryPreviewLoader.kt` | `[ACTIVE]` | `GalleryPreviewLoader` | Fast downsampled (`<=1280px`) original + GPU-graded + Signature Frame bitmap preview loader |
 | `media/AndroidMediaRepository.kt` | `[ACTIVE]` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, `BitmapGrader`, `SignatureFrameRenderer`, & saver |
 
@@ -123,9 +123,10 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Preview Carousel (`isEditing`, `galleryPhotos`, LRU `previewBitmaps`/`thumbnailBitmaps`) & Re-Preset Editor state |
 | `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Noctis `DCIM/Noctis` gallery loader with LRU bitmap window, Preview/Edit mode transitions, debounced GPU preview & full-res export |
 | `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel transitioning cleanly into Re-Preset Studio when user taps `Edit` |
-| `ui/editor/components/GalleryPreviewCarousel.kt` | `[ACTIVE]` | `GalleryPreviewCarousel` | Full-screen `HorizontalPager` browsing all Noctis captures with pinch-to-zoom (`1x..4x`), double-tap zoom & tap-to-toggle-chrome |
-| `ui/editor/components/GalleryPreviewChrome.kt` | `[ACTIVE]` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | Samsung One UI 7 × Leica FOTOS preview chrome: top-left date/count + Gallery Picker, center-anchored parted-gap filmstrip, & 4-icon `Share · Edit · Info · Delete` bar |
-| `ui/editor/components/GalleryPhotoInfoSheet.kt` | `[ACTIVE]` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo spec sheet (`File`, `Diambil`, `Resolusi · MP`, `Ukuran`, `Lokasi`) |
+| `ui/editor/components/GalleryPreviewCarousel.kt` | `[ACTIVE]` | `GalleryPreviewCarousel` | Full-screen `HorizontalPager` browsing all Noctis photos & MP4 videos (pinch/double-tap zoom on photos, inline video player on clips) |
+| `ui/editor/components/GalleryVideoPreviewPage.kt` | `[ACTIVE]` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Native inline `VideoView` playback page for Noctis MP4 clips (poster frame + Leica play button + duration pill, zero-bleed swipe unmount, play/pause/scrubber/mute bar) |
+| `ui/editor/components/GalleryPreviewChrome.kt` | `[ACTIVE]` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | Samsung One UI 7 × Leica FOTOS preview chrome: top-left date/count + Gallery Picker, center-anchored parted-gap filmstrip (with video play badges), & 4-icon `Share · Edit · Info · Delete` bar |
+| `ui/editor/components/GalleryPhotoInfoSheet.kt` | `[ACTIVE]` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video spec sheet (`File`, `Diambil`, `Durasi`, `Resolusi · MP/4K`, `Ukuran`, `Lokasi`) |
 | `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | Borderless `Batal` \| `48dp` Gallery Picker \| hint \| bold Warm Amber `Simpan` header |
 | `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + borderless gradient `ASLI` badge |
 | `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, borderless `Atur` / Signature Frame Off-Putih-Hitam / `Impor .cube` strip & `PresetCarousel` |

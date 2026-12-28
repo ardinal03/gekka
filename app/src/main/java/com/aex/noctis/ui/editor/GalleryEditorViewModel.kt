@@ -213,6 +213,7 @@ class GalleryEditorViewModel(
     fun enterEditMode() {
         val state = _uiState.value
         val activeItem = state.galleryPhotos.getOrNull(state.currentPhotoIndex)
+        if (activeItem?.isVideo == true) return
         val uri = activeItem?.uri ?: state.sourceUri
         val cached = state.previewBitmaps[uri.value] ?: state.originalBitmap
 

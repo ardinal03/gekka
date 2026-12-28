@@ -50,6 +50,7 @@ fun GalleryPreviewCarousel(
     previewBitmaps: Map<String, Bitmap>,
     thumbnailBitmaps: Map<String, Bitmap>,
     isLoadingGallery: Boolean,
+    showChrome: Boolean,
     onToggleChrome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,15 +93,26 @@ fun GalleryPreviewCarousel(
                     val bitmap = previewBitmaps[item.uri.value] ?: thumbnailBitmaps[item.uri.value]
                     val isFullReady = previewBitmaps.containsKey(item.uri.value)
 
-                    ZoomablePreviewPage(
-                        bitmap = bitmap,
-                        isFullReady = isFullReady,
-                        isCurrentPage = isCurrent,
-                        onZoomStateChanged = { zoomed ->
-                            if (isCurrent) activePageZoomed = zoomed
-                        },
-                        onSingleTap = onToggleChrome
-                    )
+                    if (item.isVideo) {
+                        GalleryVideoPreviewPage(
+                            item = item,
+                            posterBitmap = bitmap,
+                            isCurrentPage = isCurrent,
+                            isPagerScrolling = pagerState.isScrollInProgress,
+                            showChrome = showChrome,
+                            onSingleTap = onToggleChrome
+                        )
+                    } else {
+                        ZoomablePreviewPage(
+                            bitmap = bitmap,
+                            isFullReady = isFullReady,
+                            isCurrentPage = isCurrent,
+                            onZoomStateChanged = { zoomed ->
+                                if (isCurrent) activePageZoomed = zoomed
+                            },
+                            onSingleTap = onToggleChrome
+                        )
+                    }
                 }
             }
         }

@@ -103,11 +103,12 @@ fun GalleryEditorScreen(
         )
     }
 
+    val activePhoto = state.galleryPhotos.getOrNull(state.currentPhotoIndex)
     val shareChooserTitle = stringResource(R.string.editor_share_chooser)
     val shareActivePhoto = {
         val uri = state.sourceUri.value.toUri()
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/*"
+            type = if (activePhoto?.isVideo == true) "video/*" else "image/*"
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -117,8 +118,6 @@ fun GalleryEditorScreen(
             // No share target available on device
         }
     }
-
-    val activePhoto = state.galleryPhotos.getOrNull(state.currentPhotoIndex)
 
     Box(
         modifier = Modifier
@@ -162,6 +161,7 @@ fun GalleryEditorScreen(
                         previewBitmaps = state.previewBitmaps,
                         thumbnailBitmaps = state.thumbnailBitmaps,
                         isLoadingGallery = state.isLoadingGallery,
+                        showChrome = showChrome,
                         onToggleChrome = { showChrome = !showChrome }
                     )
 
@@ -190,7 +190,8 @@ fun GalleryEditorScreen(
                             photos = state.galleryPhotos,
                             currentIndex = state.currentPhotoIndex,
                             thumbnailBitmaps = state.thumbnailBitmaps,
-                            canEdit = activePhoto != null,
+                            hasActiveItem = activePhoto != null,
+                            canEdit = activePhoto != null && !activePhoto.isVideo,
                             canDelete = activePhoto != null,
                             onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                             onSelectIndex = { idx ->
@@ -286,12 +287,13 @@ fun GalleryEditorScreen(
 
     if (showDeleteConfirm && !state.isEditing && activePhoto != null) {
         val isExternalPhoto = activePhoto.id < 0L
+        val isVideo = activePhoto.isVideo
         NoctisEditorialDialog(
             title = stringResource(
-                if (isExternalPhoto) {
-                    R.string.editor_remove_preview_title
-                } else {
-                    R.string.editor_delete_confirm_title
+                when {
+                    isExternalPhoto -> R.string.editor_remove_preview_title
+                    isVideo -> R.string.editor_delete_video_confirm_title
+                    else -> R.string.editor_delete_confirm_title
                 }
             ),
             confirmLabel = stringResource(
@@ -306,10 +308,10 @@ fun GalleryEditorScreen(
         ) {
             Text(
                 text = stringResource(
-                    if (isExternalPhoto) {
-                        R.string.editor_remove_preview_body
-                    } else {
-                        R.string.editor_delete_confirm_body
+                    when {
+                        isExternalPhoto -> R.string.editor_remove_preview_body
+                        isVideo -> R.string.editor_delete_video_confirm_body
+                        else -> R.string.editor_delete_confirm_body
                     }
                 ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
