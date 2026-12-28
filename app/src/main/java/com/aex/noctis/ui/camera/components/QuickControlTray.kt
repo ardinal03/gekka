@@ -81,6 +81,7 @@ fun QuickControlTray(
     photoAspectRatio: PhotoAspectRatio,
     timerOption: TimerOption,
     exposureOffset: Int,
+    baselineExposureOffset: Int,
     evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
@@ -95,6 +96,7 @@ fun QuickControlTray(
     onOpenSettings: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
+    val relativeEv = exposureOffset - baselineExposureOffset
 
     Column(
         modifier = Modifier
@@ -108,6 +110,7 @@ fun QuickControlTray(
         ) {
             InlineEvRulerBar(
                 exposureOffset = exposureOffset,
+                baselineExposureOffset = baselineExposureOffset,
                 evRange = evRange,
                 onExposureOffsetChange = onExposureOffsetChange
             )
@@ -176,8 +179,8 @@ fun QuickControlTray(
             QuickTrayTile(
                 icon = Icons.Outlined.WbSunny,
                 label = stringResource(R.string.tray_ev),
-                value = if (exposureOffset > 0) "+$exposureOffset" else "$exposureOffset",
-                active = showEvRuler || exposureOffset != 0,
+                value = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
+                active = showEvRuler || relativeEv != 0,
                 onClick = { showEvRuler = !showEvRuler },
                 modifier = Modifier.weight(1f)
             )
@@ -228,11 +231,13 @@ fun QuickControlTray(
 @Composable
 private fun InlineEvRulerBar(
     exposureOffset: Int,
+    baselineExposureOffset: Int,
     evRange: IntRange,
     onExposureOffsetChange: (Int) -> Unit
 ) {
     val minEv = evRange.first.toFloat()
     val maxEv = evRange.last.coerceAtLeast(evRange.first + 1).toFloat()
+    val relativeEv = exposureOffset - baselineExposureOffset
 
     Row(
         modifier = Modifier
@@ -248,7 +253,7 @@ private fun InlineEvRulerBar(
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = if (exposureOffset > 0) "+$exposureOffset" else "$exposureOffset",
+            text = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
             style = MaterialTheme.typography.labelMedium,
             color = NoctisColors.AccentAmber
         )
@@ -267,17 +272,17 @@ private fun InlineEvRulerBar(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.28f)),
-                    enabled = exposureOffset != 0,
+                    enabled = relativeEv != 0,
                     role = Role.Button
                 ) {
-                    onExposureOffsetChange(0)
+                    onExposureOffsetChange(baselineExposureOffset)
                 },
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = stringResource(R.string.action_reset),
                 style = MaterialTheme.typography.labelMedium,
-                color = if (exposureOffset != 0) NoctisColors.AccentAmber else NoctisColors.TextSecondary.copy(alpha = 0.5f)
+                color = if (relativeEv != 0) NoctisColors.AccentAmber else NoctisColors.TextSecondary.copy(alpha = 0.5f)
             )
         }
     }

@@ -28,18 +28,22 @@ class ThermalMonitor(context: Context) {
     fun start() {
         val pm = powerManager ?: return
         if (registered) return
-        runCatching {
+        try {
             _thermalLevel.value = mapStatus(pm.currentThermalStatus)
             pm.addThermalStatusListener(listener)
             registered = true
+        } catch (_: Exception) {
+            // Best-effort thermal monitoring on OEMs restricting thermal listener
         }
     }
 
     fun stop() {
         val pm = powerManager ?: return
         if (!registered) return
-        runCatching {
+        try {
             pm.removeThermalStatusListener(listener)
+        } catch (_: Exception) {
+            // Best-effort unregister
         }
         registered = false
     }

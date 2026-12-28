@@ -562,8 +562,11 @@ fun CameraScreen(
                     countdownSeconds = state.countdownSeconds
                 )
 
-                // Retro Date Stamp live preview (Photo mode only, upright orientation-aware)
-                if (isPhotoMode && state.opticalFx.dateStampEnabled) {
+                // Retro Date Stamp live preview (Photo mode Idle only, upright orientation-aware)
+                if (isPhotoMode &&
+                    state.opticalFx.dateStampEnabled &&
+                    activeBottomPanel == BottomDeckPanel.IDLE
+                ) {
                     val liveDateText = remember(state.opticalFx.dateStampEnabled) {
                         DateStampFormatter.format()
                     }
@@ -711,6 +714,7 @@ fun CameraScreen(
                             photoAspectRatio = state.photoAspectRatio,
                             timerOption = state.timerOption,
                             exposureOffset = state.exposureOffset,
+                            baselineExposureOffset = state.baselineExposureOffset,
                             evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
