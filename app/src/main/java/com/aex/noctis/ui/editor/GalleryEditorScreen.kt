@@ -43,7 +43,6 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
-import com.aex.noctis.ui.camera.components.SimpleTweakSheet
 import com.aex.noctis.ui.camera.components.suggestCustomPresetName
 import com.aex.noctis.ui.editor.components.EditorControlDock
 import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
@@ -269,20 +268,21 @@ fun GalleryEditorScreen(
 
                     EditorControlDock(
                         presets = state.presets,
-                        activePresetId = state.activePreset.id,
+                        activePreset = state.activePreset,
                         activeTab = state.activePresetTab,
                         tagline = NoctisStringMapper.presetTagline(state.activePreset),
-                        intensity = state.tweak.intensity,
+                        tweak = state.tweak,
                         opticalFx = state.opticalFx,
                         signatureFrame = state.signatureFrame,
                         onSelectTab = viewModel::selectPresetTab,
                         onSelectPreset = viewModel::selectPreset,
-                        onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+                        onUpdateTweak = viewModel::updateTweak,
+                        onResetTweak = viewModel::resetTweak,
+                        onSaveCustomPresetClick = viewModel::openSavePresetDialog,
                         onCycleGrain = viewModel::cycleGrainLevel,
                         onToggleGlow = viewModel::toggleGlow,
                         onToggleDateStamp = viewModel::toggleDateStamp,
-                        onOpenTweakSheet = viewModel::openTweakSheet,
-                        onCycleSignatureFrame = viewModel::cycleSignatureFrame,
+                        onSelectSignatureFrame = viewModel::setSignatureFrame,
                         onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
                     )
                 }
@@ -295,16 +295,6 @@ fun GalleryEditorScreen(
             previewBitmap = activePhoto?.let { state.previewBitmaps[it.uri.value] },
             fileSizeBytes = state.activePhotoSizeBytes,
             onDismiss = viewModel::closeInfoSheet
-        )
-
-        SimpleTweakSheet(
-            visible = state.isEditing && state.isTweakSheetOpen,
-            presetName = state.activePreset.name,
-            tweak = state.tweak,
-            onUpdateTweak = viewModel::updateTweak,
-            onReset = viewModel::resetTweak,
-            onSaveNewPresetClick = viewModel::openSavePresetDialog,
-            onDismiss = viewModel::closeTweakSheet
         )
 
         AnimatedVisibility(

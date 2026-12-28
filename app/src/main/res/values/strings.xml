@@ -59,7 +59,6 @@
     <string name="cd_look_drawer">Pilih preset warna</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
-    <string name="slider_intensity">Kekuatan</string>
     <string name="slider_brightness">Terang / Gelap</string>
     <string name="slider_warmth">Hangat / Dingin</string>
     <string name="slider_clarity">Tajam / Lembut</string>
@@ -155,10 +154,21 @@
     <string name="editor_preview_hint">Pilih preset untuk edit ulang</string>
     <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
     <string name="editor_badge_original">ASLI</string>
-    <string name="editor_frame_off">Frame: Mati</string>
-    <string name="editor_frame_white">Frame: Putih</string>
-    <string name="editor_frame_black">Frame: Hitam</string>
-    <string name="editor_import_cube">Impor .cube</string>
+    <string name="editor_tab_preset">Preset</string>
+    <string name="editor_tab_adjust">Atur</string>
+    <string name="editor_tab_effects">Efek</string>
+    <string name="editor_adjust_hint">Geser untuk menyempurnakan</string>
+    <string name="editor_save_preset">Simpan Preset</string>
+    <string name="editor_fx_grain_label">Grain</string>
+    <string name="editor_fx_glow_label">Glow</string>
+    <string name="editor_fx_date_label">Tanggal</string>
+    <string name="editor_fx_on">Aktif</string>
+    <string name="editor_fx_off">Mati</string>
+    <string name="editor_frame_label">Frame Signature</string>
+    <string name="editor_frame_seg_off">Mati</string>
+    <string name="editor_frame_seg_white">Putih</string>
+    <string name="editor_frame_seg_black">Hitam</string>
+    <string name="editor_import_cube_row">Impor Filter (.cube)</string>
     <string name="editor_loading_photo">Memuat foto…</string>
     <string name="editor_load_failed">Foto tidak dapat dibuka</string>
     <string name="editor_export_saved">Foto baru tersimpan di DCIM/Noctis</string>

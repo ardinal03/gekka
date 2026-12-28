@@ -498,22 +498,22 @@ class GalleryEditorViewModel(
     }
 
     fun resetTweak() {
-        _uiState.update { it.copy(tweak = SimpleTweak.DEFAULT) }
+        _uiState.update { state ->
+            state.copy(
+                tweak = state.tweak.copy(brightness = 0f, warmth = 0f, clarity = 0f)
+            )
+        }
         schedulePreviewRender(debounceMs = 0L)
     }
 
-    fun cycleSignatureFrame() {
+    fun setSignatureFrame(enabled: Boolean, style: SignatureFrameStyle) {
         _uiState.update { state ->
-            val current = state.signatureFrame
-            val next = when {
-                !current.enabled -> current.copy(enabled = true, style = SignatureFrameStyle.CLEAN_WHITE)
-                current.style == SignatureFrameStyle.CLEAN_WHITE -> current.copy(
-                    enabled = true,
-                    style = SignatureFrameStyle.MATTE_BLACK
-                )
-                else -> current.copy(enabled = false)
+            val next = state.signatureFrame.copy(enabled = enabled, style = style)
+            if (next == state.signatureFrame) {
+                state
+            } else {
+                state.copy(signatureFrame = next, hasAppliedEdit = true)
             }
-            state.copy(signatureFrame = next, hasAppliedEdit = true)
         }
         schedulePreviewRender(debounceMs = 0L)
     }

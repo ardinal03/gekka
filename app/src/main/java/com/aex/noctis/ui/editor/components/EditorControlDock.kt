@@ -1,222 +1,287 @@
 package com.aex.noctis.ui.editor.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CropFree
-import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
-import com.aex.noctis.ui.camera.components.OpticalFxRow
-import com.aex.noctis.ui.camera.components.PresetCarousel
-import com.aex.noctis.ui.camera.components.PresetTabRow
+import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisColors
-import com.aex.noctis.ui.theme.NoctisDimens
-import com.aex.noctis.ui.theme.NoctisSlider
-import kotlin.math.roundToInt
+import kotlin.math.abs
+
+enum class EditorToolTab {
+    PRESET,
+    ADJUST,
+    EFFECTS
+}
 
 /**
- * Seamless Zero-Pill Gallery Re-Preset Editor Control Dock with full v3 parity:
- * 3-tab + `★ Pilihan` + conditional `Kustom` presets, 1-line situation hint,
- * `Kekuatan` slider, 3 simple Optical FX toggles (`Grain`, `Glow`, `Tanggal`), & Signature Frame.
+ * Dark Leica/Hasselblad 3-Tab Gallery Re-Preset Editor Dock (`Preset · Atur · Efek`):
+ * - Flat AMOLED pure black with 0 AI-cards & 0 stacked ripples (spring press recoil + micro-haptic).
+ * - Fixed minimum content height (`222dp`) prevents vertical photo canvas jumping across tabs.
+ * - Bottom 3-column hardware tab strip with spring Warm Amber LED bars and subtle active dots.
  */
 @Composable
 fun EditorControlDock(
     presets: List<CameraPreset>,
-    activePresetId: String,
+    activePreset: CameraPreset,
     activeTab: PresetTab,
     tagline: String,
-    intensity: Float,
+    tweak: SimpleTweak,
     opticalFx: OpticalFxState,
     signatureFrame: SignatureFrameConfig,
     onSelectTab: (PresetTab) -> Unit,
     onSelectPreset: (CameraPreset) -> Unit,
-    onIntensityChange: (Float) -> Unit,
+    onUpdateTweak: ((SimpleTweak) -> SimpleTweak) -> Unit,
+    onResetTweak: () -> Unit,
+    onSaveCustomPresetClick: () -> Unit,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit,
     onToggleDateStamp: () -> Unit,
-    onOpenTweakSheet: () -> Unit,
-    onCycleSignatureFrame: () -> Unit,
+    onSelectSignatureFrame: (enabled: Boolean, style: SignatureFrameStyle) -> Unit,
     onImportCubeLutClick: () -> Unit
 ) {
-    val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
-    val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
+    var activeToolTab by remember { mutableStateOf(EditorToolTab.PRESET) }
+
+    val hasAdjustOverride = abs(tweak.brightness) > 0.005f ||
+        abs(tweak.warmth) > 0.005f ||
+        abs(tweak.clarity) > 0.005f
+    val hasEffectsOverride = opticalFx.grain != GrainLevel.OFF ||
+        opticalFx.glowEnabled ||
+        opticalFx.dateStampEnabled ||
+        signatureFrame.enabled
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = NoctisDimens.SpaceMd)
+            .background(NoctisColors.BackgroundPure)
     ) {
-        Text(
-            text = tagline,
-            style = MaterialTheme.typography.bodyMedium,
-            color = NoctisColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = NoctisDimens.SpaceMd, vertical = 2.dp)
+                .heightIn(min = 222.dp)
+                .padding(top = 4.dp, bottom = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = activeToolTab,
+                transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
+                label = "editor_dock_tool_tab"
+            ) { toolTab ->
+                when (toolTab) {
+                    EditorToolTab.PRESET -> EditorPresetPane(
+                        presets = presets,
+                        activePresetId = activePreset.id,
+                        activeTab = activeTab,
+                        tagline = tagline,
+                        intensity = tweak.intensity,
+                        onSelectTab = onSelectTab,
+                        onSelectPreset = onSelectPreset,
+                        onIntensityChange = { v -> onUpdateTweak { it.copy(intensity = v) } }
+                    )
+
+                    EditorToolTab.ADJUST -> EditorAdjustPane(
+                        presetName = activePreset.name,
+                        tweak = tweak,
+                        onUpdateTweak = onUpdateTweak,
+                        onResetTweak = onResetTweak,
+                        onSaveCustomPresetClick = onSaveCustomPresetClick
+                    )
+
+                    EditorToolTab.EFFECTS -> EditorEffectsPane(
+                        opticalFx = opticalFx,
+                        signatureFrame = signatureFrame,
+                        onCycleGrain = onCycleGrain,
+                        onToggleGlow = onToggleGlow,
+                        onToggleDateStamp = onToggleDateStamp,
+                        onSelectSignatureFrame = onSelectSignatureFrame,
+                        onImportCubeLutClick = onImportCubeLutClick
+                    )
+                }
+            }
+        }
+
+        // Hairline separator above bottom 3-tab selector
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Color.White.copy(alpha = 0.08f))
         )
 
-        // Inline Kekuatan (0-100%) slider
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = NoctisDimens.SpaceMd),
+                .height(54.dp)
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.slider_intensity),
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.TextSecondary
-            )
-            Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
-            NoctisSlider(
-                value = intensity,
-                onValueChange = onIntensityChange,
-                valueRange = 0f..1f,
+            EditorBottomTabItem(
+                icon = Icons.Outlined.AutoAwesome,
+                label = stringResource(R.string.editor_tab_preset),
+                selected = activeToolTab == EditorToolTab.PRESET,
+                hasIndicatorDot = false,
+                onClick = { activeToolTab = EditorToolTab.PRESET },
                 modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.width(NoctisDimens.SpaceSm))
-            Text(
-                text = "${(intensity * 100f).roundToInt()}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.AccentAmber
-            )
-        }
-
-        // Decoupled 3 Optical FX toggles (`Grain`, `Glow`, `Tanggal`)
-        OpticalFxRow(
-            opticalFx = opticalFx,
-            dateStampVisible = true,
-            onCycleGrain = onCycleGrain,
-            onToggleGlow = onToggleGlow,
-            onToggleDateStamp = onToggleDateStamp
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Borderless quick actions: Atur | Frame | Impor .cube
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NoctisDimens.SpaceMd, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            EditorFlatAction(
+            EditorBottomTabItem(
                 icon = Icons.Outlined.Tune,
-                label = stringResource(R.string.action_tweak),
-                highlighted = false,
-                onClick = onOpenTweakSheet,
+                label = stringResource(R.string.editor_tab_adjust),
+                selected = activeToolTab == EditorToolTab.ADJUST,
+                hasIndicatorDot = hasAdjustOverride && activeToolTab != EditorToolTab.ADJUST,
+                onClick = { activeToolTab = EditorToolTab.ADJUST },
                 modifier = Modifier.weight(1f)
             )
-            EditorFlatAction(
-                icon = Icons.Outlined.CropFree,
-                label = when {
-                    !signatureFrame.enabled -> stringResource(R.string.editor_frame_off)
-                    signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.editor_frame_white)
-                    else -> stringResource(R.string.editor_frame_black)
-                },
-                highlighted = signatureFrame.enabled,
-                onClick = onCycleSignatureFrame,
-                modifier = Modifier.weight(1.2f)
-            )
-            EditorFlatAction(
-                icon = Icons.Outlined.FileUpload,
-                label = stringResource(R.string.editor_import_cube),
-                highlighted = false,
-                onClick = onImportCubeLutClick,
-                modifier = Modifier.weight(1.1f)
+            EditorBottomTabItem(
+                icon = Icons.Outlined.BlurOn,
+                label = stringResource(R.string.editor_tab_effects),
+                selected = activeToolTab == EditorToolTab.EFFECTS,
+                hasIndicatorDot = hasEffectsOverride && activeToolTab != EditorToolTab.EFFECTS,
+                onClick = { activeToolTab = EditorToolTab.EFFECTS },
+                modifier = Modifier.weight(1f)
             )
         }
-
-        PresetTabRow(
-            tabs = visibleTabs,
-            activeTab = activeTab,
-            onSelectTab = onSelectTab
-        )
-
-        Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
-
-        PresetCarousel(
-            presets = filteredPresets,
-            activePresetId = activePresetId,
-            onSelectPreset = onSelectPreset
-        )
     }
 }
 
 @Composable
-private fun EditorFlatAction(
+private fun EditorBottomTabItem(
     icon: ImageVector,
     label: String,
-    highlighted: Boolean,
+    selected: Boolean,
+    hasIndicatorDot: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.66f, stiffness = 560f),
+        label = "editor_tab_scale"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.68f),
+        animationSpec = tween(160),
+        label = "editor_tab_color"
+    )
+    val ledWidth by animateDpAsState(
+        targetValue = if (selected) 18.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "editor_tab_led_w"
+    )
+
+    Column(
         modifier = modifier
-            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (highlighted) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(
-                    bounded = true,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                ),
-                role = Role.Button,
-                onClick = onClick
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = {
+                    if (!selected) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                }
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (highlighted) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.82f),
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (highlighted) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = contentColor,
+                maxLines = 1
+            )
+            if (hasIndicatorDot) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(NoctisColors.AccentAmber)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .width(ledWidth)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(NoctisColors.AccentAmber)
         )
     }
 }

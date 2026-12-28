@@ -132,7 +132,10 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/editor/components/GalleryPhotoInfoSheet.kt` | `[ACTIVE]` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video spec sheet (`File`, `Diambil`, `Durasi`, `Resolusi · MP/4K`, `Ukuran`, `Lokasi`) |
 | `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | Borderless `Batal` \| `48dp` Gallery Picker \| hint \| bold Warm Amber `Simpan` header |
 | `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + borderless gradient `ASLI` badge |
-| `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, borderless `Atur` / Signature Frame Off-Putih-Hitam / `Impor .cube` strip & `PresetCarousel` |
+| `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock`, `EditorToolTab` | Dark Leica/Hasselblad 3-tab Editor Dock (`Preset · Atur · Efek`) with fixed-height `AnimatedContent`, ripple-free bottom hardware tabs, spring Amber LED bars & active override dots |
+| `ui/editor/components/EditorPresetPane.kt` | `[ACTIVE]` | `EditorPresetPane` | Tab 1 (`Preset`): mirrors Camera `LookDrawer` (`tagline`, `PresetTabRow`, color-swatch `PresetCarousel`, & `NoctisExpressiveSlider` intensity) |
+| `ui/editor/components/EditorAdjustPane.kt` | `[ACTIVE]` | `EditorAdjustPane` | Tab 2 (`Atur`): inline unobstructed bipolar `NoctisExpressiveSlider`s (`Terang/Gelap`, `Hangat/Dingin`, `Tajam/Lembut`) with progressive `Reset` & `Simpan Preset` actions |
+| `ui/editor/components/EditorEffectsPane.kt` | `[ACTIVE]` | `EditorEffectsPane` | Tab 3 (`Efek`): 3-column Dark Leica hardware FX tiles (`Grain`, `Glow`, `Tanggal`), 3-segment sliding-pill `Frame Signature` (`Mati · Putih · Hitam`), & flat `Impor Filter (.cube)` row |
 | `ui/settings/SettingsUiState.kt` | `[ACTIVE]` | `SettingsUiState`, `SettingsFeedback` | Immutable Settings sheet state & `.cube` import feedback |
 | `ui/settings/SettingsViewModel.kt` | `[ACTIVE]` | `SettingsViewModel` | Pure `:domain` Use Case ViewModel for settings, `.cube` import & custom preset management |
 | `ui/settings/SettingsSheet.kt` | `[ACTIVE]` | `SettingsSheet` | Flat grouped editorial Settings sheet (`KAMERA & VIDEO`, `TAMPILAN FOTO`, `KOLEKSI & LANJUTAN`, `Profil Perangkat` + `Noctis — by AEX`) |
