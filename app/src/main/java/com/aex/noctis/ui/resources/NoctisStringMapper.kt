@@ -9,7 +9,6 @@ import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.DeviceTier
 import com.aex.noctis.domain.model.GrainLevel
-import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.model.PresetTab
@@ -78,17 +77,6 @@ object NoctisStringMapper {
         PhotoAspectRatio.RATIO_1_1 -> R.string.ratio_1_1
         PhotoAspectRatio.RATIO_9_16 -> R.string.ratio_9_16
         PhotoAspectRatio.FULL -> R.string.ratio_full
-    }
-
-    @StringRes
-    fun lensFriendlyRes(lens: LensType): Int = when (lens) {
-        LensType.ULTRAWIDE -> R.string.lens_label_ultrawide
-        LensType.WIDE -> R.string.lens_label_wide
-        LensType.STREET_1_5X -> R.string.lens_label_street
-        LensType.TELE_3X -> R.string.lens_label_portrait
-        LensType.PERISCOPE_5X -> R.string.lens_label_zoom
-        LensType.ZOOM_10X -> R.string.lens_label_super_zoom
-        LensType.FRONT -> R.string.lens_label_front
     }
 
     @StringRes

@@ -36,13 +36,6 @@
     <string name="ratio_9_16">16:9</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
-    <string name="lens_label_ultrawide">Lebar</string>
-    <string name="lens_label_wide">Normal</string>
-    <string name="lens_label_street">Jalanan</string>
-    <string name="lens_label_portrait">Potret</string>
-    <string name="lens_label_zoom">Zoom Jauh</string>
-    <string name="lens_label_super_zoom">Super Zoom</string>
-    <string name="lens_label_front">Depan</string>
     <string name="telemetry_video_4k_30">4K 30</string>
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
