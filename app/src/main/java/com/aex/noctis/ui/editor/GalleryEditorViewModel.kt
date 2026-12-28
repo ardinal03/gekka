@@ -215,7 +215,7 @@ class GalleryEditorViewModel(
                 isComparingOriginal = false
             )
         }
-        preloadCarouselWindow(index)
+        preloadCarouselWindow(index, debounceMs = 55L)
     }
 
     fun ensureThumbnailLoaded(uri: MediaUri) {
@@ -346,9 +346,10 @@ class GalleryEditorViewModel(
         }
     }
 
-    private fun preloadCarouselWindow(centerIndex: Int) {
+    private fun preloadCarouselWindow(centerIndex: Int, debounceMs: Long = 0L) {
         carouselPreloadJob?.cancel()
         carouselPreloadJob = viewModelScope.launch {
+            if (debounceMs > 0L) delay(debounceMs)
             val photos = _uiState.value.galleryPhotos
             if (photos.isEmpty()) return@launch
 

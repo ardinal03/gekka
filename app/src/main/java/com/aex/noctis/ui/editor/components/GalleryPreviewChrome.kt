@@ -2,7 +2,6 @@ package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -10,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -46,8 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,12 +63,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
@@ -185,9 +189,13 @@ fun GalleryPreviewBottomBar(
 ) {
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
-    val snapFling = rememberSnapFlingBehavior(lazyListState = listState)
+    val snapFling = rememberSnapFlingBehavior(
+        lazyListState = listState,
+        snapPosition = SnapPosition.Center
+    )
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     val latestOnScrub by rememberUpdatedState(onScrubToIndex)
+    var lastScrubbedIndex by remember { mutableIntStateOf(-1) }
     val bottomVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
@@ -215,14 +223,19 @@ fun GalleryPreviewBottomBar(
             .distinctUntilChanged()
             .collect { centeredIdx ->
                 if (centeredIdx in photos.indices && centeredIdx != latestCurrentIndex) {
+                    lastScrubbedIndex = centeredIdx
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     latestOnScrub(centeredIdx)
                 }
             }
     }
 
-    // Sync filmstrip smoothly to dead-center when pager changes externally (never fighting user drag)
-    LaunchedEffect(currentIndex, photos.size, listState.isScrollInProgress) {
+    // Sync filmstrip to dead-center ONLY when pager changes externally (never double-bumping snapFling)
+    LaunchedEffect(currentIndex, photos.size) {
+        if (currentIndex == lastScrubbedIndex) {
+            lastScrubbedIndex = -1
+            return@LaunchedEffect
+        }
         if (!listState.isScrollInProgress && photos.isNotEmpty() && currentIndex in photos.indices) {
             listState.animateScrollToItem(index = currentIndex)
         }
@@ -242,8 +255,8 @@ fun GalleryPreviewBottomBar(
                     .fillMaxWidth()
                     .height(54.dp)
             ) {
-                // Active parted item total width = 40.dp + 7.dp*2 = 54.dp -> exact dead-center pad
-                val edgePad = ((maxWidth - 54.dp) / 2).coerceAtLeast(16.dp)
+                // Fixed 32.dp layout slots guarantee 0px LazyRow re-layout jitter while scrubbing
+                val edgePad = ((maxWidth - 32.dp) / 2).coerceAtLeast(16.dp)
                 LazyRow(
                     state = listState,
                     flingBehavior = snapFling,
@@ -263,8 +276,14 @@ fun GalleryPreviewBottomBar(
                             bitmap = thumbnailBitmaps[item.uri.value],
                             isVideo = item.isVideo,
                             selected = index == currentIndex,
+                            relativeSide = when {
+                                index < currentIndex -> -1
+                                index > currentIndex -> 1
+                                else -> 0
+                            },
                             onClick = {
                                 if (index != currentIndex) {
+                                    lastScrubbedIndex = -1
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectIndex(index)
                                 }
@@ -317,69 +336,88 @@ private fun PartedFilmstripItem(
     bitmap: Bitmap?,
     isVideo: Boolean,
     selected: Boolean,
+    relativeSide: Int,
     onClick: () -> Unit
 ) {
-    val itemWidth by animateDpAsState(
-        targetValue = if (selected) 40.dp else 28.dp,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
-        label = "filmstrip_w"
+    val density = LocalDensity.current
+    val partShiftPx = with(density) { 8.dp.toPx() }
+    val scaleX by animateFloatAsState(
+        targetValue = if (selected) 1.32f else 1f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
+        label = "filmstrip_sx"
     )
-    val itemHeight by animateDpAsState(
-        targetValue = if (selected) 50.dp else 40.dp,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
-        label = "filmstrip_h"
+    val scaleY by animateFloatAsState(
+        targetValue = if (selected) 1.20f else 1f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 620f),
+        label = "filmstrip_sy"
     )
-    val partedMargin by animateDpAsState(
-        targetValue = if (selected) 7.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 1.0f, stiffness = 500f),
-        label = "filmstrip_gap"
+    val shiftX by animateFloatAsState(
+        targetValue = relativeSide * partShiftPx,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 620f),
+        label = "filmstrip_part_x"
+    )
+    val itemAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.58f,
+        animationSpec = tween(140),
+        label = "filmstrip_alpha"
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) NoctisColors.AccentAmber else Color.Transparent,
-        animationSpec = tween(160),
+        animationSpec = tween(140),
         label = "filmstrip_border"
     )
 
+    // Fixed 32x52dp layout box so LazyRow NEVER re-measures widths mid-scroll (120Hz glide)
     Box(
         modifier = Modifier
-            .padding(horizontal = partedMargin.coerceAtLeast(0.dp))
-            .size(width = itemWidth.coerceAtLeast(1.dp), height = itemHeight.coerceAtLeast(1.dp))
-            .clip(FILMSTRIP_ITEM_SHAPE)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(if (selected) 1.25.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
+            .size(width = 32.dp, height = 52.dp)
+            .zIndex(if (selected) 2f else 0f)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.RadioButton,
                 onClick = onClick
-            )
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
-            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-            Image(
-                bitmap = imageBitmap,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = if (selected) 1f else 0.60f }
-            )
-        }
-        if (isVideo) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(2.dp)
-                    .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(3.dp))
-                    .padding(1.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
+        Box(
+            modifier = Modifier
+                .size(width = 28.dp, height = 40.dp)
+                .graphicsLayer {
+                    this.scaleX = scaleX
+                    this.scaleY = scaleY
+                    translationX = shiftX
+                    alpha = itemAlpha
+                }
+                .clip(FILMSTRIP_ITEM_SHAPE)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(if (selected) 1.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
+        ) {
+            if (bitmap != null) {
+                val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
+                Image(
+                    bitmap = imageBitmap,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.94f),
-                    modifier = Modifier.size(10.dp)
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
+            }
+            if (isVideo) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(2.dp)
+                        .background(Color.Black.copy(alpha = 0.56f), RoundedCornerShape(3.dp))
+                        .padding(1.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.94f),
+                        modifier = Modifier.size(10.dp)
+                    )
+                }
             }
         }
     }
