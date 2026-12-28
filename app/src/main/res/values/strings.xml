@@ -90,7 +90,6 @@
     <string name="settings_section_camera">KAMERA &amp; VIDEO</string>
     <string name="settings_section_photo_look">TAMPILAN FOTO</string>
     <string name="settings_section_collection">KOLEKSI &amp; LANJUTAN</string>
-    <string name="settings_device_section">Profil Perangkat</string>
     <string name="settings_import_lut_title">Impor Filter (.cube)</string>
     <string name="settings_import_lut_subtitle">Tambahkan file warna .cube dari penyimpanan HP</string>
     <string name="settings_video_quality_title">Kualitas Video</string>

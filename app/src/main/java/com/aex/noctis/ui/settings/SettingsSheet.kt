@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,7 +31,6 @@ import com.aex.noctis.ui.settings.components.SettingsSwitchRow
 import com.aex.noctis.ui.settings.components.SignatureFrameSettingsRow
 import com.aex.noctis.ui.settings.components.VideoQualitySelectorRow
 import com.aex.noctis.ui.theme.NoctisBottomSheet
-import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import kotlinx.coroutines.delay
 
@@ -141,17 +137,11 @@ fun SettingsSheet(
                 onImportLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
+            SettingsHairlineDivider()
+            Spacer(modifier = Modifier.height(14.dp))
             DeviceTierStatusCard(deviceIdentity = state.deviceIdentity)
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.brand_attribution),
-                style = MaterialTheme.typography.bodyMedium,
-                color = NoctisColors.TextSecondary,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
         }
     }
 
