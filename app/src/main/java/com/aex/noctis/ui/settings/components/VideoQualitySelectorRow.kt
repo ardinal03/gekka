@@ -11,17 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -33,8 +29,6 @@ import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.ui.theme.NoctisColors
-
-private val SEGMENT_CLIP_SHAPE = RoundedCornerShape(7.dp)
 
 private val ORDERED_VIDEO_QUALITIES = listOf(
     VideoQualityOption.FHD_1080_30,
@@ -101,11 +95,10 @@ private fun VideoQualitySegment(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(SEGMENT_CLIP_SHAPE)
             .selectable(
                 selected = active,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
+                indication = null,
                 role = Role.RadioButton,
                 onClick = onClick
             ),

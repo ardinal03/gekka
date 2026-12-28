@@ -24,7 +24,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -45,7 +44,6 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.ui.theme.NoctisColors
 
-private val FRAME_SEGMENT_SHAPE = RoundedCornerShape(7.dp)
 private val SWATCH_SHAPE = RoundedCornerShape(2.5.dp)
 
 @Composable
@@ -121,11 +119,10 @@ private fun FrameStyleSegment(
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .clip(FRAME_SEGMENT_SHAPE)
             .selectable(
                 selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
+                indication = null,
                 role = Role.RadioButton,
                 onClick = onClick
             )
