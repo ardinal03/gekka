@@ -34,9 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.PresetTab
@@ -73,7 +75,7 @@ fun LookDrawer(
     var showTransientHint by remember { mutableStateOf(true) }
     LaunchedEffect(activePresetId) {
         showTransientHint = true
-        delay(2_600L)
+        delay(2_800L)
         showTransientHint = false
     }
     val hintAlpha by animateFloatAsState(
@@ -95,11 +97,11 @@ fun LookDrawer(
             .padding(top = 2.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Zero-jump transient 1-line situation hint above the controls (0% thumb occlusion)
+        // Zero-jump transient Title + Description hint above the controls (0% thumb occlusion)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(20.dp)
+                .height(36.dp)
                 .padding(horizontal = NoctisDimens.SpaceMd)
                 .graphicsLayer { alpha = hintAlpha },
             contentAlignment = Alignment.Center
@@ -109,14 +111,40 @@ fun LookDrawer(
                 transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
                 label = "look_drawer_tagline"
             ) { hintText ->
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.bodyMedium.copy(shadow = hintShadow),
-                    color = NoctisColors.TextPrimary.copy(alpha = 0.84f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                val parts = hintText.split(';', limit = 2)
+                val hintTitle = parts[0].trim()
+                val hintDesc = parts.getOrNull(1)?.trim()
+                    ?.replaceFirstChar { ch -> ch.uppercaseChar() }
+                    .orEmpty()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = hintTitle,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            shadow = hintShadow
+                        ),
+                        color = NoctisColors.TextPrimary.copy(alpha = 0.94f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (hintDesc.isNotEmpty()) {
+                        Text(
+                            text = hintDesc,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 11.5.sp,
+                                shadow = hintShadow
+                            ),
+                            color = NoctisColors.TextSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
 

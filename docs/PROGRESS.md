@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Split **`LookDrawer`** transient preset hint cleanly into **Title + Description** lines (removing raw `;` punctuation across all 17 presets in `strings.xml` & `LookDrawer.kt`).
 - **2026-12-28**: Reordered **`LookDrawer`** to natural hierarchy (`Tab + Atur` -> color-swatch `PresetCarousel` -> `NoctisExpressiveSlider`) with a zero-jump **2.6s auto-fading transient situation hint** at the top edge (`LookDrawer.kt`, zero thumb occlusion).
 - **2026-12-28**: Restored clean centered 1-line preset situation hint (`tagline`) with smooth crossfade at top of **`LookDrawer`** (`LookDrawer.kt`, `CameraScreen.kt`).
 - **2026-12-28**: Completed **UI Component #4 (`LookDrawer` Row 3 — Color-Swatch `PresetCarousel`)** (`PresetCarousel.kt`, `LookDrawer.kt`, `CameraScreen.kt`): redesigned preset cards into compact `96dp` cards with curated 3-stop tone swatches for all 17 built-in presets + custom gold, removed repeated category subtitles, added Warm Amber active border & press recoil, and wired Row 3 into the 3-row `LookDrawer`.

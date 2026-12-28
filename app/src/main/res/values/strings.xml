@@ -165,23 +165,23 @@
     <string name="hint_portrait_soft">Foto orang? Coba Gold 200</string>
     <string name="hint_low_light_night">Cahaya redup — coba Cine 800T</string>
 
-    <!-- Built-In 17 Preset 1-Line Situation Hints -->
-    <string name="tagline_custom_default">Preset racikan pribadi</string>
-    <string name="tagline_gold_200">Hangat keemasan; paling aman untuk sore hari &amp; foto orang.</string>
-    <string name="tagline_superia_400">Warna segar &amp; kontras; cocok untuk jalanan &amp; cuaca mendung.</string>
-    <string name="tagline_cine_800t">Nuansa film malam; memunculkan pendar merah pada lampu kota.</string>
-    <string name="tagline_koda_64">Warna klasik &amp; tegas; pas untuk bangunan &amp; cahaya matahari terik.</string>
-    <string name="tagline_velvia_50">Warna sangat hidup &amp; dramatis; ideal untuk pemandangan alam &amp; langit.</string>
-    <string name="tagline_hp5_400_bw">Hitam putih klasik yang lembut; bagus untuk ekspresi &amp; candid.</string>
-    <string name="tagline_trix_400_bw">Hitam putih tegas &amp; dramatis; cocok untuk permainan bayangan.</string>
-    <string name="tagline_cyber_2004">Vibe kamera digital awal 2000-an; pas untuk hangout bareng teman.</string>
-    <string name="tagline_finepix_chrome">Warna retro cerah &amp; unik; cocok untuk kafe &amp; objek warna-warni.</string>
-    <string name="tagline_dv_cam_2001">Nuansa rekaman camcorder lama; santai &amp; nostalgik.</string>
-    <string name="tagline_dslr_classic">Warna natural kamera profesional era 2000-an; pas untuk foto portrait.</string>
-    <string name="tagline_party_flash">Efek kamera saku dengan flash malam hari (nyalakan flash).</string>
-    <string name="tagline_cinema_2383">Tampilan ala film layar lebar; warna kulit tetap bersih &amp; natural.</string>
-    <string name="tagline_docu_neutral">Warna jujur &amp; rapi tanpa berlebihan; cocok untuk travel &amp; makanan.</string>
-    <string name="tagline_editorial_matte">Lembut ala majalah modern; pas untuk outfit &amp; interior.</string>
-    <string name="tagline_neon_night">Sentuhan biru-ungu modern untuk suasana kota di malam hari.</string>
-    <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis.</string>
+    <!-- Built-In 17 Preset Title + Situation Hints (Title; Description) -->
+    <string name="tagline_custom_default">Preset pribadi; racikan warna sesuai seleramu</string>
+    <string name="tagline_gold_200">Hangat keemasan; paling aman untuk sore hari &amp; foto orang</string>
+    <string name="tagline_superia_400">Warna segar &amp; kontras; cocok untuk jalanan &amp; cuaca mendung</string>
+    <string name="tagline_cine_800t">Nuansa film malam; memunculkan pendar merah pada lampu kota</string>
+    <string name="tagline_koda_64">Warna klasik &amp; tegas; pas untuk bangunan &amp; matahari terik</string>
+    <string name="tagline_velvia_50">Warna hidup &amp; dramatis; ideal untuk alam &amp; langit</string>
+    <string name="tagline_hp5_400_bw">Hitam putih lembut; bagus untuk ekspresi &amp; candid</string>
+    <string name="tagline_trix_400_bw">Hitam putih tegas &amp; dramatis; cocok untuk permainan bayangan</string>
+    <string name="tagline_cyber_2004">Vibe kamera digital 2000-an; pas untuk hangout bareng teman</string>
+    <string name="tagline_finepix_chrome">Warna retro cerah; cocok untuk kafe &amp; objek warna-warni</string>
+    <string name="tagline_dv_cam_2001">Nuansa camcorder lama; santai &amp; nostalgik</string>
+    <string name="tagline_dslr_classic">Warna natural era 2000-an; pas untuk foto potret</string>
+    <string name="tagline_party_flash">Flash kamera saku; cocok untuk pesta malam (nyalakan flash)</string>
+    <string name="tagline_cinema_2383">Ala film layar lebar; warna kulit tetap bersih &amp; natural</string>
+    <string name="tagline_docu_neutral">Warna jujur &amp; rapi; cocok untuk travel &amp; makanan</string>
+    <string name="tagline_editorial_matte">Lembut ala majalah modern; pas untuk outfit &amp; interior</string>
+    <string name="tagline_neon_night">Biru-ungu modern; cocok untuk suasana kota malam hari</string>
+    <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis</string>
 </resources>
