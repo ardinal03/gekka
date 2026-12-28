@@ -96,7 +96,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * sub-viewport when switching between Back and Front cameras.
      */
     fun triggerCameraFlipAnimation() {
+        syncRenderMode(forceContinuous = true)
         renderer.triggerFlipAnimation()
+        requestRender()
     }
 
     /**
@@ -129,7 +131,19 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy
+        syncRenderMode()
         requestRender()
+    }
+
+    private fun syncRenderMode(forceContinuous: Boolean = false) {
+        val shouldThrottle = !forceContinuous &&
+            !hasActiveRecordingSurface &&
+            !renderer.isFlipAnimating() &&
+            renderer.powerPolicy.drawEveryNthFrame > 1
+        val desiredMode = if (shouldThrottle) RENDERMODE_WHEN_DIRTY else RENDERMODE_CONTINUOUSLY
+        if (renderMode != desiredMode) {
+            renderMode = desiredMode
+        }
     }
 
     fun updateLut(lutData: CubeLutData?) {
@@ -153,6 +167,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 val ok = renderer.attachRecordingOnGlThread(surface, width, height)
                 attached.set(ok)
                 hasActiveRecordingSurface = ok
+                if (ok) {
+                    post { syncRenderMode(forceContinuous = true) }
+                }
             } finally {
                 latch.countDown()
             }
@@ -168,6 +185,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun detachRecordingSurfaceBlocking() {
         if (!hasActiveRecordingSurface) return
         hasActiveRecordingSurface = false
+        post { syncRenderMode() }
         if (isGlThreadPaused) return
         val latch = CountDownLatch(1)
         queueEvent {
@@ -257,7 +275,29 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         var activeGrade: ResolvedShaderGrade = SliderMapper.resolveGrade(BuiltInPresets.DEFAULT)
         @Volatile
         var powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER
-        private var vsyncFrameCounter: Long = 0L
+        private var availableFrameCounter: Long = 0L
+
+        fun isFlipAnimating(): Boolean = flipAnimStartMs > 0L
+
+        fun drainSurfaceTextureOnly() {
+            val st = surfaceTexture ?: return
+            try {
+                st.updateTexImage()
+                st.getTransformMatrix(rawTexMatrix)
+                val ts = st.timestamp
+                if (ts != 0L && ts != lastConsumedCameraTimestampNs) {
+                    lastConsumedCameraTimestampNs = ts
+                    hasEverReceivedFrame = true
+                    if (hasPendingBufferSize) {
+                        sourceUprightWidth = pendingUprightWidth
+                        sourceUprightHeight = pendingUprightHeight
+                        hasPendingBufferSize = false
+                    }
+                }
+            } catch (_: Exception) {
+                // Skip transient SurfaceTexture frame drain error during teardown
+            }
+        }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
@@ -271,6 +311,21 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             lastConsumedCameraTimestampNs = Long.MIN_VALUE
             val st = SurfaceTexture(oesTexId).apply {
                 setOnFrameAvailableListener {
+                    val policy = powerPolicy
+                    val shouldSkipDraw = !hasActiveRecordingSurface &&
+                        flipAnimStartMs == 0L &&
+                        policy.drawEveryNthFrame > 1
+                    if (shouldSkipDraw) {
+                        availableFrameCounter++
+                        if ((availableFrameCounter % policy.drawEveryNthFrame.toLong()) != 0L) {
+                            // Safe-drain on GL thread WITHOUT triggering onDrawFrame/eglSwapBuffers:
+                            // zero BokehExt -110 deadlock AND zero stale-backbuffer flicker!
+                            if (!isGlThreadPaused) {
+                                queueEvent { drainSurfaceTextureOnly() }
+                            }
+                            return@setOnFrameAvailableListener
+                        }
+                    }
                     requestRender()
                 }
             }
@@ -326,17 +381,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 // Skip transient SurfaceTexture frame update error during surface teardown
             }
 
-            // Safe-drain idle/thermal throttling: SurfaceTexture was ALREADY drained above (zero
-            // BokehExt -110 deadlock); skip redundant GPU shader draws on non-selected VSync frames.
+            // Always draw a full frame inside onDrawFrame() before GLSurfaceView swaps buffers
+            // (never early-return here or eglSwapBuffers will strobe stale/black backbuffers).
             val policy = powerPolicy
-            val isTransitionOrRec = recordingSurface != null || flipAnimStartMs > 0L
-            vsyncFrameCounter++
-            if (!isTransitionOrRec && policy.drawEveryNthFrame > 1 &&
-                (vsyncFrameCounter % policy.drawEveryNthFrame.toLong()) != 0L
-            ) {
-                return
-            }
-
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val baseGrade = activeGrade
             val grade = when {
@@ -443,6 +490,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                             flipSessionActivated = false
                             flipNewFrameArrived = false
                             blurRevealStartMs = 0L
+                            post { syncRenderMode() }
                         }
                     }
                 }
@@ -477,7 +525,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 rec.renderFrameOnGlThread(pts) {
                     glRenderer.drawFrame(
                         texMatrix = finalTexMatrix,
-                        grade = grade,
+                        grade = baseGrade,
                         viewportWidth = rec.width,
                         viewportHeight = rec.height,
                         timeSec = elapsedSec

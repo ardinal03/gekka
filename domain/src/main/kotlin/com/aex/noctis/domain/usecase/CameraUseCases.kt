@@ -17,6 +17,12 @@ import com.aex.noctis.domain.repository.PresetRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class AppliedCameraRecipe(
+    val lens: LensType,
+    val extension: com.aex.noctis.domain.model.ExtensionMode,
+    val baselineEvSteps: Int
+)
+
 class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
     operator fun invoke(
         preset: CameraPreset,
@@ -24,7 +30,21 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         deviceIdentity: DeviceIdentity,
         respectPreferredLens: Boolean = false,
         forceAutoExtension: Boolean = false
-    ): LensType {
+    ): LensType = applyWithResult(
+        preset = preset,
+        currentLens = currentLens,
+        deviceIdentity = deviceIdentity,
+        respectPreferredLens = respectPreferredLens,
+        forceAutoExtension = forceAutoExtension
+    ).lens
+
+    fun applyWithResult(
+        preset: CameraPreset,
+        currentLens: LensType,
+        deviceIdentity: DeviceIdentity,
+        respectPreferredLens: Boolean = false,
+        forceAutoExtension: Boolean = false
+    ): AppliedCameraRecipe {
         val caps = cameraGateway.capabilities.value
         val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
             recipe = if (respectPreferredLens) preset.hardware else preset.hardware.copy(preferredLens = null),
@@ -50,7 +70,11 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         cameraGateway.setReduceEdgeSharpening(
             preset.hardware.reduceEdgeSharpening && deviceIdentity.applySamsungOverSharpenMitigation
         )
-        return resolvedLens
+        return AppliedCameraRecipe(
+            lens = resolvedLens,
+            extension = effectiveExt,
+            baselineEvSteps = defaultEvSteps
+        )
     }
 }
 

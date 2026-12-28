@@ -264,10 +264,8 @@ class CameraEngine(
     }
 
     override fun setExposureOffset(evSteps: Int) {
-        val range = activeEvRange
-        exposureOffset = evSteps.coerceIn(range.first, range.last)
+        exposureOffset = evSteps
         postIfAlive {
-            exposureOffset = evSteps.coerceIn(activeEvRange.first, activeEvRange.last)
             updateRepeatingRequestLocked()
         }
     }

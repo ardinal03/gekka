@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,7 @@ import com.aex.noctis.domain.model.NoctisConstants.OpticalFx
  * Lightweight WYSIWYG live viewfinder overlay previewing the retro 90s/2000s amber-orange
  * date stamp (`'YY MM DD`) aligned to the upright bottom-right corner for both portrait and
  * landscape orientations (`0`, `90`, `180`, `270` degrees).
+ * Swaps measured layout width/height on `90°`/`270°` so rotated landscape text never clips.
  */
 @Composable
 fun DateStampOverlayPreview(
@@ -30,6 +32,7 @@ fun DateStampOverlayPreview(
     modifier: Modifier = Modifier
 ) {
     val normalized = ((deviceRotationDegrees % 360) + 360) % 360
+    val isLandscape = normalized == 90 || normalized == 270
     val alignment = when (normalized) {
         90 -> Alignment.TopEnd
         180 -> Alignment.TopStart
@@ -63,9 +66,25 @@ fun DateStampOverlayPreview(
                     blurRadius = 10f
                 )
             ),
-            modifier = Modifier.graphicsLayer {
-                this.rotationZ = rotationZ
-            }
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    if (isLandscape) {
+                        layout(placeable.height, placeable.width) {
+                            placeable.place(
+                                x = (placeable.height - placeable.width) / 2,
+                                y = (placeable.width - placeable.height) / 2
+                            )
+                        }
+                    } else {
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(0, 0)
+                        }
+                    }
+                }
+                .graphicsLayer {
+                    this.rotationZ = rotationZ
+                }
         )
     }
 }

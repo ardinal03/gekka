@@ -87,6 +87,11 @@ fun PresetCarousel(
                 listState.scrollToItem(initialIndex, initialOffset)
             }
         }
+        LaunchedEffect(activePresetId) {
+            if (activeIndex >= 0 && presets.isNotEmpty()) {
+                listState.animateScrollToItem(initialIndex, initialOffset)
+            }
+        }
 
         LazyRow(
             state = listState,

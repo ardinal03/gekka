@@ -181,6 +181,7 @@ fun ViewfinderHudOverlays(
     isDraggingEv: Boolean,
     continuousEvFraction: Float?,
     exposureOffset: Int,
+    baselineExposureOffset: Int,
     evRange: IntRange,
     isPinchingZoom: Boolean,
     currentZoomRatio: Float,
@@ -224,6 +225,7 @@ fun ViewfinderHudOverlays(
                 isDraggingEv = isDraggingEv,
                 continuousEvFraction = continuousEvFraction,
                 exposureOffset = exposureOffset,
+                baselineExposureOffset = baselineExposureOffset,
                 evRange = evRange,
                 textShadow = hudShadow
             )
@@ -385,6 +387,7 @@ private fun FocusEvReticle(
     isDraggingEv: Boolean,
     continuousEvFraction: Float?,
     exposureOffset: Int,
+    baselineExposureOffset: Int,
     evRange: IntRange,
     textShadow: Shadow
 ) {
@@ -400,13 +403,14 @@ private fun FocusEvReticle(
         }
     }
 
+    val relativeEv = exposureOffset - baselineExposureOffset
     val ringAlpha by animateFloatAsState(
         targetValue = if (isDraggingEv) 0.58f else 1.0f,
         animationSpec = tween(140),
         label = "focus_ring_alpha"
     )
     val trackAlpha by animateFloatAsState(
-        targetValue = if (isDraggingEv || exposureOffset != 0) 0.95f else 0.55f,
+        targetValue = if (isDraggingEv || relativeEv != 0) 0.95f else 0.55f,
         animationSpec = tween(140),
         label = "ev_track_alpha"
     )
@@ -414,8 +418,8 @@ private fun FocusEvReticle(
     val span = (evRange.last - evRange.first).coerceAtLeast(1)
     val discreteFraction = ((exposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
     val evFraction = (continuousEvFraction ?: discreteFraction).coerceIn(0f, 1f)
-    val zeroFraction = ((0 - evRange.first).toFloat() / span).coerceIn(0f, 1f)
-    val evLabel = if (exposureOffset > 0) "+$exposureOffset" else exposureOffset.toString()
+    val zeroFraction = ((baselineExposureOffset - evRange.first).toFloat() / span).coerceIn(0f, 1f)
+    val evLabel = if (relativeEv > 0) "+$relativeEv" else relativeEv.toString()
 
     val density = LocalDensity.current
     val ringSizeDp = 64.dp
@@ -485,7 +489,7 @@ private fun FocusEvReticle(
             evFraction = evFraction,
             zeroFraction = zeroFraction,
             evLabel = evLabel,
-            showLabel = isDraggingEv || exposureOffset != 0,
+            showLabel = isDraggingEv || relativeEv != 0,
             trackAlpha = trackAlpha,
             textShadow = textShadow,
             modifier = Modifier

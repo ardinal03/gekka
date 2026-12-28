@@ -21,6 +21,7 @@ class MainActivity : ComponentActivity() {
 
     @Volatile
     private var isCameraRouteActive: Boolean = true
+    private val consumedVolumeKeys = mutableSetOf<Int>()
 
     private val cameraViewModel: CameraViewModel by lazy {
         val container = (application as NoctisApplication).container
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
             cameraViewModel.canHandleVolumeShutter()
         ) {
+            consumedVolumeKeys.add(keyCode)
             if (event?.repeatCount == 0) {
                 val hasAudio = ContextCompat.checkSelfPermission(
                     this,
@@ -69,5 +71,12 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (consumedVolumeKeys.remove(keyCode)) {
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 }

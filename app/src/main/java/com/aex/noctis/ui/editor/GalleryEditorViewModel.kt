@@ -50,6 +50,7 @@ class GalleryEditorViewModel(
     private val exportGradedPhoto: ExportGradedPhotoUseCase,
     private val loadLut: (String) -> CubeLutData?,
     private val loadOriginalPreview: suspend (MediaUri) -> Bitmap?,
+    private val loadPhotoDateTakenMs: suspend (MediaUri) -> Long? = { null },
     private val renderPreview: suspend (
         Bitmap,
         ResolvedShaderGrade,
@@ -64,6 +65,8 @@ class GalleryEditorViewModel(
 ) : ViewModel() {
 
     private var previewRenderJob: Job? = null
+    private var photoLoadJob: Job? = null
+    private var sourceDateTakenMs: Long? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
     private var feedbackSeq: Long = 0L
 
@@ -113,6 +116,8 @@ class GalleryEditorViewModel(
 
     fun loadNewSourcePhoto(newUri: MediaUri) {
         previewRenderJob?.cancel()
+        photoLoadJob?.cancel()
+        sourceDateTakenMs = null
         _uiState.update {
             it.copy(
                 sourceUri = newUri,
@@ -122,15 +127,21 @@ class GalleryEditorViewModel(
                 loadFailed = false,
                 hasAppliedEdit = false,
                 isComparingOriginal = false,
-                tweak = SimpleTweak.DEFAULT
+                tweak = SimpleTweak.DEFAULT,
+                opticalFx = OpticalFxState.OFF,
+                signatureFrame = it.signatureFrame.copy(enabled = false)
             )
         }
         loadPhotoInternal(newUri)
     }
 
     private fun loadPhotoInternal(uri: MediaUri) {
-        viewModelScope.launch {
+        photoLoadJob?.cancel()
+        photoLoadJob = viewModelScope.launch {
             val loaded = loadOriginalPreview(uri)
+            val dateTaken = loadPhotoDateTakenMs(uri)
+            if (_uiState.value.sourceUri != uri) return@launch
+            sourceDateTakenMs = dateTaken
             if (loaded == null) {
                 _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
             } else {
@@ -154,10 +165,13 @@ class GalleryEditorViewModel(
 
     fun selectPreset(preset: CameraPreset) {
         _uiState.update {
+            // Preserve user's explicit Date Stamp toggle in Gallery Editor (default OFF) so re-editing
+            // a photo that already has a Date Stamp baked in never accidentally double-stamps it.
+            val nextFx = preset.defaultOpticalFx.copy(dateStampEnabled = it.opticalFx.dateStampEnabled)
             it.copy(
                 activePreset = preset,
                 tweak = SimpleTweak.DEFAULT,
-                opticalFx = preset.defaultOpticalFx,
+                opticalFx = nextFx,
                 hasAppliedEdit = true
             )
         }
@@ -288,7 +302,7 @@ class GalleryEditorViewModel(
             _uiState.update { it.copy(isExporting = true) }
             try {
                 val dateStampText = if (state.opticalFx.dateStampEnabled) {
-                    DateStampFormatter.format()
+                    DateStampFormatter.format(sourceDateTakenMs ?: System.currentTimeMillis())
                 } else {
                     null
                 }
@@ -315,6 +329,7 @@ class GalleryEditorViewModel(
 
     override fun onCleared() {
         previewRenderJob?.cancel()
+        photoLoadJob?.cancel()
         // Never call Bitmap.recycle() manually on Bitmaps rendered by Compose: Android 12+ ART
         // NativeAllocationRegistry safely frees native pixel buffers once RenderThread drops them.
         _uiState.update { it.copy(gradedBitmap = null, originalBitmap = null) }
@@ -336,7 +351,7 @@ class GalleryEditorViewModel(
                 }
             }
             val dateStampText = if (state.opticalFx.dateStampEnabled) {
-                DateStampFormatter.format()
+                DateStampFormatter.format(sourceDateTakenMs ?: System.currentTimeMillis())
             } else {
                 null
             }

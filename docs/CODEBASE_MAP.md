@@ -30,7 +30,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
-| `camera/BackgroundDevelopQueue.kt` | `[ACTIVE]` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3 jobs`) non-blocking background photo develop queue with `NonCancellable` safe flush |
+| `camera/BackgroundDevelopQueue.kt` | `[ACTIVE]` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3 jobs`) non-blocking background photo develop queue with synchronized `countLock` & `NonCancellable` safe flush |
 | `camera/ExposureBiasPolicy.kt` | `[ACTIVE]` | `ExposureBiasPolicy.computeDefaultEvSteps(...)` | Computes automatic daylight `-0.3 EV` baseline steps from `CONTROL_AE_COMPENSATION_STEP` (skipped on `NIGHT` Extension) |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`, incl. `1.5x Street 35mm`) & graceful fallback policy across 3 device tiers |
 | `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure OpenGL aspect-ratio center-crop scaling, orientation-aware still JPEG crop (`3:4/9:16/1:1/Full`) & Camera2 JPEG orientation math |
@@ -45,7 +45,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `hints/SmartHintEvaluator.kt` | `[ACTIVE]` | `SmartHintEvaluator.evaluate(...)`, `dismiss(...)`, `resetSession()` | Debounced (`1.5s` dwell, `8s` cooldown) adaptive scene hint engine |
 | `usecase/PresetUseCases.kt` | `[ACTIVE]` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, slider baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `[ACTIVE]` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
-| `usecase/CameraUseCases.kt` | `[ACTIVE]` | `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset hardware recipes (incl. daylight `-0.3 EV`) & develops/captures WYSIWYG graded sRGB JPEG to `DCIM/Noctis` |
+| `usecase/CameraUseCases.kt` | `[ACTIVE]` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase` (`applyWithResult`), `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset hardware recipes (returning applied `baselineEvSteps` for daylight `-0.3 EV`) & develops/captures WYSIWYG graded sRGB JPEG to `DCIM/Noctis` |
 | `usecase/VideoRecordingUseCases.kt` | `[ACTIVE]` | `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` | Creates/commits/discards scoped `DCIM/Noctis` MP4 URIs around `VideoRecorderGateway` |
 
 ## `:data` — Android Data Adapter Module (`data/src/main/java/com/aex/noctis/data/...`)
@@ -60,7 +60,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `media/DateStampRenderer.kt` | `[ACTIVE]` | `DateStampRenderer.applyIfEnabled(source, dateStampText)` | Retro amber-orange monospace `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` (upright portrait/landscape) |
 | `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
 | `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Noctis` JPEG/MP4 MediaStore writer (zero storage permissions) |
-| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` | App-owned `DCIM/Noctis` query + Photo Picker / JPEG byte 8-way EXIF decoder (`androidx.exifinterface`) |
+| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` (`readPhotoDateTakenMs`) | App-owned `DCIM/Noctis` query, EXIF/MediaStore capture-date reader & Photo Picker / JPEG byte 8-way sRGB EXIF decoder (`androidx.exifinterface`) |
 | `media/GalleryPreviewLoader.kt` | `[ACTIVE]` | `GalleryPreviewLoader` | Fast downsampled (`<=1280px`) original + GPU-graded + Signature Frame bitmap preview loader |
 | `media/AndroidMediaRepository.kt` | `[ACTIVE]` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, `BitmapGrader`, `SignatureFrameRenderer`, & saver |
 
@@ -73,7 +73,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader (hardware-bitmap safe, `GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` (`RENDERMODE_CONTINUOUSLY` while visible for zero `BokehExt` `-110` deadlocks, dynamic GPU sub-viewport `updateFramingRect()`, synchronized 2-phase 480ms vertical GPU 3D flip + frosted blur hold until new camera's first real frame -> 260ms focus-pull reveal, `st.timestamp`-gated monotonic video PTS & blocking attach/detach) |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` with dynamic `RENDERMODE_CONTINUOUSLY`/`RENDERMODE_WHEN_DIRTY` safe-drain throttling (`drainSurfaceTextureOnly()` on skipped frames -> 0 flicker & 0 `BokehExt -110` deadlock), unthrottled base grade for MP4 video recording, dynamic GPU sub-viewport `updateFramingRect()`, synchronized 2-phase vertical 3D flip + frosted blur reveal, & monotonic video PTS |
 | `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching context `EGL_CONFIG_ID` with ES3->ES2 fallback for `MediaRecorder.surface` |
 | `video/VideoEncoderSelector.kt` | `[ACTIVE]` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) portrait-4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
 | `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`VideoEncoderSelector`, `orientationHint`, `"rwt"` retry, `OnErrorListener`, silent mic fallback) |

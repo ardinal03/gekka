@@ -23,6 +23,11 @@ class GalleryPreviewLoader(
             reader.decodeOrientedBitmap(sourceUri.value.toUri(), maxEdgePx)
         }
 
+    suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
+        withContext(Dispatchers.IO) {
+            reader.readPhotoDateTakenMs(sourceUri.value.toUri())
+        }
+
     suspend fun renderGradedPreview(
         original: Bitmap,
         grade: ResolvedShaderGrade,

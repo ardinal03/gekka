@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
 
 data class DevelopResult(
     val savedUri: MediaUri?,
@@ -29,7 +28,7 @@ data class DevelopResult(
  *   Date Stamp, Signature Frame, and MediaStore persistence execute serially in the background.
  * - Uses `NonCancellable` inside the app-scoped worker so queued photos flush safely if the user
  *   navigates away or backgrounds the app mid-develop.
- * - Enforces strict bounded capacity to prevent 12MP ARGB_8888 OOM spikes.
+ * - Synchronizes in-flight counter & `_pendingCount` under [countLock] so progress rings never race.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackgroundDevelopQueue(
@@ -38,7 +37,8 @@ class BackgroundDevelopQueue(
     private val workerDispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 ) {
     private val safeMaxJobs = maxPendingJobs.coerceAtLeast(1)
-    private val inFlight = AtomicInteger(0)
+    private val countLock = Any()
+    private var inFlightCount = 0
     private val serialMutex = Mutex()
 
     private val _pendingCount = MutableStateFlow(0)
@@ -48,13 +48,10 @@ class BackgroundDevelopQueue(
     val results: SharedFlow<DevelopResult> = _results.asSharedFlow()
 
     fun tryEnqueue(developBlock: suspend () -> MediaUri?): Boolean {
-        while (true) {
-            val current = inFlight.get()
-            if (current >= safeMaxJobs) return false
-            if (inFlight.compareAndSet(current, current + 1)) {
-                _pendingCount.value = current + 1
-                break
-            }
+        synchronized(countLock) {
+            if (inFlightCount >= safeMaxJobs) return false
+            inFlightCount++
+            _pendingCount.value = inFlightCount
         }
 
         scope.launch(workerDispatcher) {
@@ -66,8 +63,10 @@ class BackgroundDevelopQueue(
                     }
                 }
             } finally {
-                val remaining = inFlight.decrementAndGet().coerceAtLeast(0)
-                _pendingCount.value = remaining
+                synchronized(countLock) {
+                    inFlightCount = (inFlightCount - 1).coerceAtLeast(0)
+                    _pendingCount.value = inFlightCount
+                }
                 _results.tryEmit(DevelopResult(savedUri = savedUri, succeeded = savedUri != null))
             }
         }

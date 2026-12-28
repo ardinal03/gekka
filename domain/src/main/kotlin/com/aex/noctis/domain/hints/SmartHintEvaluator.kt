@@ -103,7 +103,8 @@ class SmartHintEvaluator(
             metrics.aeBrightness < HintConfig.LOW_LIGHT_BRIGHTNESS
 
         val isNightPreset = activePreset.id == BuiltInPresets.CINE_800T.id ||
-            activePreset.id == BuiltInPresets.NEON_NIGHT.id
+            activePreset.id == BuiltInPresets.NEON_NIGHT.id ||
+            activePreset.id == BuiltInPresets.PARTY_FLASH.id
         val isPortraitPreset = activePreset.id == BuiltInPresets.DSLR_CLASSIC.id ||
             activePreset.id == BuiltInPresets.GOLD_200.id
 

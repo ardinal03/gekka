@@ -130,6 +130,7 @@ fun AdaptiveLensPills(
                     awaitFirstDown(requireUnconsumed = false)
                     var totalDy = 0f
                     var isDragging = false
+                    var dragLogZoom = ln(latestZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat()
 
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -147,14 +148,14 @@ fun AdaptiveLensPills(
                             isDragging = true
                             isRulerExpanded = true
                             isDraggingRuler = true
+                            dragLogZoom = ln(latestZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat()
                             lastDetentBucket = (latestZoom * 2f).roundToInt()
                         }
                         if (isDragging && dy != 0f) {
                             active.consume()
                             val trackHeightPx = size.height.coerceAtLeast(180).toFloat()
-                            val curLog = ln(latestZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat()
-                            val nextLog = (curLog + (-dy / trackHeightPx) * logSpan).coerceIn(logMin, logMax)
-                            val nextZoom = exp(nextLog.toDouble()).toFloat()
+                            dragLogZoom = (dragLogZoom + (-dy / trackHeightPx) * logSpan).coerceIn(logMin, logMax)
+                            val nextZoom = exp(dragLogZoom.toDouble()).toFloat()
                             val bucket = (nextZoom * 2f).roundToInt()
                             if (bucket != lastDetentBucket) {
                                 lastDetentBucket = bucket
@@ -326,8 +327,8 @@ fun AdaptiveLensPills(
                 maxLines = 1,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .wrapContentSize(unbounded = true)
-                    .offset(x = (-68).dp)
+                    .wrapContentSize(align = Alignment.CenterEnd, unbounded = true)
+                    .offset(x = (-10).dp)
             )
         }
     }
@@ -363,13 +364,13 @@ private fun VerticalPrecisionZoomRuler(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterEnd
     ) {
-        // 0% background live Warm Amber beginner-friendly readout floating to the LEFT of the right thumb
+        // 0% background live Warm Amber beginner-friendly readout floating cleanly LEFT of the ruler
         Column(
             horizontalAlignment = Alignment.End,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .wrapContentSize(unbounded = true)
-                .offset(x = (-62).dp)
+                .wrapContentSize(align = Alignment.CenterEnd, unbounded = true)
+                .offset(x = (-10).dp)
         ) {
             Text(
                 text = String.format(Locale.US, "%.1f×", currentZoomRatio),

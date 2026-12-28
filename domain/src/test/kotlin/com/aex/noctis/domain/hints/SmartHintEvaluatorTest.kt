@@ -82,12 +82,17 @@ class SmartHintEvaluatorTest {
     }
 
     @Test
-    fun `emits EnableFlash prompt when Party Flash is selected while flash is OFF`() {
-        val evaluator = SmartHintEvaluator()
+    fun `emits EnableFlash prompt when Party Flash is selected while flash is OFF and exempts it from low-light overwrite`() {
+        val evaluator = SmartHintEvaluator(dwellMs = 1_000L)
         val prompt = evaluator.partyFlashPrompt(BuiltInPresets.PARTY_FLASH, FlashMode.OFF)
         assertNotNull(prompt)
         assertEquals(SmartHintAction.EnableFlash, prompt?.action)
         assertNull(evaluator.partyFlashPrompt(BuiltInPresets.PARTY_FLASH, FlashMode.ON))
         assertNull(evaluator.partyFlashPrompt(BuiltInPresets.DOCU_NEUTRAL, FlashMode.OFF))
+
+        // Low-light scene on Party Flash must NOT overwrite EnableFlash with Cine 800T hint
+        val darkScene = SceneMetrics(iso = 3200, aeBrightness = 0.1f)
+        evaluator.evaluate(darkScene, BuiltInPresets.PARTY_FLASH, s25UltraLenses, nowMs = 0L)
+        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.PARTY_FLASH, s25UltraLenses, nowMs = 2_000L))
     }
 }

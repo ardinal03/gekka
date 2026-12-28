@@ -93,8 +93,10 @@ class CameraViewModel(
     private var recordingTimerJob: Job? = null
     private var captureJob: Job? = null
     private var lutLoadJob: Job? = null
+    private var thumbnailLoadJob: Job? = null
     private var loadedLutPath: String? = null
     private var hasUserSelectedPreset: Boolean = false
+    private var hasAppliedInitialPreset: Boolean = false
     @Volatile
     private var pendingPauseStop: Boolean = false
     @Volatile
@@ -129,12 +131,21 @@ class CameraViewModel(
 
     fun onCameraPermissionGranted() {
         probeHardwareCapabilities()
-        applyPresetToCamera(
-            preset = _uiState.value.activePreset,
-            currentLens = _uiState.value.activeLens,
+        val state = _uiState.value
+        val applied = applyPresetToCamera.applyWithResult(
+            preset = state.activePreset,
+            currentLens = state.activeLens,
             deviceIdentity = deviceIdentity,
-            respectPreferredLens = false
+            respectPreferredLens = false,
+            forceAutoExtension = state.captureMode == CaptureMode.VIDEO
         )
+        hasAppliedInitialPreset = true
+        _uiState.update {
+            it.copy(
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps
+            )
+        }
     }
 
     fun onHostResumed() {
@@ -307,14 +318,28 @@ class CameraViewModel(
                 }
 
                 cameraGateway.setProOverrides(proToApply)
-                if (presetChanged) {
-                    applyPresetToCamera(
+                if (presetChanged || !hasAppliedInitialPreset) {
+                    hasAppliedInitialPreset = true
+                    val applied = applyPresetToCamera.applyWithResult(
                         preset = resolvedActive,
                         currentLens = _uiState.value.activeLens,
                         deviceIdentity = deviceIdentity,
                         respectPreferredLens = false,
                         forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
                     )
+                    _uiState.update { state ->
+                        val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
+                            .any { it.id == resolvedActive.id }
+                        state.copy(
+                            activePresetTab = if (tabHasPreset) {
+                                state.activePresetTab
+                            } else {
+                                PresetTab.tabForPreset(resolvedActive)
+                            },
+                            exposureOffset = applied.baselineEvSteps,
+                            baselineExposureOffset = applied.baselineEvSteps
+                        )
+                    }
                 }
                 syncCameraTargetVideoFps()
                 ensureLutHydrated(resolvedActive.lutAssetPath)
@@ -326,7 +351,11 @@ class CameraViewModel(
         viewModelScope.launch {
             cameraGateway.sceneMetrics.collect { metrics ->
                 val state = _uiState.value
-                if (state.isCapturing || state.isRecordingVideo || state.activeLens == LensType.FRONT) {
+                if (state.isCapturing ||
+                    state.isRecordingVideo ||
+                    state.activeLens == LensType.FRONT ||
+                    state.activeHint?.action == SmartHintAction.EnableFlash
+                ) {
                     return@collect
                 }
                 val hint = evaluateSmartHint(
@@ -348,43 +377,41 @@ class CameraViewModel(
 
     fun selectPreset(preset: CameraPreset, respectPreferredLens: Boolean = false) {
         hasUserSelectedPreset = true
+        hasAppliedInitialPreset = true
+        val prevLens = _uiState.value.activeLens
         val nextTweak = SimpleTweak.DEFAULT
         val nextOpticalFx = preset.defaultOpticalFx
         val nextGrade = resolveShaderGrade(preset, nextTweak, nextOpticalFx)
-        val nextLens = applyPresetToCamera(
+        val applied = applyPresetToCamera.applyWithResult(
             preset = preset,
-            currentLens = _uiState.value.activeLens,
+            currentLens = prevLens,
             deviceIdentity = deviceIdentity,
             respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo,
             forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
         )
+        val nextLens = applied.lens
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
-        val caps = cameraGateway.capabilities.value
-        val effectiveExt = if (_uiState.value.captureMode == CaptureMode.VIDEO) {
-            com.aex.noctis.domain.model.ExtensionMode.AUTO
-        } else if (preset.hardware.preferredExtension in caps.supportedExtensions) {
-            preset.hardware.preferredExtension
-        } else {
-            com.aex.noctis.domain.model.ExtensionMode.AUTO
-        }
-        val baselineEv = ExposureBiasPolicy.computeDefaultEvSteps(
-            extensionMode = effectiveExt,
-            presetEvOffset = preset.hardware.cameraEvOffset,
-            stepEv = caps.exposureCompStepEv,
-            evRange = caps.exposureCompRange
-        )
 
         _uiState.update { state ->
             val flashPrompt = evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
+            val lensChanged = nextLens != prevLens
+            val nextZoom = when {
+                nextLens == LensType.FRONT -> 1.0f
+                lensChanged -> nextLens.nominalZoom.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+                else -> state.currentZoomRatio
+            }
+            val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
+                .any { it.id == preset.id }
             state.copy(
                 activePreset = preset,
+                activePresetTab = if (tabHasPreset) state.activePresetTab else PresetTab.tabForPreset(preset),
                 tweak = nextTweak,
                 opticalFx = nextOpticalFx,
                 resolvedGrade = nextGrade,
                 activeLens = nextLens,
-                currentZoomRatio = if (nextLens == LensType.FRONT) 1.0f else nextLens.nominalZoom,
-                exposureOffset = baselineEv,
-                baselineExposureOffset = baselineEv,
+                currentZoomRatio = nextZoom,
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps,
                 activeHint = flashPrompt
             )
         }
@@ -454,16 +481,15 @@ class CameraViewModel(
         val state = _uiState.value
         if (state.activeLens == LensType.FRONT || !targetZoom.isFinite() || targetZoom <= 0f) return
         val nextZoom = targetZoom.coerceIn(state.minZoomRatio, state.maxZoomRatio)
-        val rounded = (nextZoom * 100f).toInt() / 100f
-        if (rounded == state.currentZoomRatio) return
-        cameraGateway.setZoomRatio(rounded)
+        if (kotlin.math.abs(nextZoom - state.currentZoomRatio) < 0.002f) return
+        cameraGateway.setZoomRatio(nextZoom)
         val nearestLens = state.availableBackLenses.minByOrNull {
-            kotlin.math.abs(it.nominalZoom - rounded)
+            kotlin.math.abs(it.nominalZoom - nextZoom)
         } ?: state.activeLens
         lastBackLens = nearestLens
         _uiState.update {
             it.copy(
-                currentZoomRatio = rounded,
+                currentZoomRatio = nextZoom,
                 activeLens = nearestLens
             )
         }
@@ -488,13 +514,19 @@ class CameraViewModel(
         if (_uiState.value.captureMode == mode) return
         _uiState.update { it.copy(captureMode = mode, isQuickTrayOpen = false) }
         val current = _uiState.value
-        applyPresetToCamera(
+        val applied = applyPresetToCamera.applyWithResult(
             preset = current.activePreset,
             currentLens = current.activeLens,
             deviceIdentity = deviceIdentity,
             respectPreferredLens = false,
             forceAutoExtension = mode == CaptureMode.VIDEO
         )
+        _uiState.update {
+            it.copy(
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps
+            )
+        }
         syncCameraTargetVideoFps()
     }
 
@@ -568,7 +600,14 @@ class CameraViewModel(
             FlashMode.ON -> FlashMode.OFF
         }
         cameraGateway.setFlashMode(next)
-        _uiState.update { it.copy(flashMode = next) }
+        _uiState.update { state ->
+            val clearedHint = if (next != FlashMode.OFF && state.activeHint?.action == SmartHintAction.EnableFlash) {
+                null
+            } else {
+                state.activeHint
+            }
+            state.copy(flashMode = next, activeHint = clearedHint)
+        }
     }
 
     fun cycleTimer() {
@@ -870,6 +909,8 @@ class CameraViewModel(
                         isQuickTrayOpen = false
                     )
                 }
+                isViewfinderIdle = false
+                recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
                     while (isActive) {
@@ -898,6 +939,8 @@ class CameraViewModel(
                         feedbackId = ++feedbackSeq
                     )
                 }
+                markUserInteraction()
+                recomputePowerPolicy()
                 syncCameraTargetVideoFps()
             } finally {
                 _uiState.update { it.copy(isTransitioningVideo = false) }
@@ -937,7 +980,8 @@ class CameraViewModel(
     }
 
     private fun refreshLastPhotoThumbnail(explicitUri: MediaUri? = null) {
-        viewModelScope.launch {
+        thumbnailLoadJob?.cancel()
+        thumbnailLoadJob = viewModelScope.launch {
             val targetUri = explicitUri ?: runCatching {
                 listGalleryPhotos(limit = 1).firstOrNull()?.uri
             }.getOrNull()
@@ -948,6 +992,7 @@ class CameraViewModel(
                 return@launch
             }
             val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull()
+            if (!isActive) return@launch
             _uiState.update {
                 it.copy(
                     lastSavedUri = targetUri,

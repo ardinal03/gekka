@@ -14,6 +14,8 @@ import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import java.io.ByteArrayInputStream
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /**
  * Play Store compliant media reader:
@@ -90,6 +92,36 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         }
         return items
     }
+
+    fun readPhotoDateTakenMs(uri: Uri): Long? = runCatching {
+        val exifDate = contentResolver.openInputStream(uri)?.use { stream ->
+            val exif = ExifInterface(stream)
+            val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+            raw?.let { text ->
+                SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(text)?.time
+            }
+        }
+        if (exifDate != null && exifDate > 0L) return@runCatching exifDate
+
+        contentResolver.query(
+            uri,
+            arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val takenIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+                val addedIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
+                val taken = if (takenIdx >= 0) cursor.getLong(takenIdx) else 0L
+                if (taken > 0L) return@use taken
+                val added = if (addedIdx >= 0) cursor.getLong(addedIdx) * 1_000L else 0L
+                if (added > 0L) return@use added
+            }
+            null
+        }
+    }.getOrNull()
 
     fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
         runCatching {

@@ -24,6 +24,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -77,6 +79,7 @@ import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.SmartHintAction
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
@@ -308,6 +311,7 @@ fun CameraScreen(
     }
 
     val currentEvOffset by rememberUpdatedState(state.exposureOffset)
+    val currentBaselineEv by rememberUpdatedState(state.baselineExposureOffset)
     val currentEvRange by rememberUpdatedState(state.evRange)
     val isAnyOverlayOpen by rememberUpdatedState(
         state.isQuickTrayOpen || state.isLookDrawerOpen || activeProTab != null
@@ -413,6 +417,16 @@ fun CameraScreen(
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
             .pointerInput(Unit) {
+                // Non-consuming global touch observer resets the 10s idle FPS throttle on ANY touch
+                awaitEachGesture {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        viewModel.markUserInteraction()
+                        if (event.changes.none { it.pressed }) break
+                    }
+                }
+            }
+            .pointerInput(Unit) {
                 detectTapGestures {
                     if (isAnyOverlayOpen) {
                         activeProTab = null
@@ -507,7 +521,7 @@ fun CameraScreen(
                                     evDragContinuousValue = nextContinuous
                                     val nextStep = nextContinuous.roundToInt().coerceIn(range)
                                     if (nextStep != currentEvOffset) {
-                                        if (nextStep == 0) {
+                                        if (nextStep == currentBaselineEv) {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                         viewModel.setExposureOffsetSteps(nextStep)
@@ -555,6 +569,7 @@ fun CameraScreen(
                     isDraggingEv = isDraggingEv,
                     continuousEvFraction = continuousEvFraction,
                     exposureOffset = state.exposureOffset,
+                    baselineExposureOffset = state.baselineExposureOffset,
                     evRange = state.evRange,
                     isPinchingZoom = isPinchingZoom,
                     currentZoomRatio = state.currentZoomRatio,
@@ -577,10 +592,14 @@ fun CameraScreen(
                 }
 
                 // 100% Background-Free Floating Smart Hint at top edge of viewfinder
+                // Keep EnableFlash prompt visible even while LookDrawer is open on Party Flash
+                val showSmartHint = state.activeHint != null &&
+                    state.presetSwipeBannerName == null &&
+                    (activeBottomPanel == BottomDeckPanel.IDLE ||
+                        (activeBottomPanel == BottomDeckPanel.FILTER_STUDIO &&
+                            state.activeHint?.action == SmartHintAction.EnableFlash))
                 AnimatedVisibility(
-                    visible = state.activeHint != null &&
-                        activeBottomPanel == BottomDeckPanel.IDLE &&
-                        state.presetSwipeBannerName == null,
+                    visible = showSmartHint,
                     enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
                     exit = fadeOut(tween(130)),
                     modifier = Modifier
