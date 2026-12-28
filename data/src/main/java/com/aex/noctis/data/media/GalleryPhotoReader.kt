@@ -93,6 +93,10 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         return items
     }
 
+    fun deleteAppOwnedPhoto(uri: Uri): Boolean = runCatching {
+        contentResolver.delete(uri, null, null) > 0
+    }.getOrDefault(false)
+
     fun readPhotoDateTakenMs(uri: Uri): Long? = runCatching {
         val exifDate = contentResolver.openInputStream(uri)?.use { stream ->
             val exif = ExifInterface(stream)

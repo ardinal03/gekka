@@ -27,6 +27,11 @@ class AndroidMediaRepository(
             reader.listAppOwnedPhotos(limit)
         }
 
+    override suspend fun deleteAppPhoto(uri: MediaUri): Boolean =
+        withContext(Dispatchers.IO) {
+            reader.deleteAppOwnedPhoto(uri.value.toUri())
+        }
+
     override suspend fun saveCapturedJpeg(
         jpegBytes: ByteArray,
         grade: ResolvedShaderGrade,

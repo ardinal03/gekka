@@ -16,6 +16,7 @@ import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.DateStampFormatter
+import com.aex.noctis.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.ImportCubeLutUseCase
 import com.aex.noctis.domain.usecase.ListGalleryPhotosUseCase
@@ -47,6 +48,7 @@ class GalleryEditorViewModel(
     private val sourceUri: MediaUri,
     private val deviceIdentity: DeviceIdentity,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
+    private val deleteGalleryPhoto: DeleteGalleryPhotoUseCase,
     private val observePresets: ObservePresetsUseCase,
     private val observeAppSettings: ObserveAppSettingsUseCase,
     private val resolveShaderGrade: ResolveShaderGradeUseCase,
@@ -68,7 +70,8 @@ class GalleryEditorViewModel(
         String?
     ) -> Bitmap?,
     private val openContentStream: (String) -> InputStream?,
-    private val resolveDisplayName: (String) -> String? = { null }
+    private val resolveDisplayName: (String) -> String? = { null },
+    private val resolveFileSizeBytes: (String) -> Long? = { null }
 ) : ViewModel() {
 
     private var previewRenderJob: Job? = null
@@ -484,6 +487,64 @@ class GalleryEditorViewModel(
 
     fun setComparingOriginal(comparing: Boolean) {
         _uiState.update { it.copy(isComparingOriginal = comparing) }
+    }
+
+    fun openInfoSheet() {
+        val uri = _uiState.value.sourceUri
+        _uiState.update { it.copy(isInfoSheetOpen = true, activePhotoSizeBytes = null) }
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.IO) { resolveFileSizeBytes(uri.value) }
+            if (_uiState.value.sourceUri == uri) {
+                _uiState.update { it.copy(activePhotoSizeBytes = bytes) }
+            }
+        }
+    }
+
+    fun closeInfoSheet() = _uiState.update { it.copy(isInfoSheetOpen = false) }
+
+    fun deleteActiveNoctisPhoto(onGalleryBecameEmpty: () -> Unit) {
+        val state = _uiState.value
+        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
+        if (active.id < 0L) return
+
+        viewModelScope.launch {
+            val deleted = deleteGalleryPhoto(active.uri)
+            if (!deleted) return@launch
+
+            val updatedList = _uiState.value.galleryPhotos.filterNot { it.uri == active.uri }
+            if (updatedList.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        galleryPhotos = emptyList(),
+                        currentPhotoIndex = 0,
+                        isInfoSheetOpen = false,
+                        previewBitmaps = emptyMap(),
+                        thumbnailBitmaps = emptyMap()
+                    )
+                }
+                onGalleryBecameEmpty()
+                return@launch
+            }
+
+            val nextIndex = state.currentPhotoIndex.coerceIn(0, updatedList.lastIndex)
+            val nextItem = updatedList[nextIndex]
+            val cached = _uiState.value.previewBitmaps[nextItem.uri.value]
+            sourceDateTakenMs = nextItem.dateTakenMs
+            _uiState.update { st ->
+                st.copy(
+                    galleryPhotos = updatedList,
+                    currentPhotoIndex = nextIndex,
+                    sourceUri = nextItem.uri,
+                    originalBitmap = cached,
+                    gradedBitmap = cached,
+                    isLoadingPhoto = cached == null,
+                    isInfoSheetOpen = false,
+                    previewBitmaps = st.previewBitmaps - active.uri.value,
+                    thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value
+                )
+            }
+            preloadCarouselWindow(nextIndex)
+        }
     }
 
     fun openTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = true) }

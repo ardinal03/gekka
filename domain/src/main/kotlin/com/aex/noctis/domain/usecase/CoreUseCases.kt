@@ -56,6 +56,11 @@ class ListGalleryPhotosUseCase(private val mediaRepository: MediaRepository) {
         mediaRepository.listRecentPhotos(limit)
 }
 
+class DeleteGalleryPhotoUseCase(private val mediaRepository: MediaRepository) {
+    suspend operator fun invoke(uri: MediaUri): Boolean =
+        mediaRepository.deleteAppPhoto(uri)
+}
+
 class ExportGradedPhotoUseCase(
     private val presetRepository: PresetRepository,
     private val mediaRepository: MediaRepository

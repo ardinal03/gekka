@@ -14,11 +14,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +33,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,27 +72,30 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val FILMSTRIP_ITEM_SHAPE = RoundedCornerShape(5.dp)
+private val FILMSTRIP_ITEM_SHAPE = RoundedCornerShape(4.dp)
 
 /**
- * Minimalist Gallery Preview Header:
- * - Left: ripple-free `←` Back button.
- * - Center: subtle tabular index (`1 / N`) when multiple Noctis photos exist.
+ * Samsung One UI 7 × Leica FOTOS Gallery Preview Header:
+ * - Left: ripple-free `←` Back + crisp left-aligned capture date/time & subtle `1 / N` count.
  * - Right: ripple-free Gallery Picker icon to open any Samsung Gallery photo.
  */
 @Composable
 fun GalleryPreviewTopBar(
+    activePhoto: GalleryPhotoItem?,
     currentIndex: Int,
     totalCount: Int,
     onBack: () -> Unit,
     onPickOtherPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val dateTimeLabel = remember(activePhoto?.dateTakenMs) {
+        activePhoto?.dateTakenMs?.takeIf { it > 0L }?.let(::formatCompactTimestamp).orEmpty()
+    }
     val topVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.72f),
-                0.70f to NoctisColors.BackgroundPure.copy(alpha = 0.28f),
+                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.76f),
+                0.70f to NoctisColors.BackgroundPure.copy(alpha = 0.30f),
                 1.0f to Color.Transparent
             )
         )
@@ -104,8 +110,7 @@ fun GalleryPreviewTopBar(
             .background(topVeil)
             .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
         PreviewIconAction(
             icon = Icons.AutoMirrored.Outlined.ArrowBack,
@@ -113,19 +118,32 @@ fun GalleryPreviewTopBar(
             onClick = onBack
         )
 
-        if (totalCount > 1) {
-            Text(
-                text = "${currentIndex + 1} / $totalCount",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFeatureSettings = "tnum",
-                    shadow = textShadow
-                ),
-                color = NoctisColors.TextPrimary.copy(alpha = 0.78f)
-            )
-        } else {
-            Spacer(modifier = Modifier.width(1.dp))
+        Spacer(modifier = Modifier.width(4.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            if (dateTimeLabel.isNotEmpty()) {
+                Text(
+                    text = dateTimeLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                        shadow = textShadow
+                    ),
+                    color = NoctisColors.TextPrimary
+                )
+            }
+            if (totalCount > 1) {
+                Text(
+                    text = "${currentIndex + 1} / $totalCount",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 11.sp,
+                        fontFeatureSettings = "tnum",
+                        shadow = textShadow
+                    ),
+                    color = NoctisColors.TextPrimary.copy(alpha = 0.65f)
+                )
+            }
         }
 
         PreviewIconAction(
@@ -137,10 +155,9 @@ fun GalleryPreviewTopBar(
 }
 
 /**
- * Editorial Thumb-Zone Bottom Strip (Leica Contact Sheet aesthetic):
- * - Top row: capture date/time anchored cleanly on the left (`28 Des · 16:45`), paired with a
- *   borderless Warm Amber `Edit` action on the right (zero bulky pill container).
- * - Bottom row: synced thumbnail filmstrip scrubbing across all `DCIM/Noctis` shots.
+ * Samsung One UI 7 × Leica FOTOS Bottom Strip:
+ * - Center-anchored parted-gap thumbnail filmstrip (`6dp` animated breathing gap around active shot).
+ * - Symmetrical 4-icon thumb-zone bar: `Share` · `Edit` (Warm Amber) · `Info` · `Delete`.
  */
 @Composable
 fun GalleryPreviewBottomBar(
@@ -148,20 +165,17 @@ fun GalleryPreviewBottomBar(
     currentIndex: Int,
     thumbnailBitmaps: Map<String, Bitmap>,
     canEdit: Boolean,
+    canDelete: Boolean,
     onRequestThumbnail: (MediaUri) -> Unit,
     onSelectIndex: (Int) -> Unit,
+    onShare: () -> Unit,
     onEnterEditMode: () -> Unit,
+    onShowInfo: () -> Unit,
+    onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
-    val activePhoto = photos.getOrNull(currentIndex)
-    val dateLabel = remember(activePhoto?.dateTakenMs) {
-        activePhoto?.dateTakenMs?.takeIf { it > 0L }?.let(::formatGalleryDate).orEmpty()
-    }
-    val timeLabel = remember(activePhoto?.dateTakenMs) {
-        activePhoto?.dateTakenMs?.takeIf { it > 0L }?.let(::formatGalleryTime).orEmpty()
-    }
     val bottomVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
@@ -174,7 +188,7 @@ fun GalleryPreviewBottomBar(
 
     LaunchedEffect(currentIndex, photos.size) {
         if (photos.isNotEmpty() && currentIndex in photos.indices) {
-            listState.animateScrollToItem(index = (currentIndex - 2).coerceAtLeast(0))
+            listState.animateScrollToItem(index = currentIndex)
         }
     }
 
@@ -183,150 +197,117 @@ fun GalleryPreviewBottomBar(
             .fillMaxWidth()
             .background(bottomVeil)
             .navigationBarsPadding()
-            .padding(top = 20.dp, bottom = 12.dp)
+            .padding(top = 18.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Editorial metadata + borderless Edit row in thumb zone
+        if (photos.size > 1) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                val edgePad = ((maxWidth - 46.dp) / 2).coerceAtLeast(20.dp)
+                LazyRow(
+                    state = listState,
+                    contentPadding = PaddingValues(horizontal = edgePad),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(
+                        items = photos,
+                        key = { _, item -> item.uri.value }
+                    ) { index, item ->
+                        LaunchedEffect(item.uri.value) {
+                            onRequestThumbnail(item.uri)
+                        }
+                        PartedFilmstripItem(
+                            bitmap = thumbnailBitmaps[item.uri.value],
+                            selected = index == currentIndex,
+                            onClick = {
+                                if (index != currentIndex) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectIndex(index)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // Minimalist 4-Icon Action Bar (One UI 7 / Apple Photos symmetry)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                if (dateLabel.isNotEmpty()) {
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = NoctisColors.TextPrimary
-                    )
-                }
-                if (timeLabel.isNotEmpty()) {
-                    Text(
-                        text = timeLabel,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 11.sp,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = NoctisColors.TextSecondary.copy(alpha = 0.78f)
-                    )
-                }
-            }
-
-            val editInteraction = remember { MutableInteractionSource() }
-            val editPressed by editInteraction.collectIsPressedAsState()
-            val editScale by animateFloatAsState(
-                targetValue = if (editPressed) 0.90f else 1f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = 560f),
-                label = "preview_edit_scale"
+            PreviewIconAction(
+                icon = Icons.Outlined.Share,
+                contentDescription = stringResource(R.string.cd_share_photo),
+                enabled = canEdit,
+                onClick = onShare
             )
-
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-                    .graphicsLayer {
-                        scaleX = editScale
-                        scaleY = editScale
-                        alpha = if (canEdit) 1f else 0.38f
-                    }
-                    .clickable(
-                        enabled = canEdit,
-                        interactionSource = editInteraction,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onEnterEditMode()
-                        }
-                    )
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Tune,
-                    contentDescription = null,
-                    tint = NoctisColors.AccentAmber,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.action_edit),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.3.sp
-                    ),
-                    color = NoctisColors.AccentAmber
-                )
-            }
-        }
-
-        if (photos.size > 1) {
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(58.dp)
-            ) {
-                itemsIndexed(
-                    items = photos,
-                    key = { _, item -> item.uri.value }
-                ) { index, item ->
-                    LaunchedEffect(item.uri.value) {
-                        onRequestThumbnail(item.uri)
-                    }
-                    FilmstripThumbnailItem(
-                        bitmap = thumbnailBitmaps[item.uri.value],
-                        selected = index == currentIndex,
-                        onClick = {
-                            if (index != currentIndex) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectIndex(index)
-                            }
-                        }
-                    )
-                }
-            }
+            PreviewIconAction(
+                icon = Icons.Outlined.Tune,
+                contentDescription = stringResource(R.string.action_edit),
+                tint = NoctisColors.AccentAmber,
+                enabled = canEdit,
+                onClick = onEnterEditMode
+            )
+            PreviewIconAction(
+                icon = Icons.Outlined.Info,
+                contentDescription = stringResource(R.string.cd_photo_info),
+                enabled = canEdit,
+                onClick = onShowInfo
+            )
+            PreviewIconAction(
+                icon = Icons.Outlined.DeleteOutline,
+                contentDescription = stringResource(R.string.cd_delete_photo),
+                enabled = canDelete,
+                onClick = onRequestDelete
+            )
         }
     }
 }
 
 @Composable
-private fun FilmstripThumbnailItem(
+private fun PartedFilmstripItem(
     bitmap: Bitmap?,
     selected: Boolean,
     onClick: () -> Unit
 ) {
     val itemWidth by animateDpAsState(
-        targetValue = if (selected) 44.dp else 34.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        targetValue = if (selected) 40.dp else 28.dp,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
         label = "filmstrip_w"
     )
     val itemHeight by animateDpAsState(
-        targetValue = if (selected) 54.dp else 44.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        targetValue = if (selected) 50.dp else 40.dp,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
         label = "filmstrip_h"
     )
+    val partedMargin by animateDpAsState(
+        targetValue = if (selected) 7.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
+        label = "filmstrip_gap"
+    )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.12f),
+        targetValue = if (selected) NoctisColors.AccentAmber else Color.Transparent,
         animationSpec = tween(160),
         label = "filmstrip_border"
     )
 
     Box(
         modifier = Modifier
+            .padding(horizontal = partedMargin)
             .size(width = itemWidth, height = itemHeight)
             .clip(FILMSTRIP_ITEM_SHAPE)
             .background(Color.White.copy(alpha = 0.08f))
-            .border(if (selected) 1.5.dp else 0.5.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
+            .border(if (selected) 1.25.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -342,7 +323,7 @@ private fun FilmstripThumbnailItem(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = if (selected) 1f else 0.68f }
+                    .graphicsLayer { alpha = if (selected) 1f else 0.60f }
             )
         }
     }
@@ -352,13 +333,15 @@ private fun FilmstripThumbnailItem(
 private fun PreviewIconAction(
     icon: ImageVector,
     contentDescription: String,
+    tint: Color = NoctisColors.TextPrimary.copy(alpha = 0.90f),
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
+        targetValue = if (pressed && enabled) 0.85f else 1f,
         animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
         label = "preview_icon_scale"
     )
@@ -369,8 +352,10 @@ private fun PreviewIconAction(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = if (enabled) 1f else 0.28f
             }
             .clickable(
+                enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
@@ -384,18 +369,13 @@ private fun PreviewIconAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = NoctisColors.TextPrimary.copy(alpha = 0.92f),
+            tint = tint,
             modifier = Modifier.size(22.dp)
         )
     }
 }
 
-private fun formatGalleryDate(epochMs: Long): String {
-    val formatter = SimpleDateFormat("dd MMM yyyy", Locale.forLanguageTag("id-ID"))
-    return formatter.format(Date(epochMs))
-}
-
-private fun formatGalleryTime(epochMs: Long): String {
-    val formatter = SimpleDateFormat("HH:mm", Locale.forLanguageTag("id-ID"))
+private fun formatCompactTimestamp(epochMs: Long): String {
+    val formatter = SimpleDateFormat("dd MMM · HH:mm", Locale.forLanguageTag("id-ID"))
     return formatter.format(Date(epochMs))
 }

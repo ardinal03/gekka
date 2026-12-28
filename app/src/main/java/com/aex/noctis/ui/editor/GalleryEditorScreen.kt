@@ -1,5 +1,6 @@
 package com.aex.noctis.ui.editor
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,7 +30,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
@@ -37,18 +43,20 @@ import com.aex.noctis.ui.camera.components.suggestCustomPresetName
 import com.aex.noctis.ui.editor.components.EditorControlDock
 import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
 import com.aex.noctis.ui.editor.components.EditorTopBar
+import com.aex.noctis.ui.editor.components.GalleryPhotoInfoSheet
 import com.aex.noctis.ui.editor.components.GalleryPreviewBottomBar
 import com.aex.noctis.ui.editor.components.GalleryPreviewCarousel
 import com.aex.noctis.ui.editor.components.GalleryPreviewTopBar
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisEditorialDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Noctis Gallery Viewer & Re-Preset Studio:
+ * Noctis Gallery Viewer & Re-Preset Studio (Samsung One UI 7 × Leica FOTOS):
  * - Lands cleanly in full-screen Preview Carousel (`isEditing = false`) browsing all `DCIM/Noctis`
- *   captures with synced thumbnail filmstrip, pinch-to-zoom, and tap-to-hide chrome.
+ *   captures with parted center filmstrip, pinch-to-zoom, and 4-icon `Share · Edit · Info · Delete`.
  * - Tapping `Edit` smoothly transitions into the Re-Preset Studio for the active photo.
  */
 @Composable
@@ -56,8 +64,10 @@ fun GalleryEditorScreen(
     viewModel: GalleryEditorViewModel,
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     // Block back during active export; return from Edit Mode back to Preview Carousel on Back
     BackHandler(enabled = state.isExporting || state.isEditing) {
@@ -90,6 +100,23 @@ fun GalleryEditorScreen(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
         )
     }
+
+    val shareChooserTitle = stringResource(R.string.editor_share_chooser)
+    val shareActivePhoto = {
+        val uri = state.sourceUri.value.toUri()
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/*"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, shareChooserTitle))
+        } catch (_: Exception) {
+            // No share target available on device
+        }
+    }
+
+    val activePhoto = state.galleryPhotos.getOrNull(state.currentPhotoIndex)
 
     Box(
         modifier = Modifier
@@ -140,6 +167,7 @@ fun GalleryEditorScreen(
                         modifier = Modifier.align(Alignment.TopCenter)
                     ) {
                         GalleryPreviewTopBar(
+                            activePhoto = activePhoto,
                             currentIndex = state.currentPhotoIndex,
                             totalCount = state.galleryPhotos.size,
                             onBack = onNavigateBack,
@@ -157,12 +185,16 @@ fun GalleryEditorScreen(
                             photos = state.galleryPhotos,
                             currentIndex = state.currentPhotoIndex,
                             thumbnailBitmaps = state.thumbnailBitmaps,
-                            canEdit = state.galleryPhotos.isNotEmpty(),
+                            canEdit = activePhoto != null,
+                            canDelete = activePhoto != null && activePhoto.id >= 0L,
                             onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                             onSelectIndex = { idx ->
                                 scope.launch { pagerState.animateScrollToPage(idx) }
                             },
-                            onEnterEditMode = viewModel::enterEditMode
+                            onShare = shareActivePhoto,
+                            onEnterEditMode = viewModel::enterEditMode,
+                            onShowInfo = viewModel::openInfoSheet,
+                            onRequestDelete = { showDeleteConfirm = true }
                         )
                     }
                 }
@@ -220,6 +252,14 @@ fun GalleryEditorScreen(
             }
         }
 
+        GalleryPhotoInfoSheet(
+            visible = !state.isEditing && state.isInfoSheetOpen,
+            photo = activePhoto,
+            previewBitmap = activePhoto?.let { state.previewBitmaps[it.uri.value] },
+            fileSizeBytes = state.activePhotoSizeBytes,
+            onDismiss = viewModel::closeInfoSheet
+        )
+
         SimpleTweakSheet(
             visible = state.isEditing && state.isTweakSheetOpen,
             presetName = state.activePreset.name,
@@ -229,6 +269,25 @@ fun GalleryEditorScreen(
             onSaveNewPresetClick = viewModel::openSavePresetDialog,
             onDismiss = viewModel::closeTweakSheet
         )
+    }
+
+    if (showDeleteConfirm && !state.isEditing) {
+        NoctisEditorialDialog(
+            title = stringResource(R.string.editor_delete_confirm_title),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                showDeleteConfirm = false
+                viewModel.deleteActiveNoctisPhoto(onGalleryBecameEmpty = onNavigateBack)
+            },
+            onDismiss = { showDeleteConfirm = false }
+        ) {
+            Text(
+                text = stringResource(R.string.editor_delete_confirm_body),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = NoctisColors.TextSecondary
+            )
+        }
     }
 
     if (state.isEditing && state.isSavePresetDialogOpen) {

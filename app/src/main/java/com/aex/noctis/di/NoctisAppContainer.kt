@@ -21,6 +21,7 @@ import com.aex.noctis.domain.repository.VideoRecorderGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
+import com.aex.noctis.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.noctis.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
@@ -115,6 +116,7 @@ class NoctisAppContainer(private val appContext: Context) {
     val resolveShaderGrade = ResolveShaderGradeUseCase()
     val evaluateSmartHint by lazy { EvaluateSmartHintUseCase() }
     val listGalleryPhotos by lazy { ListGalleryPhotosUseCase(mediaRepository) }
+    val deleteGalleryPhoto by lazy { DeleteGalleryPhotoUseCase(mediaRepository) }
     val exportGradedPhoto by lazy { ExportGradedPhotoUseCase(presetRepository, mediaRepository) }
     val applyPresetToCamera by lazy { ApplyPresetToCameraUseCase(cameraGateway) }
     val developCapturedJpeg by lazy { DevelopCapturedJpegUseCase(presetRepository, mediaRepository) }
@@ -209,6 +211,7 @@ class NoctisAppContainer(private val appContext: Context) {
             sourceUri = sourceUri,
             deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
             listGalleryPhotos = listGalleryPhotos,
+            deleteGalleryPhoto = deleteGalleryPhoto,
             observePresets = observePresets,
             observeAppSettings = observeAppSettings,
             resolveShaderGrade = resolveShaderGrade,
@@ -226,7 +229,8 @@ class NoctisAppContainer(private val appContext: Context) {
             openContentStream = { uriString ->
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
             },
-            resolveDisplayName = ::resolveContentDisplayName
+            resolveDisplayName = ::resolveContentDisplayName,
+            resolveFileSizeBytes = ::resolveContentSizeBytes
         )
 
     fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
@@ -258,6 +262,21 @@ class NoctisAppContainer(private val appContext: Context) {
                 ?.replace(CUBE_EXT_REGEX, "")
                 ?.trim()
                 ?.takeIf { it.isNotEmpty() }
+        }
+    }.getOrNull()
+
+    private fun resolveContentSizeBytes(uriString: String): Long? = runCatching {
+        appContext.contentResolver.query(
+            uriString.toUri(),
+            arrayOf(OpenableColumns.SIZE),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (idx < 0) return@use null
+            cursor.getLong(idx).takeIf { it > 0L }
         }
     }.getOrNull()
 

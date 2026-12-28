@@ -14,6 +14,8 @@ import com.aex.noctis.domain.preset.CubeLutData
 interface MediaRepository {
     suspend fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem>
 
+    suspend fun deleteAppPhoto(uri: MediaUri): Boolean = false
+
     suspend fun saveCapturedJpeg(
         jpegBytes: ByteArray,
         grade: ResolvedShaderGrade,

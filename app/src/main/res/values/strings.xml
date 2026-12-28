@@ -123,6 +123,20 @@
     <!-- Gallery Re-Preset Editor -->
     <string name="action_edit">Edit</string>
     <string name="cd_back">Kembali</string>
+    <string name="cd_share_photo">Bagikan foto</string>
+    <string name="cd_photo_info">Info foto</string>
+    <string name="cd_delete_photo">Hapus foto</string>
+    <string name="editor_share_chooser">Bagikan foto</string>
+    <string name="editor_info_title">Detail Foto</string>
+    <string name="editor_info_filename">File</string>
+    <string name="editor_info_date">Diambil</string>
+    <string name="editor_info_resolution">Resolusi</string>
+    <string name="editor_info_size">Ukuran</string>
+    <string name="editor_info_location">Lokasi</string>
+    <string name="editor_info_location_noctis">DCIM/Noctis</string>
+    <string name="editor_info_location_device">Galeri Perangkat</string>
+    <string name="editor_delete_confirm_title">Hapus Foto?</string>
+    <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Noctis.</string>
     <string name="editor_empty_gallery">Belum ada foto Noctis</string>
     <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>
     <string name="editor_preview_hint">Pilih preset untuk edit ulang</string>

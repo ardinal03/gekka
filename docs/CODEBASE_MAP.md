@@ -124,7 +124,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Noctis `DCIM/Noctis` gallery loader with LRU bitmap window, Preview/Edit mode transitions, debounced GPU preview & full-res export |
 | `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel transitioning cleanly into Re-Preset Studio when user taps `Edit` |
 | `ui/editor/components/GalleryPreviewCarousel.kt` | `[ACTIVE]` | `GalleryPreviewCarousel` | Full-screen `HorizontalPager` browsing all Noctis captures with pinch-to-zoom (`1x..4x`), double-tap zoom & tap-to-toggle-chrome |
-| `ui/editor/components/GalleryPreviewChrome.kt` | `[ACTIVE]` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | Minimalist gallery viewer header (`←` · Date & `1 / N` · Photo Picker), synced thumbnail filmstrip & clean `Edit` trigger |
+| `ui/editor/components/GalleryPreviewChrome.kt` | `[ACTIVE]` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | Samsung One UI 7 × Leica FOTOS preview chrome: top-left date/count + Gallery Picker, center-anchored parted-gap filmstrip, & 4-icon `Share · Edit · Info · Delete` bar |
+| `ui/editor/components/GalleryPhotoInfoSheet.kt` | `[ACTIVE]` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo spec sheet (`File`, `Diambil`, `Resolusi · MP`, `Ukuran`, `Lokasi`) |
 | `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | Borderless `Batal` \| `48dp` Gallery Picker \| hint \| bold Warm Amber `Simpan` header |
 | `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + borderless gradient `ASLI` badge |
 | `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, borderless `Atur` / Signature Frame Off-Putih-Hitam / `Impor .cube` strip & `PresetCarousel` |

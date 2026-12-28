@@ -28,6 +28,8 @@ data class GalleryEditorUiState(
     val isLoadingGallery: Boolean = true,
     val previewBitmaps: Map<String, Bitmap> = emptyMap(),
     val thumbnailBitmaps: Map<String, Bitmap> = emptyMap(),
+    val isInfoSheetOpen: Boolean = false,
+    val activePhotoSizeBytes: Long? = null,
     val presets: List<CameraPreset> = BuiltInPresets.ALL,
     val activePreset: CameraPreset = BuiltInPresets.DEFAULT,
     val activePresetTab: PresetTab = PresetTab.DAILY_PICKS,
