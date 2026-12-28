@@ -281,6 +281,7 @@ class CameraViewModel(
                         opticalFx = nextOpticalFx,
                         resolvedGrade = resolveShaderGrade(nextActive, nextTweak, nextOpticalFx),
                         proModeEnabled = settings.proModeEnabled,
+                        filmFxControlsEnabled = settings.filmFxControlsEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
                         volumeShutterEnabled = settings.volumeShutterEnabled,
@@ -399,7 +400,9 @@ class CameraViewModel(
 
     fun toggleGlow() = updateOpticalFx { it.copy(glowEnabled = !it.glowEnabled) }
 
-    fun toggleDateStamp() = updateOpticalFx { it.copy(dateStampEnabled = !it.dateStampEnabled) }
+    fun hideFilmFxControls() {
+        updateAppSettings { it.copy(filmFxControlsEnabled = false) }
+    }
 
     private fun updateOpticalFx(transform: (OpticalFxState) -> OpticalFxState) {
         _uiState.update { state ->

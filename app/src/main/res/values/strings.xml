@@ -102,6 +102,9 @@
     <string name="settings_advanced_lab_subtitle">Kontrol manual untuk pengguna mahir (tersembunyi dari layar utama)</string>
     <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
     <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB di kamera</string>
+    <string name="settings_film_fx_title">Efek Film (Grain &amp; Glow)</string>
+    <string name="settings_film_fx_subtitle">Tampilkan bar kontrol Grain &amp; Glow khusus di viewfinder</string>
+    <string name="cd_hide_film_fx">Sembunyikan Efek Film</string>
     <string name="settings_custom_presets_title">Preset Saya</string>
     <string name="settings_custom_presets_empty">Belum ada preset pribadi. Simpan lewat menu Atur atau impor file .cube.</string>
     <string name="settings_rename_title">Ubah Nama Preset</string>

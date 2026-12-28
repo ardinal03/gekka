@@ -87,6 +87,7 @@ import com.aex.noctis.ui.camera.components.CameraPermissionGate
 import com.aex.noctis.ui.camera.components.CameraTopBar
 import com.aex.noctis.ui.camera.components.DateStampOverlayPreview
 import com.aex.noctis.ui.camera.components.FeedbackBanner
+import com.aex.noctis.ui.camera.components.FilmFxViewfinderBar
 import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.LookDrawer
 import com.aex.noctis.ui.camera.components.ProControlTab
@@ -367,7 +368,9 @@ fun CameraScreen(
         else -> BottomDeckPanel.IDLE
     }
 
-    val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE || state.proModeEnabled
+    val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE ||
+        state.proModeEnabled ||
+        state.filmFxControlsEnabled
     val bottomScrimMaxAlpha by animateFloatAsState(
         targetValue = if (isPanelElevated) 0.82f else 0.45f,
         animationSpec = tween(240),
@@ -743,20 +746,11 @@ fun CameraScreen(
                             presets = state.presets,
                             activeTab = state.activePresetTab,
                             tweak = state.tweak,
-                            opticalFx = state.opticalFx,
                             onSelectTab = { tab ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPresetTab(tab)
                             },
                             onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
-                            onCycleGrain = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cycleGrainLevel()
-                            },
-                            onToggleGlow = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleGlow()
-                            },
                             onOpenTweakSheet = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.openTweakSheet()
@@ -769,6 +763,25 @@ fun CameraScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            if (state.filmFxControlsEnabled && !state.isRecordingVideo) {
+                                FilmFxViewfinderBar(
+                                    opticalFx = state.opticalFx,
+                                    onCycleGrain = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.cycleGrainLevel()
+                                    },
+                                    onToggleGlow = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.toggleGlow()
+                                    },
+                                    onHideBar = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.hideFilmFxControls()
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+
                             if (state.proModeEnabled) {
                                 HiddenProBar(
                                     overrides = state.proOverrides,

@@ -23,6 +23,7 @@ enum class PhotoAspectRatio(val portraitWidthRatio: Float, val portraitHeightRat
 data class AppSettings(
     val lastSelectedPresetId: String = BuiltInPresets.DEFAULT.id,
     val proModeEnabled: Boolean = false,
+    val filmFxControlsEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
     val volumeShutterEnabled: Boolean = true,
     val dateStampEnabled: Boolean = false,

@@ -49,7 +49,9 @@ import com.aex.noctis.ui.theme.NoctisColors
 @Composable
 fun AdvancedLabSection(
     proModeEnabled: Boolean,
+    filmFxControlsEnabled: Boolean,
     onProModeChange: (Boolean) -> Unit,
+    onFilmFxControlsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -84,7 +86,7 @@ fun AdvancedLabSection(
             Icon(
                 imageVector = Icons.Outlined.Tune,
                 contentDescription = null,
-                tint = if (proModeEnabled) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+                tint = if (proModeEnabled || filmFxControlsEnabled) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -126,6 +128,12 @@ fun AdvancedLabSection(
                     subtitle = stringResource(R.string.settings_pro_mode_subtitle),
                     checked = proModeEnabled,
                     onCheckedChange = onProModeChange
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_film_fx_title),
+                    subtitle = stringResource(R.string.settings_film_fx_subtitle),
+                    checked = filmFxControlsEnabled,
+                    onCheckedChange = onFilmFxControlsChange
                 )
             }
         }
