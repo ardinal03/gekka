@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,7 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -30,15 +33,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SmartHint
@@ -49,8 +51,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * 100% Background-Free Floating Smart Hint with Swipe-to-Dismiss:
- * - Zero `×` button: swipe left or right (>56dp) to smoothly dismiss, or tap directly to apply.
+ * Thumb-Zone Smart Hint Capsule anchored cleanly above the bottom deck:
+ * - Tap body to apply the suggestion, or tap `×` / swipe horizontally (>56dp) to dismiss.
+ * - Soft dark glass capsule keeps zero-jargon Indonesian hints legible over any bright subject.
  */
 @Composable
 fun SmartHintChip(
@@ -74,18 +77,12 @@ fun SmartHintChip(
         ),
         label = "hint_dot_alpha"
     )
-    val textShadow = remember {
-        Shadow(
-            color = Color.Black.copy(alpha = 0.92f),
-            offset = Offset(0f, 1.5f),
-            blurRadius = 9f
-        )
-    }
 
     val dragAlpha = (1f - abs(dragX.value) / flyOutPx).coerceIn(0f, 1f)
 
     Row(
         modifier = Modifier
+            .padding(horizontal = NoctisDimens.SpaceMd)
             .graphicsLayer {
                 translationX = dragX.value
                 alpha = dragAlpha
@@ -120,41 +117,69 @@ fun SmartHintChip(
                     }
                 )
             }
-            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(
-                    bounded = true,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                ),
-                role = Role.Button,
-                onClick = onApply
-            )
-            .padding(horizontal = NoctisDimens.SpaceMd),
+            .clip(CircleShape)
+            .background(Color(0xCC141417))
+            .border(0.75.dp, Color.White.copy(alpha = 0.10f), CircleShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Row(
+            modifier = Modifier
+                .defaultMinSize(minHeight = 42.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(
+                        bounded = true,
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                    ),
+                    role = Role.Button,
+                    onClick = onApply
+                )
+                .padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .graphicsLayer { alpha = dotAlpha }
+                    .clip(CircleShape)
+                    .background(NoctisColors.AccentAmber)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
+                style = MaterialTheme.typography.labelMedium,
+                color = NoctisColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.action_apply),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = NoctisColors.AccentAmber,
+                maxLines = 1
+            )
+        }
+
         Box(
             modifier = Modifier
-                .size(5.dp)
-                .graphicsLayer { alpha = dotAlpha }
+                .size(42.dp)
                 .clip(CircleShape)
-                .background(NoctisColors.AccentAmber)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(NoctisStringMapper.smartHintRes(hint.type)),
-            style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
-            color = NoctisColors.TextPrimary
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.action_apply),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                shadow = textShadow
-            ),
-            color = NoctisColors.AccentAmber
-        )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.24f)),
+                    role = Role.Button,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = stringResource(R.string.cd_dismiss),
+                tint = NoctisColors.TextSecondary,
+                modifier = Modifier.size(15.dp)
+            )
+        }
     }
 }

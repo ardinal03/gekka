@@ -158,8 +158,8 @@
     <!-- Smart Hints (Jargon-Free Indonesian) -->
     <string name="hint_party_flash">Nyalakan Flash untuk Party Flash?</string>
     <string name="hint_concert_5x">Zoom malam — coba Cine 800T</string>
-    <string name="hint_macro_ultrawide">Objek dekat — pindah ke Wide Macro</string>
-    <string name="hint_portrait_3x">Foto orang? Coba Portrait 3x</string>
+    <string name="hint_macro_ultrawide">Objek dekat — pakai lensa Lebar</string>
+    <string name="hint_portrait_3x">Foto orang? Coba lensa Potret</string>
     <string name="hint_portrait_soft">Foto orang? Coba Gold 200</string>
     <string name="hint_low_light_night">Cahaya redup — coba Cine 800T</string>
 
