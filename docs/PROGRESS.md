@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Unified the 4-icon bottom action bar tint in `GalleryPreviewChrome.kt` so `Edit` (`Tune`) shares the same clean monochrome white (`90%`) aesthetic as `Share`, `Info`, and `Delete` (removed standalone Amber highlight).
 - **2026-12-28**: Fixed `Padding must be non-negative` spring-overshoot crash in `PartedFilmstripItem` (`GalleryPreviewChrome.kt`) by clamping `partedMargin.coerceAtLeast(0.dp)` with critically damped `dampingRatio = 1.0f`.
 - **2026-12-28**: Upgraded **Gallery Preview** to **Samsung One UI 7 × Leica FOTOS** layout (`GalleryPreviewChrome.kt`, `GalleryPhotoInfoSheet.kt`, `GalleryEditorScreen.kt`, `GalleryEditorViewModel.kt`, `MediaRepository.kt`, `CoreUseCases.kt`, `GalleryPhotoReader.kt`, `AndroidMediaRepository.kt`, `NoctisAppContainer.kt`, `strings.xml`): moved date/time & `1 / N` left-aligned beside `←` in TopBar, upgraded bottom filmstrip to center-anchored parted-gap scrubber, added symmetrical 4-icon thumb-zone bar (`Share` · `Edit` Amber · `Info` flat Leica spec sheet · `Delete` with `NoctisEditorialDialog` confirm for app-owned `DCIM/Noctis` shots).
 - **2026-12-28**: Restored top-right Gallery Picker icon in `GalleryPreviewTopBar` (`GalleryPreviewChrome.kt`, `GalleryEditorScreen.kt`) with centered `1 / N` counter and crash-safe external photo prepending.

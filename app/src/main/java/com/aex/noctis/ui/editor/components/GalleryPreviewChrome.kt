@@ -254,7 +254,6 @@ fun GalleryPreviewBottomBar(
             PreviewIconAction(
                 icon = Icons.Outlined.Tune,
                 contentDescription = stringResource(R.string.action_edit),
-                tint = NoctisColors.AccentAmber,
                 enabled = canEdit,
                 onClick = onEnterEditMode
             )
