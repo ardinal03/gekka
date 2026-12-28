@@ -14,13 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,8 +40,8 @@ import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
 
 /**
- * Collapsible `Settings > Lanjutan & Lab` card (default collapsed) grouping power-user tools
- * (`Mode Pro` & `.cube` filter import) cleanly beneath the newbie-first Settings sections.
+ * Collapsible `Settings > Lanjutan & Lab` flat row (default collapsed) grouping power-user tools
+ * (`Mode Pro` & `.cube` filter import) cleanly inside the flat editorial list.
  */
 @Composable
 fun AdvancedLabSection(
@@ -57,31 +57,30 @@ fun AdvancedLabSection(
         label = "lab_chevron_angle"
     )
 
-    SettingsGroupCard(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 62.dp)
+                .defaultMinSize(minHeight = 60.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
                         bounded = true,
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.18f)
+                        color = Color.White.copy(alpha = 0.12f)
                     ),
                     role = Role.Button,
                     onClick = { expanded = !expanded }
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SettingsIconBadge(icon = Icons.Outlined.Science, highlighted = proModeEnabled)
-            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.settings_advanced_lab_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = NoctisColors.TextPrimary
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = stringResource(R.string.settings_advanced_lab_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
@@ -94,7 +93,7 @@ fun AdvancedLabSection(
                 contentDescription = null,
                 tint = NoctisColors.TextSecondary,
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(20.dp)
                     .graphicsLayer { rotationZ = chevronAngle }
             )
         }
@@ -104,16 +103,19 @@ fun AdvancedLabSection(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SettingsCardDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp)
+            ) {
+                SettingsHairlineDivider()
                 SettingsSwitchRow(
-                    icon = Icons.Outlined.Tune,
                     title = stringResource(R.string.settings_pro_mode_title),
                     subtitle = stringResource(R.string.settings_pro_mode_subtitle),
                     checked = proModeEnabled,
                     onCheckedChange = onProModeChange
                 )
-                SettingsCardDivider()
+                SettingsHairlineDivider()
                 ImportLutActionRow(onClick = onImportLutClick)
             }
         }
