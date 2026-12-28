@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -188,11 +190,15 @@ fun GalleryPreviewBottomBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = currentIndex.coerceAtLeast(0)
+    )
     val snapFling = rememberSnapFlingBehavior(
         lazyListState = listState,
         snapPosition = SnapPosition.Center
     )
+    val isDragged by listState.interactionSource.collectIsDraggedAsState()
+    var isUserScrubbing by remember { mutableStateOf(false) }
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     val latestOnScrub by rememberUpdatedState(onScrubToIndex)
     var lastScrubbedIndex by remember { mutableIntStateOf(-1) }
@@ -206,11 +212,20 @@ fun GalleryPreviewBottomBar(
         )
     }
 
-    // Live bi-directional center-snap scrubbing when user drags/flings the filmstrip
+    // Track true user drag + momentum fling/snap separately from programmatic animateScrollToItem
+    LaunchedEffect(isDragged, listState.isScrollInProgress) {
+        if (isDragged) {
+            isUserScrubbing = true
+        } else if (!listState.isScrollInProgress) {
+            isUserScrubbing = false
+        }
+    }
+
+    // Live bi-directional center-snap scrubbing ONLY during user drag/fling (never programmatic scroll)
     LaunchedEffect(listState, photos.size) {
         if (photos.size <= 1) return@LaunchedEffect
         snapshotFlow {
-            if (!listState.isScrollInProgress) return@snapshotFlow null
+            if ((!isDragged && !isUserScrubbing) || !listState.isScrollInProgress) return@snapshotFlow null
             val info = listState.layoutInfo
             val visible = info.visibleItemsInfo
             if (visible.isEmpty()) return@snapshotFlow null
@@ -230,13 +245,13 @@ fun GalleryPreviewBottomBar(
             }
     }
 
-    // Sync filmstrip to dead-center ONLY when pager changes externally (never double-bumping snapFling)
+    // Smoothly center filmstrip on tap or external pager swipe (never fighting user drag/snapFling)
     LaunchedEffect(currentIndex, photos.size) {
         if (currentIndex == lastScrubbedIndex) {
             lastScrubbedIndex = -1
             return@LaunchedEffect
         }
-        if (!listState.isScrollInProgress && photos.isNotEmpty() && currentIndex in photos.indices) {
+        if (!isDragged && !isUserScrubbing && photos.isNotEmpty() && currentIndex in photos.indices) {
             listState.animateScrollToItem(index = currentIndex)
         }
     }
@@ -283,6 +298,7 @@ fun GalleryPreviewBottomBar(
                             },
                             onClick = {
                                 if (index != currentIndex) {
+                                    isUserScrubbing = false
                                     lastScrubbedIndex = -1
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectIndex(index)

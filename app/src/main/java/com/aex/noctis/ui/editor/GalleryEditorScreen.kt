@@ -147,7 +147,8 @@ fun GalleryEditorScreen(
                 )
 
                 LaunchedEffect(state.currentPhotoIndex, state.galleryPhotos.size) {
-                    if (state.galleryPhotos.isNotEmpty() &&
+                    if (!pagerState.isScrollInProgress &&
+                        state.galleryPhotos.isNotEmpty() &&
                         state.currentPhotoIndex in state.galleryPhotos.indices &&
                         pagerState.currentPage != state.currentPhotoIndex
                     ) {
@@ -209,7 +210,7 @@ fun GalleryEditorScreen(
                             canDelete = activePhoto != null,
                             onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                             onSelectIndex = { idx ->
-                                scope.launch { pagerState.animateScrollToPage(idx) }
+                                scope.launch { pagerState.scrollToPage(idx) }
                             },
                             onScrubToIndex = { idx ->
                                 scope.launch { pagerState.scrollToPage(idx) }
