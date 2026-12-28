@@ -26,7 +26,7 @@
   - `doc-sync-guardian` — Mandatory post-task doc & workflow updater
 
 ## Current Project State
-- **Brand & ID**: **Gekka** (*by AEX*) | App ID: `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko Eye (vertical pinhole slit)
+- **Brand & ID**: **Gekka** (*by AEX*) | App ID: `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (gecko perched on camera + pinhole-slit eye lens)
 - **Supported Devices**: Tier 1 Hero (`Galaxy S25 Ultra`) | Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`) | Tier 3 Standard Android (`minSdk 31`)
 - **Current Phase**: **M0–M6 + V3-A..V3-D 100% Complete & Live-Verified on Galaxy S25 Ultra (`SM-S938B` / Android 17)** (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
 - **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`
