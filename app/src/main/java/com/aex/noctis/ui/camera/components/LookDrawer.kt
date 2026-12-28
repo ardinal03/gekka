@@ -1,10 +1,12 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,9 +22,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,12 +44,15 @@ import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
+import kotlinx.coroutines.delay
 
 /**
- * Compact 3-Row Symmetrical Inline Filter Studio:
- * - Row 1: Vertically centered preset category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern`) + `Atur`.
- * - Row 2: Material 3 Expressive split-track [NoctisExpressiveSlider] with right-aligned `%`.
- * - Row 3: Color-swatch [PresetCarousel] showing each preset's visual tone character.
+ * Compact 3-Row Symmetrical Inline Filter Studio with Transient Situation Hint:
+ * - Quiet top transient caption (zero layout shift): fades in when opening or switching preset,
+ *   then auto-fades out after 2.6s so the viewfinder stays uncluttered and never occluded by thumb.
+ * - Row 1: Preset category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern`) + `Atur`.
+ * - Row 2: Color-swatch [PresetCarousel] directly beneath its parent tabs.
+ * - Row 3: Material 3 Expressive split-track [NoctisExpressiveSlider] in the prime thumb zone.
  */
 @Composable
 fun LookDrawer(
@@ -57,32 +70,55 @@ fun LookDrawer(
     val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
     val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
 
+    var showTransientHint by remember { mutableStateOf(true) }
+    LaunchedEffect(activePresetId) {
+        showTransientHint = true
+        delay(2_600L)
+        showTransientHint = false
+    }
+    val hintAlpha by animateFloatAsState(
+        targetValue = if (showTransientHint) 1f else 0f,
+        animationSpec = tween(durationMillis = if (showTransientHint) 150 else 360),
+        label = "look_transient_hint_alpha"
+    )
+    val hintShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.90f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 8f
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 4.dp),
+            .padding(top = 2.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Subtle 1-line newbie situation hint ("cocok digunakan ketika...")
-        AnimatedContent(
-            targetState = tagline,
-            transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
-            label = "look_drawer_tagline"
-        ) { hintText ->
-            Text(
-                text = hintText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = NoctisColors.TextSecondary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = NoctisDimens.SpaceMd)
-            )
+        // Zero-jump transient 1-line situation hint above the controls (0% thumb occlusion)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(20.dp)
+                .padding(horizontal = NoctisDimens.SpaceMd)
+                .graphicsLayer { alpha = hintAlpha },
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = tagline,
+                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                label = "look_drawer_tagline"
+            ) { hintText ->
+                Text(
+                    text = hintText,
+                    style = MaterialTheme.typography.bodyMedium.copy(shadow = hintShadow),
+                    color = NoctisColors.TextPrimary.copy(alpha = 0.84f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-
-        Spacer(modifier = Modifier.height(2.dp))
 
         // Row 1: Symmetrically aligned `16dp` tabs + right-flush `Atur` button
         Row(
@@ -112,22 +148,22 @@ fun LookDrawer(
             }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Row 2: M3 Expressive Split-Track Intensity Slider
-        NoctisExpressiveSlider(
-            value = tweak.intensity,
-            onValueChange = onIntensityChange,
-            modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Row 3: Color-Swatch Preset Strip
+        // Row 2: Color-Swatch Preset Strip directly below parent category tabs
         PresetCarousel(
             presets = filteredPresets,
             activePresetId = activePresetId,
             onSelectPreset = onSelectPreset
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Row 3: M3 Expressive Split-Track Intensity Slider in prime thumb reach
+        NoctisExpressiveSlider(
+            value = tweak.intensity,
+            onValueChange = onIntensityChange,
+            modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)
         )
     }
 }
