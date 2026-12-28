@@ -7,18 +7,24 @@ import org.junit.Test
 class FpsRangeSelectorTest {
 
     private val s25UltraRanges = listOf(
-        15..30,
+        15..15,
         24..24,
-        24..30,
+        15..30,
         30..30,
-        30..60,
+        15..60,
         60..60
     )
 
     @Test
-    fun `prefers adaptive 30 to 60 in photo mode on S25 Ultra for silky panning`() {
-        assertEquals(30..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = null))
-        assertEquals(30..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = 0))
+    fun `prefers fixed 60fps in photo mode on S25 Ultra for silky panning`() {
+        assertEquals(60..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = null))
+        assertEquals(60..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = 0))
+    }
+
+    @Test
+    fun `falls back to adaptive 15 to 60 in photo mode when fixed 60 is unavailable`() {
+        val adaptiveOnly = listOf(15..30, 30..30, 15..60)
+        assertEquals(15..60, FpsRangeSelector.selectBounds(adaptiveOnly, targetFps = null))
     }
 
     @Test

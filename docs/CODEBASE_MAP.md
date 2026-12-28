@@ -79,7 +79,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`VideoEncoderSelector`, `orientationHint`, `"rwt"` retry, `OnErrorListener`, silent mic fallback) |
 | `camera/DeviceCameraProfile.kt` | `[ACTIVE]` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom range, OIS, ISO/EV & Camera2 Extension discovery |
 | `camera/CameraSizeSelector.kt` | `[ACTIVE]` | `CameraSizeSelector` | Optimal preview & 12MP flagship still JPEG stream resolution picker |
-| `camera/FpsRangeSelector.kt` | `[ACTIVE]` | `FpsRangeSelector` | Selects Camera2 `CONTROL_AE_TARGET_FPS_RANGE`: `30..60` / `24..30` high-floor adaptive range in Photo preview (cleared on still capture) & fixed `[60,60]`/`[30,30]` in Video mode |
+| `camera/FpsRangeSelector.kt` | `[ACTIVE]` | `FpsRangeSelector` | Selects Camera2 `CONTROL_AE_TARGET_FPS_RANGE`: locked `60..60` (fallback `15..60`/`30..30`) in Photo preview (cleared on still capture) & fixed `[60,60]`/`[30,30]` in Video mode |
 | `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `TARGET_FPS_RANGE`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
 | `camera/ThermalMonitor.kt` | `[ACTIVE]` | `ThermalMonitor` | Android 12+ `PowerManager.OnThermalStatusChangedListener` exposing `:domain` `ThermalLevel` `StateFlow` |

@@ -51,19 +51,25 @@ internal object FpsRangeSelector {
     }
 
     private fun selectPhotoPreviewBounds(availableRanges: List<IntRange>): IntRange? {
-        // 1. Adaptive 30..60 (or >=24..60) gives 60fps silky panning in good light & 30fps floor indoors
+        // 1. Fixed 60..60 locks true 60fps silky panning (16.6ms) matching flagship stock cameras
+        //    and avoids 50Hz indoor antibanding dropping adaptive ranges back down to 30fps.
         availableRanges
-            .filter { it.first in 24..30 && it.last >= 60 }
+            .firstOrNull { it.first == 60 && it.last == 60 }
+            ?.let { return it }
+
+        // 2. Adaptive high-refresh range reaching 60fps (e.g. 30..60 or 15..60)
+        availableRanges
+            .filter { it.last >= 60 }
             .maxWithOrNull(compareBy<IntRange> { it.first }.thenBy { it.last })
             ?.let { return it }
 
-        // 2. Smooth 24..30 or 30..30 floor on 30fps-capped sensors / front cameras
+        // 3. Smooth 30..30 or 24..30 floor on 30fps-capped sensors / front cameras
         availableRanges
             .filter { it.first in 24..30 && it.last >= 30 }
             .maxWithOrNull(compareBy<IntRange> { it.last }.thenBy { it.first })
             ?.let { return it }
 
-        // 3. Highest-floor range reaching at least 30fps
+        // 4. Highest-floor range reaching at least 30fps
         return availableRanges
             .filter { it.last >= 30 }
             .maxWithOrNull(compareBy<IntRange> { it.first }.thenBy { it.last })
