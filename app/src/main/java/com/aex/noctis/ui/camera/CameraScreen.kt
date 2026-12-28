@@ -86,6 +86,7 @@ import com.aex.noctis.ui.camera.components.BottomLookAndMenuRow
 import com.aex.noctis.ui.camera.components.BottomModeRow
 import com.aex.noctis.ui.camera.components.BottomThumbBar
 import com.aex.noctis.ui.camera.components.CameraPermissionGate
+import com.aex.noctis.ui.camera.components.CameraTopBar
 import com.aex.noctis.ui.camera.components.DateStampOverlayPreview
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.HiddenProBar
@@ -98,7 +99,6 @@ import com.aex.noctis.ui.camera.components.SimpleTweakSheet
 import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
-import com.aex.noctis.ui.camera.components.WhisperTopStatusStrip
 import com.aex.noctis.ui.camera.components.detectViewfinderGestures
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.settings.SettingsSheet
@@ -349,7 +349,7 @@ fun CameraScreen(
 
     // Fold real window insets into animated padding & keep viewfinder 100% immune to drawer/modal toggles
     val animatedVfTopPad by animateDpAsState(
-        targetValue = if (isFramedMatte) statusTopDp + 44.dp else 0.dp,
+        targetValue = if (isFramedMatte) statusTopDp + 48.dp else 0.dp,
         animationSpec = tween(220),
         label = "vf_top_pad"
     )
@@ -628,7 +628,7 @@ fun CameraScreen(
             )
         }
 
-        // Fixed-height 44dp Ultra-Whisper Top Status Strip
+        // Fixed-height 48dp Clean Beginner Top Bar (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`)
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -636,29 +636,43 @@ fun CameraScreen(
                 .background(if (isFramedMatte) solidBlackVeil else ultraWhisperTopVeil)
                 .statusBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = NoctisDimens.SpaceMd),
+                .padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .height(NoctisDimens.MinTouchTarget),
                 contentAlignment = Alignment.Center
             ) {
                 if (state.isRecordingVideo) {
                     RecordingTimerPill(elapsedSeconds = state.recordingSeconds)
                 } else {
-                    WhisperTopStatusStrip(
+                    CameraTopBar(
                         captureMode = state.captureMode,
                         photoAspectRatio = state.photoAspectRatio,
                         videoQuality = state.videoQuality,
                         flashMode = state.flashMode,
                         timerOption = state.timerOption,
-                        exposureOffset = state.exposureOffset - state.baselineExposureOffset,
-                        signatureFrame = state.signatureFrame,
-                        proModeEnabled = state.proModeEnabled,
                         controlsEnabled = !state.isCapturing,
-                        onOpenFlyingMenu = viewModel::toggleQuickTray
+                        onCycleFlash = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.cycleFlashMode()
+                        },
+                        onCycleTimer = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.cycleTimer()
+                        },
+                        onCycleFormat = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (isPhotoMode) viewModel.cyclePhotoAspectRatio() else viewModel.cycleVideoQualityQuick()
+                        },
+                        onOpenSettings = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.closeQuickTray()
+                            viewModel.closeLookDrawer()
+                            viewModel.openSettingsSheet()
+                        }
                     )
                 }
             }
