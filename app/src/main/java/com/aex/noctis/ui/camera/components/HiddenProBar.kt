@@ -59,19 +59,45 @@ import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 enum class ProControlTab {
     ISO, SHUTTER, FOCUS, WB
 }
 
+private val STANDARD_ISO_STOPS = listOf(
+    50, 64, 80, 100, 125, 160, 200, 250, 320, 400,
+    500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 6400
+)
+
+private val STANDARD_SHUTTER_STOPS_NANOS = listOf(
+    250_000L,       // 1/4000s
+    500_000L,       // 1/2000s
+    1_000_000L,     // 1/1000s
+    2_000_000L,     // 1/500s
+    4_000_000L,     // 1/250s
+    6_250_000L,     // 1/160s
+    8_000_000L,     // 1/125s
+    12_500_000L,    // 1/80s
+    16_666_667L,    // 1/60s
+    25_000_000L,    // 1/40s
+    33_333_333L,    // 1/30s
+    66_666_667L,    // 1/15s
+    125_000_000L,   // 1/8s
+    250_000_000L,   // 1/4s
+    500_000_000L,   // 1/2s
+    1_000_000_000L, // 1.0s
+    2_000_000_000L, // 2.0s
+    4_000_000_000L  // 4.0s
+)
+
 /**
  * Dark Leica Hardware Manual Pro Bar (strictly hidden unless `Mode Pro` is enabled):
  * - Symmetrical 4-column `ISO · SS · MF · WB` strip (no trailing `×`, toggled via `⊞` or Settings).
- * - Smoothly expands a borderless 120Hz `NoctisExpressiveSlider` + fixed right `Auto` reset slot.
- * - Hoists [activeTab] so outside viewfinder taps cleanly close the slider instead of focusing.
+ * - Equal-width photographic stop tables for ISO (1/3-stop) & Shutter Speed (Leica mechanical
+ *   dial stops) + quadratic precision curve for Manual Focus, driving a smooth 120Hz
+ *   `NoctisExpressiveSlider` with tactile click detents per stop.
  */
 @Composable
 fun HiddenProBar(
@@ -265,6 +291,15 @@ private fun ProControlSliderStrip(
     onUpdateOverrides: ((ProOverrides) -> ProOverrides) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val isoStops = remember(isoRange) {
+        STANDARD_ISO_STOPS.filter { it in isoRange }.ifEmpty { listOf(isoRange.first, isoRange.last).distinct() }
+    }
+    val shutterStops = remember(shutterRangeNanos) {
+        STANDARD_SHUTTER_STOPS_NANOS.filter { it in shutterRangeNanos }
+            .ifEmpty { listOf(shutterRangeNanos.first, shutterRangeNanos.last).distinct() }
+    }
+    val safeMaxFocus = maxFocusDiopters.coerceAtLeast(1f)
+
     val isManual = when (tab) {
         ProControlTab.ISO -> overrides.iso != null
         ProControlTab.SHUTTER -> overrides.shutterTimeNanos != null
@@ -273,41 +308,43 @@ private fun ProControlSliderStrip(
     }
 
     val sliderRange: ClosedFloatingPointRange<Float>
-    val committedValue: Float
+    val committedPos: Float
     when (tab) {
         ProControlTab.ISO -> {
-            val minIso = isoRange.first.coerceAtLeast(50).toFloat()
-            val maxIso = isoRange.last.coerceAtLeast(isoRange.first + 100).toFloat()
-            sliderRange = minIso..maxIso
-            committedValue = (overrides.iso ?: 200).toFloat().coerceIn(minIso, maxIso)
+            val maxIdx = (isoStops.lastIndex).coerceAtLeast(1).toFloat()
+            sliderRange = 0f..maxIdx
+            val targetIso = overrides.iso ?: 200
+            committedPos = nearestIndex(isoStops, targetIso).toFloat()
         }
         ProControlTab.SHUTTER -> {
-            val minLog = ln(shutterRangeNanos.first.coerceAtLeast(100_000L).toDouble()).toFloat()
-            val maxLog = ln(shutterRangeNanos.last.coerceAtLeast(shutterRangeNanos.first + 1L).toDouble()).toFloat()
-            sliderRange = minLog..maxLog
-            committedValue = ln((overrides.shutterTimeNanos ?: 8_000_000L).toDouble()).toFloat().coerceIn(minLog, maxLog)
+            val maxIdx = (shutterStops.lastIndex).coerceAtLeast(1).toFloat()
+            sliderRange = 0f..maxIdx
+            val targetNs = overrides.shutterTimeNanos ?: 16_666_667L
+            committedPos = nearestLongIndex(shutterStops, targetNs).toFloat()
         }
         ProControlTab.FOCUS -> {
-            sliderRange = 0f..maxFocusDiopters.coerceAtLeast(1f)
-            committedValue = (overrides.manualFocusDiopters ?: 0f).coerceIn(sliderRange.start, sliderRange.endInclusive)
+            // Quadratic mapping gives 3x finer thumb precision on normal 0.5m..infinity focus
+            sliderRange = 0f..1f
+            val curDiopters = (overrides.manualFocusDiopters ?: 0f).coerceIn(0f, safeMaxFocus)
+            committedPos = sqrt((curDiopters / safeMaxFocus).coerceIn(0f, 1f))
         }
         ProControlTab.WB -> {
             val minK = WhiteBalanceKelvinMapper.MIN_KELVIN.toFloat()
             val maxK = WhiteBalanceKelvinMapper.MAX_KELVIN.toFloat()
             sliderRange = minK..maxK
-            committedValue = (overrides.whiteBalanceKelvin ?: 5200).toFloat().coerceIn(minK, maxK)
+            committedPos = (overrides.whiteBalanceKelvin ?: 5200).toFloat().coerceIn(minK, maxK)
         }
     }
 
-    var visualValue by remember(tab) { mutableFloatStateOf(committedValue) }
-    val snapTolerance = when (tab) {
-        ProControlTab.ISO -> 30f
+    var visualPos by remember(tab) { mutableFloatStateOf(committedPos) }
+    val syncTolerance = when (tab) {
+        ProControlTab.ISO, ProControlTab.SHUTTER -> 0.55f
         ProControlTab.WB -> 60f
-        else -> 0.05f
+        ProControlTab.FOCUS -> 0.03f
     }
-    LaunchedEffect(tab, committedValue, isManual) {
-        if (!isManual || abs(visualValue - committedValue) > snapTolerance) {
-            visualValue = committedValue
+    LaunchedEffect(tab, committedPos, isManual) {
+        if (!isManual || abs(visualPos - committedPos) > syncTolerance) {
+            visualPos = committedPos
         }
     }
 
@@ -329,26 +366,37 @@ private fun ProControlSliderStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         NoctisExpressiveSlider(
-            value = visualValue,
+            value = visualPos,
             onValueChange = { next ->
-                visualValue = next
+                visualPos = next
                 when (tab) {
                     ProControlTab.ISO -> {
-                        val snapped = ((next / 50f).roundToInt() * 50).coerceIn(isoRange.first, isoRange.last)
-                        onUpdateOverrides { it.copy(iso = snapped) }
+                        val idx = next.roundToInt().coerceIn(0, isoStops.lastIndex)
+                        val stopIso = isoStops[idx]
+                        if (stopIso != overrides.iso) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdateOverrides { it.copy(iso = stopIso) }
+                        }
                     }
                     ProControlTab.SHUTTER -> {
-                        val nanos = exp(next.toDouble()).toLong()
-                            .coerceIn(shutterRangeNanos.first, shutterRangeNanos.last)
-                        onUpdateOverrides { it.copy(shutterTimeNanos = nanos) }
+                        val idx = next.roundToInt().coerceIn(0, shutterStops.lastIndex)
+                        val stopNs = shutterStops[idx]
+                        if (stopNs != overrides.shutterTimeNanos) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdateOverrides { it.copy(shutterTimeNanos = stopNs) }
+                        }
                     }
                     ProControlTab.FOCUS -> {
-                        onUpdateOverrides { it.copy(manualFocusDiopters = next) }
+                        val t = next.coerceIn(0f, 1f)
+                        val diopters = (t * t) * safeMaxFocus
+                        onUpdateOverrides { it.copy(manualFocusDiopters = diopters) }
                     }
                     ProControlTab.WB -> {
                         val snapped = ((next / 100f).roundToInt() * 100)
                             .coerceIn(WhiteBalanceKelvinMapper.MIN_KELVIN, WhiteBalanceKelvinMapper.MAX_KELVIN)
-                        onUpdateOverrides { it.copy(whiteBalanceKelvin = snapped) }
+                        if (snapped != overrides.whiteBalanceKelvin) {
+                            onUpdateOverrides { it.copy(whiteBalanceKelvin = snapped) }
+                        }
                     }
                 }
             },
@@ -399,10 +447,18 @@ private fun ProControlSliderStrip(
     }
 }
 
+private fun nearestIndex(stops: List<Int>, target: Int): Int =
+    stops.indices.minByOrNull { abs(stops[it] - target) } ?: 0
+
+private fun nearestLongIndex(stops: List<Long>, target: Long): Int =
+    stops.indices.minByOrNull { abs(stops[it] - target) } ?: 0
+
 private fun formatShutter(nanos: Long): String {
     val seconds = nanos / 1_000_000_000.0
-    return if (seconds >= 0.5) {
-        String.format(Locale.US, "%.1fs", seconds)
+    return if (seconds >= 0.95) {
+        String.format(Locale.US, "%.0fs", seconds)
+    } else if (seconds >= 0.45) {
+        "1/2s"
     } else {
         val denom = (1.0 / seconds.coerceAtLeast(1e-5)).roundToInt().coerceAtLeast(1)
         "1/${denom}s"
