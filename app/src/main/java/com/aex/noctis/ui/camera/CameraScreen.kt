@@ -555,10 +555,10 @@ fun CameraScreen(
                     countdownSeconds = state.countdownSeconds
                 )
 
-                // Retro Date Stamp live preview (Photo mode Idle only, upright orientation-aware)
+                // Retro Date Stamp live preview (Photo mode Idle or LookDrawer so toggling is immediately visible)
                 if (isPhotoMode &&
                     state.opticalFx.dateStampEnabled &&
-                    activeBottomPanel == BottomDeckPanel.IDLE
+                    activeBottomPanel != BottomDeckPanel.FLYING_MENU
                 ) {
                     val liveDateText = remember(state.opticalFx.dateStampEnabled) {
                         DateStampFormatter.format()
@@ -743,9 +743,24 @@ fun CameraScreen(
                             presets = state.presets,
                             activeTab = state.activePresetTab,
                             tweak = state.tweak,
+                            opticalFx = state.opticalFx,
+                            dateStampVisible = isPhotoMode,
                             onSelectTab = { tab ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPresetTab(tab)
+                            },
+                            onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
+                            onCycleGrain = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.cycleGrainLevel()
+                            },
+                            onToggleGlow = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleGlow()
+                            },
+                            onToggleDateStamp = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleDateStamp()
                             },
                             onOpenTweakSheet = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
