@@ -25,6 +25,7 @@ class NoctisShutterSound(context: Context) {
     private val soundLock = Any()
     private var actionSound: MediaActionSound? = null
     private var softPhotoTrack: AudioTrack? = null
+    private var hasPlayedSoftPhotoTrack: Boolean = false
 
     fun playShutterClick() {
         val mandatory = isMandatoryByRegion()
@@ -59,11 +60,14 @@ class NoctisShutterSound(context: Context) {
         synchronized(soundLock) {
             try {
                 val track = ensureSoftPhotoTrackLocked() ?: return
-                if (track.playState != AudioTrack.PLAYSTATE_STOPPED) {
-                    track.stop()
+                if (hasPlayedSoftPhotoTrack) {
+                    if (track.playState != AudioTrack.PLAYSTATE_STOPPED) {
+                        track.stop()
+                    }
+                    track.reloadStaticData()
                 }
-                track.reloadStaticData()
                 track.play()
+                hasPlayedSoftPhotoTrack = true
             } catch (_: Exception) {
                 releaseSoftPhotoTrackLocked()
             }
@@ -93,22 +97,25 @@ class NoctisShutterSound(context: Context) {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(bufferBytes)
             .build()
-        if (created.state != AudioTrack.STATE_INITIALIZED) {
+        // MODE_STATIC starts in STATE_NO_STATIC_DATA until write() populates the buffer.
+        if (created.state == AudioTrack.STATE_UNINITIALIZED) {
             created.release()
             return null
         }
         val written = created.write(pcm, 0, pcm.size)
-        if (written <= 0) {
+        if (written <= 0 || created.state != AudioTrack.STATE_INITIALIZED) {
             created.release()
             return null
         }
         softPhotoTrack = created
+        hasPlayedSoftPhotoTrack = false
         return created
     }
 
     private fun releaseSoftPhotoTrackLocked() {
         val track = softPhotoTrack ?: return
         softPhotoTrack = null
+        hasPlayedSoftPhotoTrack = false
         try {
             if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
                 track.stop()
