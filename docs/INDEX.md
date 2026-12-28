@@ -7,6 +7,7 @@
 | If your task involves... | Read this doc first |
 | :--- | :--- |
 | **Canonical Master Spec (v3 Final)** — Product, Architecture, 17 Presets, Optical FX, S25U Automation, UI/UX, `Lanjutan & Lab`, Verification Ledger & Diff | **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** |
+| **UI Component Map & Newbie UX Audit** — Atomic-to-screen UI inventory, verified behaviors, newbie UX improvements & `[TBD]` ledger | **[UI_COMPONENT_AUDIT.md](./UI_COMPONENT_AUDIT.md)** |
 | Finding files, classes, interfaces, key functions | [CODEBASE_MAP.md](./CODEBASE_MAP.md) |
 | Dev loop, milestones, verification, deployment gate | [WORKFLOW.md](./WORKFLOW.md) |
 | What is done, what is next, recent changes | [PROGRESS.md](./PROGRESS.md) |
