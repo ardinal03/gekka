@@ -110,7 +110,9 @@
     <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
     <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB</string>
     <string name="settings_custom_presets_title">Preset Saya</string>
-    <string name="settings_custom_presets_empty">Belum ada preset pribadi. Simpan lewat menu Atur atau impor file .cube.</string>
+    <string name="settings_custom_presets_subtitle">Kelola preset pribadi &amp; filter .cube</string>
+    <string name="settings_custom_presets_empty">Simpan dari menu Atur atau impor .cube</string>
+    <string name="settings_custom_presets_none">Kosong</string>
     <string name="settings_rename_title">Ubah Nama Preset</string>
     <string name="settings_rename_hint">Nama baru preset</string>
     <string name="settings_delete_confirm_title">Hapus Preset?</string>

@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Upgraded **`Preset Saya`** (`CustomPresetManagerSection.kt`, `strings.xml`) to a collapsible flat editorial accordion matching `Lanjutan & Lab`: shows calm `Kosong` state when empty, Amber tabular count + rotating chevron when populated, derived mini tone swatches per preset, and ripple-free neutral rename/delete icon actions.
 - **2026-12-28**: Replaced boxed dot-badge `DeviceTierStatusCard` with a flat Leica/Halide editorial hardware footer (`NOCTIS — BY AEX` + muted calibration spec below hairline divider) in `DeviceTierStatusCard.kt`, `SettingsSheet.kt`, & `strings.xml`.
 - **2026-12-28**: Eliminated **60 FPS indoor focus hunting ("fokus maju-mundur")** on Galaxy S25 Ultra (`CaptureRequestConfigurator.kt`, `CameraEngine.kt`): switched continuous autofocus from aggressive contrast-sweep `CONTROL_AF_MODE_CONTINUOUS_PICTURE` to hysteresis-damped `CONTROL_AF_MODE_CONTINUOUS_VIDEO` (when supported by `CONTROL_AF_AVAILABLE_MODES`) so 60fps viewfinder PDAF stays rock-steady while preserving instant Tap-to-Focus lock.
 - **2026-12-28**: Replaced stock Material 3 Switch in Settings with bespoke **`NoctisPrecisionSwitch`** (`44×24dp` spring-sliding toggle with micro-haptic) and removed edge-clipped row ripples across `SettingsSwitchRow`, `ImportLutActionRow`, & `AdvancedLabSection` (`SettingsToggleRows.kt`, `AdvancedLabSection.kt`).

@@ -134,7 +134,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `SettingsSectionHeader`, `SettingsHairlineDivider`, `SettingsSlidingSegmentedBar`, `ImportLutActionRow`, `SettingsSwitchRow`, `NoctisPrecisionSwitch` | Flat editorial section headers, `0.5dp` hairline dividers, spring-animated sliding pill segmented bar, ripple-free `44×24dp` precision switch & clean opacity-press action rows |
 | `ui/settings/components/VideoQualitySelectorRow.kt` | `[ACTIVE]` | `VideoQualitySelectorRow` | Precision 4-segment sliding-pill `Kualitas Video` bar (`1080·30`..`4K·60`) with haptic detents |
 | `ui/settings/components/SignatureFrameSettingsRow.kt` | `[ACTIVE]` | `SignatureFrameSettingsRow` | Flat `Frame Signature` toggle expanding a 2-segment sliding-pill Putih/Hitam swatch bar |
-| `ui/settings/components/CustomPresetManagerSection.kt` | `[ACTIVE]` | `CustomPresetManagerSection`, `RenamePresetDialog` | Flat editorial list to rename & delete user-created and imported `.cube` presets |
+| `ui/settings/components/CustomPresetManagerSection.kt` | `[ACTIVE]` | `CustomPresetManagerSection`, `RenamePresetDialog` | Collapsible flat `Preset Saya` accordion with derived mini tone swatches & ripple-free rename/delete actions |
 
 ## Unit Test Map (All 4 Modules)
 
