@@ -1,3 +1,5 @@
+> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
+
 # Galaxy Flagship Camera2, 3-Tier Support & Smart Hints Spec
 
 ## 1. 3-Tier Device Compatibility & Adaptive Discovery (`domain/device/DeviceTierClassifier.kt`)

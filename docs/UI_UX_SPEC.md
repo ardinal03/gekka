@@ -1,3 +1,5 @@
+> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
+
 # Brand & UI/UX Specification — Noctis (by AEX)
 
 ## 1. Brand Identity, Icon & Visual Tokens (`ui/theme/NoctisTheme.kt`)
