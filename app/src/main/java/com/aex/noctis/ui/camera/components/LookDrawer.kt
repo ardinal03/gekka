@@ -1,5 +1,10 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,11 +17,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
@@ -37,6 +46,7 @@ fun LookDrawer(
     presets: List<CameraPreset>,
     activePresetId: String,
     activeTab: PresetTab,
+    tagline: String,
     tweak: SimpleTweak,
     onSelectTab: (PresetTab) -> Unit,
     onSelectPreset: (CameraPreset) -> Unit,
@@ -53,6 +63,27 @@ fun LookDrawer(
             .padding(top = 4.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Subtle 1-line newbie situation hint ("cocok digunakan ketika...")
+        AnimatedContent(
+            targetState = tagline,
+            transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
+            label = "look_drawer_tagline"
+        ) { hintText ->
+            Text(
+                text = hintText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = NoctisColors.TextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NoctisDimens.SpaceMd)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
         // Row 1: Symmetrically aligned `16dp` tabs + right-flush `Atur` button
         Row(
             modifier = Modifier

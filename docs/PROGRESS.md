@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Restored clean centered 1-line preset situation hint (`tagline`) with smooth crossfade at top of **`LookDrawer`** (`LookDrawer.kt`, `CameraScreen.kt`).
 - **2026-12-28**: Completed **UI Component #4 (`LookDrawer` Row 3 — Color-Swatch `PresetCarousel`)** (`PresetCarousel.kt`, `LookDrawer.kt`, `CameraScreen.kt`): redesigned preset cards into compact `96dp` cards with curated 3-stop tone swatches for all 17 built-in presets + custom gold, removed repeated category subtitles, added Warm Amber active border & press recoil, and wired Row 3 into the 3-row `LookDrawer`.
 - **2026-12-28**: Placed `%` readout cleanly on the right side of **`NoctisExpressiveSlider`** (`NoctisExpressiveSlider.kt`, vertically centered with track, tabular-nums, Amber highlight while dragging).
 - **2026-12-28**: Fixed frame-0 `coerceIn` crash in **`NoctisExpressiveSlider`** when `trackWidthPx == 0f` before `onSizeChanged` (`maxShift = (trackWidthPx / 2f - 22f).coerceAtLeast(0f)`).
