@@ -17,12 +17,25 @@ private const val MAX_PRESET_NAME_LENGTH = 40
  */
 fun suggestCustomPresetName(basePresetName: String, tweak: SimpleTweak): String {
     val axes = listOf(
-        abs(tweak.warmth) to if (tweak.warmth >= 0f) "Hangat" else "Sejuk",
-        abs(tweak.brightness) to if (tweak.brightness >= 0f) "Cerah" else "Gelap",
-        abs(tweak.clarity) to if (tweak.clarity >= 0f) "Tajam" else "Lembut"
+        abs(tweak.warmth) to if (tweak.warmth >= 0f) "Warm" else "Cool",
+        abs(tweak.brightness) to if (tweak.brightness >= 0f) "Bright" else "Dark",
+        abs(tweak.clarity) to if (tweak.clarity >= 0f) "Crisp" else "Soft"
     )
     val dominant = axes.maxByOrNull { it.first }
-    val mood = if (dominant != null && dominant.first >= 0.05f) dominant.second else "Halus"
+    val mood = if (dominant != null && dominant.first >= 0.05f) dominant.second else "Subtle"
+    return "$basePresetName · $mood".take(MAX_PRESET_NAME_LENGTH)
+}
+
+@Composable
+fun suggestLocalizedPresetName(basePresetName: String, tweak: SimpleTweak): String {
+    val axes = listOf(
+        abs(tweak.warmth) to if (tweak.warmth >= 0f) R.string.mood_warm else R.string.mood_cool,
+        abs(tweak.brightness) to if (tweak.brightness >= 0f) R.string.mood_bright else R.string.mood_dark,
+        abs(tweak.clarity) to if (tweak.clarity >= 0f) R.string.mood_crisp else R.string.mood_soft
+    )
+    val dominant = axes.maxByOrNull { it.first }
+    val moodRes = if (dominant != null && dominant.first >= 0.05f) dominant.second else R.string.mood_subtle
+    val mood = stringResource(moodRes)
     return "$basePresetName · $mood".take(MAX_PRESET_NAME_LENGTH)
 }
 

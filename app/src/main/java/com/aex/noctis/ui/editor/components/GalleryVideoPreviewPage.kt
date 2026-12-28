@@ -147,11 +147,20 @@ fun GalleryVideoPreviewPage(
         }
     }
 
+    val latestCanHostVideo by rememberUpdatedState(canHostVideo)
+
     DisposableEffect(lifecycleOwner, item.uri.value) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && surfaceMounted) {
-                playerHolder.pause()
-                isPlaying = false
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> if (surfaceMounted) {
+                    playerHolder.pause()
+                    isPlaying = false
+                }
+                Lifecycle.Event.ON_RESUME -> if (surfaceMounted && !latestUserPaused && latestCanHostVideo) {
+                    playerHolder.resume(muted = latestMuted)
+                    isPlaying = true
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -209,6 +218,7 @@ fun GalleryVideoPreviewPage(
                                     onPreparedDuration = { dur -> if (dur > 0) durationMs = dur },
                                     onFirstFrameRendered = { firstFrameReady = true },
                                     onPlaybackStarted = { isPlaying = true },
+                                    onFocusPaused = { isPlaying = false },
                                     onError = {
                                         isPlaying = false
                                         surfaceMounted = false
@@ -286,7 +296,7 @@ fun GalleryVideoPreviewPage(
                         isPlaying = false
                         userPaused = true
                     } else {
-                        playerHolder.resume()
+                        playerHolder.resume(muted = isMuted)
                         isPlaying = true
                         userPaused = false
                     }
@@ -354,7 +364,7 @@ private fun OneUiVideoControlStrip(
             onScrub = { f -> onSeekTo((f * safeDuration).toInt()) },
             modifier = Modifier
                 .weight(1f)
-                .height(34.dp)
+                .height(48.dp)
         )
 
         Text(
@@ -397,14 +407,7 @@ private fun OneUiCircleControl(
     )
     Box(
         modifier = Modifier
-            .size(34.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.48f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .size(48.dp)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -413,12 +416,25 @@ private fun OneUiCircleControl(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.48f))
+                .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 

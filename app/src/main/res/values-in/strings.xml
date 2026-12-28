@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand -->
+    <string name="app_name">Noctis</string>
+    <string name="brand_wordmark">NOCTIS</string>
+    <string name="brand_attribution">Noctis — by AEX</string>
+
+    <!-- Device Tier Badges -->
+    <string name="device_badge_hero">Terkalibrasi Penuh: %1$s</string>
+    <string name="device_badge_verified_flagship">Galaxy Flagship Terverifikasi: %1$s</string>
+    <string name="device_badge_standard_fallback">Dioptimalkan untuk Samsung Galaxy Flagship — Mode Standar</string>
+
+    <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
+    <string name="permission_camera_title">Izinkan Akses Kamera</string>
+    <string name="permission_camera_body" formatted="false">Izinkan kamera agar Noctis bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
+    <string name="permission_camera_button">Aktifkan Kamera</string>
+    <string name="permission_camera_settings_button">Buka Pengaturan</string>
+
+    <!-- Capture Modes -->
+    <string name="mode_photo">Foto</string>
+    <string name="mode_video">Video</string>
+
+    <!-- Top Bar & Quick Actions -->
+    <string name="action_tweak">Atur</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_done">Selesai</string>
+    <string name="action_apply">Pakai</string>
+    <string name="timer_off">Mati</string>
+    <string name="timer_3s">3d</string>
+    <string name="timer_10s">10d</string>
+    <string name="ratio_3_4">4:3</string>
+    <string name="ratio_2_3">3:2</string>
+    <string name="ratio_9_16">16:9</string>
+    <string name="ratio_1_1">1:1</string>
+    <string name="ratio_full">Full</string>
+    <string name="telemetry_video_4k_30">4K 30</string>
+    <string name="telemetry_video_4k_60">4K 60</string>
+    <string name="telemetry_video_1080_30">1080p 30</string>
+    <string name="telemetry_video_1080_60">1080p 60</string>
+    <string name="tray_ev">Terang</string>
+    <string name="tray_grid">Garis &amp; Level</string>
+    <string name="tray_frame">Frame</string>
+    <string name="tray_grain">Grain</string>
+    <string name="tray_glow">Glow</string>
+    <string name="tray_pro">Mode Pro</string>
+    <string name="tray_settings">Setelan</string>
+    <string name="flash_off">Mati</string>
+    <string name="flash_auto">Auto</string>
+    <string name="flash_on">Nyala</string>
+    <string name="noctis_state_on">Nyala</string>
+    <string name="noctis_state_off">Mati</string>
+    <string name="frame_short_white">Putih</string>
+    <string name="frame_short_black">Hitam</string>
+    <string name="cd_flying_menu">Menu kontrol cepat</string>
+    <string name="cd_look_drawer">Pilih preset warna</string>
+    <string name="cd_flash_state">Flash: %1$s</string>
+    <string name="cd_timer_state">Timer: %1$s</string>
+
+    <!-- Human-Friendly Jargon-Free Sliders -->
+    <string name="slider_brightness">Terang / Gelap</string>
+    <string name="slider_warmth">Hangat / Dingin</string>
+    <string name="slider_clarity">Tajam / Lembut</string>
+    <string name="dialog_save_preset_title">Simpan Preset Pribadi</string>
+    <string name="dialog_save_preset_hint">Nama preset (mis. Senja Kafe)</string>
+    <string name="mood_warm">Hangat</string>
+    <string name="mood_cool">Sejuk</string>
+    <string name="mood_bright">Cerah</string>
+    <string name="mood_dark">Gelap</string>
+    <string name="mood_crisp">Tajam</string>
+    <string name="mood_soft">Lembut</string>
+    <string name="mood_subtle">Halus</string>
+
+    <!-- Feedback Toasts -->
+    <string name="feedback_photo_saved">Foto tersimpan</string>
+    <string name="feedback_video_saved">Video tersimpan</string>
+    <string name="feedback_video_failed">Gagal merekam video, coba lagi</string>
+    <string name="feedback_capture_failed">Gagal mengambil foto, coba lagi</string>
+    <string name="feedback_camera_unavailable">Kamera tidak tersedia, coba lagi</string>
+    <string name="feedback_low_storage">Penyimpanan hampir penuh</string>
+    <string name="feedback_preset_action_failed">Gagal memperbarui preset</string>
+    <string name="feedback_develop_queue_full">Sedang memproses foto sebelumnya…</string>
+    <string name="feedback_thermal_throttle">HP hangat — pratinjau ringan, kualitas foto penuh</string>
+    <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
+    <string name="feedback_lut_imported">Filter LUT \"%1$s\" berhasil diimpor</string>
+    <string name="feedback_lut_failed">File .cube tidak valid atau terlalu besar</string>
+
+    <!-- Hidden Optional Mode Pro (Visible Only When Enabled) -->
+    <string name="pro_label_iso">ISO</string>
+    <string name="pro_label_shutter">SS</string>
+    <string name="pro_label_focus">MF</string>
+    <string name="pro_label_wb">WB</string>
+    <string name="pro_value_auto">Auto</string>
+
+    <!-- Settings Sheet -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_section_camera">KAMERA &amp; VIDEO</string>
+    <string name="settings_section_photo_look">TAMPILAN FOTO</string>
+    <string name="settings_section_collection">KOLEKSI &amp; LANJUTAN</string>
+    <string name="settings_import_lut_title">Impor Filter (.cube)</string>
+    <string name="settings_import_lut_subtitle">Tambahkan file warna .cube dari penyimpanan HP</string>
+    <string name="settings_video_quality_title">Kualitas Video</string>
+    <string name="video_quality_seg_1080_30">1080·30</string>
+    <string name="video_quality_seg_1080_60">1080·60</string>
+    <string name="video_quality_seg_4k_30">4K·30</string>
+    <string name="video_quality_seg_4k_60">4K·60</string>
+    <string name="settings_signature_frame_title">Frame Signature</string>
+    <string name="settings_signature_frame_subtitle">Bingkai nama HP &amp; preset otomatis saat memotret</string>
+    <string name="settings_frame_style_white">Putih Bersih</string>
+    <string name="settings_frame_style_black">Hitam Matte</string>
+    <string name="settings_volume_shutter_title">Tombol Volume untuk Jepret</string>
+    <string name="settings_volume_shutter_subtitle">Pakai tombol volume untuk jepret dengan satu tangan</string>
+    <string name="settings_date_stamp_title">Cap Tanggal Foto</string>
+    <string name="settings_date_stamp_subtitle">Cetak tanggal retro di pojok kanan bawah foto</string>
+    <string name="settings_advanced_lab_title">Lanjutan &amp; Lab</string>
+    <string name="settings_advanced_lab_subtitle">Mode Pro &amp; impor filter khusus (.cube)</string>
+    <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
+    <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB</string>
+    <string name="settings_custom_presets_title">Preset Saya</string>
+    <string name="settings_custom_presets_subtitle">Kelola preset pribadi &amp; filter .cube</string>
+    <string name="settings_custom_presets_empty">Simpan dari menu Atur atau impor .cube</string>
+    <string name="settings_custom_presets_none">Kosong</string>
+    <string name="settings_rename_title">Ubah Nama Preset</string>
+    <string name="settings_rename_hint">Nama baru preset</string>
+    <string name="settings_delete_confirm_title">Hapus Preset?</string>
+    <string name="settings_delete_confirm_body">Preset \"%1$s\" dan file LUT terkait akan dihapus permanen.</string>
+    <string name="action_delete">Hapus</string>
+    <string name="cd_rename_preset">Ubah nama preset</string>
+    <string name="cd_delete_preset">Hapus preset</string>
+    <plurals name="cd_custom_preset_count">
+        <item quantity="other">%1$d preset pribadi</item>
+    </plurals>
+
+    <!-- Gallery Re-Preset Editor -->
+    <string name="action_edit">Edit</string>
+    <string name="cd_back">Kembali</string>
+    <string name="cd_undo">Urungkan</string>
+    <string name="cd_redo">Ulangi</string>
+    <string name="cd_more_options">Opsi lainnya</string>
+    <string name="action_revert">Kembalikan</string>
+    <string name="editor_menu_exit">Keluar Edit</string>
+    <string name="editor_discard_title">Buang Perubahan?</string>
+    <string name="editor_discard_body">Perubahan yang belum disimpan akan hilang.</string>
+    <string name="action_discard">Buang</string>
+    <string name="cd_share_photo">Bagikan foto</string>
+    <string name="cd_share_video">Bagikan video</string>
+    <string name="cd_photo_info">Info foto</string>
+    <string name="cd_video_info">Info video</string>
+    <string name="cd_delete_photo">Hapus foto</string>
+    <string name="cd_delete_video">Hapus video</string>
+    <string name="cd_gallery_position">Item %1$d dari %2$d</string>
+    <string name="editor_share_chooser">Bagikan foto</string>
+    <string name="editor_share_video_chooser">Bagikan video</string>
+    <string name="editor_info_title">Detail Foto</string>
+    <string name="editor_info_video_title">Detail Video</string>
+    <string name="editor_info_filename">File</string>
+    <string name="editor_info_date">Diambil</string>
+    <string name="editor_info_duration">Durasi</string>
+    <string name="editor_info_resolution">Resolusi</string>
+    <string name="editor_info_size">Ukuran</string>
+    <string name="editor_info_location">Lokasi</string>
+    <string name="editor_info_location_noctis">DCIM/Noctis</string>
+    <string name="editor_info_location_device">Galeri Perangkat</string>
+    <string name="fallback_photo_name">Foto</string>
+    <string name="placeholder_dash">—</string>
+    <string name="format_resolution_plain">%1$d × %2$d</string>
+    <string name="format_megapixels">%1$d × %2$d · %3$.1f MP</string>
+    <string name="format_video_4k">%1$d × %2$d · 4K</string>
+    <string name="format_video_fhd">%1$d × %2$d · FHD</string>
+    <string name="format_megabytes">%1$.2f MB</string>
+    <string name="format_kilobytes">%1$.0f KB</string>
+    <string name="editor_delete_confirm_title">Hapus Foto?</string>
+    <string name="editor_delete_confirm_body">Foto ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="editor_delete_video_confirm_title">Hapus Video?</string>
+    <string name="editor_delete_video_confirm_body">Video ini akan dihapus permanen dari DCIM/Noctis.</string>
+    <string name="cd_play_video">Putar video</string>
+    <string name="cd_pause_video">Jeda video</string>
+    <string name="cd_toggle_mute">Bisu atau bunyikan audio</string>
+    <string name="editor_remove_preview_title">Keluarkan dari Pratinjau?</string>
+    <string name="editor_remove_preview_body">Foto ini dari galeri perangkat. Hanya dikeluarkan dari pratinjau Noctis — file asli tetap aman.</string>
+    <string name="action_remove_preview">Keluarkan</string>
+    <string name="editor_photo_deleted">Foto dihapus</string>
+    <string name="editor_video_deleted">Video dihapus</string>
+    <string name="editor_photo_removed_preview">Dikeluarkan dari pratinjau</string>
+    <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
+    <string name="editor_video_delete_failed">Gagal menghapus video</string>
+    <string name="editor_empty_gallery">Belum ada foto Noctis</string>
+    <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
+    <string name="editor_badge_original">ASLI</string>
+    <string name="editor_badge_edited">EDIT</string>
+    <string name="editor_tab_preset">Preset</string>
+    <string name="editor_tab_adjust">Atur</string>
+    <string name="editor_tab_effects">Efek</string>
+    <string name="editor_adj_brightness">Terang</string>
+    <string name="editor_adj_warmth">Hangat</string>
+    <string name="editor_adj_clarity">Tajam</string>
+    <string name="editor_save_preset">Simpan Preset</string>
+    <string name="editor_fx_grain_label">Grain</string>
+    <string name="editor_fx_glow_label">Glow</string>
+    <string name="editor_fx_date_label">Tanggal</string>
+    <string name="editor_fx_on">Nyala</string>
+    <string name="editor_fx_off">Mati</string>
+    <string name="editor_frame_seg_off">Mati</string>
+    <string name="editor_frame_seg_white">Putih</string>
+    <string name="editor_frame_seg_black">Hitam</string>
+    <string name="editor_import_cube_row">Impor Filter (.cube)</string>
+    <string name="editor_loading_photo">Memuat foto…</string>
+    <string name="editor_load_failed">Foto tidak dapat dibuka</string>
+    <string name="editor_export_saved">Hasil edit tersimpan</string>
+    <string name="editor_export_failed">Gagal menyimpan foto</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_flip_camera">Ganti Kamera Depan atau Belakang</string>
+    <string name="cd_shutter">Tombol Jepret</string>
+    <string name="cd_shutter_video_start">Mulai Rekam Video</string>
+    <string name="cd_shutter_video_stop">Hentikan Rekaman Video</string>
+    <string name="cd_gallery">Buka Galeri</string>
+    <string name="cd_gallery_long_press">Pilih foto dari Galeri</string>
+    <string name="cd_zoom_stop">Zoom %1$s</string>
+    <string name="cd_photo_aspect_ratio">Rasio foto %1$s</string>
+    <string name="cd_video_quality_format">Kualitas video %1$s</string>
+    <string name="cd_dismiss">Tutup</string>
+
+    <!-- Optical FX Toggles -->
+    <string name="fx_grain_format">Grain: %1$s</string>
+    <string name="fx_grain_off">Mati</string>
+    <string name="fx_grain_soft">Halus</string>
+    <string name="fx_grain_coarse">Kasar</string>
+    <string name="fx_glow_off">Glow: Mati</string>
+    <string name="fx_glow_on">Glow: Nyala</string>
+    <string name="fx_date_off">Tanggal: Mati</string>
+    <string name="fx_date_on">Tanggal: Nyala</string>
+
+    <!-- Preset Tabs & Categories -->
+    <string name="tab_daily_picks">★ Pilihan</string>
+    <string name="category_analog">Analog</string>
+    <string name="category_ccd_2000s">2000-an</string>
+    <string name="category_modern">Modern</string>
+    <string name="category_custom">Kustom</string>
+
+    <!-- Video Quality Options -->
+    <string name="video_quality_4k_30">4K 30fps</string>
+    <string name="video_quality_4k_60">4K 60fps</string>
+    <string name="video_quality_1080_30">1080p 30fps</string>
+    <string name="video_quality_1080_60">1080p 60fps</string>
+
+    <!-- Smart Hints (Jargon-Free Indonesian) -->
+    <string name="hint_party_flash">Nyalakan Flash untuk Party Flash?</string>
+    <string name="hint_concert_5x">Zoom malam — coba Cine 800T</string>
+    <string name="hint_macro_ultrawide">Objek dekat — pakai lensa Lebar</string>
+    <string name="hint_portrait_3x">Foto orang? Coba lensa Potret</string>
+    <string name="hint_portrait_soft">Foto orang? Coba Gold 200</string>
+    <string name="hint_low_light_night">Cahaya redup — coba Cine 800T</string>
+
+    <!-- Built-In 17 Preset Title + Situation Hints (Title; Description) -->
+    <string name="tagline_custom_default">Preset pribadi; racikan warna sesuai seleramu</string>
+    <string name="tagline_gold_200">Hangat keemasan; paling aman untuk sore hari &amp; foto orang</string>
+    <string name="tagline_superia_400">Warna segar &amp; kontras; cocok untuk jalanan &amp; cuaca mendung</string>
+    <string name="tagline_cine_800t">Nuansa film malam; memunculkan pendar merah pada lampu kota</string>
+    <string name="tagline_koda_64">Warna klasik &amp; tegas; pas untuk bangunan &amp; matahari terik</string>
+    <string name="tagline_velvia_50">Warna hidup &amp; dramatis; ideal untuk alam &amp; langit</string>
+    <string name="tagline_hp5_400_bw">Hitam putih lembut; bagus untuk ekspresi &amp; candid</string>
+    <string name="tagline_trix_400_bw">Hitam putih tegas &amp; dramatis; cocok untuk permainan bayangan</string>
+    <string name="tagline_cyber_2004">Vibe kamera digital 2000-an; pas untuk hangout bareng teman</string>
+    <string name="tagline_finepix_chrome">Warna retro cerah; cocok untuk kafe &amp; objek warna-warni</string>
+    <string name="tagline_dv_cam_2001">Nuansa camcorder lama; santai &amp; nostalgik</string>
+    <string name="tagline_dslr_classic">Warna natural era 2000-an; pas untuk foto potret</string>
+    <string name="tagline_party_flash">Flash kamera saku; cocok untuk pesta malam (nyalakan flash)</string>
+    <string name="tagline_cinema_2383">Ala film layar lebar; warna kulit tetap bersih &amp; natural</string>
+    <string name="tagline_docu_neutral">Warna jujur &amp; rapi; cocok untuk travel &amp; makanan</string>
+    <string name="tagline_editorial_matte">Lembut ala majalah modern; pas untuk outfit &amp; interior</string>
+    <string name="tagline_neon_night">Biru-ungu modern; cocok untuk suasana kota malam hari</string>
+    <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis</string>
+</resources>

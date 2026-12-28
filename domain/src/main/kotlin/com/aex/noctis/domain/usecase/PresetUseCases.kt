@@ -45,11 +45,12 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
             vignetteAmount = resolved.vignette * alpha,
             fadeBlack = resolved.fadeBlack * alpha
         )
-        return repository.saveCustomPreset(
+        return repository.saveCustomPresetWithFx(
             name = name,
             taglineId = taglineId,
             grade = bakedGrade,
             hardware = basePreset.hardware,
+            defaultOpticalFx = opticalFx.copy(dateStampEnabled = false),
             lutAssetPath = basePreset.lutAssetPath
         )
     }

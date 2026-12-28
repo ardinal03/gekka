@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.aex.noctis.domain.camera.BackgroundDevelopQueue
 import com.aex.noctis.domain.camera.ExposureBiasPolicy
 import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.CameraSessionState
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
@@ -24,6 +25,7 @@ import com.aex.noctis.domain.model.ThermalLevel
 import com.aex.noctis.domain.model.ThermalPolicyResolver
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.domain.model.VideoRecordingState
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.DateStampFormatter
@@ -43,6 +45,7 @@ import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,8 +78,14 @@ class CameraViewModel(
     private val thermalLevelFlow: StateFlow<ThermalLevel>,
     private val onStartThermalMonitor: () -> Unit,
     private val onStopThermalMonitor: () -> Unit,
+    private val onPlayShutterSound: () -> Unit = {},
+    private val onPlayVideoStartSound: () -> Unit = {},
+    private val onPlayVideoStopSound: () -> Unit = {},
+    private val onReleaseShutterSound: () -> Unit = {},
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
+    private val videoRecordingStateFlow: StateFlow<VideoRecordingState> = MutableStateFlow(VideoRecordingState.Idle),
+    private val hasEnoughStorage: (Long) -> Boolean = { true },
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
     private val loadLut: (String) -> CubeLutData?,
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
@@ -88,6 +97,9 @@ class CameraViewModel(
     private var lastBackLens: LensType = LensType.WIDE
     @Volatile
     private var deviceRotationDegrees: Int = 0
+    @Volatile
+    private var activeFullAspectRatio: Float? = null
+    private var lastFlipTimestampMs: Long = 0L
     private var feedbackSeq: Long = 0L
     private var swipeBannerSeq: Long = 0L
     private var recordingTimerJob: Job? = null
@@ -119,10 +131,36 @@ class CameraViewModel(
     init {
         probeHardwareCapabilities()
         observeCatalogAndSettings()
+        observeCameraAndRecorderErrors()
         observeSceneHints()
         observeBackgroundDevelop()
         observeThermalPower()
         refreshLastPhotoThumbnail()
+    }
+
+    private fun observeCameraAndRecorderErrors() {
+        viewModelScope.launch {
+            cameraGateway.sessionState.collect { session ->
+                if (session is CameraSessionState.Error && !pendingPauseStop) {
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.CameraUnavailable,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            videoRecordingStateFlow.collect { recState ->
+                if (recState is VideoRecordingState.Error &&
+                    _uiState.value.isRecordingVideo &&
+                    !_uiState.value.isTransitioningVideo
+                ) {
+                    stopActiveRecordingAsync()
+                }
+            }
+        }
     }
 
     fun onCameraPermissionGranted() {
@@ -476,10 +514,22 @@ class CameraViewModel(
         _uiState.update { it.copy(exposureOffset = clamped) }
     }
 
-    fun flipCamera() {
+    fun canFlipCamera(): Boolean {
         val state = _uiState.value
-        if (!state.hasFrontCamera || state.isRecordingVideo || state.isCapturing) return
+        val now = SystemClock.elapsedRealtime()
+        return state.hasFrontCamera &&
+            !state.isRecordingVideo &&
+            !state.isTransitioningVideo &&
+            !state.isCapturing &&
+            (now - lastFlipTimestampMs) >= FLIP_COOLDOWN_MS
+    }
+
+    fun flipCamera(): Boolean {
+        if (!canFlipCamera()) return false
+        lastFlipTimestampMs = SystemClock.elapsedRealtime()
+        val state = _uiState.value
         selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
+        return true
     }
 
     fun setCaptureMode(mode: CaptureMode) {
@@ -710,8 +760,18 @@ class CameraViewModel(
         _uiState.update { it.copy(showStandardModeBanner = false) }
     }
 
-    fun onTapToFocus(normalizedX: Float, normalizedY: Float) =
-        cameraGateway.triggerTapToFocus(normalizedX, normalizedY)
+    fun onTapToFocus(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int = 0,
+        viewportHeight: Int = 0
+    ) = cameraGateway.triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+
+    fun updateFullAspectRatio(aspect: Float) {
+        if (aspect.isFinite() && aspect > 0.2f) {
+            activeFullAspectRatio = aspect
+        }
+    }
 
     fun onDeviceRotationChanged(degrees: Int) {
         deviceRotationDegrees = degrees
@@ -730,6 +790,15 @@ class CameraViewModel(
             return
         }
         if (state.isCapturing) return
+        if (!hasEnoughStorage(MIN_PHOTO_STORAGE_BYTES)) {
+            _uiState.update {
+                it.copy(
+                    feedback = CameraFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
         if (state.pendingDevelopCount >= BackgroundDevelopQueue.DEFAULT_MAX_PENDING_JOBS) {
             _uiState.update {
                 it.copy(
@@ -756,15 +825,19 @@ class CameraViewModel(
                 } else {
                     null
                 }
+                onPlayShutterSound()
                 val rawJpeg = cameraGateway.captureJpegBytes()
                 if (rawJpeg == null) {
-                    _uiState.update {
-                        it.copy(
-                            feedback = CameraFeedback.CaptureFailed,
-                            feedbackId = ++feedbackSeq
-                        )
+                    if (!pendingPauseStop) {
+                        _uiState.update {
+                            it.copy(
+                                feedback = CameraFeedback.CaptureFailed,
+                                feedbackId = ++feedbackSeq
+                            )
+                        }
                     }
                 } else {
+                    val fullAspectSnapshot = activeFullAspectRatio
                     val enqueued = backgroundDevelopQueue.tryEnqueue {
                         developCapturedJpeg(
                             rawJpegBytes = rawJpeg,
@@ -774,7 +847,8 @@ class CameraViewModel(
                             deviceMarketingName = deviceIdentity.marketingName,
                             aspectRatio = current.photoAspectRatio,
                             opticalFx = current.opticalFx,
-                            dateStampText = dateStampText
+                            dateStampText = dateStampText,
+                            fullAspectOverride = fullAspectSnapshot
                         )
                     }
                     if (!enqueued) {
@@ -798,6 +872,15 @@ class CameraViewModel(
         if (state.isRecordingVideo) {
             stopActiveRecordingAsync()
         } else {
+            if (!hasEnoughStorage(MIN_VIDEO_STORAGE_BYTES)) {
+                _uiState.update {
+                    it.copy(
+                        feedback = CameraFeedback.LowStorage,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                return
+            }
             pendingPauseStop = false
             startActiveRecordingAsync(hasAudioPermission)
         }
@@ -813,7 +896,7 @@ class CameraViewModel(
             _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
         }
         if (_uiState.value.isRecordingVideo && !_uiState.value.isTransitioningVideo) {
-            stopActiveRecordingAsync()
+            stopActiveRecordingAsync(useTeardownScope = true)
         }
     }
 
@@ -833,6 +916,7 @@ class CameraViewModel(
             if (wasRecording) {
                 stopVideoRecording()
             }
+            onReleaseShutterSound()
             cameraGateway.release()
         }
     }
@@ -864,7 +948,7 @@ class CameraViewModel(
                 }
                 // If host paused while MediaRecorder was preparing, abort immediately to prevent background leak
                 if (pendingPauseStop) {
-                    withContext(Dispatchers.IO) { stopVideoRecording() }
+                    withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
                     return@launch
                 }
                 _uiState.update {
@@ -875,6 +959,7 @@ class CameraViewModel(
                         isQuickTrayOpen = false
                     )
                 }
+                onPlayVideoStartSound()
                 recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
@@ -889,13 +974,15 @@ class CameraViewModel(
         }
     }
 
-    private fun stopActiveRecordingAsync() {
+    private fun stopActiveRecordingAsync(useTeardownScope: Boolean = false) {
         recordingTimerJob?.cancel()
         recordingTimerJob = null
-        viewModelScope.launch {
+        val targetScope = if (useTeardownScope) teardownScope else viewModelScope
+        targetScope.launch {
             _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
-                val savedUri = withContext(Dispatchers.IO) { stopVideoRecording() }
+                val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
+                onPlayVideoStopSound()
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = false,
@@ -966,5 +1053,11 @@ class CameraViewModel(
                 )
             }
         }
+    }
+
+    private companion object {
+        private const val FLIP_COOLDOWN_MS = 450L
+        private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
+        private const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
     }
 }

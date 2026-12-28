@@ -20,6 +20,12 @@ import kotlin.math.max
  */
 object SignatureFrameRenderer {
 
+    @Volatile
+    var customBoldTypeface: Typeface? = null
+
+    @Volatile
+    var customRegularTypeface: Typeface? = null
+
     fun applyIfEnabled(
         source: Bitmap,
         config: SignatureFrameConfig,
@@ -61,7 +67,7 @@ object SignatureFrameRenderer {
             val leftPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = primaryTextColor
                 textSize = textSizePx
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                typeface = customBoldTypeface ?: Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 letterSpacing = SignatureFrame.LEFT_LETTER_SPACING
                 textAlign = Paint.Align.LEFT
             }
@@ -69,7 +75,7 @@ object SignatureFrameRenderer {
             val rightPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = secondaryTextColor
                 textSize = textSizePx * SignatureFrame.RIGHT_TEXT_SCALE
-                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                typeface = customRegularTypeface ?: Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 letterSpacing = SignatureFrame.RIGHT_LETTER_SPACING
                 textAlign = Paint.Align.RIGHT
             }

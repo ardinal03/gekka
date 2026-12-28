@@ -13,11 +13,11 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.noctis.domain.model.NoctisConstants.OpticalFx
+import com.aex.noctis.ui.theme.NoctisHudFontFamily
 
 /**
  * Lightweight WYSIWYG live viewfinder overlay previewing the retro 90s/2000s amber-orange
@@ -55,10 +55,11 @@ fun DateStampOverlayPreview(
         Text(
             text = dateStampText,
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
+                fontFamily = NoctisHudFontFamily,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 letterSpacing = 1.2.sp,
+                fontFeatureSettings = "tnum",
                 color = Color(OpticalFx.DATE_STAMP_COLOR_ARGB),
                 shadow = Shadow(
                     color = Color(OpticalFx.DATE_STAMP_GLOW_ARGB),

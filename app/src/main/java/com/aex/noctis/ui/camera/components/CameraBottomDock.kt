@@ -350,6 +350,7 @@ fun BottomThumbBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
+        val galleryLongClickLabel = stringResource(R.string.cd_gallery_long_press)
         Box(
             modifier = Modifier
                 .size(54.dp)
@@ -371,6 +372,7 @@ fun BottomThumbBar(
                     enabled = secondaryEnabled,
                     role = Role.Button,
                     onClick = onGalleryClick,
+                    onLongClickLabel = galleryLongClickLabel,
                     onLongClick = onGalleryLongClick
                 ),
             contentAlignment = Alignment.Center

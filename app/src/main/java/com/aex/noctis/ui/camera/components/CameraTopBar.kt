@@ -55,15 +55,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -251,7 +256,7 @@ private fun CollapsedTopBarRow(
     ) {
         TopMorphIconAction(
             icon = flashIcon,
-            contentDescription = "${stringResource(R.string.tray_flash)}: $flashDesc",
+            contentDescription = stringResource(R.string.cd_flash_state, flashDesc),
             active = flashMode != FlashMode.OFF,
             enabled = controlsEnabled,
             onClick = onTapFlash
@@ -266,8 +271,17 @@ private fun CollapsedTopBarRow(
             )
         }
 
+        val formatCd = stringResource(
+            if (captureMode == CaptureMode.PHOTO) {
+                R.string.cd_photo_aspect_ratio
+            } else {
+                R.string.cd_video_quality_format
+            },
+            formatLabel
+        )
         TopFormatOdometerAction(
             label = formatLabel,
+            contentDescription = formatCd,
             enabled = controlsEnabled,
             shadow = textShadow,
             onClick = onTapFormat
@@ -330,13 +344,12 @@ private fun TopMorphIconAction(
             },
             label = "topbar_icon_morph"
         ) { targetIcon ->
-            Icon(
-                imageVector = targetIcon,
+            ShadowedTopIcon(
+                icon = targetIcon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer { rotationZ = iconRotation }
+                iconSize = 22.dp,
+                iconRotation = iconRotation
             )
         }
     }
@@ -386,11 +399,11 @@ private fun TopTimerAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = if (active) Icons.Outlined.Timer else Icons.Outlined.TimerOff,
-            contentDescription = "${stringResource(R.string.tray_timer)}: $label",
+        ShadowedTopIcon(
+            icon = if (active) Icons.Outlined.Timer else Icons.Outlined.TimerOff,
+            contentDescription = stringResource(R.string.cd_timer_state, label),
             tint = tint,
-            modifier = Modifier.size(21.dp)
+            iconSize = 21.dp
         )
         AnimatedVisibility(
             visible = active,
@@ -416,6 +429,7 @@ private fun TopTimerAction(
 @Composable
 private fun TopFormatOdometerAction(
     label: String,
+    contentDescription: String,
     enabled: Boolean,
     shadow: Shadow,
     onClick: () -> Unit
@@ -431,6 +445,9 @@ private fun TopFormatOdometerAction(
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -634,11 +651,11 @@ private fun InlineTopOption(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
+                ShadowedTopIcon(
+                    icon = icon,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(16.dp)
+                    iconSize = 16.dp
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
@@ -661,6 +678,39 @@ private fun InlineTopOption(
                 .height(2.dp)
                 .clip(CircleShape)
                 .background(NoctisColors.AccentAmber)
+        )
+    }
+}
+
+@Composable
+private fun ShadowedTopIcon(
+    icon: ImageVector,
+    contentDescription: String?,
+    tint: Color,
+    iconSize: androidx.compose.ui.unit.Dp,
+    iconRotation: Float = 0f
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.Black.copy(alpha = 0.56f),
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer {
+                    translationY = 1.2.dp.toPx()
+                    scaleX = 1.05f
+                    scaleY = 1.05f
+                    rotationZ = iconRotation
+                }
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer { rotationZ = iconRotation }
         )
     }
 }
@@ -721,7 +771,28 @@ fun FeedbackBanner(text: String) {
                 fontWeight = FontWeight.SemiBold,
                 shadow = textShadow
             ),
-            color = NoctisColors.AccentAmber
+            color = NoctisColors.AccentAmber,
+            modifier = Modifier
+                .drawBehind {
+                    val rx = (size.width / 2f).coerceAtLeast(1f)
+                    val ry = (size.height / 2f).coerceAtLeast(1f)
+                    scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Black.copy(alpha = 0.34f),
+                                    0.60f to Color.Black.copy(alpha = 0.14f),
+                                    1.0f to Color.Transparent
+                                ),
+                                center = center,
+                                radius = rx
+                            ),
+                            radius = rx,
+                            center = center
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 3.dp)
         )
     }
 }

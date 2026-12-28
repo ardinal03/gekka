@@ -6,10 +6,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aex.noctis.R
 import com.aex.noctis.domain.model.NoctisPalette
 
 object NoctisColors {
@@ -60,33 +62,127 @@ private val NoctisDarkColorScheme = darkColorScheme(
     error = NoctisColors.AccentShutterRed
 )
 
+val NoctisUiFontFamily: FontFamily = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold)
+)
+
+val NoctisHudFontFamily: FontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_medium, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.Bold)
+)
+
 val NoctisTypography = Typography(
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+    displayLarge = TextStyle(
+        fontFamily = NoctisHudFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 56.sp,
+        lineHeight = 64.sp,
+        fontFeatureSettings = "tnum",
+        color = NoctisColors.TextPrimary
+    ),
+    displayMedium = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 40.sp,
+        lineHeight = 48.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    displaySmall = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = NoctisUiFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
-        letterSpacing = 0.6.sp,
+        lineHeight = 26.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    titleLarge = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        letterSpacing = 0.2.sp,
         color = NoctisColors.TextPrimary
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NoctisUiFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.15.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    titleSmall = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.5.sp,
+        letterSpacing = 0.1.sp,
+        color = NoctisColors.TextPrimary
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         color = NoctisColors.TextPrimary
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NoctisUiFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
+        lineHeight = 18.sp,
         color = NoctisColors.TextSecondary
     ),
+    bodySmall = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.5.sp,
+        lineHeight = 16.sp,
+        color = NoctisColors.TextSecondary
+    ),
+    labelLarge = TextStyle(
+        fontFamily = NoctisUiFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.5.sp,
+        letterSpacing = 0.2.sp,
+        color = NoctisColors.TextPrimary
+    ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = NoctisUiFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.3.sp,
         color = NoctisColors.TextPrimary
+    ),
+    labelSmall = TextStyle(
+        fontFamily = NoctisHudFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        letterSpacing = 0.2.sp,
+        fontFeatureSettings = "tnum",
+        color = NoctisColors.TextSecondary
     )
 )
 

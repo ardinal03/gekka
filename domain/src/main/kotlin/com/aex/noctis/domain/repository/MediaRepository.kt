@@ -27,6 +27,31 @@ interface MediaRepository {
         dateStampText: String? = null
     ): MediaUri?
 
+    suspend fun saveCapturedJpegWithAspect(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
+        fullAspectOverride: Float? = null,
+        dateStampText: String? = null
+    ): MediaUri? = saveCapturedJpeg(
+        jpegBytes = jpegBytes,
+        grade = grade,
+        lutData = lutData,
+        presetName = presetName,
+        frameConfig = frameConfig,
+        deviceMarketingName = deviceMarketingName,
+        aspectRatio = aspectRatio,
+        dateStampText = dateStampText
+    )
+
+    fun hasEnoughStorageBytes(minBytes: Long): Boolean = true
+
+    fun cleanupStalePendingMedia() {}
+
     suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
         grade: ResolvedShaderGrade,

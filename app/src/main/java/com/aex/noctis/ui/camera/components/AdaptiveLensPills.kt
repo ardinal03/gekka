@@ -54,11 +54,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.aex.noctis.R
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisHudFontFamily
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -92,7 +98,7 @@ fun AdaptiveLensPills(
     var lastDetentBucket by remember { mutableIntStateOf((currentZoomRatio * 2f).roundToInt()) }
 
     val orderedLenses = remember(lenses) { lenses.sortedByDescending { it.nominalZoom } }
-    val rowHeight = 44.dp
+    val rowHeight = 48.dp
     val railHeight = (rowHeight * orderedLenses.size.coerceAtLeast(1)).coerceAtLeast(220.dp)
     val latestZoom by rememberUpdatedState(currentZoomRatio)
     val safeMin = minZoomRatio.coerceAtLeast(0.5f)
@@ -225,11 +231,16 @@ fun AdaptiveLensPills(
                             label = "zoom_tick_color"
                         )
 
+                        val zoomCd = stringResource(R.string.cd_zoom_stop, displayLabel)
                         Row(
                             modifier = Modifier
                                 .width(64.dp)
                                 .height(rowHeight)
                                 .clip(RoundedCornerShape(10.dp))
+                                .semantics(mergeDescendants = true) {
+                                    selected = isSelected
+                                    contentDescription = zoomCd
+                                }
                                 .combinedClickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = ripple(
@@ -253,7 +264,9 @@ fun AdaptiveLensPills(
                             Text(
                                 text = displayLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontFamily = NoctisHudFontFamily,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
                                     shadow = textShadow
                                 ),
                                 color = labelColor,
@@ -328,7 +341,9 @@ private fun VerticalPrecisionZoomRuler(
         Text(
             text = String.format(Locale.US, "%.1f×", currentZoomRatio),
             style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
+                fontFamily = NoctisHudFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
                 shadow = readoutShadow
             ),
             color = NoctisColors.AccentAmber,

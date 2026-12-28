@@ -90,13 +90,14 @@ class DevelopCapturedJpegUseCase(
         deviceMarketingName: String,
         aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
         opticalFx: OpticalFxState = preset.defaultOpticalFx,
-        dateStampText: String? = null
+        dateStampText: String? = null,
+        fullAspectOverride: Float? = null
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
             withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
         }
-        return mediaRepository.saveCapturedJpeg(
+        return mediaRepository.saveCapturedJpegWithAspect(
             jpegBytes = rawJpegBytes,
             grade = resolvedGrade,
             lutData = lutData,
@@ -104,6 +105,7 @@ class DevelopCapturedJpegUseCase(
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
             aspectRatio = aspectRatio,
+            fullAspectOverride = fullAspectOverride,
             dateStampText = dateStampText
         )
     }

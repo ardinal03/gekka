@@ -25,9 +25,11 @@ import com.aex.noctis.ui.theme.NoctisTheme
  */
 class GalleryActivity : ComponentActivity() {
 
+    private var restoredSourceUri: String? = null
+
     private val editorViewModel: GalleryEditorViewModel by lazy {
         val container = (application as NoctisApplication).container
-        val sourceUri = MediaUri(intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
+        val sourceUri = MediaUri(restoredSourceUri ?: intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
         val initialThumbnail = container.consumeGallerySeed(sourceUri)
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -43,6 +45,7 @@ class GalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         disableSystemActivityTransitions()
         super.onCreate(savedInstanceState)
+        restoredSourceUri = savedInstanceState?.getString(STATE_ACTIVE_URI)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
@@ -77,6 +80,14 @@ class GalleryActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val activeUri = editorViewModel.uiState.value.sourceUri.value
+        if (activeUri.isNotBlank()) {
+            outState.putString(STATE_ACTIVE_URI, activeUri)
+        }
+    }
+
     private fun disableSystemActivityTransitions() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
@@ -97,6 +108,7 @@ class GalleryActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_SOURCE_URI = "com.aex.noctis.EXTRA_SOURCE_URI"
+        private const val STATE_ACTIVE_URI = "com.aex.noctis.STATE_ACTIVE_URI"
 
         fun createIntent(context: Context, sourceUri: MediaUri): Intent =
             Intent(context, GalleryActivity::class.java).apply {

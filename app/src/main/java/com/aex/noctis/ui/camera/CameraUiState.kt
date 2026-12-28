@@ -26,6 +26,8 @@ sealed interface CameraFeedback {
     data object VideoSaved : CameraFeedback
     data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
+    data object CameraUnavailable : CameraFeedback
+    data object LowStorage : CameraFeedback
     data object DevelopQueueFull : CameraFeedback
     data object ThermalThrottle : CameraFeedback
     data class PresetSaved(val name: String) : CameraFeedback

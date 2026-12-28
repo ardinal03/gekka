@@ -85,6 +85,7 @@ fun SettingsSheet(
                     val text = when (fb) {
                         is SettingsFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, fb.name)
                         SettingsFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
+                        SettingsFeedback.PresetActionFailed -> stringResource(R.string.feedback_preset_action_failed)
                     }
                     FeedbackBanner(text = text)
                 }

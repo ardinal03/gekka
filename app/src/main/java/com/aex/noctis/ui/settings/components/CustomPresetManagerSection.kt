@@ -44,8 +44,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,13 +127,19 @@ fun CustomPresetManagerSection(
             }
             Spacer(modifier = Modifier.width(12.dp))
             if (hasPresets) {
+                val countCd = pluralStringResource(
+                    R.plurals.cd_custom_preset_count,
+                    customPresets.size,
+                    customPresets.size
+                )
                 Text(
                     text = "${customPresets.size}",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.SemiBold
                     ),
-                    color = NoctisColors.AccentAmber
+                    color = NoctisColors.AccentAmber,
+                    modifier = Modifier.semantics { contentDescription = countCd }
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
@@ -257,7 +266,7 @@ private fun FlatPresetIconAction(
 
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .graphicsLayer { this.alpha = alpha }
             .clickable(
                 interactionSource = interaction,

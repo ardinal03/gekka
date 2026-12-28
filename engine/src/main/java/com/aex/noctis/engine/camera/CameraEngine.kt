@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
@@ -75,6 +76,8 @@ class CameraEngine(
     private var previewSurfaceTexture: SurfaceTexture? = null
     private var previewWidth: Int = 1440
     private var previewHeight: Int = 1080
+    private var uprightPreviewWidth: Int = 1080
+    private var uprightPreviewHeight: Int = 1440
     private var activeCameraId: String? = null
     private var activeCharacteristics: CameraCharacteristics? = null
     private var sensorActiveArray: Rect? = null
@@ -307,14 +310,37 @@ class CameraEngine(
     }
 
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
+        triggerTapToFocus(normalizedX, normalizedY, 0, 0)
+    }
+
+    override fun triggerTapToFocus(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ) {
         postIfAlive {
             if (activeMaxAfRegions <= 0) return@postIfAlive
             if (proOverrides.enabled && proOverrides.manualFocusDiopters != null) return@postIfAlive
             val array = sensorActiveArray ?: return@postIfAlive
+            val clampedX = normalizedX.coerceIn(0f, 1f)
+            val clampedY = normalizedY.coerceIn(0f, 1f)
+            val (mappedX, mappedY) = if (viewportWidth > 0 && viewportHeight > 0) {
+                val crop = AspectRatioCropMath.computeCenterCropScale(
+                    sourceWidth = uprightPreviewWidth,
+                    sourceHeight = uprightPreviewHeight,
+                    targetWidth = viewportWidth,
+                    targetHeight = viewportHeight
+                )
+                (0.5f + (clampedX - 0.5f) * crop.scaleU).coerceIn(0f, 1f) to
+                    (0.5f + (clampedY - 0.5f) * crop.scaleV).coerceIn(0f, 1f)
+            } else {
+                clampedX to clampedY
+            }
             pendingAfRegion = CaptureRequestConfigurator.buildMeteringRectangle(
                 sensorActiveArray = array,
-                normalizedX = normalizedX,
-                normalizedY = normalizedY,
+                normalizedX = mappedX,
+                normalizedY = mappedY,
                 sensorOrientationDegrees = sensorOrientationDegrees,
                 isFrontFacing = activeLens == LensType.FRONT
             )
@@ -719,6 +745,8 @@ class CameraEngine(
         val swapped = sensorOrientationDegrees == 90 || sensorOrientationDegrees == 270
         val uprightW = if (swapped) previewSize.height else previewSize.width
         val uprightH = if (swapped) previewSize.width else previewSize.height
+        uprightPreviewWidth = uprightW.coerceAtLeast(1)
+        uprightPreviewHeight = uprightH.coerceAtLeast(1)
         onPreviewBufferConfigured?.invoke(uprightW, uprightH)
         if (previewSurface == null || previewSurface?.isValid != true) {
             previewSurface?.release()
@@ -946,6 +974,8 @@ class CameraEngine(
                 activeExtension = activeExtension,
                 zoomRatio = config.zoomRatio
             )
+        } catch (err: CameraAccessException) {
+            _sessionState.value = CameraSessionState.Error(err.message ?: "Camera access error.")
         } catch (_: Exception) {
             // Session may have been closed mid-reconfigure; next openOrReconfigureLocked recovers cleanly
         }

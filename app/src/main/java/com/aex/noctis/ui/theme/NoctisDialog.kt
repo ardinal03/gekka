@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -91,6 +92,7 @@ fun NoctisEditorialDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 28.dp)
                 .widthIn(max = 340.dp)
                 .clip(DIALOG_SHAPE)
@@ -182,11 +184,11 @@ fun NoctisDialogTextField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(NoctisDimens.MinTouchTarget)
                 .clip(INPUT_SHAPE)
                 .background(Color.White.copy(alpha = 0.055f))
                 .border(0.75.dp, borderColor, INPUT_SHAPE)
-                .padding(start = 13.dp, end = 6.dp),
+                .padding(start = 13.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -221,7 +223,7 @@ fun NoctisDialogTextField(
             if (currentText.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(NoctisDimens.MinTouchTarget)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

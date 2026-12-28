@@ -7,6 +7,7 @@ import com.aex.noctis.domain.model.DeviceIdentity
 sealed interface SettingsFeedback {
     data class LutImported(val name: String) : SettingsFeedback
     data object LutImportFailed : SettingsFeedback
+    data object PresetActionFailed : SettingsFeedback
 }
 
 data class SettingsUiState(

@@ -90,14 +90,34 @@ class SettingsViewModel(
         val clean = newName.trim()
         if (clean.isEmpty()) return
         _uiState.update { it.copy(renamingPreset = null) }
-        viewModelScope.launch(Dispatchers.IO) {
-            renameCustomPreset(target.id, clean)
+        viewModelScope.launch {
+            val renamed = withContext(Dispatchers.IO) {
+                renameCustomPreset(target.id, clean)
+            }
+            if (!renamed) {
+                _uiState.update {
+                    it.copy(
+                        feedback = SettingsFeedback.PresetActionFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+            }
         }
     }
 
     fun deletePreset(presetId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            deleteCustomPreset(presetId)
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                deleteCustomPreset(presetId)
+            }
+            if (!deleted) {
+                _uiState.update {
+                    it.copy(
+                        feedback = SettingsFeedback.PresetActionFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+            }
         }
     }
 

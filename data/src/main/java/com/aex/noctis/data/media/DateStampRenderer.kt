@@ -14,6 +14,9 @@ import kotlin.math.min
  */
 object DateStampRenderer {
 
+    @Volatile
+    var customDateTypeface: Typeface? = null
+
     fun applyIfEnabled(source: Bitmap, dateStampText: String?): Bitmap {
         val text = dateStampText?.trim()?.takeIf { it.isNotEmpty() } ?: return source
         val mutable = if (source.isMutable && source.config == Bitmap.Config.ARGB_8888) {
@@ -31,7 +34,7 @@ object DateStampRenderer {
 
         val canvas = Canvas(mutable)
         val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            typeface = customDateTypeface ?: Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             textSize = textSizePx
             letterSpacing = 0.08f
             textAlign = Paint.Align.RIGHT

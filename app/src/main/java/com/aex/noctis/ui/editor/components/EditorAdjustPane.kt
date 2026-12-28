@@ -181,7 +181,7 @@ internal fun EditorAdjustPane(
 
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(NoctisDimens.MinTouchTarget)
                     .graphicsLayer {
                         alpha = resetAlpha
                         scaleX = resetScale

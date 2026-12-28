@@ -13,6 +13,7 @@
 | Dev loop, milestones, verification, deployment gate | [WORKFLOW.md](./WORKFLOW.md) |
 | What is done, what is next, recent changes | [PROGRESS.md](./PROGRESS.md) |
 | Full 4-module audit & hardening findings (58 items) | [AUDIT_REPORT.md](./AUDIT_REPORT.md) |
+| Whole-app surgical hardening, EN/ID localization & typography audit (38 items, all DONE) | [SURGICAL_HARDENING_AUDIT.md](./SURGICAL_HARDENING_AUDIT.md) |
 | Why a technical/product decision was made (ADRs) | [DECISIONS.md](./DECISIONS.md) |
 | *Historical / Superseded domain specs & draft RFC (archived)* | [PROJECT_BRIEF.md](./PROJECT_BRIEF.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [PRESET_SPEC.md](./PRESET_SPEC.md), [CAMERA2_S25U_SPEC.md](./CAMERA2_S25U_SPEC.md), [UI_UX_SPEC.md](./UI_UX_SPEC.md), [NEW_RFC.md](./NEW_RFC.md) |
 

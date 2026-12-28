@@ -2,7 +2,6 @@ package com.aex.noctis.data.media
 
 import android.graphics.Bitmap
 import androidx.core.net.toUri
-import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.PhotoAspectRatio
@@ -41,39 +40,60 @@ class AndroidMediaRepository(
         deviceMarketingName: String,
         aspectRatio: PhotoAspectRatio,
         dateStampText: String?
+    ): MediaUri? = saveCapturedJpegWithAspect(
+        jpegBytes = jpegBytes,
+        grade = grade,
+        lutData = lutData,
+        presetName = presetName,
+        frameConfig = frameConfig,
+        deviceMarketingName = deviceMarketingName,
+        aspectRatio = aspectRatio,
+        fullAspectOverride = null,
+        dateStampText = dateStampText
+    )
+
+    override suspend fun saveCapturedJpegWithAspect(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio,
+        fullAspectOverride: Float?,
+        dateStampText: String?
     ): MediaUri? = withContext(Dispatchers.IO) {
-        val decoded = reader.decodeOrientedBytes(jpegBytes) ?: return@withContext null
-        val cropped = cropToAspectOrSelf(decoded, aspectRatio)
+        val targetAspect = if (aspectRatio == PhotoAspectRatio.FULL &&
+            fullAspectOverride != null &&
+            fullAspectOverride.isFinite() &&
+            fullAspectOverride > 0.2f
+        ) {
+            fullAspectOverride
+        } else {
+            aspectRatio.portraitAspect
+        }
+        val exifMetadata = reader.readSafeExifFromBytes(jpegBytes)
+        val decoded = reader.decodeOrientedBytes(
+            jpegBytes = jpegBytes,
+            portraitTargetAspect = targetAspect
+        ) ?: return@withContext null
         gradeFrameAndSave(
-            decoded = cropped,
+            decoded = decoded,
             grade = grade,
             lutData = lutData,
             presetName = presetName,
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
-            dateStampText = dateStampText
+            dateStampText = dateStampText,
+            exifMetadata = exifMetadata
         )
     }
 
-    private fun cropToAspectOrSelf(source: Bitmap, aspectRatio: PhotoAspectRatio): Bitmap {
-        val rect = AspectRatioCropMath.computeStillCropRect(
-            srcWidth = source.width,
-            srcHeight = source.height,
-            portraitTargetAspect = aspectRatio.portraitAspect
-        )
-        if (rect.left == 0 && rect.top == 0 && rect.width == source.width && rect.height == source.height) {
-            return source
-        }
-        return try {
-            val cropped = Bitmap.createBitmap(source, rect.left, rect.top, rect.width, rect.height)
-            if (cropped !== source && !source.isRecycled) {
-                source.recycle()
-            }
-            cropped
-        } catch (_: Throwable) {
-            source
-        }
-    }
+    override fun hasEnoughStorageBytes(minBytes: Long): Boolean =
+        saver.hasEnoughStorageBytes(minBytes)
+
+    override fun cleanupStalePendingMedia() =
+        saver.cleanupStalePendingMedia()
 
     override suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
@@ -84,7 +104,9 @@ class AndroidMediaRepository(
         deviceMarketingName: String,
         dateStampText: String?
     ): MediaUri? = withContext(Dispatchers.IO) {
-        val decoded = reader.decodeOrientedBitmap(sourceUri.value.toUri()) ?: return@withContext null
+        val uri = sourceUri.value.toUri()
+        val exifMetadata = reader.readSafeExifFromUri(uri)
+        val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
         gradeFrameAndSave(
             decoded = decoded,
             grade = grade,
@@ -92,7 +114,8 @@ class AndroidMediaRepository(
             presetName = presetName,
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
-            dateStampText = dateStampText
+            dateStampText = dateStampText,
+            exifMetadata = exifMetadata
         )
     }
 
@@ -112,7 +135,8 @@ class AndroidMediaRepository(
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        dateStampText: String?
+        dateStampText: String?,
+        exifMetadata: SafeExifMetadata? = null
     ): MediaUri? {
         var graded: Bitmap? = null
         var stamped: Bitmap? = null
@@ -135,7 +159,11 @@ class AndroidMediaRepository(
             if (finalBitmap !== stamped && !stamped.isRecycled) {
                 stamped.recycle()
             }
-            saver.saveJpeg(bitmap = finalBitmap, presetSlug = presetName)?.let { MediaUri(it.toString()) }
+            saver.saveJpeg(
+                bitmap = finalBitmap,
+                presetSlug = presetName,
+                exifMetadata = exifMetadata
+            )?.let { MediaUri(it.toString()) }
         } catch (_: Throwable) {
             null
         } finally {

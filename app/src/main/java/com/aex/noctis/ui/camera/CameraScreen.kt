@@ -96,7 +96,7 @@ import com.aex.noctis.ui.camera.components.QuickControlTray
 import com.aex.noctis.ui.camera.components.RecordingTimerPill
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SimpleTweakSheet
-import com.aex.noctis.ui.camera.components.suggestCustomPresetName
+import com.aex.noctis.ui.camera.components.suggestLocalizedPresetName
 import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
@@ -221,13 +221,18 @@ fun CameraScreen(
                     if (nowGranted && !hasCameraPermission) {
                         hasCameraPermission = true
                         viewModel.onCameraPermissionGranted()
+                    } else if (!nowGranted && hasCameraPermission) {
+                        hasCameraPermission = false
+                        hasDeniedCameraOnce = true
                     } else if (nowGranted) {
                         viewModel.onHostResumed()
                     }
                     if (nowGranted && orientationTracker.canDetectOrientation()) {
                         orientationTracker.enable()
                     }
-                    viewfinderHolder[0]?.onHostResume()
+                    if (nowGranted) {
+                        viewfinderHolder[0]?.onHostResume()
+                    }
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     isHostResumed = false
@@ -341,6 +346,9 @@ fun CameraScreen(
     } else {
         9f / 19.5f
     }
+    LaunchedEffect(fullScreenAspect) {
+        viewModel.updateFullAspectRatio(fullScreenAspect)
+    }
     val resolvedTargetAspect = when {
         !isPhotoMode -> fullScreenAspect
         state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 -> 3f / 4f
@@ -355,14 +363,20 @@ fun CameraScreen(
         label = "vf_aspect"
     )
 
-    // Fold real window insets into animated padding & keep viewfinder 100% immune to drawer/modal toggles
+    // Fold real window insets into animated padding & guard compact multi-window heights
+    val rootHeightDp = with(density) { rootHeightPx.toDp() }
+    val safeBottomFramedPad = if (rootHeightDp > 0.dp) {
+        (navBottomDp + 220.dp).coerceAtMost((rootHeightDp * 0.34f).coerceAtLeast(120.dp))
+    } else {
+        navBottomDp + 220.dp
+    }
     val animatedVfTopPad by animateDpAsState(
         targetValue = if (isFramedMatte) statusTopDp + 48.dp else 0.dp,
         animationSpec = tween(220),
         label = "vf_top_pad"
     )
     val animatedVfBottomPad by animateDpAsState(
-        targetValue = if (isFramedMatte) navBottomDp + 220.dp else 0.dp,
+        targetValue = if (isFramedMatte) safeBottomFramedPad else 0.dp,
         animationSpec = tween(220),
         label = "vf_bottom_pad"
     )
@@ -404,8 +418,9 @@ fun CameraScreen(
     val ultraWhisperTopVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
-                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.45f),
-                0.65f to NoctisColors.BackgroundPure.copy(alpha = 0.16f),
+                0.0f to NoctisColors.BackgroundPure.copy(alpha = 0.58f),
+                0.45f to NoctisColors.BackgroundPure.copy(alpha = 0.30f),
+                0.78f to NoctisColors.BackgroundPure.copy(alpha = 0.10f),
                 1.0f to Color.Transparent
             )
         )
@@ -496,7 +511,7 @@ fun CameraScreen(
                                     evDragContinuousValue = null
                                     val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                     val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    viewModel.onTapToFocus(nx, ny)
+                                    viewModel.onTapToFocus(nx, ny, boxSize.width, boxSize.height)
                                 },
                                 onPinchStart = {
                                     isPinchingZoom = true
@@ -536,10 +551,11 @@ fun CameraScreen(
                                     viewModel.cyclePresetBySwipe(dir)
                                 },
                                 onVerticalSwipeFlip = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    focusIndicatorOffset = null
-                                    viewfinderHolder[0]?.triggerCameraFlipAnimation()
-                                    viewModel.flipCamera()
+                                    if (viewModel.flipCamera()) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        focusIndicatorOffset = null
+                                        viewfinderHolder[0]?.triggerCameraFlipAnimation()
+                                    }
                                 }
                             )
                         }
@@ -879,9 +895,10 @@ fun CameraScreen(
                     }
                 },
                 onFlipClick = {
-                    focusIndicatorOffset = null
-                    viewfinderHolder[0]?.triggerCameraFlipAnimation()
-                    viewModel.flipCamera()
+                    if (viewModel.flipCamera()) {
+                        focusIndicatorOffset = null
+                        viewfinderHolder[0]?.triggerCameraFlipAnimation()
+                    }
                 }
             )
 
@@ -915,7 +932,7 @@ fun CameraScreen(
 
     if (state.isSavePresetDialogOpen) {
         SaveCustomPresetDialog(
-            suggestedName = suggestCustomPresetName(state.activePreset.name, state.tweak),
+            suggestedName = suggestLocalizedPresetName(state.activePreset.name, state.tweak),
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
         )
@@ -928,6 +945,8 @@ private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedba
     CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
     CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
+    CameraFeedback.CameraUnavailable -> stringResource(R.string.feedback_camera_unavailable)
+    CameraFeedback.LowStorage -> stringResource(R.string.feedback_low_storage)
     CameraFeedback.DevelopQueueFull -> stringResource(R.string.feedback_develop_queue_full)
     CameraFeedback.ThermalThrottle -> stringResource(R.string.feedback_thermal_throttle)
     is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)

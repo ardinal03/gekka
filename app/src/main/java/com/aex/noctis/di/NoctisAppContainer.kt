@@ -6,13 +6,17 @@ import android.graphics.RectF
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.net.toUri
+import com.aex.noctis.R
 import com.aex.noctis.data.local.LocalPresetRepository
 import com.aex.noctis.data.local.NoctisSettingsDataStore
 import com.aex.noctis.data.media.AndroidMediaRepository
+import com.aex.noctis.data.media.DateStampRenderer
 import com.aex.noctis.data.media.GalleryPhotoReader
 import com.aex.noctis.data.media.GalleryPreviewLoader
 import com.aex.noctis.data.media.MediaStoreSaver
+import com.aex.noctis.data.media.SignatureFrameRenderer
 import com.aex.noctis.domain.camera.BackgroundDevelopQueue
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.NoctisConstants.Storage
@@ -40,6 +44,7 @@ import com.aex.noctis.domain.usecase.StopVideoRecordingUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
 import com.aex.noctis.engine.camera.CameraEngine
+import com.aex.noctis.engine.camera.NoctisShutterSound
 import com.aex.noctis.engine.camera.ThermalMonitor
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.engine.shader.OffscreenBitmapProcessor
@@ -51,6 +56,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -64,6 +70,7 @@ class NoctisAppContainer(private val appContext: Context) {
     )
     private val backgroundDevelopQueue by lazy { BackgroundDevelopQueue(scope = appScope) }
     private val thermalMonitor by lazy { ThermalMonitor(appContext) }
+    private val shutterSound by lazy { NoctisShutterSound(appContext) }
     private val offscreenBitmapProcessor = OffscreenBitmapProcessor()
     private val galleryPhotoReader by lazy { GalleryPhotoReader(appContext.contentResolver) }
     private val settingsDataStore by lazy { NoctisSettingsDataStore.create(appContext) }
@@ -103,6 +110,21 @@ class NoctisAppContainer(private val appContext: Context) {
             reader = galleryPhotoReader,
             bitmapGrader = offscreenBitmapProcessor::render
         )
+    }
+
+    init {
+        appScope.launch {
+            mediaRepository.cleanupStalePendingMedia()
+            SignatureFrameRenderer.customBoldTypeface = runCatching {
+                ResourcesCompat.getFont(appContext, R.font.plus_jakarta_sans_bold)
+            }.getOrNull()
+            SignatureFrameRenderer.customRegularTypeface = runCatching {
+                ResourcesCompat.getFont(appContext, R.font.plus_jakarta_sans_regular)
+            }.getOrNull()
+            DateStampRenderer.customDateTypeface = runCatching {
+                ResourcesCompat.getFont(appContext, R.font.jetbrains_mono_semibold)
+            }.getOrNull()
+        }
     }
 
     // Domain Use Cases
@@ -200,8 +222,14 @@ class NoctisAppContainer(private val appContext: Context) {
         thermalLevelFlow = thermalMonitor.thermalLevel,
         onStartThermalMonitor = thermalMonitor::start,
         onStopThermalMonitor = thermalMonitor::stop,
+        onPlayShutterSound = shutterSound::playShutterClick,
+        onPlayVideoStartSound = shutterSound::playVideoStart,
+        onPlayVideoStopSound = shutterSound::playVideoStop,
+        onReleaseShutterSound = shutterSound::release,
         startVideoRecording = startVideoRecording,
         stopVideoRecording = stopVideoRecording,
+        videoRecordingStateFlow = videoRecorderGateway.recordingState,
+        hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
         listGalleryPhotos = listGalleryPhotos,
         loadLut = presetRepository::loadLut,
         loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
@@ -278,6 +306,8 @@ class NoctisAppContainer(private val appContext: Context) {
             saveCustomPreset = saveCustomPreset,
             importCubeLut = importCubeLut,
             exportGradedPhoto = exportGradedPhoto,
+            hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
+            teardownScope = appScope,
             loadLut = presetRepository::loadLut,
             loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri) },
             loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },

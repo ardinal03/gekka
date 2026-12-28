@@ -99,6 +99,15 @@ object NoctisStringMapper {
         }
     }
 
+    fun splitTagline(raw: String): Pair<String, String> {
+        val parts = raw.split(';', limit = 2)
+        val title = parts[0].trim()
+        val desc = parts.getOrNull(1)?.trim()
+            ?.replaceFirstChar { ch -> ch.uppercaseChar() }
+            .orEmpty()
+        return title to desc
+    }
+
     @StringRes
     private fun builtInTaglineRes(presetId: String): Int? = when (presetId) {
         BuiltInPresets.GOLD_200.id -> R.string.tagline_gold_200

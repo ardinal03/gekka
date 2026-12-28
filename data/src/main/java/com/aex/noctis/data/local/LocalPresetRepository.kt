@@ -5,6 +5,7 @@ import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
 import com.aex.noctis.domain.model.HardwareRecipe
 import com.aex.noctis.domain.model.NoctisConstants.Storage
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
@@ -91,6 +92,22 @@ class LocalPresetRepository(
         grade: ColorGradeParams,
         hardware: HardwareRecipe,
         lutAssetPath: String?
+    ): CameraPreset = saveCustomPresetWithFx(
+        name = name,
+        taglineId = taglineId,
+        grade = grade,
+        hardware = hardware,
+        defaultOpticalFx = OpticalFxState.OFF,
+        lutAssetPath = lutAssetPath
+    )
+
+    override fun saveCustomPresetWithFx(
+        name: String,
+        taglineId: String,
+        grade: ColorGradeParams,
+        hardware: HardwareRecipe,
+        defaultOpticalFx: OpticalFxState,
+        lutAssetPath: String?
     ): CameraPreset = synchronized(catalogLock) {
         val preset = CameraPreset(
             id = "${Storage.CUSTOM_PRESET_ID_PREFIX}${UUID.randomUUID().toString().take(8)}",
@@ -99,6 +116,7 @@ class LocalPresetRepository(
             category = PresetCategory.CUSTOM,
             grade = grade,
             hardware = hardware,
+            defaultOpticalFx = defaultOpticalFx.copy(dateStampEnabled = false),
             lutAssetPath = lutAssetPath,
             isBuiltIn = false,
             isFavorite = true

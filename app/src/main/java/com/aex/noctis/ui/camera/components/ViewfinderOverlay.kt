@@ -64,7 +64,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.noctis.ui.camera.DeviceTiltTracker
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisHudFontFamily
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -263,11 +265,8 @@ fun ViewfinderHudOverlays(
             contentAlignment = Alignment.TopCenter
         ) {
             presetSwipeBannerName?.let { name ->
-                val swipeDesc = presetSwipeTagline.split(';', limit = 2)
-                    .getOrNull(1)
-                    ?.trim()
-                    ?.replaceFirstChar { ch -> ch.uppercaseChar() }
-                    ?: presetSwipeTagline
+                val (swipeTitle, swipeSub) = NoctisStringMapper.splitTagline(presetSwipeTagline)
+                val swipeDesc = swipeSub.ifEmpty { swipeTitle }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = name,
@@ -315,7 +314,9 @@ fun ViewfinderHudOverlays(
             Text(
                 text = String.format(Locale.US, "%.1f×", currentZoomRatio),
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = NoctisHudFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
                     shadow = hudShadow
                 ),
                 color = NoctisColors.AccentAmber,
@@ -328,7 +329,10 @@ fun ViewfinderHudOverlays(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = countdownSeconds.toString(),
-                style = MaterialTheme.typography.displayLarge.copy(shadow = hudShadow),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontFeatureSettings = "tnum",
+                    shadow = hudShadow
+                ),
                 color = NoctisColors.AccentAmber
             )
         }
@@ -736,7 +740,9 @@ private fun VerticalEvSliderColumn(
             Text(
                 text = evLabel,
                 style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = NoctisHudFontFamily,
                     fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
                     shadow = textShadow
                 ),
                 color = NoctisColors.AccentAmber,

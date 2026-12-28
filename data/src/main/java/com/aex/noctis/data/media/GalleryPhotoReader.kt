@@ -4,20 +4,41 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Size
+import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
+import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Privacy-safe camera EXIF subset (explicitly excludes all GPS/location tags).
+ */
+data class SafeExifMetadata(
+    val make: String? = null,
+    val model: String? = null,
+    val dateTimeOriginal: String? = null,
+    val exposureTime: String? = null,
+    val fNumber: String? = null,
+    val isoSpeed: String? = null,
+    val focalLength: String? = null,
+    val focalLength35mm: String? = null,
+    val whiteBalance: String? = null,
+    val flash: String? = null
+)
 
 /**
  * Play Store compliant media reader:
@@ -46,7 +67,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Images.Media.HEIGHT
         )
         val queryArgs = buildNoctisQueryArgs(
-            sortColumn = MediaStore.Images.Media.DATE_ADDED,
+            sortColumn = MediaStore.Images.Media.DATE_TAKEN,
             limit = limit
         )
         val items = mutableListOf<GalleryPhotoItem>()
@@ -99,7 +120,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Video.Media.DURATION
         )
         val queryArgs = buildNoctisQueryArgs(
-            sortColumn = MediaStore.Video.Media.DATE_ADDED,
+            sortColumn = MediaStore.Video.Media.DATE_TAKEN,
             limit = limit
         )
         val items = mutableListOf<GalleryPhotoItem>()
@@ -261,7 +282,35 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         }.getOrNull()
     }
 
-    fun decodeOrientedBytes(jpegBytes: ByteArray, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
+    fun readSafeExifFromBytes(jpegBytes: ByteArray): SafeExifMetadata? = runCatching {
+        extractSafeExif(ExifInterface(ByteArrayInputStream(jpegBytes)))
+    }.getOrNull()
+
+    fun readSafeExifFromUri(uri: Uri): SafeExifMetadata? = runCatching {
+        contentResolver.openInputStream(uri)?.use { stream ->
+            extractSafeExif(ExifInterface(stream))
+        }
+    }.getOrNull()
+
+    private fun extractSafeExif(exif: ExifInterface): SafeExifMetadata = SafeExifMetadata(
+        make = exif.getAttribute(ExifInterface.TAG_MAKE),
+        model = exif.getAttribute(ExifInterface.TAG_MODEL),
+        dateTimeOriginal = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+            ?: exif.getAttribute(ExifInterface.TAG_DATETIME),
+        exposureTime = exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME),
+        fNumber = exif.getAttribute(ExifInterface.TAG_F_NUMBER),
+        isoSpeed = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY),
+        focalLength = exif.getAttribute(ExifInterface.TAG_FOCAL_LENGTH),
+        focalLength35mm = exif.getAttribute(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM),
+        whiteBalance = exif.getAttribute(ExifInterface.TAG_WHITE_BALANCE),
+        flash = exif.getAttribute(ExifInterface.TAG_FLASH)
+    )
+
+    fun decodeOrientedBytes(
+        jpegBytes: ByteArray,
+        maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX,
+        portraitTargetAspect: Float? = null
+    ): Bitmap? =
         runCatching {
             val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -281,7 +330,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                 )
             }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
-            applyOrientationAndScale(raw, orientation, safeMaxEdge)
+            applyOrientationCropAndScale(raw, orientation, safeMaxEdge, portraitTargetAspect)
         }.getOrNull()
 
     private fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
@@ -293,6 +342,65 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             sampleSize *= 2
         }
         return sampleSize
+    }
+
+    private fun applyOrientationCropAndScale(
+        raw: Bitmap,
+        orientation: Int,
+        maxEdgePx: Int,
+        portraitTargetAspect: Float?
+    ): Bitmap {
+        if (portraitTargetAspect == null || !portraitTargetAspect.isFinite() || portraitTargetAspect <= 0f) {
+            return applyOrientationAndScale(raw, orientation, maxEdgePx)
+        }
+        val swapsAxes = orientation == ExifInterface.ORIENTATION_ROTATE_90 ||
+            orientation == ExifInterface.ORIENTATION_ROTATE_270 ||
+            orientation == ExifInterface.ORIENTATION_TRANSPOSE ||
+            orientation == ExifInterface.ORIENTATION_TRANSVERSE
+        val uprightW = if (swapsAxes) raw.height else raw.width
+        val uprightH = if (swapsAxes) raw.width else raw.height
+        val cropRect = AspectRatioCropMath.computeStillCropRect(
+            srcWidth = uprightW,
+            srcHeight = uprightH,
+            portraitTargetAspect = portraitTargetAspect
+        )
+        val isFullRect = cropRect.left == 0 &&
+            cropRect.top == 0 &&
+            cropRect.width == uprightW &&
+            cropRect.height == uprightH
+        val scale = if (maxOf(cropRect.width, cropRect.height) > maxEdgePx) {
+            maxEdgePx.toFloat() / maxOf(cropRect.width, cropRect.height).toFloat()
+        } else {
+            1f
+        }
+        if (orientation == ExifInterface.ORIENTATION_NORMAL && isFullRect && scale >= 1f) {
+            return raw
+        }
+
+        val outW = (cropRect.width * scale).roundToInt().coerceAtLeast(1)
+        val outH = (cropRect.height * scale).roundToInt().coerceAtLeast(1)
+        val target = createBitmap(
+            width = outW,
+            height = outH,
+            config = Bitmap.Config.ARGB_8888,
+            hasAlpha = true,
+            colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+        )
+        return try {
+            val matrix = Matrix().apply {
+                postTranslate(-raw.width / 2f, -raw.height / 2f)
+                postConcat(buildExifMatrix(orientation = orientation, scale = 1f))
+                postTranslate(uprightW / 2f - cropRect.left, uprightH / 2f - cropRect.top)
+                if (scale < 1f) postScale(scale, scale)
+            }
+            Canvas(target).drawBitmap(raw, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            raw.recycle()
+            target
+        } catch (t: Throwable) {
+            if (!target.isRecycled) target.recycle()
+            if (!raw.isRecycled) raw.recycle()
+            throw t
+        }
     }
 
     private fun applyOrientationAndScale(raw: Bitmap, orientation: Int, maxEdgePx: Int): Bitmap {

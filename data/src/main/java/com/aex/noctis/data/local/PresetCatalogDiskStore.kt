@@ -3,10 +3,12 @@ package com.aex.noctis.data.local
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
 import com.aex.noctis.domain.model.ExtensionMode
+import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.HardwareRecipe
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.NoctisConstants.Lut
 import com.aex.noctis.domain.model.NoctisConstants.Storage
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
@@ -36,6 +38,8 @@ internal data class CameraPresetDto(
     val category: String? = null,
     val grade: ColorGradeParamsDto? = null,
     val hardware: HardwareRecipeDto? = null,
+    val defaultGrain: String? = null,
+    val defaultGlow: Boolean? = null,
     val lutAssetPath: String? = null,
     val isBuiltIn: Boolean? = null,
     val isFavorite: Boolean? = null
@@ -84,10 +88,12 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
     init {
         rootDir.mkdirs()
         lutsDir.mkdirs()
+        cleanupOrphanTempFiles(rootDir)
+        cleanupOrphanTempFiles(lutsDir)
     }
 
     fun readSnapshot(): PresetCatalogSnapshot? {
-        if (!storeFile.exists()) return null
+        if (!storeFile.exists() || storeFile.length() > MAX_CATALOG_BYTES) return null
         return runCatching {
             val dto = gson.fromJson(storeFile.readText(Charsets.UTF_8), PresetCatalogSnapshotDto::class.java)
                 ?: return null
@@ -162,18 +168,39 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
 
     private fun writeAtomically(target: File, temp: File, content: String) {
         val bytes = content.toByteArray(Charsets.UTF_8)
-        FileOutputStream(temp).use { fos ->
-            fos.write(bytes)
-            fos.flush()
-            fos.fd.sync()
-        }
-        if (!temp.renameTo(target)) {
-            FileOutputStream(target).use { fos ->
+        try {
+            FileOutputStream(temp).use { fos ->
                 fos.write(bytes)
                 fos.flush()
                 fos.fd.sync()
             }
-            temp.delete()
+            if (!temp.renameTo(target)) {
+                FileOutputStream(target).use { fos ->
+                    fos.write(bytes)
+                    fos.flush()
+                    fos.fd.sync()
+                }
+                temp.delete()
+            }
+        } catch (t: Throwable) {
+            try {
+                if (temp.exists()) temp.delete()
+            } catch (_: Exception) {
+                // Best-effort temp cleanup
+            }
+            throw t
+        }
+    }
+
+    private fun cleanupOrphanTempFiles(dir: File) {
+        try {
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.name.endsWith(".tmp")) {
+                    file.delete()
+                }
+            }
+        } catch (_: Exception) {
+            // Best-effort orphan cleanup
         }
     }
 
@@ -215,6 +242,14 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
         val normalizedLut = dto.lutAssetPath?.let { path ->
             resolveOwnedLutFile(path)?.name
         }
+        val parsedGrain = dto.defaultGrain?.let { raw ->
+            runCatching { GrainLevel.valueOf(raw) }.getOrNull()
+        } ?: when {
+            grade.grainAmount >= 0.13f -> GrainLevel.COARSE
+            grade.grainAmount > 0.005f -> GrainLevel.SOFT
+            else -> GrainLevel.OFF
+        }
+        val parsedGlow = dto.defaultGlow ?: (grade.halationAmount > 0.005f)
         return CameraPreset(
             id = id,
             name = name,
@@ -222,6 +257,11 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             category = category,
             grade = grade,
             hardware = hardware,
+            defaultOpticalFx = OpticalFxState(
+                grain = parsedGrain,
+                glowEnabled = parsedGlow,
+                dateStampEnabled = false
+            ),
             lutAssetPath = normalizedLut,
             isBuiltIn = false,
             isFavorite = dto.isFavorite ?: false
@@ -255,6 +295,8 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             reduceEdgeSharpening = preset.hardware.reduceEdgeSharpening,
             preferredVideoFps = preset.hardware.preferredVideoFps
         ),
+        defaultGrain = preset.defaultOpticalFx.grain.name,
+        defaultGlow = preset.defaultOpticalFx.glowEnabled,
         lutAssetPath = preset.lutAssetPath,
         isBuiltIn = false,
         isFavorite = preset.isFavorite
@@ -281,5 +323,9 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             }
         }
         return out.toString(Charsets.UTF_8.name())
+    }
+
+    private companion object {
+        private const val MAX_CATALOG_BYTES = 2L * 1024L * 1024L
     }
 }

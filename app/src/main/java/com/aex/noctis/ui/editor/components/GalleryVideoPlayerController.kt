@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
@@ -17,9 +20,21 @@ import android.view.TextureView
 internal class GalleryVideoPlayerController {
     private var mediaPlayer: MediaPlayer? = null
     private var videoSurface: Surface? = null
+    private var audioManager: AudioManager? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var onFocusLostPause: (() -> Unit)? = null
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     private var isPrepared: Boolean = false
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
+            focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            pause()
+            onFocusLostPause?.invoke()
+        }
+    }
 
     fun startOnSurface(
         context: Context,
@@ -35,9 +50,12 @@ internal class GalleryVideoPlayerController {
         onPreparedDuration: (Int) -> Unit,
         onFirstFrameRendered: () -> Unit,
         onPlaybackStarted: () -> Unit,
+        onFocusPaused: () -> Unit = {},
         onError: () -> Unit
     ) {
         release()
+        audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        onFocusLostPause = onFocusPaused
         val surface = Surface(surfaceTexture)
         videoSurface = surface
         val mp = MediaPlayer()
@@ -68,6 +86,7 @@ internal class GalleryVideoPlayerController {
                 if (mediaPlayer !== prepared) return@setOnPreparedListener
                 isPrepared = true
                 val vol = if (muted) 0f else 1f
+                if (!muted) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
                 prepared.setVolume(vol, vol)
                 if (prepared.videoWidth > 0 && prepared.videoHeight > 0) {
                     videoWidth = prepared.videoWidth
@@ -136,12 +155,16 @@ internal class GalleryVideoPlayerController {
             val mp = mediaPlayer
             if (mp != null && isPrepared && mp.isPlaying) mp.pause()
         }
+        abandonPlaybackAudioFocus()
     }
 
-    fun resume() {
+    fun resume(muted: Boolean = true) {
         runSafely {
             val mp = mediaPlayer
-            if (mp != null && isPrepared && !mp.isPlaying) mp.start()
+            if (mp != null && isPrepared && !mp.isPlaying) {
+                if (!muted) requestPlaybackAudioFocus()
+                mp.start()
+            }
         }
     }
 
@@ -154,6 +177,11 @@ internal class GalleryVideoPlayerController {
 
     fun setMuted(muted: Boolean) {
         runSafely {
+            if (!muted) {
+                requestPlaybackAudioFocus()
+            } else {
+                abandonPlaybackAudioFocus()
+            }
             val vol = if (muted) 0f else 1f
             mediaPlayer?.setVolume(vol, vol)
         }
@@ -166,7 +194,10 @@ internal class GalleryVideoPlayerController {
         if (!isPrepared) null else runCatching { mediaPlayer?.duration }.getOrNull()
 
     fun release() {
+        val wasPrepared = isPrepared
         isPrepared = false
+        abandonPlaybackAudioFocus()
+        onFocusLostPause = null
         val mp = mediaPlayer
         mediaPlayer = null
         if (mp != null) {
@@ -174,11 +205,36 @@ internal class GalleryVideoPlayerController {
             runSafely { mp.setOnInfoListener(null) }
             runSafely { mp.setOnErrorListener(null) }
             runSafely { mp.setOnVideoSizeChangedListener(null) }
-            runSafely { mp.stop() }
+            if (wasPrepared) {
+                runSafely { mp.stop() }
+            }
+            runSafely { mp.reset() }
             runSafely { mp.release() }
         }
         videoSurface?.release()
         videoSurface = null
+    }
+
+    private fun requestPlaybackAudioFocus() {
+        val am = audioManager ?: return
+        if (audioFocusRequest != null) return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .build()
+        runSafely { am.requestAudioFocus(req) }
+        audioFocusRequest = req
+    }
+
+    private fun abandonPlaybackAudioFocus() {
+        val req = audioFocusRequest ?: return
+        audioFocusRequest = null
+        runSafely { audioManager?.abandonAudioFocusRequest(req) }
     }
 
     private inline fun runSafely(block: () -> Unit) {

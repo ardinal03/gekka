@@ -25,8 +25,10 @@ import com.aex.noctis.domain.usecase.ObservePresetsUseCase
 import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +61,8 @@ class GalleryEditorViewModel(
     private val saveCustomPreset: SaveCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
     private val exportGradedPhoto: ExportGradedPhotoUseCase,
+    private val hasEnoughStorage: (Long) -> Boolean = { true },
+    private val teardownScope: CoroutineScope? = null,
     private val loadLut: (String) -> CubeLutData?,
     private val loadOriginalPreview: suspend (MediaUri) -> Bitmap?,
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
@@ -79,7 +83,9 @@ class GalleryEditorViewModel(
 
     private var previewRenderJob: Job? = null
     private var photoLoadJob: Job? = null
+    private var galleryLoadJob: Job? = null
     private var carouselPreloadJob: Job? = null
+    private var isDeletingPhoto: Boolean = false
     private var sourceDateTakenMs: Long? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
     private var feedbackSeq: Long = 0L
@@ -150,8 +156,12 @@ class GalleryEditorViewModel(
     init {
         viewModelScope.launch {
             val initialSettings = observeAppSettings().first()
-            _uiState.update {
-                it.copy(signatureFrame = initialSettings.signatureFrame.copy(enabled = false))
+            _uiState.update { state ->
+                if (state.hasAppliedEdit) {
+                    state
+                } else {
+                    state.copy(signatureFrame = initialSettings.signatureFrame.copy(enabled = false))
+                }
             }
         }
 
@@ -206,7 +216,8 @@ class GalleryEditorViewModel(
     }
 
     private fun loadGalleryCarousel(focusUri: MediaUri) {
-        viewModelScope.launch {
+        galleryLoadJob?.cancel()
+        galleryLoadJob = viewModelScope.launch {
             val noctisPhotos = withContext(Dispatchers.IO) {
                 runCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
             }
@@ -413,11 +424,21 @@ class GalleryEditorViewModel(
             val keepUris = photos.mapIndexedNotNull { idx, item ->
                 if (abs(idx - centerIndex) <= CACHE_EVICT_RADIUS) item.uri.value else null
             }.toSet()
+            val keepThumbUris = photos.mapIndexedNotNull { idx, item ->
+                if (abs(idx - centerIndex) <= THUMB_EVICT_RADIUS) item.uri.value else null
+            }.toSet()
 
-            // Trim far-away full previews to prevent OOM on large Noctis galleries
+            // Trim far-away full previews & thumbnails to prevent unbounded RAM growth on large galleries
             _uiState.update { state ->
-                val pruned = state.previewBitmaps.filterKeys { it in keepUris }
-                if (pruned.size == state.previewBitmaps.size) state else state.copy(previewBitmaps = pruned)
+                val prunedPreviews = state.previewBitmaps.filterKeys { it in keepUris }
+                val prunedThumbs = state.thumbnailBitmaps.filterKeys { it in keepThumbUris }
+                if (prunedPreviews.size == state.previewBitmaps.size &&
+                    prunedThumbs.size == state.thumbnailBitmaps.size
+                ) {
+                    state
+                } else {
+                    state.copy(previewBitmaps = prunedPreviews, thumbnailBitmaps = prunedThumbs)
+                }
             }
 
             val offsets = listOf(0, 1, -1, 2, -2)
@@ -552,7 +573,7 @@ class GalleryEditorViewModel(
     }
 
     fun toggleFavorite(presetId: String) {
-        viewModelScope.launch { toggleFavoritePreset(presetId) }
+        viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
     }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
@@ -696,59 +717,76 @@ class GalleryEditorViewModel(
     fun closeInfoSheet() = _uiState.update { it.copy(isInfoSheetOpen = false) }
 
     fun deleteActiveNoctisPhoto(onGalleryBecameEmpty: () -> Unit) {
-        val state = _uiState.value
-        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
+        if (isDeletingPhoto) return
+        val initialState = _uiState.value
+        val active = initialState.galleryPhotos.getOrNull(initialState.currentPhotoIndex) ?: return
         val isExternal = active.id < 0L
+        isDeletingPhoto = true
 
         viewModelScope.launch {
-            if (!isExternal) {
-                val deleted = deleteGalleryPhoto(active.uri)
-                if (!deleted) {
+            try {
+                if (!isExternal) {
+                    val deleted = deleteGalleryPhoto(active.uri)
+                    if (!deleted) {
+                        _uiState.update {
+                            it.copy(
+                                feedback = if (active.isVideo) {
+                                    EditorFeedback.VideoDeleteFailed
+                                } else {
+                                    EditorFeedback.DeleteFailed
+                                },
+                                feedbackId = ++feedbackSeq
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                val latestState = _uiState.value
+                val removedIdx = latestState.galleryPhotos.indexOfFirst { it.uri == active.uri }
+                    .takeIf { it >= 0 } ?: latestState.currentPhotoIndex
+                val updatedList = latestState.galleryPhotos.filterNot { it.uri == active.uri }
+                if (updatedList.isEmpty()) {
                     _uiState.update {
                         it.copy(
-                            feedback = EditorFeedback.DeleteFailed,
-                            feedbackId = ++feedbackSeq
+                            galleryPhotos = emptyList(),
+                            currentPhotoIndex = 0,
+                            isInfoSheetOpen = false,
+                            previewBitmaps = emptyMap(),
+                            thumbnailBitmaps = emptyMap()
                         )
                     }
+                    onGalleryBecameEmpty()
                     return@launch
                 }
-            }
 
-            val updatedList = _uiState.value.galleryPhotos.filterNot { it.uri == active.uri }
-            if (updatedList.isEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        galleryPhotos = emptyList(),
-                        currentPhotoIndex = 0,
+                val nextIndex = removedIdx.coerceIn(0, updatedList.lastIndex)
+                val nextItem = updatedList[nextIndex]
+                val cached = _uiState.value.previewBitmaps[nextItem.uri.value]
+                sourceDateTakenMs = nextItem.dateTakenMs
+                _uiState.update { st ->
+                    st.copy(
+                        galleryPhotos = updatedList,
+                        currentPhotoIndex = nextIndex,
+                        sourceUri = nextItem.uri,
+                        originalBitmap = cached,
+                        gradedBitmap = cached,
+                        isLoadingPhoto = cached == null,
                         isInfoSheetOpen = false,
-                        previewBitmaps = emptyMap(),
-                        thumbnailBitmaps = emptyMap()
+                        previewBitmaps = st.previewBitmaps - active.uri.value,
+                        thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value,
+                        feedback = when {
+                            isExternal -> EditorFeedback.RemovedFromPreview
+                            active.isVideo -> EditorFeedback.VideoDeleted
+                            else -> EditorFeedback.PhotoDeleted
+                        },
+                        feedbackId = ++feedbackSeq
                     )
                 }
-                onGalleryBecameEmpty()
-                return@launch
+                preloadCarouselWindow(nextIndex)
+            } finally {
+                isDeletingPhoto = false
             }
-
-            val nextIndex = state.currentPhotoIndex.coerceIn(0, updatedList.lastIndex)
-            val nextItem = updatedList[nextIndex]
-            val cached = _uiState.value.previewBitmaps[nextItem.uri.value]
-            sourceDateTakenMs = nextItem.dateTakenMs
-            _uiState.update { st ->
-                st.copy(
-                    galleryPhotos = updatedList,
-                    currentPhotoIndex = nextIndex,
-                    sourceUri = nextItem.uri,
-                    originalBitmap = cached,
-                    gradedBitmap = cached,
-                    isLoadingPhoto = cached == null,
-                    isInfoSheetOpen = false,
-                    previewBitmaps = st.previewBitmaps - active.uri.value,
-                    thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value,
-                    feedback = if (isExternal) EditorFeedback.RemovedFromPreview else EditorFeedback.PhotoDeleted,
-                    feedbackId = ++feedbackSeq
-                )
-            }
-            preloadCarouselWindow(nextIndex)
         }
     }
 
@@ -761,12 +799,14 @@ class GalleryEditorViewModel(
     fun confirmSaveCustomPreset(name: String) {
         val state = _uiState.value
         viewModelScope.launch {
-            val saved = saveCustomPreset(
-                name = name,
-                basePreset = state.activePreset,
-                tweak = state.tweak,
-                opticalFx = state.opticalFx
-            )
+            val saved = withContext(Dispatchers.IO) {
+                saveCustomPreset(
+                    name = name,
+                    basePreset = state.activePreset,
+                    tweak = state.tweak,
+                    opticalFx = state.opticalFx
+                )
+            }
             _uiState.update {
                 it.copy(
                     activePreset = saved,
@@ -819,7 +859,17 @@ class GalleryEditorViewModel(
     fun exportToGallery() {
         val state = _uiState.value
         if (state.isExporting || state.originalBitmap == null) return
-        viewModelScope.launch {
+        if (!hasEnoughStorage(MIN_EXPORT_STORAGE_BYTES)) {
+            _uiState.update {
+                it.copy(
+                    feedback = EditorFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+        val exportScope = teardownScope ?: viewModelScope
+        exportScope.launch {
             _uiState.update { it.copy(isExporting = true) }
             try {
                 val dateStampText = if (state.opticalFx.dateStampEnabled) {
@@ -827,15 +877,17 @@ class GalleryEditorViewModel(
                 } else {
                     null
                 }
-                val exported = exportGradedPhoto(
-                    sourceUri = state.sourceUri,
-                    preset = state.activePreset,
-                    tweak = state.tweak,
-                    frameConfig = state.signatureFrame,
-                    deviceMarketingName = deviceIdentity.marketingName,
-                    opticalFx = state.opticalFx,
-                    dateStampText = dateStampText
-                )
+                val exported = withContext(NonCancellable) {
+                    exportGradedPhoto(
+                        sourceUri = state.sourceUri,
+                        preset = state.activePreset,
+                        tweak = state.tweak,
+                        frameConfig = state.signatureFrame,
+                        deviceMarketingName = deviceIdentity.marketingName,
+                        opticalFx = state.opticalFx,
+                        dateStampText = dateStampText
+                    )
+                }
                 _uiState.update {
                     it.copy(
                         hasAppliedEdit = if (exported != null) false else it.hasAppliedEdit,
@@ -868,6 +920,7 @@ class GalleryEditorViewModel(
     override fun onCleared() {
         previewRenderJob?.cancel()
         photoLoadJob?.cancel()
+        galleryLoadJob?.cancel()
         carouselPreloadJob?.cancel()
         _uiState.update {
             it.copy(
@@ -917,7 +970,9 @@ class GalleryEditorViewModel(
     private companion object {
         private const val MAX_GALLERY_ITEMS = 100
         private const val CACHE_EVICT_RADIUS = 6
+        private const val THUMB_EVICT_RADIUS = 20
         private const val MAX_HISTORY_SIZE = 30
         private const val TWEAK_HISTORY_WINDOW_MS = 600L
+        private const val MIN_EXPORT_STORAGE_BYTES = 25L * 1024L * 1024L
     }
 }

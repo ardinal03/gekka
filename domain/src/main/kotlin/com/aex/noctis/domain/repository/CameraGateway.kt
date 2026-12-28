@@ -30,6 +30,12 @@ interface CameraGateway {
     fun setDeviceRotationDegrees(degrees: Int)
     fun setTargetVideoFps(fps: Int?)
     fun triggerTapToFocus(normalizedX: Float, normalizedY: Float)
+    fun triggerTapToFocus(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ) = triggerTapToFocus(normalizedX, normalizedY)
     suspend fun captureJpegBytes(): ByteArray?
     fun release()
 }

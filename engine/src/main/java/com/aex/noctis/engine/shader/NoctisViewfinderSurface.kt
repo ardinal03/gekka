@@ -41,7 +41,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : GLSurfaceView(context, attrs) {
 
+    @Volatile
     private var onSurfaceTextureReady: ((SurfaceTexture, Int, Int) -> Unit)? = null
+    @Volatile
     private var onSurfaceTextureDestroyed: ((permanent: Boolean) -> Unit)? = null
 
     @Volatile
@@ -62,7 +64,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     private val renderer = ViewfinderGlRenderer()
 
     init {
-        keepScreenOn = true
+        keepScreenOn = false
         setEGLContextClientVersion(3)
         setEGLConfigChooser(RecordableEglConfigChooser())
         preserveEGLContextOnPause = true
@@ -207,6 +209,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun onHostResume() {
+        keepScreenOn = true
         isHostPausedState = false
         freshFramesSinceResume = 0
         if (isGlThreadPaused) {
@@ -224,6 +227,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * ever reach the display.
      */
     fun onHostPause() {
+        keepScreenOn = false
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
@@ -235,6 +239,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun onHostStop() {
+        keepScreenOn = false
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
@@ -267,10 +272,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        keepScreenOn = false
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(true)
         if (!isGlThreadPaused) {
             queueEvent { renderer.releaseOnGlThread() }
+        } else {
+            renderer.releaseSurfaceTextureIfPaused()
         }
         isGlThreadPaused = true
         super.onDetachedFromWindow()
@@ -671,6 +679,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             surfaceTexture?.release()
             surfaceTexture = null
             glRenderer.release()
+        }
+
+        fun releaseSurfaceTextureIfPaused() {
+            val st = surfaceTexture
+            surfaceTexture = null
+            st?.setOnFrameAvailableListener(null)
+            st?.release()
         }
     }
 

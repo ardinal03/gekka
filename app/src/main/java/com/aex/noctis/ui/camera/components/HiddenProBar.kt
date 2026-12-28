@@ -59,6 +59,7 @@ import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
+import com.aex.noctis.ui.theme.NoctisHudFontFamily
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -273,7 +274,8 @@ private fun ProColumnTab(
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
+                fontFamily = NoctisHudFontFamily,
+                fontSize = 11.5.sp,
                 fontWeight = if (selected || isManual) FontWeight.SemiBold else FontWeight.Medium,
                 fontFeatureSettings = "tnum",
                 shadow = textShadow
@@ -418,7 +420,7 @@ private fun ProControlSliderStrip(
         Spacer(modifier = Modifier.width(6.dp))
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(NoctisDimens.MinTouchTarget)
                 .graphicsLayer {
                     alpha = resetAlpha
                     scaleX = resetScale

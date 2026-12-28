@@ -294,10 +294,10 @@ private fun InlineEvRulerBar(
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(6.dp))
-        // Fixed-width 36dp slot guarantees 0px slider shift when Reset fades in/out
+        // Fixed-width 48dp slot guarantees 0px slider shift & >=48dp touch target when Reset fades in/out
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(48.dp)
                 .graphicsLayer {
                     alpha = resetAlpha
                     scaleX = resetScale
@@ -430,6 +430,7 @@ private fun QuickTrayTile(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                fontFeatureSettings = "tnum",
                 shadow = textShadow
             ),
             color = valueColor,

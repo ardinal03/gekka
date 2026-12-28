@@ -1,6 +1,7 @@
 package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
+import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,8 +69,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,8 +106,9 @@ fun GalleryPreviewTopBar(
     onPickOtherPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dateTimeLabel = remember(activePhoto?.dateTakenMs) {
-        activePhoto?.dateTakenMs?.takeIf { it > 0L }?.let(::formatCompactTimestamp).orEmpty()
+    val locale = LocalLocale.current.platformLocale
+    val dateTimeLabel = remember(activePhoto?.dateTakenMs, locale) {
+        activePhoto?.dateTakenMs?.takeIf { it > 0L }?.let { formatCompactTimestamp(it, locale) }.orEmpty()
     }
     val topVeil = remember {
         Brush.verticalGradient(
@@ -122,6 +128,7 @@ fun GalleryPreviewTopBar(
             .fillMaxWidth()
             .background(topVeil)
             .statusBarsPadding()
+            .displayCutoutPadding()
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -147,6 +154,7 @@ fun GalleryPreviewTopBar(
                 )
             }
             if (totalCount > 1) {
+                val positionCd = stringResource(R.string.cd_gallery_position, currentIndex + 1, totalCount)
                 Text(
                     text = "${currentIndex + 1} / $totalCount",
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -154,7 +162,8 @@ fun GalleryPreviewTopBar(
                         fontFeatureSettings = "tnum",
                         shadow = textShadow
                     ),
-                    color = NoctisColors.TextPrimary.copy(alpha = 0.65f)
+                    color = NoctisColors.TextPrimary.copy(alpha = 0.65f),
+                    modifier = Modifier.semantics { contentDescription = positionCd }
                 )
             }
         }
@@ -187,7 +196,8 @@ fun GalleryPreviewBottomBar(
     onEnterEditMode: () -> Unit,
     onShowInfo: () -> Unit,
     onRequestDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVideo: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState(
@@ -321,7 +331,9 @@ fun GalleryPreviewBottomBar(
         ) {
             PreviewIconAction(
                 icon = Icons.Outlined.Share,
-                contentDescription = stringResource(R.string.cd_share_photo),
+                contentDescription = stringResource(
+                    if (isVideo) R.string.cd_share_video else R.string.cd_share_photo
+                ),
                 enabled = hasActiveItem,
                 onClick = onShare
             )
@@ -333,13 +345,17 @@ fun GalleryPreviewBottomBar(
             )
             PreviewIconAction(
                 icon = Icons.Outlined.Info,
-                contentDescription = stringResource(R.string.cd_photo_info),
+                contentDescription = stringResource(
+                    if (isVideo) R.string.cd_video_info else R.string.cd_photo_info
+                ),
                 enabled = hasActiveItem,
                 onClick = onShowInfo
             )
             PreviewIconAction(
                 icon = Icons.Outlined.DeleteOutline,
-                contentDescription = stringResource(R.string.cd_delete_photo),
+                contentDescription = stringResource(
+                    if (isVideo) R.string.cd_delete_video else R.string.cd_delete_photo
+                ),
                 enabled = canDelete,
                 onClick = onRequestDelete
             )
@@ -485,7 +501,7 @@ private fun PreviewIconAction(
     }
 }
 
-private fun formatCompactTimestamp(epochMs: Long): String {
-    val formatter = SimpleDateFormat("dd MMM · HH:mm", Locale.forLanguageTag("id-ID"))
-    return formatter.format(Date(epochMs))
+private fun formatCompactTimestamp(epochMs: Long, locale: Locale): String {
+    val pattern = DateFormat.getBestDateTimePattern(locale, "dd MMM HH:mm")
+    return SimpleDateFormat(pattern, locale).format(Date(epochMs))
 }

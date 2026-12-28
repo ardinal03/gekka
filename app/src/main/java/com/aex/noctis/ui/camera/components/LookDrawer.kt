@@ -37,6 +37,7 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
@@ -92,11 +93,7 @@ fun LookDrawer(
                 transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
                 label = "look_drawer_tagline"
             ) { hintText ->
-                val parts = hintText.split(';', limit = 2)
-                val hintTitle = parts[0].trim()
-                val hintDesc = parts.getOrNull(1)?.trim()
-                    ?.replaceFirstChar { ch -> ch.uppercaseChar() }
-                    .orEmpty()
+                val (hintTitle, hintDesc) = NoctisStringMapper.splitTagline(hintText)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally

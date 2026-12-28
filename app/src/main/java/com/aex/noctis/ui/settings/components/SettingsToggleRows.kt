@@ -109,10 +109,10 @@ fun SettingsSlidingSegmentedBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(48.dp)
             .clip(SEGMENTED_TRACK_SHAPE)
             .background(Color.White.copy(alpha = 0.055f))
-            .padding(3.dp)
+            .padding(4.dp)
             .onSizeChanged { innerWidthPx = it.width }
     ) {
         Box(

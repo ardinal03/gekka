@@ -6,9 +6,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,11 +24,35 @@ import java.util.Locale
  */
 class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
+    fun hasEnoughStorageBytes(minBytes: Long): Boolean = runCatching {
+        val stat = StatFs(Environment.getExternalStorageDirectory().path)
+        stat.availableBytes >= minBytes.coerceAtLeast(0L)
+    }.getOrDefault(true)
+
+    fun cleanupStalePendingMedia(olderThanMs: Long = DEFAULT_STALE_PENDING_AGE_MS) {
+        val cutoffSeconds = ((System.currentTimeMillis() - olderThanMs) / 1_000L).coerceAtLeast(0L)
+        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+            "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
+            "${MediaStore.MediaColumns.DATE_ADDED} < ?"
+        val args = arrayOf(NOCTIS_RELATIVE_PATH, cutoffSeconds.toString())
+        try {
+            contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, selection, args)
+        } catch (_: Exception) {
+            // Best-effort stale image cleanup
+        }
+        try {
+            contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, args)
+        } catch (_: Exception) {
+            // Best-effort stale video cleanup
+        }
+    }
+
     fun saveJpeg(
         bitmap: Bitmap,
         presetSlug: String = Storage.DEFAULT_SLUG,
         quality: Int = Storage.DEFAULT_JPEG_QUALITY,
-        timestampMs: Long = System.currentTimeMillis()
+        timestampMs: Long = System.currentTimeMillis(),
+        exifMetadata: SafeExifMetadata? = null
     ): Uri? {
         if (bitmap.isRecycled) return null
         val fileName = buildFileName(
@@ -71,6 +98,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 )
                 if (!ok) error("Failed to compress JPEG to MediaStore.")
             } ?: error("MediaStore OutputStream unavailable.")
+
+            writeSafeNonGpsExif(uri = uri, exifMetadata = exifMetadata, timestampMs = timestampMs)
 
             val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             val updatedRows = contentResolver.update(uri, committed, null, null)
@@ -126,10 +155,47 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         }
     }
 
+    private fun writeSafeNonGpsExif(
+        uri: Uri,
+        exifMetadata: SafeExifMetadata?,
+        timestampMs: Long
+    ) {
+        try {
+            contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
+                val exif = ExifInterface(pfd.fileDescriptor)
+                val fallbackDate = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date(timestampMs))
+                exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+                exif.setAttribute(ExifInterface.TAG_SOFTWARE, "Noctis")
+                exif.setAttribute(ExifInterface.TAG_MAKE, exifMetadata?.make ?: Build.MANUFACTURER)
+                exif.setAttribute(ExifInterface.TAG_MODEL, exifMetadata?.model ?: Build.MODEL)
+                exif.setAttribute(ExifInterface.TAG_DATETIME, exifMetadata?.dateTimeOriginal ?: fallbackDate)
+                exif.setAttribute(
+                    ExifInterface.TAG_DATETIME_ORIGINAL,
+                    exifMetadata?.dateTimeOriginal ?: fallbackDate
+                )
+                exif.setAttribute(
+                    ExifInterface.TAG_DATETIME_DIGITIZED,
+                    exifMetadata?.dateTimeOriginal ?: fallbackDate
+                )
+                exifMetadata?.exposureTime?.let { exif.setAttribute(ExifInterface.TAG_EXPOSURE_TIME, it) }
+                exifMetadata?.fNumber?.let { exif.setAttribute(ExifInterface.TAG_F_NUMBER, it) }
+                exifMetadata?.isoSpeed?.let { exif.setAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, it) }
+                exifMetadata?.focalLength?.let { exif.setAttribute(ExifInterface.TAG_FOCAL_LENGTH, it) }
+                exifMetadata?.focalLength35mm?.let { exif.setAttribute(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, it) }
+                exifMetadata?.whiteBalance?.let { exif.setAttribute(ExifInterface.TAG_WHITE_BALANCE, it) }
+                exifMetadata?.flash?.let { exif.setAttribute(ExifInterface.TAG_FLASH, it) }
+                exif.saveAttributes()
+            }
+        } catch (_: Exception) {
+            // Best-effort EXIF preservation; JPEG remains valid if device rejects rw descriptor
+        }
+    }
+
     companion object {
         val NOCTIS_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/"
         private val SAFE_SLUG_REGEX = Regex("[^a-z0-9]+")
         private const val MAX_SLUG_LENGTH = 48
+        private const val DEFAULT_STALE_PENDING_AGE_MS = 10L * 60L * 1_000L
 
         fun buildFileName(prefix: String, slug: String, ext: String, timestampMs: Long): String {
             val stamp = SimpleDateFormat(Storage.FILE_TIMESTAMP_PATTERN, Locale.US).format(Date(timestampMs))

@@ -76,8 +76,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        consumedVolumeKeys.clear()
+        super.onPause()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if ((keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+        if (event?.isCanceled != true &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
             cameraViewModel.canHandleVolumeShutter()
         ) {

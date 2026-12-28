@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,7 @@ import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
-import com.aex.noctis.ui.camera.components.suggestCustomPresetName
+import com.aex.noctis.ui.camera.components.suggestLocalizedPresetName
 import com.aex.noctis.ui.editor.components.EditorAdjustPane
 import com.aex.noctis.ui.editor.components.EditorBottomTabBar
 import com.aex.noctis.ui.editor.components.EditorEffectsPane
@@ -66,10 +67,10 @@ fun PhotoEditorScreen(
     onCloseEditor: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    var activeToolTab by remember { mutableStateOf<EditorToolTab?>(null) }
+    var activeToolTab by rememberSaveable { mutableStateOf<EditorToolTab?>(null) }
     var isCanvasZoomed by remember { mutableStateOf(false) }
     var zoomResetTrigger by remember { mutableIntStateOf(0) }
-    var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
 
     val requestExitEditor = {
         if (!state.isExporting) {
@@ -251,7 +252,7 @@ fun PhotoEditorScreen(
 
     if (state.isSavePresetDialogOpen) {
         SaveCustomPresetDialog(
-            suggestedName = suggestCustomPresetName(state.activePreset.name, state.tweak),
+            suggestedName = suggestLocalizedPresetName(state.activePreset.name, state.tweak),
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
         )
@@ -262,9 +263,12 @@ fun PhotoEditorScreen(
 private fun resolvePhotoEditorFeedback(feedback: EditorFeedback): String = when (feedback) {
     EditorFeedback.ExportSaved -> stringResource(R.string.editor_export_saved)
     EditorFeedback.ExportFailed -> stringResource(R.string.editor_export_failed)
+    EditorFeedback.LowStorage -> stringResource(R.string.feedback_low_storage)
     EditorFeedback.PhotoDeleted -> stringResource(R.string.editor_photo_deleted)
+    EditorFeedback.VideoDeleted -> stringResource(R.string.editor_video_deleted)
     EditorFeedback.RemovedFromPreview -> stringResource(R.string.editor_photo_removed_preview)
     EditorFeedback.DeleteFailed -> stringResource(R.string.editor_photo_delete_failed)
+    EditorFeedback.VideoDeleteFailed -> stringResource(R.string.editor_video_delete_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

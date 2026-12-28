@@ -30,9 +30,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -122,6 +125,25 @@ fun SmartHintChip(
                 )
             }
             .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+            .drawBehind {
+                val rx = (size.width / 2f).coerceAtLeast(1f)
+                val ry = (size.height / 2f).coerceAtLeast(1f)
+                scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.34f),
+                                0.60f to Color.Black.copy(alpha = 0.14f),
+                                1.0f to Color.Transparent
+                            ),
+                            center = center,
+                            radius = rx
+                        ),
+                        radius = rx,
+                        center = center
+                    )
+                }
+            }
             .clip(RoundedCornerShape(10.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

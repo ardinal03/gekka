@@ -1,6 +1,7 @@
 package com.aex.noctis.ui.editor
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +69,7 @@ fun GalleryEditorScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     val editorLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -101,12 +103,15 @@ fun GalleryEditorScreen(
     }
 
     val activePhoto = state.galleryPhotos.getOrNull(state.currentPhotoIndex)
-    val shareChooserTitle = stringResource(R.string.editor_share_chooser)
+    val shareChooserTitle = stringResource(
+        if (activePhoto?.isVideo == true) R.string.editor_share_video_chooser else R.string.editor_share_chooser
+    )
     val shareActivePhoto = {
         val uri = state.sourceUri.value.toUri()
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = if (activePhoto?.isVideo == true) "video/*" else "image/*"
             putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
@@ -232,7 +237,8 @@ fun GalleryEditorScreen(
                     }
                 },
                 onShowInfo = viewModel::openInfoSheet,
-                onRequestDelete = { showDeleteConfirm = true }
+                onRequestDelete = { showDeleteConfirm = true },
+                isVideo = activePhoto?.isVideo == true
             )
         }
 
@@ -299,9 +305,12 @@ fun GalleryEditorScreen(
 private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feedback) {
     EditorFeedback.ExportSaved -> stringResource(R.string.editor_export_saved)
     EditorFeedback.ExportFailed -> stringResource(R.string.editor_export_failed)
+    EditorFeedback.LowStorage -> stringResource(R.string.feedback_low_storage)
     EditorFeedback.PhotoDeleted -> stringResource(R.string.editor_photo_deleted)
+    EditorFeedback.VideoDeleted -> stringResource(R.string.editor_video_deleted)
     EditorFeedback.RemovedFromPreview -> stringResource(R.string.editor_photo_removed_preview)
     EditorFeedback.DeleteFailed -> stringResource(R.string.editor_photo_delete_failed)
+    EditorFeedback.VideoDeleteFailed -> stringResource(R.string.editor_video_delete_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

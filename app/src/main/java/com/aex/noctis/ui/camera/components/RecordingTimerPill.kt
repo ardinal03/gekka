@@ -21,13 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisHudFontFamily
 import java.util.Locale
 
 @Composable
@@ -51,7 +55,27 @@ fun RecordingTimerPill(elapsedSeconds: Int) {
     }
 
     Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier
+            .drawBehind {
+                val rx = (size.width / 2f).coerceAtLeast(1f)
+                val ry = (size.height / 2f).coerceAtLeast(1f)
+                scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.36f),
+                                0.60f to Color.Black.copy(alpha = 0.14f),
+                                1.0f to Color.Transparent
+                            ),
+                            center = center,
+                            radius = rx
+                        ),
+                        radius = rx,
+                        center = center
+                    )
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -65,7 +89,9 @@ fun RecordingTimerPill(elapsedSeconds: Int) {
         Text(
             text = formatted,
             style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = NoctisHudFontFamily,
                 fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
                 shadow = shadow
             ),
             color = NoctisColors.TextPrimary

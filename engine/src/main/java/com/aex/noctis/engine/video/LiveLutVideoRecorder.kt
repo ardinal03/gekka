@@ -1,6 +1,9 @@
 package com.aex.noctis.engine.video
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.ParcelFileDescriptor
 import android.view.Surface
@@ -25,6 +28,7 @@ class LiveLutVideoRecorder(
 ) : VideoRecorderGateway {
 
     private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val recorderLock = Any()
 
     @Volatile
@@ -35,6 +39,17 @@ class LiveLutVideoRecorder(
     private var mediaRecorder: MediaRecorder? = null
     private var activePfd: ParcelFileDescriptor? = null
     private var activeUri: MediaUri? = null
+    private var activeAudioFocusRequest: AudioFocusRequest? = null
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
+            focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        ) {
+            if (mediaRecorder != null) {
+                _recordingState.value = VideoRecordingState.Error("Audio focus interrupted")
+            }
+        }
+    }
 
     private val _recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     override val recordingState: StateFlow<VideoRecordingState> = _recordingState.asStateFlow()
@@ -98,6 +113,9 @@ class LiveLutVideoRecorder(
 
         val recorder = MediaRecorder(appContext)
         return try {
+            if (withAudio) {
+                requestRecordingAudioFocusLocked()
+            }
             recorder.setOnErrorListener { _, what, extra ->
                 _recordingState.value = VideoRecordingState.Error("Encoder error ($what/$extra)")
             }
@@ -132,6 +150,7 @@ class LiveLutVideoRecorder(
             true
         } catch (err: Throwable) {
             surfaceDetachBlockingCallback?.invoke()
+            abandonRecordingAudioFocusLocked()
             safeCleanup { recorder.reset() }
             safeCleanup { recorder.release() }
             safeCleanup { pfd.close() }
@@ -153,12 +172,35 @@ class LiveLutVideoRecorder(
             true
         }.getOrDefault(false)
 
+        abandonRecordingAudioFocusLocked()
         safeCleanup { recorder.reset() }
         safeCleanup { recorder.release() }
         safeCleanup { activePfd?.close() }
         activePfd = null
         _recordingState.value = VideoRecordingState.Idle
         uri to stoppedCleanly
+    }
+
+    private fun requestRecordingAudioFocusLocked() {
+        val am = audioManager ?: return
+        abandonRecordingAudioFocusLocked()
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .build()
+        safeCleanup { am.requestAudioFocus(request) }
+        activeAudioFocusRequest = request
+    }
+
+    private fun abandonRecordingAudioFocusLocked() {
+        val request = activeAudioFocusRequest ?: return
+        activeAudioFocusRequest = null
+        safeCleanup { audioManager?.abandonAudioFocusRequest(request) }
     }
 
     override fun release() {

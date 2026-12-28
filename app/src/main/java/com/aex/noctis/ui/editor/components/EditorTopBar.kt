@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,6 +90,7 @@ fun EditorTopBar(
             .fillMaxWidth()
             .background(topVeil)
             .statusBarsPadding()
+            .displayCutoutPadding()
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -310,7 +312,7 @@ private fun EditorMenuActionRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minWidth = 176.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 176.dp, minHeight = NoctisDimens.MinTouchTarget)
             .graphicsLayer { alpha = pressAlpha }
             .clickable(
                 enabled = enabled,
