@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +75,9 @@ import com.aex.noctis.ui.theme.NoctisDimens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 
 private val FILMSTRIP_ITEM_SHAPE = RoundedCornerShape(4.dp)
 
@@ -170,6 +176,7 @@ fun GalleryPreviewBottomBar(
     canDelete: Boolean,
     onRequestThumbnail: (MediaUri) -> Unit,
     onSelectIndex: (Int) -> Unit,
+    onScrubToIndex: (Int) -> Unit,
     onShare: () -> Unit,
     onEnterEditMode: () -> Unit,
     onShowInfo: () -> Unit,
@@ -178,6 +185,9 @@ fun GalleryPreviewBottomBar(
 ) {
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
+    val snapFling = rememberSnapFlingBehavior(lazyListState = listState)
+    val latestCurrentIndex by rememberUpdatedState(currentIndex)
+    val latestOnScrub by rememberUpdatedState(onScrubToIndex)
     val bottomVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
@@ -188,8 +198,32 @@ fun GalleryPreviewBottomBar(
         )
     }
 
-    LaunchedEffect(currentIndex, photos.size) {
-        if (photos.isNotEmpty() && currentIndex in photos.indices) {
+    // Live bi-directional center-snap scrubbing when user drags/flings the filmstrip
+    LaunchedEffect(listState, photos.size) {
+        if (photos.size <= 1) return@LaunchedEffect
+        snapshotFlow {
+            if (!listState.isScrollInProgress) return@snapshotFlow null
+            val info = listState.layoutInfo
+            val visible = info.visibleItemsInfo
+            if (visible.isEmpty()) return@snapshotFlow null
+            val centerOffset = (info.viewportSize.width / 2) - info.beforeContentPadding
+            visible.minByOrNull { item ->
+                abs((item.offset + item.size / 2) - centerOffset)
+            }?.index
+        }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { centeredIdx ->
+                if (centeredIdx in photos.indices && centeredIdx != latestCurrentIndex) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    latestOnScrub(centeredIdx)
+                }
+            }
+    }
+
+    // Sync filmstrip smoothly to dead-center when pager changes externally (never fighting user drag)
+    LaunchedEffect(currentIndex, photos.size, listState.isScrollInProgress) {
+        if (!listState.isScrollInProgress && photos.isNotEmpty() && currentIndex in photos.indices) {
             listState.animateScrollToItem(index = currentIndex)
         }
     }
@@ -208,9 +242,11 @@ fun GalleryPreviewBottomBar(
                     .fillMaxWidth()
                     .height(54.dp)
             ) {
-                val edgePad = ((maxWidth - 46.dp) / 2).coerceAtLeast(20.dp)
+                // Active parted item total width = 40.dp + 7.dp*2 = 54.dp -> exact dead-center pad
+                val edgePad = ((maxWidth - 54.dp) / 2).coerceAtLeast(16.dp)
                 LazyRow(
                     state = listState,
+                    flingBehavior = snapFling,
                     contentPadding = PaddingValues(horizontal = edgePad),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,

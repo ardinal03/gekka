@@ -211,6 +211,9 @@ fun GalleryEditorScreen(
                             onSelectIndex = { idx ->
                                 scope.launch { pagerState.animateScrollToPage(idx) }
                             },
+                            onScrubToIndex = { idx ->
+                                scope.launch { pagerState.scrollToPage(idx) }
+                            },
                             onShare = shareActivePhoto,
                             onEnterEditMode = viewModel::enterEditMode,
                             onShowInfo = viewModel::openInfoSheet,
