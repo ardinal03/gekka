@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
@@ -68,12 +67,10 @@ fun LookDrawer(
     activeTab: PresetTab,
     tweak: SimpleTweak,
     opticalFx: OpticalFxState,
-    dateStampVisible: Boolean,
     onSelectTab: (PresetTab) -> Unit,
     onIntensityChange: (Float) -> Unit,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit,
-    onToggleDateStamp: () -> Unit,
     onOpenTweakSheet: () -> Unit
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
@@ -156,17 +153,6 @@ fun LookDrawer(
                 active = opticalFx.glowEnabled,
                 onClick = onToggleGlow
             )
-
-            if (dateStampVisible) {
-                CompactFxIconButton(
-                    icon = Icons.Outlined.Event,
-                    contentDescription = stringResource(
-                        if (opticalFx.dateStampEnabled) R.string.fx_date_on else R.string.fx_date_off
-                    ),
-                    active = opticalFx.dateStampEnabled,
-                    onClick = onToggleDateStamp
-                )
-            }
         }
     }
 }

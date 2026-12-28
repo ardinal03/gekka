@@ -257,7 +257,8 @@ class CameraViewModel(
 
                     presetChanged = nextActive.id != state.activePreset.id
                     val nextTweak = if (presetChanged) SimpleTweak.DEFAULT else state.tweak
-                    val nextOpticalFx = if (presetChanged) nextActive.defaultOpticalFx else state.opticalFx
+                    val baseOpticalFx = if (presetChanged) nextActive.defaultOpticalFx else state.opticalFx
+                    val nextOpticalFx = baseOpticalFx.copy(dateStampEnabled = settings.dateStampEnabled)
                     val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
                         PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
                     ) {
@@ -354,7 +355,7 @@ class CameraViewModel(
         hasAppliedInitialPreset = true
         val prevLens = _uiState.value.activeLens
         val nextTweak = SimpleTweak.DEFAULT
-        val nextOpticalFx = preset.defaultOpticalFx
+        val nextOpticalFx = preset.defaultOpticalFx.copy(dateStampEnabled = _uiState.value.opticalFx.dateStampEnabled)
         val nextGrade = resolveShaderGrade(preset, nextTweak, nextOpticalFx)
         val applied = applyPresetToCamera.applyWithResult(
             preset = preset,
@@ -613,7 +614,9 @@ class CameraViewModel(
     fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
     fun resetTweak() {
         _uiState.update { state ->
-            val defaultFx = state.activePreset.defaultOpticalFx
+            val defaultFx = state.activePreset.defaultOpticalFx.copy(
+                dateStampEnabled = state.opticalFx.dateStampEnabled
+            )
             state.copy(
                 tweak = SimpleTweak.DEFAULT,
                 opticalFx = defaultFx,

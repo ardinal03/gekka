@@ -105,6 +105,14 @@ fun SettingsSheet(
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
             SettingsSwitchRow(
+                title = stringResource(R.string.settings_date_stamp_title),
+                subtitle = stringResource(R.string.settings_date_stamp_subtitle),
+                checked = state.settings.dateStampEnabled,
+                onCheckedChange = viewModel::setDateStampEnabled
+            )
+
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
+            SettingsSwitchRow(
                 title = stringResource(R.string.settings_volume_shutter_title),
                 subtitle = stringResource(R.string.settings_volume_shutter_subtitle),
                 checked = state.settings.volumeShutterEnabled,

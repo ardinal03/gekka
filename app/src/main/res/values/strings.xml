@@ -96,6 +96,8 @@
     <string name="settings_frame_style_black">Hitam Matte</string>
     <string name="settings_volume_shutter_title">Tombol Volume untuk Jepret</string>
     <string name="settings_volume_shutter_subtitle">Tekan tombol volume HP sebagai shutter fisik satu tangan</string>
+    <string name="settings_date_stamp_title">Cap Tanggal Foto</string>
+    <string name="settings_date_stamp_subtitle">Cetak tanggal retro di pojok kanan bawah foto (default mati)</string>
     <string name="settings_advanced_lab_title">Lanjutan &amp; Lab</string>
     <string name="settings_advanced_lab_subtitle">Kontrol manual untuk pengguna mahir (tersembunyi dari layar utama)</string>
     <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>

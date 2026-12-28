@@ -744,7 +744,6 @@ fun CameraScreen(
                             activeTab = state.activePresetTab,
                             tweak = state.tweak,
                             opticalFx = state.opticalFx,
-                            dateStampVisible = isPhotoMode,
                             onSelectTab = { tab ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPresetTab(tab)
@@ -757,10 +756,6 @@ fun CameraScreen(
                             onToggleGlow = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.toggleGlow()
-                            },
-                            onToggleDateStamp = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleDateStamp()
                             },
                             onOpenTweakSheet = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

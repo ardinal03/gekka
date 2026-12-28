@@ -194,7 +194,7 @@ object BuiltInPresets {
             vignetteAmount = 0.14f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = true),
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
         isDailyPick = true,
         isFavorite = true
     )
@@ -217,7 +217,7 @@ object BuiltInPresets {
             vignetteAmount = 0.10f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = true)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
     )
 
     val DV_CAM_2001 = CameraPreset(
@@ -245,7 +245,7 @@ object BuiltInPresets {
             preferredVideoFps = 30,
             reduceEdgeSharpening = true
         ),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = true)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = false)
     )
 
     val DSLR_CLASSIC = CameraPreset(
@@ -289,7 +289,7 @@ object BuiltInPresets {
             vignetteAmount = 0.24f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = true)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false)
     )
 
     // --- Tab 3: MODERN (5 Clean & Cinematic Looks) ---

@@ -69,6 +69,10 @@ class SettingsViewModel(
         updateAppSettings { it.copy(volumeShutterEnabled = enabled) }
     }
 
+    fun setDateStampEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(dateStampEnabled = enabled) }
+    }
+
     fun setProModeEnabled(enabled: Boolean) {
         updateAppSettings { it.copy(proModeEnabled = enabled) }
     }

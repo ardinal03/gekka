@@ -29,6 +29,7 @@ class BuiltInPresetsTest {
             assertTrue(preset.taglineId.isNotBlank())
             assertTrue(preset.isBuiltIn)
             assertEquals(ExtensionMode.AUTO, preset.hardware.preferredExtension)
+            assertEquals(false, preset.defaultOpticalFx.dateStampEnabled)
         }
     }
 
@@ -52,9 +53,9 @@ class BuiltInPresetsTest {
         assertEquals(0f, BuiltInPresets.TRIX_400_BW.grade.saturation, 0.001f)
         assertEquals(0f, BuiltInPresets.LEICA_MONO_BW.grade.saturation, 0.001f)
 
-        // Curated auto-pairing defaults
+        // Curated auto-pairing defaults (Date Stamp strictly opt-in via Settings)
         assertTrue(BuiltInPresets.EDITORIAL_MATTE.defaultOpticalFx.glowEnabled)
-        assertTrue(BuiltInPresets.CYBER_2004.defaultOpticalFx.dateStampEnabled)
+        assertEquals(false, BuiltInPresets.CYBER_2004.defaultOpticalFx.dateStampEnabled)
         assertEquals(GrainLevel.COARSE, BuiltInPresets.TRIX_400_BW.defaultOpticalFx.grain)
     }
 
