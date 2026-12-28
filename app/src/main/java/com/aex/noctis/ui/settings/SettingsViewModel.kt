@@ -73,10 +73,6 @@ class SettingsViewModel(
         updateAppSettings { it.copy(dateStampEnabled = enabled) }
     }
 
-    fun setProModeEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(proModeEnabled = enabled) }
-    }
-
     fun startRenamePreset(preset: CameraPreset) {
         _uiState.update { it.copy(renamingPreset = preset) }
     }

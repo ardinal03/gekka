@@ -142,3 +142,4 @@ Item berikut **tidak dapat dikonfirmasi 100% dari pembacaan kode UI statis** dan
 | Komponen | Feedback User | Target Polish (Putaran 2) |
 | :--- | :--- | :--- |
 | **#1 `CameraTopBar`** | Belum ada animasi interaktif / terasa kurang "enterprise". | Tambahkan mikro-animasi interaktif per tombol: spring press recoil (`0.90x`), `AnimatedContent` morph halus antar status ikon Flash/Timer/Rasio (slide/fade/scale), transisi warna Amber halus, & optional inline expand pill untuk opsi Rasio/Timer/Flash agar terasa mewah ala Leica/Apple/Samsung flagship. |
+| **#3 `QuickControlTray`** | User tidak ternotify dengan baik saat mengubah status kontrol (`Mode Pro`, `Frame`, `Garis & Level`, `Grain`, `Glow`). | Tambahkan feedback visual/status yang langsung terasa (mis. micro-toast status singkat, transisi/badge indikator yang lebih jelas, & auto-close opsional saat aktifkan `Mode Pro` agar bar Pro langsung terlihat). |

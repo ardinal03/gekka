@@ -43,13 +43,13 @@ import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
 
 /**
- * Collapsible `Settings > Lanjutan & Lab` section (default collapsed) isolating manual Pro
- * controls cleanly away from the jargon-free main camera interface.
+ * Collapsible `Settings > Lanjutan & Lab` section (default collapsed) keeping power-user tools
+ * (`.cube` LUT import) tucked away from the newbie-first Settings surface (`Mode Pro` lives in
+ * the camera `⊞` Quick Control grid with zero duplication).
  */
 @Composable
 fun AdvancedLabSection(
-    proModeEnabled: Boolean,
-    onProModeChange: (Boolean) -> Unit,
+    onImportLutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -84,7 +84,7 @@ fun AdvancedLabSection(
             Icon(
                 imageVector = Icons.Outlined.Tune,
                 contentDescription = null,
-                tint = if (proModeEnabled) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+                tint = NoctisColors.TextSecondary,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -119,14 +119,9 @@ fun AdvancedLabSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_pro_mode_title),
-                    subtitle = stringResource(R.string.settings_pro_mode_subtitle),
-                    checked = proModeEnabled,
-                    onCheckedChange = onProModeChange
-                )
+                ImportLutActionRow(onClick = onImportLutClick)
             }
         }
     }

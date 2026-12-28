@@ -26,7 +26,6 @@ import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.settings.components.AdvancedLabSection
 import com.aex.noctis.ui.settings.components.CustomPresetManagerSection
 import com.aex.noctis.ui.settings.components.DeviceTierStatusCard
-import com.aex.noctis.ui.settings.components.ImportLutActionRow
 import com.aex.noctis.ui.settings.components.RenamePresetDialog
 import com.aex.noctis.ui.settings.components.SettingsSwitchRow
 import com.aex.noctis.ui.settings.components.SignatureFrameSettingsRow
@@ -66,7 +65,8 @@ fun SettingsSheet(
     NoctisBottomSheet(
         visible = visible,
         title = stringResource(R.string.settings_title),
-        onDismiss = onDismiss
+        onDismiss = onDismiss,
+        showDoneAction = false
     ) {
         Column(
             modifier = Modifier
@@ -84,13 +84,7 @@ fun SettingsSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
-            DeviceTierStatusCard(deviceIdentity = state.deviceIdentity)
-
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceMd))
-            ImportLutActionRow(onClick = { cubePickerLauncher.launch(arrayOf("*/*")) })
-
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceXs))
             VideoQualitySelectorRow(
                 selected = state.settings.videoQuality,
                 onSelect = viewModel::setVideoQuality
@@ -128,11 +122,13 @@ fun SettingsSheet(
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
             AdvancedLabSection(
-                proModeEnabled = state.settings.proModeEnabled,
-                onProModeChange = viewModel::setProModeEnabled
+                onImportLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
             )
 
-            Spacer(modifier = Modifier.height(NoctisDimens.SpaceXl))
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
+            DeviceTierStatusCard(deviceIdentity = state.deviceIdentity)
+
+            Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
             Text(
                 text = stringResource(R.string.brand_attribution),
                 style = MaterialTheme.typography.bodyMedium,

@@ -188,10 +188,14 @@ fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
+            .clip(RoundedCornerShape(8.dp))
             .toggleable(
                 value = checked,
                 interactionSource = interaction,
-                indication = null,
+                indication = ripple(
+                    bounded = true,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.16f)
+                ),
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
