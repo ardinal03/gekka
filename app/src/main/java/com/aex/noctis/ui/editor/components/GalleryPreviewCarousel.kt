@@ -201,7 +201,6 @@ fun GalleryPreviewCarousel(
                     val item = photos.getOrNull(page) ?: return@HorizontalPager
                     val isCurrent = page == pagerState.currentPage
                     val bitmap = previewBitmaps[item.uri.value] ?: thumbnailBitmaps[item.uri.value]
-                    val isFullReady = previewBitmaps.containsKey(item.uri.value)
 
                     if (item.isVideo) {
                         GalleryVideoPreviewPage(
@@ -216,7 +215,6 @@ fun GalleryPreviewCarousel(
                     } else {
                         ZoomablePreviewPage(
                             bitmap = bitmap,
-                            isFullReady = isFullReady,
                             isCurrentPage = isCurrent,
                             zoomResetTrigger = if (isCurrent) zoomResetTrigger else 0,
                             onZoomStateChanged = { zoomed ->
@@ -234,7 +232,6 @@ fun GalleryPreviewCarousel(
 @Composable
 private fun ZoomablePreviewPage(
     bitmap: Bitmap?,
-    isFullReady: Boolean,
     isCurrentPage: Boolean,
     zoomResetTrigger: Int,
     onZoomStateChanged: (Boolean) -> Unit,
@@ -343,7 +340,7 @@ private fun ZoomablePreviewPage(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
+        if (bitmap != null && !bitmap.isRecycled) {
             val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
             Image(
                 bitmap = imageBitmap,
@@ -358,8 +355,7 @@ private fun ZoomablePreviewPage(
                         translationY = offsetYAnim.value
                     }
             )
-        }
-        if (!isFullReady) {
+        } else {
             CircularProgressIndicator(
                 color = NoctisColors.AccentAmber,
                 strokeWidth = 2.dp,

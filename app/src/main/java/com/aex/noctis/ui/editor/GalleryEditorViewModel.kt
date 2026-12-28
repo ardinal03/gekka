@@ -202,6 +202,7 @@ class GalleryEditorViewModel(
         if (index == state.currentPhotoIndex && state.sourceUri == item.uri) return
 
         val cached = state.previewBitmaps[item.uri.value]
+        val hasAnyFrame = cached != null || state.thumbnailBitmaps.containsKey(item.uri.value)
         sourceDateTakenMs = item.dateTakenMs
         _uiState.update {
             it.copy(
@@ -215,7 +216,7 @@ class GalleryEditorViewModel(
                 isComparingOriginal = false
             )
         }
-        preloadCarouselWindow(index, debounceMs = 55L)
+        preloadCarouselWindow(index, debounceMs = if (hasAnyFrame) 55L else 0L)
     }
 
     fun ensureThumbnailLoaded(uri: MediaUri) {
@@ -753,6 +754,6 @@ class GalleryEditorViewModel(
 
     private companion object {
         private const val MAX_GALLERY_ITEMS = 100
-        private const val CACHE_EVICT_RADIUS = 3
+        private const val CACHE_EVICT_RADIUS = 6
     }
 }

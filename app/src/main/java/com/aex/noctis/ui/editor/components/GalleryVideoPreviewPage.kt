@@ -1,9 +1,10 @@
 package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
-import android.media.MediaPlayer
-import android.widget.VideoView
+import android.graphics.SurfaceTexture
+import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -46,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,12 +81,11 @@ import kotlinx.coroutines.delay
 
 /**
  * Samsung One UI 7 style inline Video Preview & Playback page for Noctis `DCIM/Noctis` MP4 clips:
- * - Auto-plays silently in a smooth loop once the pager settles (`180ms` debounce), keeping the
- *   center of the frame 100% unobstructed (zero giant Play button blocking the shot).
- * - Seamless poster-to-video crossfade (`MEDIA_INFO_VIDEO_RENDERING_START`) eliminates black flashes
- *   and unmounts `VideoView` instantly on swipe or vertical dismiss so there is zero `SurfaceView` bleed.
- * - Floating borderless translucent bottom control strip (`Play/Pause` · slim scrubber · `Mute/Unmute`)
- *   synced with chrome visibility.
+ * - Uses GPU-composited `TextureView` + `MediaPlayer` (zero `SurfaceView` translucent window
+ *   hole-punching, 100% compatible with circle-morph clipping and rounded pull-down dismiss).
+ * - Auto-plays silently in a smooth loop once the pager settles (`180ms` debounce).
+ * - Poster stays 100% opaque until `MEDIA_INFO_VIDEO_RENDERING_START` renders frame 0, and snaps
+ *   back to `alpha = 1f` INSTANTLY on swipe/dismiss (eliminating the black flash on teardown).
  */
 @Composable
 fun GalleryVideoPreviewPage(
@@ -106,25 +107,34 @@ fun GalleryVideoPreviewPage(
     var isMuted by remember(item.uri.value) { mutableStateOf(true) }
     var positionMs by remember(item.uri.value) { mutableIntStateOf(0) }
     var durationMs by remember(item.uri.value) { mutableIntStateOf(item.durationMs.toInt().coerceAtLeast(0)) }
-    var mediaPlayerRef by remember(item.uri.value) { mutableStateOf<MediaPlayer?>(null) }
-    var videoViewRef by remember(item.uri.value) { mutableStateOf<VideoView?>(null) }
+    val playerHolder = remember(item.uri.value) { GalleryVideoPlayerController() }
+    val latestPoster by rememberUpdatedState(posterBitmap)
+    val latestMuted by rememberUpdatedState(isMuted)
+    val latestUserPaused by rememberUpdatedState(userPaused)
+    val latestPositionMs by rememberUpdatedState(positionMs)
 
     val canHostVideo = isCurrentPage && !isPagerScrolling && !isDismissing
 
-    // Settle-debounced silent auto-play (One UI 7 style); instant unmount on swipe/dismiss
+    // Snap poster back to opaque INSTANTLY on teardown; crossfade smoothly ONLY when frame 0 is live
+    val posterAlphaAnim = remember(item.uri.value) { Animatable(1f) }
+    val shouldRevealVideo = canHostVideo && surfaceMounted && firstFrameReady
+    LaunchedEffect(shouldRevealVideo) {
+        if (shouldRevealVideo) {
+            posterAlphaAnim.animateTo(0f, animationSpec = tween(durationMillis = 120))
+        } else {
+            posterAlphaAnim.snapTo(1f)
+        }
+    }
+
+    // Settle-debounced silent auto-play (One UI 7 style); instant release on swipe/dismiss
     LaunchedEffect(canHostVideo, userPaused) {
         if (!canHostVideo) {
             if (surfaceMounted) {
-                try {
-                    videoViewRef?.stopPlayback()
-                } catch (_: Exception) {
-                    // Best-effort teardown on rapid swipe
-                }
+                posterAlphaAnim.snapTo(1f)
+                playerHolder.release()
                 surfaceMounted = false
                 firstFrameReady = false
                 isPlaying = false
-                mediaPlayerRef = null
-                videoViewRef = null
             }
             if (!isCurrentPage) {
                 positionMs = 0
@@ -137,53 +147,34 @@ fun GalleryVideoPreviewPage(
         }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, item.uri.value) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE && surfaceMounted) {
-                try {
-                    videoViewRef?.pause()
-                } catch (_: Exception) {
-                    // Ignore pause errors when surface already detached
-                }
+                playerHolder.pause()
                 isPlaying = false
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            try {
-                videoViewRef?.stopPlayback()
-            } catch (_: Exception) {
-                // Best-effort video release
-            }
+            playerHolder.release()
         }
     }
 
     LaunchedEffect(surfaceMounted, isPlaying) {
         while (surfaceMounted && isPlaying) {
-            val view = videoViewRef
-            if (view != null) {
-                positionMs = runCatching { view.currentPosition }.getOrDefault(positionMs)
-                val realDur = runCatching { view.duration }.getOrDefault(0)
-                if (realDur > 0) durationMs = realDur
+            val pos = playerHolder.currentPositionOrNull()
+            if (pos != null) {
+                positionMs = pos
+                if (!firstFrameReady && pos > 0) {
+                    firstFrameReady = true
+                }
             }
+            val realDur = playerHolder.durationOrNull()
+            if (realDur != null && realDur > 0) durationMs = realDur
             delay(90L)
         }
     }
-
-    // Safety fallback in case OEM decoder doesn't emit MEDIA_INFO_VIDEO_RENDERING_START
-    LaunchedEffect(surfaceMounted, isPlaying) {
-        if (surfaceMounted && isPlaying && !firstFrameReady) {
-            delay(220L)
-            firstFrameReady = true
-        }
-    }
-
-    val posterAlpha by animateFloatAsState(
-        targetValue = if (surfaceMounted && firstFrameReady) 0f else 1f,
-        animationSpec = tween(durationMillis = 130),
-        label = "video_poster_fade"
-    )
 
     Box(
         modifier = Modifier
@@ -196,52 +187,70 @@ fun GalleryVideoPreviewPage(
         if (surfaceMounted && canHostVideo) {
             AndroidView(
                 factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoURI(item.uri.value.toUri())
-                        setOnPreparedListener { mp ->
-                            mediaPlayerRef = mp
-                            mp.isLooping = true
-                            val vol = if (isMuted) 0f else 1f
-                            mp.setVolume(vol, vol)
-                            mp.setOnInfoListener { _, what, _ ->
-                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                                    firstFrameReady = true
-                                }
-                                false
+                    TextureView(ctx).apply {
+                        isOpaque = false
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                playerHolder.startOnSurface(
+                                    context = ctx,
+                                    uri = item.uri.value.toUri(),
+                                    textureView = this@apply,
+                                    surfaceTexture = surfaceTexture,
+                                    viewWidth = width,
+                                    viewHeight = height,
+                                    posterHint = latestPoster,
+                                    muted = latestMuted,
+                                    startPaused = latestUserPaused,
+                                    resumePositionMs = latestPositionMs,
+                                    onPreparedDuration = { dur -> if (dur > 0) durationMs = dur },
+                                    onFirstFrameRendered = { firstFrameReady = true },
+                                    onPlaybackStarted = { isPlaying = true },
+                                    onError = {
+                                        isPlaying = false
+                                        surfaceMounted = false
+                                        firstFrameReady = false
+                                    }
+                                )
                             }
-                            if (mp.duration > 0) durationMs = mp.duration
-                            if (positionMs > 0 && positionMs < mp.duration) {
-                                seekTo(positionMs)
+
+                            override fun onSurfaceTextureSizeChanged(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int
+                            ) {
+                                playerHolder.updateTransform(this@apply, width, height, latestPoster)
                             }
-                            if (!userPaused) {
-                                start()
-                                isPlaying = true
+
+                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                playerHolder.release()
+                                return true
                             }
+
+                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
                         }
-                        setOnErrorListener { _, _, _ ->
-                            isPlaying = false
-                            surfaceMounted = false
-                            firstFrameReady = false
-                            mediaPlayerRef = null
-                            true
-                        }
-                        videoViewRef = this
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
         }
 
-        // Poster frame remains layered above SurfaceView until first decoded video frame renders
-        if (posterAlpha > 0.01f) {
+        // Poster frame remains layered above TextureView until first decoded frame renders,
+        // and snaps to 100% opaque on the EXACT same composition frame on swipe/dismiss (0ms black gap).
+        val effectivePosterAlpha = if (shouldRevealVideo) posterAlphaAnim.value else 1f
+        if (effectivePosterAlpha > 0.01f) {
             if (posterBitmap != null && !posterBitmap.isRecycled) {
+                val imageBitmap = remember(posterBitmap) { posterBitmap.asImageBitmap() }
                 Image(
-                    bitmap = posterBitmap.asImageBitmap(),
+                    bitmap = imageBitmap,
                     contentDescription = item.displayName,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = posterAlpha }
+                        .graphicsLayer { alpha = effectivePosterAlpha }
                 )
             } else if (!surfaceMounted) {
                 CircularProgressIndicator(
@@ -272,17 +281,14 @@ fun GalleryVideoPreviewPage(
                     if (!surfaceMounted) {
                         userPaused = false
                         surfaceMounted = true
+                    } else if (isPlaying) {
+                        playerHolder.pause()
+                        isPlaying = false
+                        userPaused = true
                     } else {
-                        val view = videoViewRef ?: return@OneUiVideoControlStrip
-                        if (isPlaying) {
-                            view.pause()
-                            isPlaying = false
-                            userPaused = true
-                        } else {
-                            view.start()
-                            isPlaying = true
-                            userPaused = false
-                        }
+                        playerHolder.resume()
+                        isPlaying = true
+                        userPaused = false
                     }
                 },
                 onSeekTo = { targetMs ->
@@ -290,23 +296,14 @@ fun GalleryVideoPreviewPage(
                     if (!surfaceMounted) {
                         surfaceMounted = true
                     } else {
-                        try {
-                            videoViewRef?.seekTo(targetMs)
-                        } catch (_: Exception) {
-                            // Ignore seek while preparing
-                        }
+                        playerHolder.seekTo(targetMs)
                     }
                 },
                 onToggleMute = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     val nextMuted = !isMuted
                     isMuted = nextMuted
-                    val vol = if (nextMuted) 0f else 1f
-                    try {
-                        mediaPlayerRef?.setVolume(vol, vol)
-                    } catch (_: Exception) {
-                        // Ignore if MediaPlayer already released
-                    }
+                    playerHolder.setMuted(nextMuted)
                 }
             )
         }

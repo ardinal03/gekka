@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.runtime.Composable
@@ -19,9 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
@@ -54,7 +53,6 @@ fun GalleryCircleRevealHost(
 
     val progress = remember { Animatable(0f) }
     var isExiting by remember { mutableStateOf(false) }
-    var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(Unit) {
         progress.animateTo(
@@ -111,19 +109,18 @@ fun GalleryCircleRevealHost(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .onSizeChanged { containerSize = it }
             .graphicsLayer {
                 clip = p < 0.999f
                 shape = morphShape
-                // Keep outer window subtly fading only at the very final 8% of collapse for zero snap
-                alpha = if (p < 0.08f) (p / 0.08f).coerceIn(0f, 1f) else 1f
+                // Keep open 100% opaque from Frame 0 (zero black-fade pop); only fade tail on collapse
+                alpha = if (isExiting && p < 0.12f) (p / 0.12f).coerceIn(0f, 1f) else 1f
             }
     ) {
-        val w = containerSize.width.toFloat()
-        val h = containerSize.height.toFloat()
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
         val innerModifier = if (w > 0f && h > 0f && p < 0.999f) {
             val origin = originBoundsPx ?: RectF(
                 fallbackLeftPx,

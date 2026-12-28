@@ -52,6 +52,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     private var isGlThreadPaused: Boolean = false
     @Volatile
     private var hasActiveRecordingSurface: Boolean = false
+    @Volatile
+    private var awaitingFreshFrameAfterResume: Boolean = false
 
     private val renderer = ViewfinderGlRenderer()
 
@@ -95,6 +97,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * sub-viewport when switching between Back and Front cameras.
      */
     fun triggerCameraFlipAnimation() {
+        awaitingFreshFrameAfterResume = false
         renderer.triggerFlipAnimation()
         requestRender()
     }
@@ -117,19 +120,25 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         renderer.frameTopPx = topPx
         renderer.frameWidthPx = widthPx
         renderer.frameHeightPx = heightPx
-        requestRender()
+        if (!awaitingFreshFrameAfterResume) {
+            requestRender()
+        }
     }
 
     fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
-        requestRender()
+        if (!awaitingFreshFrameAfterResume) {
+            requestRender()
+        }
     }
 
     fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy
-        requestRender()
+        if (!awaitingFreshFrameAfterResume) {
+            requestRender()
+        }
     }
 
     fun updateLut(lutData: CubeLutData?) {
@@ -139,7 +148,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         if (!isGlThreadPaused) {
             queueEvent {
                 renderer.applyLutOnGlThread(lutData)
-                requestRender()
+                if (!awaitingFreshFrameAfterResume) {
+                    requestRender()
+                }
             }
         }
     }
@@ -206,11 +217,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * intact — eliminating the `EGLSurface` recreation black flicker on return.
      */
     fun onHostPause() {
+        awaitingFreshFrameAfterResume = true
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
     }
 
     fun onHostStop() {
+        awaitingFreshFrameAfterResume = true
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
         if (!isGlThreadPaused) {
@@ -290,8 +303,10 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
             val oesTexId = glRenderer.onGlContextCreated()
             lastConsumedCameraTimestampNs = Long.MIN_VALUE
+            hasEverReceivedFrame = false
             val st = SurfaceTexture(oesTexId).apply {
                 setOnFrameAvailableListener {
+                    awaitingFreshFrameAfterResume = false
                     requestRender()
                 }
             }
@@ -548,7 +563,13 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             if (flipAnimStartMs > 0L) {
                 flipSessionActivated = true
             }
-            if (surfaceTexture != null && viewportWidth > 0 && viewportHeight > 0) {
+            // Do not render a blank/reinitializing OES buffer right after translucent Gallery resume;
+            // hold the last crisp GPU viewfinder frame intact until onFrameAvailable delivers frame #1.
+            if (!awaitingFreshFrameAfterResume &&
+                surfaceTexture != null &&
+                viewportWidth > 0 &&
+                viewportHeight > 0
+            ) {
                 requestRender()
             }
         }
