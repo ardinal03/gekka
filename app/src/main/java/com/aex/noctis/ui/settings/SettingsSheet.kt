@@ -104,6 +104,13 @@ fun SettingsSheet(
                 checked = state.settings.volumeShutterEnabled,
                 onCheckedChange = viewModel::setVolumeShutterEnabled
             )
+            SettingsHairlineDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_shutter_sound_title),
+                subtitle = stringResource(R.string.settings_shutter_sound_subtitle),
+                checked = state.settings.shutterSoundEnabled,
+                onCheckedChange = viewModel::setShutterSoundEnabled
+            )
 
             Spacer(modifier = Modifier.height(26.dp))
 

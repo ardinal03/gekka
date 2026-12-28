@@ -53,11 +53,24 @@ class NoctisShutterSound(context: Context) {
         }
     }
 
-    private fun shouldPlay(): Boolean {
-        val mandatory = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    fun isMandatoryByRegion(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             runCatching { MediaActionSound.mustPlayShutterSound() }.getOrDefault(false)
-        if (mandatory) return true
+
+    private fun shouldPlay(): Boolean {
         val mode = runCatching { audioManager?.ringerMode }.getOrNull()
-        return mode == AudioManager.RINGER_MODE_NORMAL
+        return resolveShouldPlay(
+            userEnabled = true,
+            isRegionMandatory = isMandatoryByRegion(),
+            ringerMode = mode
+        )
+    }
+
+    internal companion object {
+        fun resolveShouldPlay(
+            userEnabled: Boolean,
+            isRegionMandatory: Boolean,
+            ringerMode: Int?
+        ): Boolean = isRegionMandatory || (userEnabled && ringerMode == AudioManager.RINGER_MODE_NORMAL)
     }
 }

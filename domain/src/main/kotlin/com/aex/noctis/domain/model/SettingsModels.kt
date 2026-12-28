@@ -25,6 +25,7 @@ data class AppSettings(
     val proModeEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
     val volumeShutterEnabled: Boolean = true,
+    val shutterSoundEnabled: Boolean = false,
     val dateStampEnabled: Boolean = false,
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),

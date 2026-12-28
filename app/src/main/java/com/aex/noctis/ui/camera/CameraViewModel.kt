@@ -81,6 +81,7 @@ class CameraViewModel(
     private val onPlayShutterSound: () -> Unit = {},
     private val onPlayVideoStartSound: () -> Unit = {},
     private val onPlayVideoStopSound: () -> Unit = {},
+    private val isShutterSoundMandatory: () -> Boolean = { false },
     private val onReleaseShutterSound: () -> Unit = {},
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
@@ -89,7 +90,8 @@ class CameraViewModel(
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
     private val loadLut: (String) -> CubeLutData?,
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
-    private val teardownScope: CoroutineScope
+    private val teardownScope: CoroutineScope,
+    private val clockMs: () -> Long = SystemClock::elapsedRealtime
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
@@ -322,6 +324,7 @@ class CameraViewModel(
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
                         volumeShutterEnabled = settings.volumeShutterEnabled,
+                        shutterSoundEnabled = settings.shutterSoundEnabled,
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
@@ -375,7 +378,7 @@ class CameraViewModel(
                     metrics = metrics,
                     activePreset = state.activePreset,
                     availableLenses = cameraGateway.capabilities.value.allAvailableLenses,
-                    nowMs = SystemClock.elapsedRealtime()
+                    nowMs = clockMs()
                 )
                 if (hint != null) {
                     _uiState.update { it.copy(activeHint = hint) }
@@ -516,17 +519,17 @@ class CameraViewModel(
 
     fun canFlipCamera(): Boolean {
         val state = _uiState.value
-        val now = SystemClock.elapsedRealtime()
+        val now = clockMs()
         return state.hasFrontCamera &&
             !state.isRecordingVideo &&
             !state.isTransitioningVideo &&
             !state.isCapturing &&
-            (now - lastFlipTimestampMs) >= FLIP_COOLDOWN_MS
+            (lastFlipTimestampMs == 0L || (now - lastFlipTimestampMs) >= FLIP_COOLDOWN_MS)
     }
 
     fun flipCamera(): Boolean {
         if (!canFlipCamera()) return false
-        lastFlipTimestampMs = SystemClock.elapsedRealtime()
+        lastFlipTimestampMs = clockMs()
         val state = _uiState.value
         selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
         return true
@@ -751,7 +754,7 @@ class CameraViewModel(
 
     fun dismissSmartHint() {
         val hint = _uiState.value.activeHint ?: return
-        evaluateSmartHint.dismiss(hint.id, SystemClock.elapsedRealtime())
+        evaluateSmartHint.dismiss(hint.id, clockMs())
         _uiState.update { it.copy(activeHint = null) }
     }
 
@@ -825,7 +828,9 @@ class CameraViewModel(
                 } else {
                     null
                 }
-                onPlayShutterSound()
+                if (current.shutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayShutterSound()
+                }
                 val rawJpeg = cameraGateway.captureJpegBytes()
                 if (rawJpeg == null) {
                     if (!pendingPauseStop) {
@@ -954,12 +959,15 @@ class CameraViewModel(
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = true,
+                        isTransitioningVideo = false,
                         recordingSeconds = 0,
                         activeHint = null,
                         isQuickTrayOpen = false
                     )
                 }
-                onPlayVideoStartSound()
+                if (_uiState.value.shutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayVideoStartSound()
+                }
                 recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
@@ -982,7 +990,9 @@ class CameraViewModel(
             _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
-                onPlayVideoStopSound()
+                if (_uiState.value.shutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayVideoStopSound()
+                }
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = false,

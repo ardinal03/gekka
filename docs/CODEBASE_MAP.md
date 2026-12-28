@@ -25,7 +25,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
 | `model/ThermalModels.kt` | `[ACTIVE]` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy protecting viewfinder & video FPS |
-| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `4:3/3:2/1:1/16:9/Full`, `gridEnabled`, `dateStampEnabled` default OFF, `volumeShutterEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
+| `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `4:3/3:2/1:1/16:9/Full`, `gridEnabled`, `dateStampEnabled` default OFF, `volumeShutterEnabled`, `shutterSoundEnabled` default OFF, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
@@ -172,3 +172,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:data` `MediaStoreSaverTest.kt` | `[ACTIVE]` | Filename slug sanitization for `DCIM/Noctis` |
 | `:engine` `ShaderSourcesTest.kt` | `[ACTIVE]` | OES & 2D single-source GLSL ES 3.00 parity & all 20 uniforms |
 | `:engine` `FpsRangeSelectorTest.kt` | `[ACTIVE]` | Photo `null` auto-FPS, fixed `[60,60]`/`[30,30]`, variable `[30,60]` & 30fps-capped fallbacks |
+| `:engine` `NoctisShutterSoundPolicyTest.kt` | `[ACTIVE]` | User toggle OFF/ON, ringer Silent/Vibrate/Normal & mandatory shutter region compliance |
+| `:app` `CameraViewModelTest.kt` | `[ACTIVE]` | Shutter sound toggle & mandatory region, low storage, Camera2/Video errors, 450ms flip cooldown, `FULL` aspect override, volume shutter & custom preset Optical FX |
+| `:app` `GalleryEditorViewModelTest.kt` | `[ACTIVE]` | Non-zero focus index & parallel seed preload, video vs photo delete/remove feedback, Undo/Redo & custom preset Optical FX |
+| `:app` `SettingsViewModelTest.kt` | `[ACTIVE]` | `shutterSoundEnabled` & all Settings toggles + rename/delete failure feedback |
+| `:app` `WholeAppIntegrityTest.kt` | `[ACTIVE]` | 100% EN/ID string & plural parity, offline font TTFs, `locales_config.xml`, Manifest privacy/portrait lock & zero Log/`println`/GPS leaks |

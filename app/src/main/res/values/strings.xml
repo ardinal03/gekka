@@ -111,6 +111,8 @@
     <string name="settings_frame_style_black">Matte Black</string>
     <string name="settings_volume_shutter_title">Volume Button Shutter</string>
     <string name="settings_volume_shutter_subtitle">Press volume buttons for one-handed capture</string>
+    <string name="settings_shutter_sound_title">Shutter Sound</string>
+    <string name="settings_shutter_sound_subtitle">Play click sound on photo &amp; video capture</string>
     <string name="settings_date_stamp_title">Photo Date Stamp</string>
     <string name="settings_date_stamp_subtitle">Print a retro date stamp in the bottom-right corner</string>
     <string name="settings_advanced_lab_title">Advanced &amp; Lab</string>

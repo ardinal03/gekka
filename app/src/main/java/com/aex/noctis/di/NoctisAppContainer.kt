@@ -225,6 +225,7 @@ class NoctisAppContainer(private val appContext: Context) {
         onPlayShutterSound = shutterSound::playShutterClick,
         onPlayVideoStartSound = shutterSound::playVideoStart,
         onPlayVideoStopSound = shutterSound::playVideoStop,
+        isShutterSoundMandatory = shutterSound::isMandatoryByRegion,
         onReleaseShutterSound = shutterSound::release,
         startVideoRecording = startVideoRecording,
         stopVideoRecording = stopVideoRecording,

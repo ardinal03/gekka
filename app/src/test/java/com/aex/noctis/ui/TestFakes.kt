@@ -1,0 +1,284 @@
+package com.aex.noctis.ui
+
+import com.aex.noctis.domain.model.AppSettings
+import com.aex.noctis.domain.model.CameraPreset
+import com.aex.noctis.domain.model.CameraSessionState
+import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.DeviceCameraCapabilities
+import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.ExtensionMode
+import com.aex.noctis.domain.model.FlashMode
+import com.aex.noctis.domain.model.GalleryPhotoItem
+import com.aex.noctis.domain.model.HardwareRecipe
+import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
+import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.PresetCategory
+import com.aex.noctis.domain.model.ProOverrides
+import com.aex.noctis.domain.model.ResolvedShaderGrade
+import com.aex.noctis.domain.model.SceneMetrics
+import com.aex.noctis.domain.model.SignatureFrameConfig
+import com.aex.noctis.domain.model.VideoRecordingConfig
+import com.aex.noctis.domain.model.VideoRecordingState
+import com.aex.noctis.domain.preset.BuiltInPresets
+import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.repository.CameraGateway
+import com.aex.noctis.domain.repository.MediaRepository
+import com.aex.noctis.domain.repository.PresetRepository
+import com.aex.noctis.domain.repository.VideoRecorderGateway
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import java.io.InputStream
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    val dispatcher: TestDispatcher = UnconfinedTestDispatcher()
+) : TestWatcher() {
+    override fun starting(description: Description) {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    override fun finished(description: Description) {
+        Dispatchers.resetMain()
+    }
+}
+
+class FakePresetRepository(
+    initialSettings: AppSettings = AppSettings(),
+    initialPresets: List<CameraPreset> = BuiltInPresets.ALL
+) : PresetRepository {
+    private val _presets = MutableStateFlow(initialPresets)
+    override val presets: StateFlow<List<CameraPreset>> = _presets.asStateFlow()
+
+    private val _settings = MutableStateFlow(initialSettings)
+    override val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    var renameResult: Boolean = true
+    var deleteResult: Boolean = true
+    private var nextCustomSeq = 1
+
+    override fun toggleFavorite(presetId: String) {
+        _presets.update { list ->
+            list.map { p -> if (p.id == presetId) p.copy(isFavorite = !p.isFavorite) else p }
+        }
+    }
+
+    override fun saveCustomPreset(
+        name: String,
+        taglineId: String,
+        grade: ColorGradeParams,
+        hardware: HardwareRecipe,
+        lutAssetPath: String?
+    ): CameraPreset = saveCustomPresetWithFx(
+        name = name,
+        taglineId = taglineId,
+        grade = grade,
+        hardware = hardware,
+        defaultOpticalFx = OpticalFxState.OFF,
+        lutAssetPath = lutAssetPath
+    )
+
+    override fun saveCustomPresetWithFx(
+        name: String,
+        taglineId: String,
+        grade: ColorGradeParams,
+        hardware: HardwareRecipe,
+        defaultOpticalFx: OpticalFxState,
+        lutAssetPath: String?
+    ): CameraPreset {
+        val created = CameraPreset(
+            id = "custom_${nextCustomSeq++}",
+            name = name.trim(),
+            taglineId = taglineId,
+            category = PresetCategory.CUSTOM,
+            isBuiltIn = false,
+            isFavorite = true,
+            grade = grade,
+            hardware = hardware,
+            defaultOpticalFx = defaultOpticalFx.copy(dateStampEnabled = false),
+            lutAssetPath = lutAssetPath
+        )
+        _presets.update { it + created }
+        return created
+    }
+
+    override fun renameCustomPreset(presetId: String, newName: String): Boolean {
+        if (!renameResult) return false
+        val target = _presets.value.firstOrNull { it.id == presetId && !it.isBuiltIn } ?: return false
+        _presets.update { list ->
+            list.map { if (it.id == target.id) it.copy(name = newName.trim()) else it }
+        }
+        return true
+    }
+
+    override fun deleteCustomPreset(presetId: String): Boolean {
+        if (!deleteResult) return false
+        val existed = _presets.value.any { it.id == presetId && !it.isBuiltIn }
+        if (!existed) return false
+        _presets.update { list -> list.filterNot { it.id == presetId } }
+        return true
+    }
+
+    override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
+        saveCustomPreset(
+            name = presetName ?: "Imported LUT",
+            taglineId = "Custom LUT",
+            grade = ColorGradeParams(),
+            lutAssetPath = "luts/fake.cube"
+        )
+
+    override fun loadLut(lutAssetPath: String): CubeLutData? = null
+
+    override fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        _settings.update(transform)
+    }
+}
+
+class FakeCameraGateway(
+    initialCapabilities: DeviceCameraCapabilities = DeviceCameraCapabilities(
+        backCameraId = "0",
+        frontCameraId = "1",
+        availableBackLenses = listOf(LensType.ULTRAWIDE, LensType.WIDE, LensType.TELE_3X, LensType.PERISCOPE_5X),
+        hasFrontCamera = true,
+        minZoomRatio = 0.6f,
+        maxZoomRatio = 10.0f
+    )
+) : CameraGateway {
+    private val _capabilities = MutableStateFlow(initialCapabilities)
+    override val capabilities: StateFlow<DeviceCameraCapabilities> = _capabilities.asStateFlow()
+
+    val mutableSessionState = MutableStateFlow<CameraSessionState>(
+        CameraSessionState.Active(LensType.WIDE, ExtensionMode.AUTO, 1.0f)
+    )
+    override val sessionState: StateFlow<CameraSessionState> = mutableSessionState.asStateFlow()
+
+    val mutableSceneMetrics = MutableStateFlow(SceneMetrics())
+    override val sceneMetrics: StateFlow<SceneMetrics> = mutableSceneMetrics.asStateFlow()
+
+    var jpegToReturn: ByteArray? = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
+    var captureCalls: Int = 0
+    var lastLens: LensType = LensType.WIDE
+
+    override fun probeCapabilities(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = _capabilities.value
+    override fun setLens(lens: LensType) { lastLens = lens }
+    override fun setZoomRatio(zoomRatio: Float) = Unit
+    override fun setExtensionMode(mode: ExtensionMode) = Unit
+    override fun setExposureOffset(evSteps: Int) = Unit
+    override fun setReduceEdgeSharpening(enabled: Boolean) = Unit
+    override fun setFlashMode(mode: FlashMode) = Unit
+    override fun setProOverrides(overrides: ProOverrides) = Unit
+    override fun setDeviceRotationDegrees(degrees: Int) = Unit
+    override fun setTargetVideoFps(fps: Int?) = Unit
+    override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) = Unit
+    override suspend fun captureJpegBytes(): ByteArray? {
+        captureCalls++
+        return jpegToReturn
+    }
+    override fun release() = Unit
+}
+
+class FakeVideoRecorderGateway : VideoRecorderGateway {
+    val mutableRecordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
+    override val recordingState: StateFlow<VideoRecordingState> = mutableRecordingState.asStateFlow()
+
+    var startResult: Boolean = true
+    var stopSucceeded: Boolean = true
+    var activeUri: MediaUri? = null
+    var startCalls: Int = 0
+    var stopCalls: Int = 0
+
+    override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean {
+        startCalls++
+        if (!startResult) return false
+        activeUri = outputUri
+        mutableRecordingState.value = VideoRecordingState.Recording(outputUri)
+        return true
+    }
+
+    override fun stopRecording(): Pair<MediaUri?, Boolean> {
+        stopCalls++
+        val uri = activeUri
+        activeUri = null
+        mutableRecordingState.value = VideoRecordingState.Idle
+        return uri to stopSucceeded
+    }
+
+    override fun release() = Unit
+}
+
+class FakeMediaRepository(
+    var galleryPhotos: MutableList<GalleryPhotoItem> = mutableListOf()
+) : MediaRepository {
+    var enoughStorage: Boolean = true
+    var deleteResult: Boolean = true
+    var deleteCalls: Int = 0
+    var lastSavedFullAspectOverride: Float? = null
+    var nextSavedPhotoUri: MediaUri? = MediaUri("content://media/external/images/media/9001")
+    var nextExportUri: MediaUri? = MediaUri("content://media/external/images/media/9002")
+    var nextVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9100")
+    val committedVideos = mutableListOf<MediaUri>()
+    val discardedVideos = mutableListOf<MediaUri>()
+
+    override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
+        galleryPhotos.take(limit)
+
+    override suspend fun deleteAppPhoto(uri: MediaUri): Boolean {
+        deleteCalls++
+        if (!deleteResult) return false
+        galleryPhotos.removeAll { it.uri == uri }
+        return true
+    }
+
+    override suspend fun saveCapturedJpeg(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio,
+        dateStampText: String?
+    ): MediaUri? = nextSavedPhotoUri
+
+    override suspend fun saveCapturedJpegWithAspect(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio,
+        fullAspectOverride: Float?,
+        dateStampText: String?
+    ): MediaUri? {
+        lastSavedFullAspectOverride = fullAspectOverride
+        return nextSavedPhotoUri
+    }
+
+    override fun hasEnoughStorageBytes(minBytes: Long): Boolean = enoughStorage
+
+    override suspend fun exportGradedPhoto(
+        sourceUri: MediaUri,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        dateStampText: String?
+    ): MediaUri? = nextExportUri
+
+    override fun createPendingVideoUri(presetSlug: String): MediaUri? = nextVideoUri
+    override fun commitPendingVideo(uri: MediaUri) { committedVideos += uri }
+    override fun discardPendingVideo(uri: MediaUri) { discardedVideos += uri }
+}

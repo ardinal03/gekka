@@ -1,8 +1,10 @@
 package com.aex.noctis.data.local
 
 import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.NoctisConstants.Lut
 import com.aex.noctis.domain.model.NoctisConstants.Storage
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
@@ -47,17 +49,24 @@ class LocalPresetStoreTest {
 
                 assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
                 assertFalse(repo.settings.value.proModeEnabled)
+                assertFalse(repo.settings.value.shutterSoundEnabled)
                 assertFalse(repo.settings.value.signatureFrame.enabled)
 
                 repo.toggleFavorite(BuiltInPresets.LEICA_MONO_BW.id)
-                val saved = repo.saveCustomPreset(
+                val saved = repo.saveCustomPresetWithFx(
                     name = "Senja Jakarta",
                     taglineId = "Hangat sore hari",
-                    grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f)
+                    grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f),
+                    defaultOpticalFx = OpticalFxState(
+                        grain = GrainLevel.COARSE,
+                        glowEnabled = true,
+                        dateStampEnabled = false
+                    )
                 )
                 repo.updateSettings {
                     it.copy(
                         proModeEnabled = true,
+                        shutterSoundEnabled = true,
                         signatureFrame = SignatureFrameConfig(
                             enabled = true,
                             style = SignatureFrameStyle.MATTE_BLACK
@@ -79,7 +88,10 @@ class LocalPresetStoreTest {
                 assertNotNull(reloadedCustom)
                 assertEquals("Senja Jakarta", reloadedCustom?.name)
                 assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
+                assertEquals(GrainLevel.COARSE, reloadedCustom?.defaultOpticalFx?.grain)
+                assertTrue(reloadedCustom?.defaultOpticalFx?.glowEnabled == true)
                 assertTrue(reloaded.settings.value.proModeEnabled)
+                assertTrue(reloaded.settings.value.shutterSoundEnabled)
                 assertTrue(reloaded.settings.value.signatureFrame.enabled)
                 assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
                 assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)

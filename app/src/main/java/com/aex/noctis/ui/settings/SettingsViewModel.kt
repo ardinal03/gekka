@@ -69,6 +69,10 @@ class SettingsViewModel(
         updateAppSettings { it.copy(volumeShutterEnabled = enabled) }
     }
 
+    fun setShutterSoundEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(shutterSoundEnabled = enabled) }
+    }
+
     fun setDateStampEnabled(enabled: Boolean) {
         updateAppSettings { it.copy(dateStampEnabled = enabled) }
     }

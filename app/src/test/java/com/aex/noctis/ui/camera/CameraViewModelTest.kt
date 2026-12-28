@@ -1,0 +1,263 @@
+package com.aex.noctis.ui.camera
+
+import com.aex.noctis.domain.camera.BackgroundDevelopQueue
+import com.aex.noctis.domain.device.DeviceTierClassifier
+import com.aex.noctis.domain.model.AppSettings
+import com.aex.noctis.domain.model.CameraSessionState
+import com.aex.noctis.domain.model.CaptureMode
+import com.aex.noctis.domain.model.GrainLevel
+import com.aex.noctis.domain.model.LensType
+import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.ThermalLevel
+import com.aex.noctis.domain.model.VideoRecordingState
+import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
+import com.aex.noctis.domain.usecase.DevelopCapturedJpegUseCase
+import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
+import com.aex.noctis.domain.usecase.ListGalleryPhotosUseCase
+import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
+import com.aex.noctis.domain.usecase.ObservePresetsUseCase
+import com.aex.noctis.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.noctis.domain.usecase.SaveCustomPresetUseCase
+import com.aex.noctis.domain.usecase.StartVideoRecordingUseCase
+import com.aex.noctis.domain.usecase.StopVideoRecordingUseCase
+import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
+import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.noctis.ui.FakeCameraGateway
+import com.aex.noctis.ui.FakeMediaRepository
+import com.aex.noctis.ui.FakePresetRepository
+import com.aex.noctis.ui.FakeVideoRecorderGateway
+import com.aex.noctis.ui.MainDispatcherRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class CameraViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private class Fixture(
+        initialSettings: AppSettings = AppSettings(),
+        var mandatorySound: Boolean = false
+    ) {
+        val presetRepo = FakePresetRepository(initialSettings = initialSettings)
+        val cameraGateway = FakeCameraGateway()
+        val videoGateway = FakeVideoRecorderGateway()
+        val mediaRepo = FakeMediaRepository()
+        val thermalFlow = MutableStateFlow(ThermalLevel.NORMAL)
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val developQueue = BackgroundDevelopQueue(scope = appScope, workerDispatcher = Dispatchers.Unconfined)
+
+        var nowMs: Long = 10_000L
+        var shutterSoundCalls: Int = 0
+        var videoStartSoundCalls: Int = 0
+        var videoStopSoundCalls: Int = 0
+
+        val viewModel = CameraViewModel(
+            deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
+            cameraGateway = cameraGateway,
+            observePresets = ObservePresetsUseCase(presetRepo),
+            observeAppSettings = ObserveAppSettingsUseCase(presetRepo),
+            updateAppSettings = UpdateAppSettingsUseCase(presetRepo),
+            toggleFavoritePreset = ToggleFavoritePresetUseCase(presetRepo),
+            saveCustomPreset = SaveCustomPresetUseCase(presetRepo),
+            resolveShaderGrade = ResolveShaderGradeUseCase(),
+            evaluateSmartHint = EvaluateSmartHintUseCase(),
+            applyPresetToCamera = ApplyPresetToCameraUseCase(cameraGateway),
+            developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepo, mediaRepo),
+            backgroundDevelopQueue = developQueue,
+            thermalLevelFlow = thermalFlow,
+            onStartThermalMonitor = {},
+            onStopThermalMonitor = {},
+            onPlayShutterSound = { shutterSoundCalls++ },
+            onPlayVideoStartSound = { videoStartSoundCalls++ },
+            onPlayVideoStopSound = { videoStopSoundCalls++ },
+            isShutterSoundMandatory = { mandatorySound },
+            onReleaseShutterSound = {},
+            startVideoRecording = StartVideoRecordingUseCase(mediaRepo, videoGateway),
+            stopVideoRecording = StopVideoRecordingUseCase(mediaRepo, videoGateway),
+            videoRecordingStateFlow = videoGateway.recordingState,
+            hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
+            listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
+            loadLut = { null },
+            loadThumbnail = { null },
+            teardownScope = appScope,
+            clockMs = { nowMs }
+        )
+
+        fun close() {
+            appScope.cancel()
+        }
+    }
+
+    @Test
+    fun `shutter sound is silent by default and plays only when enabled or region-mandatory`() = runBlocking {
+        val fixture = Fixture(initialSettings = AppSettings(shutterSoundEnabled = false))
+        try {
+            // Default OFF: photo capture plays 0 shutter sounds
+            fixture.viewModel.onPhotoShutterClicked()
+            assertEquals(1, fixture.cameraGateway.captureCalls)
+            assertEquals(0, fixture.shutterSoundCalls)
+
+            // Enable shutter sound via settings: photo capture plays 1 click
+            fixture.presetRepo.updateSettings { it.copy(shutterSoundEnabled = true) }
+            assertTrue(fixture.viewModel.uiState.value.shutterSoundEnabled)
+            fixture.viewModel.onPhotoShutterClicked()
+            assertEquals(1, fixture.shutterSoundCalls)
+
+            // Video start & stop play sounds when enabled
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+            awaitCondition {
+                fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertEquals(1, fixture.videoStartSoundCalls)
+
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+            awaitCondition {
+                !fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertEquals(1, fixture.videoStopSoundCalls)
+
+            // Disable shutter sound again, but mark region as mandatory -> still plays
+            fixture.presetRepo.updateSettings { it.copy(shutterSoundEnabled = false) }
+            fixture.mandatorySound = true
+            fixture.viewModel.setCaptureMode(CaptureMode.PHOTO)
+            fixture.viewModel.onPhotoShutterClicked()
+            assertEquals(2, fixture.shutterSoundCalls)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `low storage blocks photo capture and video start with LowStorage feedback`() {
+        val fixture = Fixture()
+        try {
+            fixture.mediaRepo.enoughStorage = false
+            fixture.viewModel.onPhotoShutterClicked()
+            assertEquals(0, fixture.cameraGateway.captureCalls)
+            assertEquals(CameraFeedback.LowStorage, fixture.viewModel.uiState.value.feedback)
+
+            fixture.viewModel.clearFeedback()
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            assertEquals(0, fixture.videoGateway.startCalls)
+            assertEquals(CameraFeedback.LowStorage, fixture.viewModel.uiState.value.feedback)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `surfaces CameraSessionState Error when active and auto-stops on VideoRecordingState Error`() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.cameraGateway.mutableSessionState.value = CameraSessionState.Error("Device disconnected")
+            assertEquals(CameraFeedback.CameraUnavailable, fixture.viewModel.uiState.value.feedback)
+
+            fixture.viewModel.clearFeedback()
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            awaitCondition { fixture.viewModel.uiState.value.isRecordingVideo }
+
+            fixture.videoGateway.mutableRecordingState.value = VideoRecordingState.Error("Encoder fault")
+            awaitCondition { !fixture.viewModel.uiState.value.isRecordingVideo }
+            assertEquals(1, fixture.videoGateway.stopCalls)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `enforces 450ms camera flip cooldown and switches front and back lenses`() {
+        val fixture = Fixture()
+        try {
+            assertTrue(fixture.viewModel.flipCamera())
+            assertEquals(LensType.FRONT, fixture.viewModel.uiState.value.activeLens)
+
+            // Immediate retry within 450ms must be rejected
+            fixture.nowMs += 200L
+            assertFalse(fixture.viewModel.flipCamera())
+            assertEquals(LensType.FRONT, fixture.viewModel.uiState.value.activeLens)
+
+            // After cooldown expires, flips back to WIDE
+            fixture.nowMs += 300L
+            assertTrue(fixture.viewModel.flipCamera())
+            assertEquals(LensType.WIDE, fixture.viewModel.uiState.value.activeLens)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `passes exact screen full aspect override to develop pipeline in FULL mode`() = runBlocking {
+        val fixture = Fixture(initialSettings = AppSettings(photoAspectRatio = PhotoAspectRatio.FULL))
+        try {
+            fixture.viewModel.updateFullAspectRatio(1080f / 2340f)
+            fixture.viewModel.onPhotoShutterClicked()
+            awaitCondition { fixture.mediaRepo.lastSavedFullAspectOverride != null }
+            assertEquals(1080f / 2340f, fixture.mediaRepo.lastSavedFullAspectOverride ?: 0f, 0.0001f)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `volume shutter guard respects setting and open overlays`() {
+        val fixture = Fixture(initialSettings = AppSettings(volumeShutterEnabled = true))
+        try {
+            assertTrue(fixture.viewModel.canHandleVolumeShutter())
+            fixture.viewModel.openSettingsSheet()
+            assertFalse(fixture.viewModel.canHandleVolumeShutter())
+            fixture.viewModel.closeSettingsSheet()
+            assertTrue(fixture.viewModel.canHandleVolumeShutter())
+
+            fixture.presetRepo.updateSettings { it.copy(volumeShutterEnabled = false) }
+            assertFalse(fixture.viewModel.canHandleVolumeShutter())
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `saving custom preset persists active Grain and Glow optical FX`() = runBlocking {
+        val fixture = Fixture()
+        try {
+            // Cycle grain from default -> next non-OFF level & enable glow
+            while (fixture.viewModel.uiState.value.opticalFx.grain != GrainLevel.COARSE) {
+                fixture.viewModel.cycleGrainLevel()
+            }
+            if (!fixture.viewModel.uiState.value.opticalFx.glowEnabled) {
+                fixture.viewModel.toggleGlow()
+            }
+            fixture.viewModel.confirmSaveCustomPreset("Malam Retro")
+            awaitCondition { fixture.presetRepo.presets.value.any { it.name == "Malam Retro" } }
+
+            val saved = fixture.presetRepo.presets.value.first { it.name == "Malam Retro" }
+            assertEquals(GrainLevel.COARSE, saved.defaultOpticalFx.grain)
+            assertTrue(saved.defaultOpticalFx.glowEnabled)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!predicate() && System.currentTimeMillis() < deadline) {
+            delay(10L)
+        }
+        assertTrue("Condition not met within ${timeoutMs}ms", predicate())
+    }
+}
