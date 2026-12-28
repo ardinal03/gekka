@@ -1,10 +1,13 @@
 package com.aex.noctis.ui.settings.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,15 +22,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,7 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +53,10 @@ import com.aex.noctis.ui.theme.NoctisColors
 
 private val SEGMENTED_TRACK_SHAPE = RoundedCornerShape(10.dp)
 private val SEGMENTED_PILL_SHAPE = RoundedCornerShape(7.dp)
+private val SWITCH_TRACK_WIDTH = 44.dp
+private val SWITCH_TRACK_HEIGHT = 24.dp
+private val SWITCH_THUMB_SIZE = 18.dp
+private val SWITCH_TRACK_PADDING = 3.dp
 
 @Composable
 fun SettingsSectionHeader(title: String) {
@@ -131,13 +139,22 @@ fun SettingsSlidingSegmentedBar(
 
 @Composable
 fun ImportLutActionRow(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed) 0.62f else 1f,
+        animationSpec = tween(90),
+        label = "import_lut_press_alpha"
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
+            .graphicsLayer { alpha = pressAlpha }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
+                interactionSource = interaction,
+                indication = null,
                 role = Role.Button,
                 onClick = onClick
             )
@@ -174,7 +191,9 @@ fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -182,12 +201,12 @@ fun SettingsSwitchRow(
             .toggleable(
                 value = checked,
                 interactionSource = interaction,
-                indication = ripple(
-                    bounded = true,
-                    color = Color.White.copy(alpha = 0.10f)
-                ),
+                indication = null,
                 role = Role.Switch,
-                onValueChange = onCheckedChange
+                onValueChange = { next ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(next)
+                }
             )
             .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -206,16 +225,49 @@ fun SettingsSwitchRow(
             )
         }
         Spacer(modifier = Modifier.width(16.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            interactionSource = interaction,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = NoctisColors.BackgroundPure,
-                checkedTrackColor = NoctisColors.AccentAmber,
-                uncheckedThumbColor = NoctisColors.TextSecondary,
-                uncheckedTrackColor = NoctisColors.DividerSubtle
-            )
+        NoctisPrecisionSwitch(checked = checked)
+    }
+}
+
+@Composable
+fun NoctisPrecisionSwitch(
+    checked: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val maxTravelPx = with(density) {
+        (SWITCH_TRACK_WIDTH - SWITCH_THUMB_SIZE - SWITCH_TRACK_PADDING * 2).toPx()
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 560f),
+        label = "noctis_switch_slide"
+    )
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.14f),
+        animationSpec = tween(180),
+        label = "noctis_switch_track"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) NoctisColors.BackgroundPure else Color.White.copy(alpha = 0.82f),
+        animationSpec = tween(180),
+        label = "noctis_switch_thumb"
+    )
+
+    Box(
+        modifier = modifier
+            .size(width = SWITCH_TRACK_WIDTH, height = SWITCH_TRACK_HEIGHT)
+            .clip(CircleShape)
+            .background(trackColor)
+            .padding(SWITCH_TRACK_PADDING),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .size(SWITCH_THUMB_SIZE)
+                .graphicsLayer { translationX = progress * maxTravelPx }
+                .clip(CircleShape)
+                .background(thumbColor)
         )
     }
 }
