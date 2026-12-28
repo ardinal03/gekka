@@ -13,9 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
@@ -44,14 +42,11 @@ import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.suggestCustomPresetName
-import com.aex.noctis.ui.editor.components.EditorControlDock
 import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
-import com.aex.noctis.ui.editor.components.EditorTopBar
 import com.aex.noctis.ui.editor.components.GalleryPhotoInfoSheet
 import com.aex.noctis.ui.editor.components.GalleryPreviewBottomBar
 import com.aex.noctis.ui.editor.components.GalleryPreviewCarousel
 import com.aex.noctis.ui.editor.components.GalleryPreviewTopBar
-import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisEditorialDialog
 import kotlinx.coroutines.delay
@@ -80,12 +75,6 @@ fun GalleryEditorScreen(
         if (!state.isExporting && state.isEditing) {
             viewModel.exitEditMode()
         }
-    }
-
-    val cubePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importCubeLutFromUri(it.toString()) }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -241,21 +230,9 @@ fun GalleryEditorScreen(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                ) {
-                    EditorTopBar(
-                        isExporting = state.isExporting,
-                        canExport = state.originalBitmap != null,
-                        hasAppliedEdit = state.hasAppliedEdit,
-                        onCancel = viewModel::exitEditMode,
-                        onPickOtherPhoto = openDevicePicker,
-                        onExport = viewModel::exportToGallery
-                    )
-
+                // Stage 0: Full-bleed natural-size editor photo canvas while editor controls are
+                // staged & rebuilt 1 component at a time per user's component-by-component review.
+                Box(modifier = Modifier.fillMaxSize()) {
                     EditorPhotoCanvas(
                         originalBitmap = state.originalBitmap,
                         gradedBitmap = state.gradedBitmap,
@@ -263,27 +240,7 @@ fun GalleryEditorScreen(
                         loadFailed = state.loadFailed,
                         isComparingOriginal = state.isComparingOriginal,
                         onCompareChange = viewModel::setComparingOriginal,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    EditorControlDock(
-                        presets = state.presets,
-                        activePreset = state.activePreset,
-                        activeTab = state.activePresetTab,
-                        tagline = NoctisStringMapper.presetTagline(state.activePreset),
-                        tweak = state.tweak,
-                        opticalFx = state.opticalFx,
-                        signatureFrame = state.signatureFrame,
-                        onSelectTab = viewModel::selectPresetTab,
-                        onSelectPreset = viewModel::selectPreset,
-                        onUpdateTweak = viewModel::updateTweak,
-                        onResetTweak = viewModel::resetTweak,
-                        onSaveCustomPresetClick = viewModel::openSavePresetDialog,
-                        onCycleGrain = viewModel::cycleGrainLevel,
-                        onToggleGlow = viewModel::toggleGlow,
-                        onToggleDateStamp = viewModel::toggleDateStamp,
-                        onSelectSignatureFrame = viewModel::setSignatureFrame,
-                        onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
             }

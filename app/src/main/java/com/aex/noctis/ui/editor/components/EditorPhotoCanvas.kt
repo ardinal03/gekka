@@ -85,9 +85,7 @@ fun EditorPhotoCanvas(
                     bitmap = imageBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(NoctisDimens.SpaceMd)
+                    modifier = Modifier.fillMaxSize()
                 )
 
                 AnimatedVisibility(
