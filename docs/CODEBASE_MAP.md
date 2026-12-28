@@ -128,10 +128,10 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, borderless `Atur` / Signature Frame Off-Putih-Hitam / `Impor .cube` strip & `PresetCarousel` |
 | `ui/settings/SettingsUiState.kt` | `[ACTIVE]` | `SettingsUiState`, `SettingsFeedback` | Immutable Settings sheet state & `.cube` import feedback |
 | `ui/settings/SettingsViewModel.kt` | `[ACTIVE]` | `SettingsViewModel` | Pure `:domain` Use Case ViewModel for settings, `.cube` import & custom preset management |
-| `ui/settings/SettingsSheet.kt` | `[ACTIVE]` | `SettingsSheet` | Clean newbie-first modal bottom sheet (no redundant `Selesai`): Video quality, Signature Frame, Date Stamp, Volume Shutter, custom presets, collapsible `Lanjutan & Lab` (`.cube` import), Device Tier card, & `Noctis — by AEX` |
-| `ui/settings/components/AdvancedLabSection.kt` | `[ACTIVE]` | `AdvancedLabSection` | Collapsible `Settings > Lanjutan & Lab` container (default collapsed) holding `.cube` filter import away from newbie surface (`Mode Pro` lives solely in `QuickControlTray`) |
-| `ui/settings/components/DeviceTierStatusCard.kt` | `[ACTIVE]` | `DeviceTierStatusCard` | Borderless soft-matte 3-Tier calibration badge (`Galaxy S25 Ultra` / `Verified Galaxy Flagship` / `Mode Standar`) |
-| `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `ImportLutActionRow`, `VideoQualitySelectorRow`, `SignatureFrameSettingsRow`, `SettingsSwitchRow` | Borderless soft-matte settings rows, radio selectors & switches |
+| `ui/settings/SettingsSheet.kt` | `[ACTIVE]` | `SettingsSheet` | Editorial grouped-card Settings sheet (`KAMERA & VIDEO`, `TAMPILAN FOTO`, `KOLEKSI & LANJUTAN`, `Profil Perangkat` + `Noctis — by AEX`) |
+| `ui/settings/components/AdvancedLabSection.kt` | `[ACTIVE]` | `AdvancedLabSection` | Collapsible `Settings > Lanjutan & Lab` card (default collapsed) grouping `Mode Pro` & `.cube` filter import |
+| `ui/settings/components/DeviceTierStatusCard.kt` | `[ACTIVE]` | `DeviceTierStatusCard` | Grouped `16dp` calibration badge card (`Galaxy S25 Ultra` / `Galaxy Flagship Terverifikasi` / `Mode Standar`) |
+| `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `SettingsSectionHeader`, `SettingsGroupCard`, `SettingsIconBadge`, `ImportLutActionRow`, `VideoQualitySelectorRow`, `SignatureFrameSettingsRow`, `SettingsSwitchRow` | Grouped `16dp` cards, icon badges, 2×2 Video Quality selector with plain-language hints, mini visual White/Black Frame previews, & ripple switches |
 | `ui/settings/components/CustomPresetManagerSection.kt` | `[ACTIVE]` | `CustomPresetManagerSection`, `RenamePresetDialog` | Borderless soft-matte list to rename & delete user-created and imported `.cube` presets |
 
 ## Unit Test Map (All 4 Modules)

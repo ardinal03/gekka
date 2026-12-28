@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -18,9 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,12 +40,13 @@ import com.aex.noctis.R
 import com.aex.noctis.ui.theme.NoctisColors
 
 /**
- * Collapsible `Settings > Lanjutan & Lab` section (default collapsed) keeping power-user tools
- * (`.cube` LUT import) tucked away from the newbie-first Settings surface (`Mode Pro` lives in
- * the camera `⊞` Quick Control grid with zero duplication).
+ * Collapsible `Settings > Lanjutan & Lab` card (default collapsed) grouping power-user tools
+ * (`Mode Pro` & `.cube` filter import) cleanly beneath the newbie-first Settings sections.
  */
 @Composable
 fun AdvancedLabSection(
+    proModeEnabled: Boolean,
+    onProModeChange: (Boolean) -> Unit,
     onImportLutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -59,21 +57,16 @@ fun AdvancedLabSection(
         label = "lab_chevron_angle"
     )
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.045f))
-    ) {
+    SettingsGroupCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 58.dp)
+                .defaultMinSize(minHeight = 62.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
                         bounded = true,
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.20f)
+                        color = NoctisColors.AccentAmber.copy(alpha = 0.18f)
                     ),
                     role = Role.Button,
                     onClick = { expanded = !expanded }
@@ -81,12 +74,7 @@ fun AdvancedLabSection(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Tune,
-                contentDescription = null,
-                tint = NoctisColors.TextSecondary,
-                modifier = Modifier.size(20.dp)
-            )
+            SettingsIconBadge(icon = Icons.Outlined.Science, highlighted = proModeEnabled)
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -116,11 +104,16 @@ fun AdvancedLabSection(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsCardDivider()
+                SettingsSwitchRow(
+                    icon = Icons.Outlined.Tune,
+                    title = stringResource(R.string.settings_pro_mode_title),
+                    subtitle = stringResource(R.string.settings_pro_mode_subtitle),
+                    checked = proModeEnabled,
+                    onCheckedChange = onProModeChange
+                )
+                SettingsCardDivider()
                 ImportLutActionRow(onClick = onImportLutClick)
             }
         }

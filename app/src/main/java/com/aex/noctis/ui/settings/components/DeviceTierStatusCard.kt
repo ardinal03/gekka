@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
@@ -28,35 +26,39 @@ import com.aex.noctis.ui.theme.NoctisColors
 
 @Composable
 fun DeviceTierStatusCard(deviceIdentity: DeviceIdentity) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.055f))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
+    SettingsGroupCard {
+        Row(
             modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(
-                    if (deviceIdentity.isStandardFallback) NoctisColors.TextSecondary else NoctisColors.AccentAmber
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (deviceIdentity.isStandardFallback) {
+                            NoctisColors.TextSecondary
+                        } else {
+                            NoctisColors.AccentAmber
+                        }
+                    )
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.settings_device_section),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NoctisColors.TextSecondary
                 )
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = stringResource(R.string.settings_device_section),
-                style = MaterialTheme.typography.bodyMedium,
-                color = NoctisColors.TextSecondary
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = NoctisStringMapper.deviceTierBadge(deviceIdentity),
-                style = MaterialTheme.typography.titleMedium,
-                color = NoctisColors.TextPrimary
-            )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = NoctisStringMapper.deviceTierBadge(deviceIdentity),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = NoctisColors.TextPrimary
+                )
+            }
         }
     }
 }

@@ -1,16 +1,14 @@
 package com.aex.noctis.ui.settings.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
@@ -23,13 +21,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,65 +41,79 @@ fun CustomPresetManagerSection(
     onRenameClick: (CameraPreset) -> Unit,
     onDeleteClick: (String) -> Unit
 ) {
-    var pendingDelete by remember { mutableStateOf<CameraPreset?>(null) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingDelete = customPresets.firstOrNull { it.id == pendingDeleteId }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.settings_custom_presets_title),
-            style = MaterialTheme.typography.titleMedium,
-            color = NoctisColors.TextPrimary
-        )
-        Spacer(modifier = Modifier.height(NoctisDimens.SpaceSm))
+    SettingsGroupCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SettingsIconBadge(icon = Icons.Outlined.BookmarkBorder, highlighted = customPresets.isNotEmpty())
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(R.string.settings_custom_presets_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = NoctisColors.TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            if (customPresets.isNotEmpty()) {
+                Text(
+                    text = "${customPresets.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.AccentAmber
+                )
+            }
+        }
 
         if (customPresets.isEmpty()) {
             Text(
                 text = stringResource(R.string.settings_custom_presets_empty),
                 style = MaterialTheme.typography.bodyMedium,
-                color = NoctisColors.TextSecondary
+                color = NoctisColors.TextSecondary,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
             )
-            return
-        }
-
-        customPresets.forEach { preset ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = NoctisDimens.SpaceXs)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.055f))
-                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = preset.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = NoctisColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = { onRenameClick(preset) },
-                    modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+        } else {
+            customPresets.forEach { preset ->
+                SettingsCardDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(R.string.cd_rename_preset),
-                        tint = NoctisColors.AccentAmber,
-                        modifier = Modifier.size(20.dp)
+                    Text(
+                        text = preset.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NoctisColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                IconButton(
-                    onClick = { pendingDelete = preset },
-                    modifier = Modifier.size(NoctisDimens.MinTouchTarget)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete_preset),
-                        tint = NoctisColors.AccentShutterRed,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    IconButton(
+                        onClick = { onRenameClick(preset) },
+                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.cd_rename_preset),
+                            tint = NoctisColors.AccentAmber,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { pendingDeleteId = preset.id },
+                        modifier = Modifier.size(NoctisDimens.MinTouchTarget)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(R.string.cd_delete_preset),
+                            tint = NoctisColors.AccentShutterRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -112,7 +121,7 @@ fun CustomPresetManagerSection(
 
     pendingDelete?.let { target ->
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
+            onDismissRequest = { pendingDeleteId = null },
             containerColor = NoctisColors.SurfaceElevated,
             title = {
                 Text(
@@ -129,7 +138,7 @@ fun CustomPresetManagerSection(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        pendingDelete = null
+                        pendingDeleteId = null
                         onDeleteClick(target.id)
                     }
                 ) {
@@ -140,7 +149,7 @@ fun CustomPresetManagerSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
+                TextButton(onClick = { pendingDeleteId = null }) {
                     Text(
                         text = stringResource(R.string.action_cancel),
                         color = NoctisColors.TextSecondary
