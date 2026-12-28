@@ -24,7 +24,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
-| `model/ThermalModels.kt` | `[ACTIVE]` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Safe-drain idle FPS (`10s → 15fps`) & thermal preview throttling policy (protects video FPS & full capture bake) |
+| `model/ThermalModels.kt` | `[ACTIVE]` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy protecting viewfinder & video FPS |
 | `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `4:3/3:2/1:1/16:9/Full`, `gridEnabled`, `volumeShutterEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
@@ -73,7 +73,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `shader/NoctisShaderProgram.kt` | `[ACTIVE]` | `NoctisShaderProgram` | Compiled GLSL program, uniform binding (distinct texture units 0/1 + dummy `1x1x1` 3D LUT fallback for Adreno ES 3.0 compliance) & fullscreen quad renderer |
 | `shader/PresetGlRenderer.kt` | `[ACTIVE]` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & video surface renderer |
 | `shader/OffscreenBitmapProcessor.kt` | `[ACTIVE]` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader (hardware-bitmap safe, `GL_MAX_TEXTURE_SIZE` validated) |
-| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` with dynamic `RENDERMODE_CONTINUOUSLY`/`RENDERMODE_WHEN_DIRTY` safe-drain throttling (`drainSurfaceTextureOnly()` on skipped frames -> 0 flicker & 0 `BokehExt -110` deadlock), unthrottled base grade for MP4 video recording, dynamic GPU sub-viewport `updateFramingRect()`, synchronized 2-phase vertical 3D flip + frosted blur reveal, & monotonic video PTS |
+| `shader/NoctisViewfinderSurface.kt` | `[ACTIVE]` | `NoctisViewfinderSurface` | Fixed full-screen GLES 3.2 `GLSurfaceView` locked to smooth full-FPS `RENDERMODE_CONTINUOUSLY` (zero frame-skipping & zero `BokehExt -110` deadlock), unthrottled base grade for MP4 video recording, dynamic GPU sub-viewport `updateFramingRect()`, synchronized 2-phase vertical 3D flip + frosted blur reveal, & monotonic video PTS |
 | `video/EglRecordingSurface.kt` | `[ACTIVE]` | `EglRecordingSurface` | Secondary EGL14 window surface matching context `EGL_CONFIG_ID` with ES3->ES2 fallback for `MediaRecorder.surface` |
 | `video/VideoEncoderSelector.kt` | `[ACTIVE]` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) portrait-4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
 | `video/LiveLutVideoRecorder.kt` | `[ACTIVE]` | `LiveLutVideoRecorder` | Thread-safe (`recorderLock`) Android 12+ `MediaRecorder` (`VideoEncoderSelector`, `orientationHint`, `"rwt"` retry, `OnErrorListener`, silent mic fallback) |
@@ -145,7 +145,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `SmartHintEvaluatorTest.kt` | `[ACTIVE]` | Dwell debounce, cooldown, dismiss, adaptive 3x/non-3x portrait, concert, 0.6x macro |
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
 | `:domain` `BackgroundDevelopQueueTest.kt` | `[ACTIVE]` | Bounded capacity (`maxPendingJobs`), serial FIFO execution order & clean `pendingCount` drain |
-| `:domain` `ThermalPolicyResolverTest.kt` | `[ACTIVE]` | 10s idle 4× frame skip, MODERATE/SEVERE thermal preview FX reduction & video FPS protection |
+| `:domain` `ThermalPolicyResolverTest.kt` | `[ACTIVE]` | Verifies `drawEveryNthFrame = 1` always (zero idle/thermal FPS skip) + MODERATE/SEVERE preview FX relief |
 | `:domain` `ExposureBiasPolicyTest.kt` | `[ACTIVE]` | Daylight `-0.3 EV` dynamic step scaling (`0.1`/`1/6`/`1/3 EV`), `NIGHT` Extension skip, explicit preset override & clamping |
 | `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery (`0.6x/1x/1.5x/3x/5x/10x`), Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
 | `:domain` `AspectRatioCropMathTest.kt` | `[ACTIVE]` | 4:3 -> 19.5:9 & 9:16 -> 3:4 center-crop math, invalid-dimension guard & Camera2 JPEG orientation |

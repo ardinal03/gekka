@@ -100,11 +100,7 @@ class CameraViewModel(
     @Volatile
     private var pendingPauseStop: Boolean = false
     @Volatile
-    private var lastInteractionMs: Long = SystemClock.elapsedRealtime()
-    @Volatile
     private var currentThermalLevel: ThermalLevel = ThermalLevel.NORMAL
-    @Volatile
-    private var isViewfinderIdle: Boolean = false
     private var hasShownSevereThermalFeedback: Boolean = false
 
     private val _uiState = MutableStateFlow(
@@ -125,7 +121,7 @@ class CameraViewModel(
         observeCatalogAndSettings()
         observeSceneHints()
         observeBackgroundDevelop()
-        observeThermalAndIdlePower()
+        observeThermalPower()
         refreshLastPhotoThumbnail()
     }
 
@@ -151,19 +147,10 @@ class CameraViewModel(
     fun onHostResumed() {
         pendingPauseStop = false
         onStartThermalMonitor()
-        markUserInteraction()
         if (cameraGateway.capabilities.value.backCameraId == null) {
             probeHardwareCapabilities()
         }
         refreshLastPhotoThumbnail()
-    }
-
-    fun markUserInteraction() {
-        lastInteractionMs = SystemClock.elapsedRealtime()
-        if (isViewfinderIdle) {
-            isViewfinderIdle = false
-            recomputePowerPolicy()
-        }
     }
 
     private fun observeBackgroundDevelop() {
@@ -186,7 +173,7 @@ class CameraViewModel(
         }
     }
 
-    private fun observeThermalAndIdlePower() {
+    private fun observeThermalPower() {
         viewModelScope.launch {
             thermalLevelFlow.collect { level ->
                 currentThermalLevel = level
@@ -204,25 +191,12 @@ class CameraViewModel(
                 recomputePowerPolicy()
             }
         }
-        viewModelScope.launch {
-            while (isActive) {
-                delay(2_000L)
-                val now = SystemClock.elapsedRealtime()
-                val shouldBeIdle = !_uiState.value.isRecordingVideo &&
-                    !_uiState.value.isCapturing &&
-                    (now - lastInteractionMs) >= ThermalPolicyResolver.IDLE_TIMEOUT_MS
-                if (shouldBeIdle != isViewfinderIdle) {
-                    isViewfinderIdle = shouldBeIdle
-                    recomputePowerPolicy()
-                }
-            }
-        }
     }
 
     private fun recomputePowerPolicy() {
         val nextPolicy = ThermalPolicyResolver.resolve(
             thermalLevel = currentThermalLevel,
-            isIdle = isViewfinderIdle,
+            isIdle = false,
             isRecordingVideo = _uiState.value.isRecordingVideo
         )
         _uiState.update { state ->
@@ -758,7 +732,6 @@ class CameraViewModel(
     }
 
     fun onPhotoShutterClicked() {
-        markUserInteraction()
         val state = _uiState.value
         if (state.isRecordingVideo) return
         // Allow tapping shutter during countdown to cancel an accidental 3s/10s timer
@@ -909,7 +882,6 @@ class CameraViewModel(
                         isQuickTrayOpen = false
                     )
                 }
-                isViewfinderIdle = false
                 recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
@@ -939,7 +911,6 @@ class CameraViewModel(
                         feedbackId = ++feedbackSeq
                     )
                 }
-                markUserInteraction()
                 recomputePowerPolicy()
                 syncCameraTargetVideoFps()
             } finally {

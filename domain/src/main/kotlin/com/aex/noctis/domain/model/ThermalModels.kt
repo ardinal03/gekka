@@ -7,11 +7,12 @@ enum class ThermalLevel {
 }
 
 /**
- * Safe-drain viewfinder power & thermal throttling policy:
- * - `drawEveryNthFrame`: skips GPU draw/swap on non-selected VSync frames while ALWAYS
- *   continuing to drain `SurfaceTexture.updateTexImage()` so Camera2 Extensions never deadlock.
- * - `disablePreviewGlow` / `pauseHeavyPreviewFx`: lightens live preview only; still capture
- *   always bakes the full preset grade & Optical FX.
+ * Viewfinder thermal relief policy:
+ * - Never throttles viewfinder FPS (`drawEveryNthFrame = 1` always so the viewfinder stays
+ *   smooth and responsive at full native camera frame rate).
+ * - `disablePreviewGlow` / `pauseHeavyPreviewFx`: lightens live preview shaders only when the
+ *   device is genuinely warm (`MODERATE` / `SEVERE`); still capture and video recording always
+ *   bake the full preset grade & Optical FX.
  */
 data class ViewfinderPowerPolicy(
     val drawEveryNthFrame: Int = 1,
@@ -30,7 +31,7 @@ object ThermalPolicyResolver {
 
     fun resolve(
         thermalLevel: ThermalLevel,
-        isIdle: Boolean,
+        @Suppress("UNUSED_PARAMETER") isIdle: Boolean,
         isRecordingVideo: Boolean
     ): ViewfinderPowerPolicy {
         if (isRecordingVideo) {
@@ -43,23 +44,18 @@ object ThermalPolicyResolver {
         }
         return when (thermalLevel) {
             ThermalLevel.SEVERE -> ViewfinderPowerPolicy(
-                drawEveryNthFrame = 3,
+                drawEveryNthFrame = 1,
                 disablePreviewGlow = true,
                 pauseHeavyPreviewFx = true,
                 showThermalHint = true
             )
             ThermalLevel.MODERATE -> ViewfinderPowerPolicy(
-                drawEveryNthFrame = if (isIdle) 4 else 2,
+                drawEveryNthFrame = 1,
                 disablePreviewGlow = true,
                 pauseHeavyPreviewFx = false,
                 showThermalHint = false
             )
-            ThermalLevel.NORMAL -> ViewfinderPowerPolicy(
-                drawEveryNthFrame = if (isIdle) 4 else 1,
-                disablePreviewGlow = false,
-                pauseHeavyPreviewFx = false,
-                showThermalHint = false
-            )
+            ThermalLevel.NORMAL -> ViewfinderPowerPolicy.FULL_POWER
         }
     }
 }

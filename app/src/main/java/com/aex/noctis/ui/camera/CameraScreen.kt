@@ -24,7 +24,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,7 +58,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -417,16 +415,6 @@ fun CameraScreen(
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure)
             .pointerInput(Unit) {
-                // Non-consuming global touch observer resets the 10s idle FPS throttle on ANY touch
-                awaitEachGesture {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        viewModel.markUserInteraction()
-                        if (event.changes.none { it.pressed }) break
-                    }
-                }
-            }
-            .pointerInput(Unit) {
                 detectTapGestures {
                     if (isAnyOverlayOpen) {
                         activeProTab = null
@@ -482,7 +470,6 @@ fun CameraScreen(
                             detectViewfinderGestures(
                                 isFocusReticleActive = { focusIndicatorOffset != null },
                                 onTapFocus = { offset, boxSize ->
-                                    viewModel.markUserInteraction()
                                     if (isAnyOverlayOpen) {
                                         activeProTab = null
                                         viewModel.closeQuickTray()
@@ -498,11 +485,9 @@ fun CameraScreen(
                                     viewModel.onTapToFocus(nx, ny)
                                 },
                                 onPinchStart = {
-                                    viewModel.markUserInteraction()
                                     isPinchingZoom = true
                                 },
                                 onPinchZoom = { zoomFactor ->
-                                    viewModel.markUserInteraction()
                                     viewModel.onPinchZoomBy(zoomFactor)
                                 },
                                 onPinchEnd = { isPinchingZoom = false },
@@ -533,12 +518,10 @@ fun CameraScreen(
                                     focusActivitySeq++
                                 },
                                 onHorizontalSwipe = { dir ->
-                                    viewModel.markUserInteraction()
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.cyclePresetBySwipe(dir)
                                 },
                                 onVerticalSwipeFlip = {
-                                    viewModel.markUserInteraction()
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     focusIndicatorOffset = null
                                     viewfinderHolder[0]?.triggerCameraFlipAnimation()
