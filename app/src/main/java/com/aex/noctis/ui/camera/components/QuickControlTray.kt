@@ -24,10 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.WbSunny
@@ -61,8 +59,8 @@ import kotlin.math.roundToInt
 
 /**
  * Slim 1-Row Quick Control Strip (unique camera aids not duplicated in [CameraTopBar]):
- * - Photo: `Terang` (+ expandable inline EV slider) · `Garis & Level` · `Frame` · `×` close.
- * - Video: `Terang` · `Garis & Level` · `×` close (hides photo-only `Frame`).
+ * - Photo: `Terang` (+ expandable inline EV slider) · `Garis & Level` · `Frame`.
+ * - Video: `Terang` · `Garis & Level` (hides photo-only `Frame`).
  */
 @Composable
 fun QuickControlTray(
@@ -74,8 +72,7 @@ fun QuickControlTray(
     signatureFrame: SignatureFrameConfig,
     onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
-    onCycleSignatureFrame: () -> Unit,
-    onClose: () -> Unit
+    onCycleSignatureFrame: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
     val relativeEv = exposureOffset - baselineExposureOffset
@@ -135,44 +132,7 @@ fun QuickControlTray(
                     modifier = Modifier.weight(1f)
                 )
             }
-
-            QuickTrayCloseButton(onClick = onClose)
         }
-    }
-}
-
-@Composable
-private fun QuickTrayCloseButton(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.60f, stiffness = 560f),
-        label = "quick_close_scale"
-    )
-    Box(
-        modifier = Modifier
-            .size(NoctisDimens.MinTouchTarget)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.24f)),
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Close,
-            contentDescription = stringResource(R.string.cd_dismiss),
-            tint = NoctisColors.TextPrimary.copy(alpha = 0.85f),
-            modifier = Modifier.size(20.dp)
-        )
     }
 }
 

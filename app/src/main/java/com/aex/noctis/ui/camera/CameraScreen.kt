@@ -734,10 +734,6 @@ fun CameraScreen(
                             onCycleSignatureFrame = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.cycleSignatureFrameQuick()
-                            },
-                            onClose = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.closeQuickTray()
                             }
                         )
                     }
