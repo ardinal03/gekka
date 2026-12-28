@@ -186,6 +186,8 @@ fun ViewfinderHudOverlays(
     isPinchingZoom: Boolean,
     currentZoomRatio: Float,
     presetSwipeBannerName: String?,
+    presetSwipeTagline: String,
+    topBannerInsetDp: androidx.compose.ui.unit.Dp,
     countdownSeconds: Int
 ) {
     val hudShadow = remember {
@@ -235,25 +237,40 @@ fun ViewfinderHudOverlays(
     AnimatedVisibility(
         visible = presetSwipeBannerName != null,
         enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f)),
-        exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160)),
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.96f, animationSpec = tween(180)),
         modifier = Modifier.fillMaxSize()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 24.dp),
+                .padding(top = topBannerInsetDp, start = 24.dp, end = 24.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             presetSwipeBannerName?.let { name ->
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        shadow = hudShadow
-                    ),
-                    color = NoctisColors.AccentAmber,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                )
+                val swipeDesc = presetSwipeTagline.split(';', limit = 2)
+                    .getOrNull(1)
+                    ?.trim()
+                    ?.replaceFirstChar { ch -> ch.uppercaseChar() }
+                    ?: presetSwipeTagline
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            shadow = hudShadow
+                        ),
+                        color = NoctisColors.AccentAmber,
+                        maxLines = 1
+                    )
+                    if (swipeDesc.isNotEmpty()) {
+                        Text(
+                            text = swipeDesc,
+                            style = MaterialTheme.typography.bodyMedium.copy(shadow = hudShadow),
+                            color = NoctisColors.TextPrimary.copy(alpha = 0.88f),
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,17 +21,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,7 +40,6 @@ import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
-import kotlinx.coroutines.delay
 
 /**
  * Compact 3-Row Symmetrical Inline Filter Studio with Transient Situation Hint:
@@ -72,17 +65,6 @@ fun LookDrawer(
     val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
     val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
 
-    var showTransientHint by remember { mutableStateOf(true) }
-    LaunchedEffect(activePresetId) {
-        showTransientHint = true
-        delay(2_800L)
-        showTransientHint = false
-    }
-    val hintAlpha by animateFloatAsState(
-        targetValue = if (showTransientHint) 1f else 0f,
-        animationSpec = tween(durationMillis = if (showTransientHint) 150 else 360),
-        label = "look_transient_hint_alpha"
-    )
     val hintShadow = remember {
         Shadow(
             color = Color.Black.copy(alpha = 0.90f),
@@ -97,13 +79,12 @@ fun LookDrawer(
             .padding(top = 2.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Zero-jump transient Title + Description hint above the controls (0% thumb occlusion)
+        // Persistent Title + Description hint while LookDrawer is open (crossfades cleanly on switch)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(36.dp)
-                .padding(horizontal = NoctisDimens.SpaceMd)
-                .graphicsLayer { alpha = hintAlpha },
+                .padding(horizontal = NoctisDimens.SpaceMd),
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(

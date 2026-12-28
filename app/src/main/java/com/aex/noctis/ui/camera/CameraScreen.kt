@@ -189,7 +189,7 @@ fun CameraScreen(
 
     LaunchedEffect(state.presetSwipeBannerName, state.presetSwipeBannerId) {
         if (state.presetSwipeBannerName != null) {
-            delay(1_200L)
+            delay(2_000L)
             viewModel.clearPresetSwipeBanner()
         }
     }
@@ -560,6 +560,8 @@ fun CameraScreen(
                     isPinchingZoom = isPinchingZoom,
                     currentZoomRatio = state.currentZoomRatio,
                     presetSwipeBannerName = state.presetSwipeBannerName,
+                    presetSwipeTagline = NoctisStringMapper.presetTagline(state.activePreset),
+                    topBannerInsetDp = if (isFramedMatte) 16.dp else 72.dp,
                     countdownSeconds = state.countdownSeconds
                 )
 
