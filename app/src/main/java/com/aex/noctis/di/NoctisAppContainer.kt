@@ -207,6 +207,23 @@ class NoctisAppContainer(private val appContext: Context) {
         teardownScope = appScope
     )
 
+    @Volatile
+    private var pendingGallerySeed: Pair<MediaUri, Bitmap>? = null
+
+    fun seedGalleryThumbnail(uri: MediaUri, bitmap: Bitmap?) {
+        pendingGallerySeed = if (bitmap != null && !bitmap.isRecycled) uri to bitmap else null
+    }
+
+    fun consumeGallerySeed(uri: MediaUri): Bitmap? {
+        val current = pendingGallerySeed
+        pendingGallerySeed = null
+        return if (current != null && current.first == uri && !current.second.isRecycled) {
+            current.second
+        } else {
+            null
+        }
+    }
+
     fun createGalleryEditorViewModel(
         sourceUri: MediaUri,
         initialThumbnail: Bitmap? = null

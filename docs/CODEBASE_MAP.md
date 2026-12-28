@@ -91,7 +91,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | :--- | :--- | :--- | :--- |
 | `di/NoctisAppContainer.kt` | `[ACTIVE]` | `NoctisAppContainer` | Manual DI Composition Root binding `:data` & `:engine` impls to `:domain` contracts & Use Cases |
 | `NoctisApplication.kt` | `[ACTIVE]` | `NoctisApplication` | Holds singleton `NoctisAppContainer` |
-| `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Entry activity consuming `:domain` Use Cases via `NoctisAppContainer` |
+| `MainActivity.kt` | `[ACTIVE]` | `MainActivity` | Camera entry activity hosting `CameraScreen` & physical Volume Shutter, launching `GalleryActivity` with Frame-0 thumbnail seed |
+| `GalleryActivity.kt` | `[ACTIVE]` | `GalleryActivity` | Dedicated Activity for Gallery Preview Carousel & Re-Preset Studio so OS SurfaceFlinger drives native 120Hz Activity transitions & Predictive Back cleanly over Camera `GLSurfaceView` |
 | `ui/theme/NoctisTheme.kt` | `[ACTIVE]` | `NoctisTheme`, `NoctisColors`, `NoctisDimens`, `NoctisTypography` | Dark Pro-Minimalist AMOLED palette (sourced from `NoctisPalette`), spacing/dimens & typography tokens |
 | `ui/theme/NoctisSlider.kt` | `[ACTIVE]` | `NoctisSlider` | Sleek Leica/Halide 3dp Warm-Amber slider (bipolar zero-tick + 18dp circular thumb in tight 20dp container for 16dp architectural grid alignment) built on Material 3 `SliderState` |
 | `ui/theme/NoctisExpressiveSlider.kt` | `[ACTIVE]` | `NoctisExpressiveSlider` | Material 3 Expressive split-track vertical-bar slider supporting unipolar (`0..1`) & bipolar (`-1..1` center-outward Amber fill, magnetic snap-to-zero, 5 stop dots, right-aligned tabular readout) |
@@ -117,7 +118,6 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/camera/components/CameraBottomDock.kt` | `[ACTIVE]` | `BottomLookAndMenuRow`, `BottomModeRow`, `BottomThumbBar` | Zero-pill bottom thumb deck with bounded container ripples (`10dp`/`12dp`/`CircleShape`): bare `● Look ⌃` & `⊞`, spring-recoil Shutter + Video morph + clean camera-free `Cached` Flip icon (`180°` crisp turn) + pop-in Preview, & spring-underlined `FOTO   VIDEO` below Shutter |
 | `ui/camera/components/SimpleTweakSheet.kt` | `[ACTIVE]` | `SimpleTweakSheet` | Minimal clear-scrim (`scrimAlpha = 0f`) 3-slider fine-tune sheet with zero footer clutter & progressive header `Reset` + `Simpan` appearing only when edited |
 | `ui/camera/components/SaveCustomPresetDialog.kt` | `[ACTIVE]` | `SaveCustomPresetDialog`, `suggestCustomPresetName` | Custom preset save dialog pre-filled with a smart Indonesian mood name (e.g. `Gold 200 · Hangat`) for 1-tap saving |
-| `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` with SurfaceView-safe stationary Camera + Frame-0 seeded opaque vertical slide-up/down transitions |
 | `ui/camera/components/RecordingTimerPill.kt` | `[ACTIVE]` | `RecordingTimerPill` | 100% background-free pulsing red REC dot + shadowed `MM:SS` live timer during video recording |
 | `ui/camera/components/HiddenProBar.kt` | `[ACTIVE]` | `HiddenProBar`, `ProControlTab` | Opt-in symmetrical 4-column Dark Leica Hardware manual Pro bar (`ISO`, `SS`, `MF`, `WB` with `16×2dp` LED indicator & animated 120Hz `NoctisExpressiveSlider` + right `Auto` reset) |
 | `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Preview Carousel (`isEditing`, `galleryPhotos`, LRU `previewBitmaps`/`thumbnailBitmaps`) & Re-Preset Editor state |
