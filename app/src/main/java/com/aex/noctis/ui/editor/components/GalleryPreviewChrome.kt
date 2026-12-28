@@ -292,7 +292,7 @@ private fun PartedFilmstripItem(
     )
     val partedMargin by animateDpAsState(
         targetValue = if (selected) 7.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f),
+        animationSpec = spring(dampingRatio = 1.0f, stiffness = 500f),
         label = "filmstrip_gap"
     )
     val borderColor by animateColorAsState(
@@ -303,8 +303,8 @@ private fun PartedFilmstripItem(
 
     Box(
         modifier = Modifier
-            .padding(horizontal = partedMargin)
-            .size(width = itemWidth, height = itemHeight)
+            .padding(horizontal = partedMargin.coerceAtLeast(0.dp))
+            .size(width = itemWidth.coerceAtLeast(1.dp), height = itemHeight.coerceAtLeast(1.dp))
             .clip(FILMSTRIP_ITEM_SHAPE)
             .background(Color.White.copy(alpha = 0.08f))
             .border(if (selected) 1.25.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
