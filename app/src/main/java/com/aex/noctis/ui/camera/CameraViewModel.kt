@@ -400,10 +400,6 @@ class CameraViewModel(
 
     fun toggleGlow() = updateOpticalFx { it.copy(glowEnabled = !it.glowEnabled) }
 
-    fun hideFilmFxControls() {
-        updateAppSettings { it.copy(filmFxControlsEnabled = false) }
-    }
-
     private fun updateOpticalFx(transform: (OpticalFxState) -> OpticalFxState) {
         _uiState.update { state ->
             val updated = transform(state.opticalFx)

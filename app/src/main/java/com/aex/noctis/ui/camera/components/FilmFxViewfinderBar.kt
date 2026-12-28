@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -17,11 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,16 +46,15 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Exclusive Opt-In Viewfinder Film FX Bar (`Grain` & `Glow` + 1-tap `×` hide):
- * - Hidden by default (enabled via `Settings > Lanjutan & Lab > Efek Film`), mirroring [HiddenProBar]
- *   so casual users see a clean viewfinder while enthusiasts get instant Grain/Glow control.
+ * Exclusive Opt-In Viewfinder Film FX Bar (`Grain` & `Glow`):
+ * - Hidden by default (toggled via `Settings > Lanjutan & Lab > Efek Film`) so casual users see
+ *   a clean viewfinder while enthusiasts get instant Grain/Glow control when enabled.
  */
 @Composable
 fun FilmFxViewfinderBar(
     opticalFx: OpticalFxState,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit,
-    onHideBar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val grainStateLabel = stringResource(NoctisStringMapper.grainLevelRes(opticalFx.grain))
@@ -86,26 +82,6 @@ fun FilmFxViewfinderBar(
             onClick = onToggleGlow,
             modifier = Modifier.weight(1f)
         )
-
-        Box(
-            modifier = Modifier
-                .size(NoctisDimens.MinTouchTarget)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.24f)),
-                    role = Role.Button,
-                    onClick = onHideBar
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = stringResource(R.string.cd_hide_film_fx),
-                tint = NoctisColors.TextSecondary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
     }
 }
 

@@ -773,10 +773,6 @@ fun CameraScreen(
                                     onToggleGlow = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.toggleGlow()
-                                    },
-                                    onHideBar = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.hideFilmFxControls()
                                     }
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
