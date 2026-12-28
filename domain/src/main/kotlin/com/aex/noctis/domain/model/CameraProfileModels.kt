@@ -24,7 +24,8 @@ data class DeviceCameraCapabilities(
     val isoRange: IntRange = 50..3200,
     val shutterRangeNanos: LongRange = 250_000L..1_000_000_000L,
     val maxFocusDiopters: Float = 10.0f,
-    val exposureCompRange: IntRange = -2..2
+    val exposureCompRange: IntRange = -2..2,
+    val exposureCompStepEv: Float = 0.1f
 ) {
     val allAvailableLenses: Set<LensType>
         get() = buildSet {

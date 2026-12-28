@@ -1,6 +1,7 @@
 package com.aex.noctis.engine.shader
 
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
@@ -170,7 +171,13 @@ class OffscreenBitmapProcessor {
             }
             pixelBuffer.rewind()
 
-            val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(
+                width = width,
+                height = height,
+                config = Bitmap.Config.ARGB_8888,
+                hasAlpha = true,
+                colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            )
             output.copyPixelsFromBuffer(pixelBuffer)
             output
         } finally {

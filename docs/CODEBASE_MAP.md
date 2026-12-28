@@ -29,7 +29,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
-| `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`) & graceful fallback policy across 3 device tiers |
+| `camera/ExposureBiasPolicy.kt` | `[ACTIVE]` | `ExposureBiasPolicy.computeDefaultEvSteps(...)` | Computes automatic daylight `-0.3 EV` baseline steps from `CONTROL_AE_COMPENSATION_STEP` (skipped on `NIGHT` Extension) |
+| `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`, incl. `1.5x Street 35mm`) & graceful fallback policy across 3 device tiers |
 | `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure OpenGL aspect-ratio center-crop scaling, orientation-aware still JPEG crop (`3:4/9:16/1:1/Full`) & Camera2 JPEG orientation math |
 | `camera/WhiteBalanceKelvinMapper.kt` | `[ACTIVE]` | `WhiteBalanceKelvinMapper`, `RggbGains` | Pure Tanner-curve Kelvin (`2500K..8000K`) -> normalized RGGB white-balance gain mapper |
 | `device/DeviceTierClassifier.kt` | `[ACTIVE]` | `DeviceTierClassifier.classify(manufacturer, model)` | Pure 3-Tier classifier (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`) |
@@ -140,7 +141,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `SignatureFrameLayoutTest.kt` | `[ACTIVE]` | Disabled no-op & enabled Leica geometry/metadata formatting |
 | `:domain` `SmartHintEvaluatorTest.kt` | `[ACTIVE]` | Dwell debounce, cooldown, dismiss, adaptive 3x/non-3x portrait, concert, 0.6x macro |
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
-| `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery, Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
+| `:domain` `ExposureBiasPolicyTest.kt` | `[ACTIVE]` | Daylight `-0.3 EV` dynamic step scaling (`0.1`/`1/6`/`1/3 EV`), `NIGHT` Extension skip, explicit preset override & clamping |
+| `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery (`0.6x/1x/1.5x/3x/5x/10x`), Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
 | `:domain` `AspectRatioCropMathTest.kt` | `[ACTIVE]` | 4:3 -> 19.5:9 & 9:16 -> 3:4 center-crop math, invalid-dimension guard & Camera2 JPEG orientation |
 | `:domain` `VideoRecordingUseCasesTest.kt` | `[ACTIVE]` | Preset FPS override, pending MP4 commit on stop & automatic discard on start or ultra-short stop failure |
 | `:domain` `WhiteBalanceKelvinMapperTest.kt` | `[ACTIVE]` | Warm/cool RGGB gain physics & out-of-range Kelvin clamping |

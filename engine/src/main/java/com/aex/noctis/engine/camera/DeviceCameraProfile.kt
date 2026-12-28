@@ -95,6 +95,9 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         val evRangeRaw = backChars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
         val evRange = if (evRangeRaw != null) evRangeRaw.lower..evRangeRaw.upper else -2..2
 
+        val evStepRaw = backChars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)
+        val evStepEv = evStepRaw?.toFloat()?.takeIf { it.isFinite() && it > 0.01f } ?: 0.1f
+
         DeviceCameraCapabilities(
             backCameraId = backId,
             frontCameraId = frontId,
@@ -107,7 +110,8 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             isoRange = isoRange,
             shutterRangeNanos = shutterRange,
             maxFocusDiopters = maxFocusDiopters,
-            exposureCompRange = evRange
+            exposureCompRange = evRange,
+            exposureCompStepEv = evStepEv
         )
     }.getOrElse {
         DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)

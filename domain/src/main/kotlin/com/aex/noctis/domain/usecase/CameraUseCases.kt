@@ -1,5 +1,6 @@
 package com.aex.noctis.domain.usecase
 
+import com.aex.noctis.domain.camera.ExposureBiasPolicy
 import com.aex.noctis.domain.camera.LensSelectionPolicy
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
@@ -38,8 +39,14 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         } else {
             resolvedExt
         }
+        val defaultEvSteps = ExposureBiasPolicy.computeDefaultEvSteps(
+            extensionMode = effectiveExt,
+            presetEvOffset = preset.hardware.cameraEvOffset,
+            stepEv = caps.exposureCompStepEv,
+            evRange = caps.exposureCompRange
+        )
         cameraGateway.setExtensionMode(effectiveExt)
-        cameraGateway.setExposureOffset(preset.hardware.cameraEvOffset)
+        cameraGateway.setExposureOffset(defaultEvSteps)
         cameraGateway.setReduceEdgeSharpening(
             preset.hardware.reduceEdgeSharpening && deviceIdentity.applySamsungOverSharpenMitigation
         )

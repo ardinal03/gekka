@@ -359,7 +359,7 @@ fun CameraScreen(
 
     val hasActiveQuickOverrides = state.flashMode != FlashMode.OFF ||
         state.timerOption != TimerOption.OFF ||
-        state.exposureOffset != 0 ||
+        state.exposureOffset != state.baselineExposureOffset ||
         state.gridEnabled ||
         state.proModeEnabled ||
         (isPhotoMode && (state.signatureFrame.enabled || state.photoAspectRatio != PhotoAspectRatio.RATIO_3_4))
@@ -639,7 +639,7 @@ fun CameraScreen(
                         videoQuality = state.videoQuality,
                         flashMode = state.flashMode,
                         timerOption = state.timerOption,
-                        exposureOffset = state.exposureOffset,
+                        exposureOffset = state.exposureOffset - state.baselineExposureOffset,
                         signatureFrame = state.signatureFrame,
                         proModeEnabled = state.proModeEnabled,
                         controlsEnabled = !state.isCapturing,

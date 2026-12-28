@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.graphics.Matrix
 import android.net.Uri
 import android.os.Bundle
@@ -100,6 +101,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
             }
             val raw = contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, decodeOpts)
@@ -127,6 +129,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
             }
             val raw = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts) ?: return null
             val orientation = runCatching {

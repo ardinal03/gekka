@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aex.noctis.domain.camera.ExposureBiasPolicy
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
@@ -132,12 +133,21 @@ class CameraViewModel(
         val caps = cameraGateway.probeCapabilities(deviceIdentity)
         val minZ = caps.minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1.0f
         val maxZ = caps.maxZoomRatio.takeIf { it.isFinite() && it >= minZ }?.coerceAtMost(10.0f) ?: minZ
+        val activePreset = _uiState.value.activePreset
+        val defaultEv = ExposureBiasPolicy.computeDefaultEvSteps(
+            extensionMode = activePreset.hardware.preferredExtension,
+            presetEvOffset = activePreset.hardware.cameraEvOffset,
+            stepEv = caps.exposureCompStepEv,
+            evRange = caps.exposureCompRange
+        )
         _uiState.update { state ->
             state.copy(
                 availableBackLenses = caps.availableBackLenses,
                 hasFrontCamera = caps.hasFrontCamera,
                 minZoomRatio = minZ,
                 maxZoomRatio = maxZ,
+                exposureOffset = defaultEv,
+                baselineExposureOffset = defaultEv,
                 evRange = caps.exposureCompRange,
                 isoRange = caps.isoRange,
                 shutterRangeNanos = caps.shutterRangeNanos,
@@ -259,6 +269,20 @@ class CameraViewModel(
             forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
         )
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
+        val caps = cameraGateway.capabilities.value
+        val effectiveExt = if (_uiState.value.captureMode == CaptureMode.VIDEO) {
+            com.aex.noctis.domain.model.ExtensionMode.AUTO
+        } else if (preset.hardware.preferredExtension in caps.supportedExtensions) {
+            preset.hardware.preferredExtension
+        } else {
+            com.aex.noctis.domain.model.ExtensionMode.AUTO
+        }
+        val baselineEv = ExposureBiasPolicy.computeDefaultEvSteps(
+            extensionMode = effectiveExt,
+            presetEvOffset = preset.hardware.cameraEvOffset,
+            stepEv = caps.exposureCompStepEv,
+            evRange = caps.exposureCompRange
+        )
 
         _uiState.update { state ->
             val flashPrompt = evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
@@ -269,7 +293,8 @@ class CameraViewModel(
                 resolvedGrade = nextGrade,
                 activeLens = nextLens,
                 currentZoomRatio = if (nextLens == LensType.FRONT) 1.0f else nextLens.nominalZoom,
-                exposureOffset = preset.hardware.cameraEvOffset.coerceIn(state.evRange),
+                exposureOffset = baselineEv,
+                baselineExposureOffset = baselineEv,
                 activeHint = flashPrompt
             )
         }

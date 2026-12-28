@@ -45,6 +45,7 @@ data class CameraUiState(
     val minZoomRatio: Float = 1.0f,
     val maxZoomRatio: Float = 10.0f,
     val exposureOffset: Int = 0,
+    val baselineExposureOffset: Int = 0,
     val evRange: IntRange = -2..2,
     val captureMode: CaptureMode = CaptureMode.PHOTO,
     val flashMode: FlashMode = FlashMode.OFF,

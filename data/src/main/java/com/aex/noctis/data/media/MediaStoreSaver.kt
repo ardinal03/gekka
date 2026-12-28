@@ -3,9 +3,12 @@ package com.aex.noctis.data.media
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorSpace
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.graphics.createBitmap
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,9 +46,25 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         }.getOrNull() ?: return null
 
+        var convertedSrgb: Bitmap? = null
         return try {
+            val srgb = ColorSpace.get(ColorSpace.Named.SRGB)
+            val bitmapToSave = if (bitmap.colorSpace != srgb) {
+                createBitmap(
+                    width = bitmap.width.coerceAtLeast(1),
+                    height = bitmap.height.coerceAtLeast(1),
+                    config = Bitmap.Config.ARGB_8888,
+                    hasAlpha = true,
+                    colorSpace = srgb
+                ).also { target ->
+                    Canvas(target).drawBitmap(bitmap, 0f, 0f, null)
+                    convertedSrgb = target
+                }
+            } else {
+                bitmap
+            }
             contentResolver.openOutputStream(uri)?.use { stream ->
-                val ok = bitmap.compress(
+                val ok = bitmapToSave.compress(
                     Bitmap.CompressFormat.JPEG,
                     quality.coerceIn(Storage.MIN_JPEG_QUALITY, Storage.MAX_JPEG_QUALITY),
                     stream
@@ -60,6 +79,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         } catch (_: Throwable) {
             discardPendingUri(uri)
             null
+        } finally {
+            convertedSrgb?.let { bmp -> if (!bmp.isRecycled) bmp.recycle() }
         }
     }
 
