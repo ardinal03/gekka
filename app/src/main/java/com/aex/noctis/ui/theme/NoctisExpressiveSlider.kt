@@ -212,8 +212,8 @@ fun NoctisExpressiveSlider(
         val insetPx = with(density) { 8.dp.toPx() }
         val usablePx = (trackWidthPx - insetPx * 2f).coerceAtLeast(1f)
         val rawCenterX = insetPx + clamped * usablePx
-        val clampedBadgeOffsetX = (rawCenterX - trackWidthPx / 2f)
-            .coerceIn(-(trackWidthPx / 2f - 22f), (trackWidthPx / 2f - 22f))
+        val maxShift = (trackWidthPx / 2f - 22f).coerceAtLeast(0f)
+        val clampedBadgeOffsetX = (rawCenterX - trackWidthPx / 2f).coerceIn(-maxShift, maxShift)
         val liftY = with(density) { (-30).dp.roundToPx() }
 
         AnimatedVisibility(
