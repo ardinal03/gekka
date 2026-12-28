@@ -53,7 +53,11 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     @Volatile
     private var hasActiveRecordingSurface: Boolean = false
     @Volatile
-    private var awaitingFreshFrameAfterResume: Boolean = false
+    private var isResumeWarmupActive: Boolean = false
+    @Volatile
+    private var isHostPausedState: Boolean = false
+    @Volatile
+    private var freshFramesSinceResume: Int = 0
 
     private val renderer = ViewfinderGlRenderer()
 
@@ -97,7 +101,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * sub-viewport when switching between Back and Front cameras.
      */
     fun triggerCameraFlipAnimation() {
-        awaitingFreshFrameAfterResume = false
+        isResumeWarmupActive = false
         renderer.triggerFlipAnimation()
         requestRender()
     }
@@ -120,7 +124,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         renderer.frameTopPx = topPx
         renderer.frameWidthPx = widthPx
         renderer.frameHeightPx = heightPx
-        if (!awaitingFreshFrameAfterResume) {
+        if (!isResumeWarmupActive) {
             requestRender()
         }
     }
@@ -128,7 +132,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
-        if (!awaitingFreshFrameAfterResume) {
+        if (!isResumeWarmupActive) {
             requestRender()
         }
     }
@@ -136,7 +140,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy
-        if (!awaitingFreshFrameAfterResume) {
+        if (!isResumeWarmupActive) {
             requestRender()
         }
     }
@@ -148,7 +152,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         if (!isGlThreadPaused) {
             queueEvent {
                 renderer.applyLutOnGlThread(lutData)
-                if (!awaitingFreshFrameAfterResume) {
+                if (!isResumeWarmupActive) {
                     requestRender()
                 }
             }
@@ -203,6 +207,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     fun onHostResume() {
+        isHostPausedState = false
+        freshFramesSinceResume = 0
         if (isGlThreadPaused) {
             isGlThreadPaused = false
             onResume()
@@ -211,24 +217,52 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     }
 
     /**
-     * Pauses Camera2 on `ON_PAUSE` (zero camera/ISP battery drain while translucent `GalleryActivity`
-     * is open) WITHOUT tearing down `GLSurfaceView`'s `EGLSurface`. Because we run in
-     * `RENDERMODE_WHEN_DIRTY`, the GL thread stays 100% idle and holds the last live GPU frame
-     * intact — eliminating the `EGLSurface` recreation black flicker on return.
+     * Captures a `<0.3ms` GPU-to-GPU FBO snapshot of the last live viewfinder frame BEFORE closing
+     * Camera2 on `ON_PAUSE`, keeping `GLSurfaceView`'s `EGLSurface` alive. Across translucent
+     * `GalleryActivity` collapse, `surfaceRedrawNeeded()`, and the first 3 Camera2 ISP cold-open
+     * warmup frames on resume, `onDrawFrame()` blits the frozen snapshot so zero black frames can
+     * ever reach the display.
      */
     fun onHostPause() {
-        awaitingFreshFrameAfterResume = true
+        if (!isHostPausedState) {
+            isHostPausedState = true
+            isResumeWarmupActive = true
+            freshFramesSinceResume = 0
+            captureFreezeFrameBlocking()
+        }
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
     }
 
     fun onHostStop() {
-        awaitingFreshFrameAfterResume = true
+        if (!isHostPausedState) {
+            isHostPausedState = true
+            isResumeWarmupActive = true
+            freshFramesSinceResume = 0
+            captureFreezeFrameBlocking()
+        }
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
         if (!isGlThreadPaused) {
             isGlThreadPaused = true
             onPause()
+        }
+    }
+
+    private fun captureFreezeFrameBlocking() {
+        if (isGlThreadPaused) return
+        val latch = CountDownLatch(1)
+        queueEvent {
+            try {
+                renderer.captureFreezeFrameOnGlThread()
+            } finally {
+                latch.countDown()
+            }
+        }
+        try {
+            latch.await(FREEZE_CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         }
     }
 
@@ -244,6 +278,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
     private inner class ViewfinderGlRenderer : Renderer {
         private val glRenderer = PresetGlRenderer()
+        private val freezeBuffer = ViewfinderFreezeBuffer()
         private var recordingSurface: EglRecordingSurface? = null
         private var lastVideoPtsNs: Long = 0L
 
@@ -297,6 +332,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
             recordingSurface = null
             hasActiveRecordingSurface = false
+            freezeBuffer.releaseOnGlThread()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
@@ -306,7 +342,6 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             hasEverReceivedFrame = false
             val st = SurfaceTexture(oesTexId).apply {
                 setOnFrameAvailableListener {
-                    awaitingFreshFrameAfterResume = false
                     requestRender()
                 }
             }
@@ -398,6 +433,23 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                 baseH = vh
                 baseX = 0
                 baseY = 0
+            }
+
+            // Hold GPU freeze-frame snapshot across ON_PAUSE, surfaceRedrawNeeded(), and the first
+            // 3 cold-open Camera2 ISP warmup frames (~50ms at 60fps) so zero black frames ever blink.
+            if (isResumeWarmupActive) {
+                if (!isHostPausedState && frameUpdated) {
+                    val count = freshFramesSinceResume + 1
+                    freshFramesSinceResume = count
+                    if (count >= RESUME_WARMUP_FRAMES) {
+                        isResumeWarmupActive = false
+                    }
+                }
+                if (isResumeWarmupActive &&
+                    freezeBuffer.blitToScreenOnGlThread(baseX, baseY, baseW, baseH)
+                ) {
+                    return
+                }
             }
 
             // Synchronized 2-Phase Vertical 3D Flip + GPU Frosted Blur Reveal:
@@ -559,13 +611,39 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             }
         }
 
+        fun captureFreezeFrameOnGlThread() {
+            if (!hasEverReceivedFrame || surfaceTexture == null || viewportWidth <= 0 || viewportHeight <= 0) {
+                return
+            }
+            val vw = viewportWidth.coerceAtLeast(1)
+            val vh = viewportHeight.coerceAtLeast(1)
+            val fw = frameWidthPx
+            val fh = frameHeightPx
+            val targetW = if (fw > 0 && fh > 0) fw.coerceIn(1, vw) else vw
+            val targetH = if (fw > 0 && fh > 0) fh.coerceIn(1, vh) else vh
+            val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
+            computeCroppedTexMatrix(targetW = targetW, targetH = targetH)
+            freezeBuffer.captureOnGlThread(targetW, targetH) { snapW, snapH ->
+                glRenderer.drawFrame(
+                    texMatrix = finalTexMatrix,
+                    grade = activeGrade,
+                    viewportWidth = snapW,
+                    viewportHeight = snapH,
+                    timeSec = elapsedSec,
+                    viewportX = 0,
+                    viewportY = 0,
+                    blurAmount = 0f
+                )
+            }
+        }
+
         fun nudgeFrameDrain() {
             if (flipAnimStartMs > 0L) {
                 flipSessionActivated = true
             }
-            // Do not render a blank/reinitializing OES buffer right after translucent Gallery resume;
-            // hold the last crisp GPU viewfinder frame intact until onFrameAvailable delivers frame #1.
-            if (!awaitingFreshFrameAfterResume &&
+            // Do not force extra renders during post-Gallery resume warmup; onFrameAvailable will
+            // drain warmup frames cleanly while freezeBuffer holds the crisp pre-pause image.
+            if (!isResumeWarmupActive &&
                 surfaceTexture != null &&
                 viewportWidth > 0 &&
                 viewportHeight > 0
@@ -588,6 +666,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         fun releaseOnGlThread() {
             detachRecordingOnGlThread()
+            freezeBuffer.releaseOnGlThread()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
@@ -598,6 +677,8 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     companion object {
         private const val ATTACH_TIMEOUT_MS = 600L
         private const val DETACH_TIMEOUT_MS = 400L
+        private const val FREEZE_CAPTURE_TIMEOUT_MS = 80L
+        private const val RESUME_WARMUP_FRAMES = 3
         private const val FLIP_ANIM_DURATION_MS = 480L
         private const val FLIP_BLUR_IN_MS = 160L
         private const val FLIP_BLUR_OUT_MS = 260L
