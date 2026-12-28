@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Improved viewfinder swipe preset banner spacing (`ViewfinderOverlay.kt`, `CameraScreen.kt`): added real `statusTopDp + 64dp` (`24dp` matte) top clearance, `36dp` horizontal margins, `4dp` title/description gap, and centered 2-line wrap.
 - **2026-12-28**: Made **`LookDrawer`** Title + Description hint persistent while drawer is open and upgraded viewfinder swipe preset banner (`ViewfinderOverlay.kt`, `CameraScreen.kt`) to display **Preset Name + Description** with 2.0s auto-hide and safe `Full`/`16:9` top inset (fixes top-bar overlap).
 - **2026-12-28**: Split **`LookDrawer`** transient preset hint cleanly into **Title + Description** lines (removing raw `;` punctuation across all 17 presets in `strings.xml` & `LookDrawer.kt`).
 - **2026-12-28**: Reordered **`LookDrawer`** to natural hierarchy (`Tab + Atur` -> color-swatch `PresetCarousel` -> `NoctisExpressiveSlider`) with a zero-jump **2.6s auto-fading transient situation hint** at the top edge (`LookDrawer.kt`, zero thumb occlusion).

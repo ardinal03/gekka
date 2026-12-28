@@ -561,7 +561,7 @@ fun CameraScreen(
                     currentZoomRatio = state.currentZoomRatio,
                     presetSwipeBannerName = state.presetSwipeBannerName,
                     presetSwipeTagline = NoctisStringMapper.presetTagline(state.activePreset),
-                    topBannerInsetDp = if (isFramedMatte) 16.dp else 72.dp,
+                    topBannerInsetDp = if (isFramedMatte) 24.dp else statusTopDp + 64.dp,
                     countdownSeconds = state.countdownSeconds
                 )
 

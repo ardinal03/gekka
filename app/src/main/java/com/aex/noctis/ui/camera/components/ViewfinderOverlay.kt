@@ -50,9 +50,12 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.ui.theme.NoctisColors
 import java.util.Locale
 import kotlin.math.abs
@@ -243,7 +246,7 @@ fun ViewfinderHudOverlays(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = topBannerInsetDp, start = 24.dp, end = 24.dp),
+                .padding(top = topBannerInsetDp, start = 36.dp, end = 36.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             presetSwipeBannerName?.let { name ->
@@ -260,14 +263,23 @@ fun ViewfinderHudOverlays(
                             shadow = hudShadow
                         ),
                         color = NoctisColors.AccentAmber,
-                        maxLines = 1
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (swipeDesc.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = swipeDesc,
-                            style = MaterialTheme.typography.bodyMedium.copy(shadow = hudShadow),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                shadow = hudShadow
+                            ),
                             color = NoctisColors.TextPrimary.copy(alpha = 0.88f),
-                            maxLines = 1
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
