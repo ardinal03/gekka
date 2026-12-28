@@ -41,12 +41,10 @@
     <string name="telemetry_video_1080_30">1080p 30</string>
     <string name="telemetry_video_1080_60">1080p 60</string>
     <string name="tray_flash">Flash</string>
-    <string name="tray_ratio">Rasio</string>
     <string name="tray_timer">Timer</string>
     <string name="tray_ev">Terang</string>
-    <string name="tray_grid">Grid</string>
+    <string name="tray_grid">Garis &amp; Level</string>
     <string name="tray_frame">Frame</string>
-    <string name="tray_video_quality">Kualitas</string>
     <string name="tray_settings">Setelan</string>
     <string name="flash_off">Mati</string>
     <string name="flash_auto">Auto</string>

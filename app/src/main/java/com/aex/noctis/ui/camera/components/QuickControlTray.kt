@@ -24,17 +24,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropFree
-import androidx.compose.material.icons.outlined.FlashAuto
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.GridOn
-import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,43 +52,30 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
-import com.aex.noctis.domain.model.FlashMode
-import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
-import com.aex.noctis.domain.model.TimerOption
-import com.aex.noctis.domain.model.VideoQualityOption
-import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisSlider
 import kotlin.math.roundToInt
 
 /**
- * Seamless Full-Width Zero-Pill Bottom Flying Menu (`2x4` grid + expandable Inline EV Ruler):
- * - Melts edge-to-edge into the bottom AMOLED gradient veil with zero floating card borders.
- * - Active tiles receive a soft matte tint (`White 8%`) + Warm Amber `#E5A93B` icon & readout.
+ * Slim 1-Row Quick Control Strip (unique camera aids not duplicated in [CameraTopBar]):
+ * - Photo: `Terang` (+ expandable inline EV slider) · `Garis & Level` · `Frame` · `×` close.
+ * - Video: `Terang` · `Garis & Level` · `×` close (hides photo-only `Frame`).
  */
 @Composable
 fun QuickControlTray(
     captureMode: CaptureMode,
-    flashMode: FlashMode,
-    photoAspectRatio: PhotoAspectRatio,
-    timerOption: TimerOption,
     exposureOffset: Int,
     baselineExposureOffset: Int,
     evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
-    videoQuality: VideoQualityOption,
-    onCycleFlash: () -> Unit,
-    onCyclePhotoAspectRatio: () -> Unit,
-    onCycleTimer: () -> Unit,
     onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
-    onCycleVideoQuality: () -> Unit,
-    onOpenSettings: () -> Unit
+    onClose: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
     val relativeEv = exposureOffset - baselineExposureOffset
@@ -116,66 +98,11 @@ fun QuickControlTray(
             )
         }
 
-        // Row 1: Flash | Rasio (or Kualitas in Video) | Timer | EV
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            QuickTrayTile(
-                icon = when (flashMode) {
-                    FlashMode.OFF -> Icons.Outlined.FlashOff
-                    FlashMode.AUTO -> Icons.Outlined.FlashAuto
-                    FlashMode.ON -> Icons.Outlined.FlashOn
-                },
-                label = stringResource(R.string.tray_flash),
-                value = when (flashMode) {
-                    FlashMode.OFF -> stringResource(R.string.flash_off)
-                    FlashMode.AUTO -> stringResource(R.string.flash_auto)
-                    FlashMode.ON -> stringResource(R.string.flash_on)
-                },
-                active = flashMode != FlashMode.OFF,
-                onClick = onCycleFlash,
-                modifier = Modifier.weight(1f)
-            )
-
-            if (captureMode == CaptureMode.PHOTO) {
-                QuickTrayTile(
-                    icon = Icons.Outlined.AspectRatio,
-                    label = stringResource(R.string.tray_ratio),
-                    value = stringResource(NoctisStringMapper.photoAspectRatioRes(photoAspectRatio)),
-                    active = photoAspectRatio != PhotoAspectRatio.RATIO_3_4,
-                    onClick = onCyclePhotoAspectRatio,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                QuickTrayTile(
-                    icon = Icons.Outlined.HighQuality,
-                    label = stringResource(R.string.tray_video_quality),
-                    value = when (videoQuality) {
-                        VideoQualityOption.UHD_4K_30 -> stringResource(R.string.telemetry_video_4k_30)
-                        VideoQualityOption.UHD_4K_60 -> stringResource(R.string.telemetry_video_4k_60)
-                        VideoQualityOption.FHD_1080_30 -> stringResource(R.string.telemetry_video_1080_30)
-                        VideoQualityOption.FHD_1080_60 -> stringResource(R.string.telemetry_video_1080_60)
-                    },
-                    active = true,
-                    onClick = onCycleVideoQuality,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            QuickTrayTile(
-                icon = Icons.Outlined.Timer,
-                label = stringResource(R.string.tray_timer),
-                value = when (timerOption) {
-                    TimerOption.OFF -> stringResource(R.string.timer_off)
-                    TimerOption.THREE_SEC -> stringResource(R.string.timer_3s)
-                    TimerOption.TEN_SEC -> stringResource(R.string.timer_10s)
-                },
-                active = timerOption != TimerOption.OFF,
-                onClick = onCycleTimer,
-                modifier = Modifier.weight(1f)
-            )
-
             QuickTrayTile(
                 icon = Icons.Outlined.WbSunny,
                 label = stringResource(R.string.tray_ev),
@@ -184,15 +111,7 @@ fun QuickControlTray(
                 onClick = { showEvRuler = !showEvRuler },
                 modifier = Modifier.weight(1f)
             )
-        }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Row 2 (Zero-Jargon): Grid+Level | Frame | Setelan (Mode Pro lives strictly in Settings > Lanjutan & Lab)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
             QuickTrayTile(
                 icon = Icons.Outlined.GridOn,
                 label = stringResource(R.string.tray_grid),
@@ -202,29 +121,58 @@ fun QuickControlTray(
                 modifier = Modifier.weight(1f)
             )
 
-            QuickTrayTile(
-                icon = Icons.Outlined.CropFree,
-                label = stringResource(R.string.tray_frame),
-                value = when {
-                    !signatureFrame.enabled -> stringResource(R.string.noctis_state_off)
-                    signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
-                    else -> stringResource(R.string.frame_short_black)
-                },
-                active = captureMode == CaptureMode.PHOTO && signatureFrame.enabled,
-                enabled = captureMode == CaptureMode.PHOTO,
-                onClick = onCycleSignatureFrame,
-                modifier = Modifier.weight(1f)
-            )
+            if (captureMode == CaptureMode.PHOTO) {
+                QuickTrayTile(
+                    icon = Icons.Outlined.CropFree,
+                    label = stringResource(R.string.tray_frame),
+                    value = when {
+                        !signatureFrame.enabled -> stringResource(R.string.noctis_state_off)
+                        signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
+                        else -> stringResource(R.string.frame_short_black)
+                    },
+                    active = signatureFrame.enabled,
+                    onClick = onCycleSignatureFrame,
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
-            QuickTrayTile(
-                icon = Icons.Outlined.Settings,
-                label = stringResource(R.string.tray_settings),
-                value = "Noctis",
-                active = false,
-                onClick = onOpenSettings,
-                modifier = Modifier.weight(1f)
-            )
+            QuickTrayCloseButton(onClick = onClose)
         }
+    }
+}
+
+@Composable
+private fun QuickTrayCloseButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = 560f),
+        label = "quick_close_scale"
+    )
+    Box(
+        modifier = Modifier
+            .size(NoctisDimens.MinTouchTarget)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.24f)),
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Close,
+            contentDescription = stringResource(R.string.cd_dismiss),
+            tint = NoctisColors.TextPrimary.copy(alpha = 0.85f),
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
 
@@ -295,8 +243,7 @@ private fun QuickTrayTile(
     value: String,
     active: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -306,16 +253,12 @@ private fun QuickTrayTile(
         label = "quick_tile_scale"
     )
     val tileBg by animateColorAsState(
-        targetValue = if (active && enabled) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+        targetValue = if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent,
         animationSpec = tween(180),
         label = "quick_tile_bg"
     )
     val iconTint by animateColorAsState(
-        targetValue = when {
-            !enabled -> NoctisColors.TextSecondary.copy(alpha = 0.35f)
-            active -> NoctisColors.AccentAmber
-            else -> NoctisColors.TextPrimary.copy(alpha = 0.85f)
-        },
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.85f),
         animationSpec = tween(180),
         label = "quick_tile_tint"
     )
@@ -335,7 +278,6 @@ private fun QuickTrayTile(
                     bounded = true,
                     color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
                 ),
-                enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
             )
@@ -353,18 +295,14 @@ private fun QuickTrayTile(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (enabled) NoctisColors.TextSecondary else NoctisColors.TextSecondary.copy(alpha = 0.35f),
+            color = NoctisColors.TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium,
-            color = when {
-                !enabled -> NoctisColors.TextSecondary.copy(alpha = 0.35f)
-                active -> NoctisColors.AccentAmber
-                else -> NoctisColors.TextPrimary
-            },
+            color = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

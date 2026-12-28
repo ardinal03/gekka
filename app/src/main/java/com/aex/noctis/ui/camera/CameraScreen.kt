@@ -73,12 +73,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
-import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SmartHintAction
-import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.ui.camera.components.AdaptiveLensPills
@@ -359,12 +357,9 @@ fun CameraScreen(
         label = "vf_bottom_pad"
     )
 
-    val hasActiveQuickOverrides = state.flashMode != FlashMode.OFF ||
-        state.timerOption != TimerOption.OFF ||
-        state.exposureOffset != state.baselineExposureOffset ||
+    val hasActiveQuickOverrides = state.exposureOffset != state.baselineExposureOffset ||
         state.gridEnabled ||
-        state.proModeEnabled ||
-        (isPhotoMode && (state.signatureFrame.enabled || state.photoAspectRatio != PhotoAspectRatio.RATIO_3_4))
+        (isPhotoMode && state.signatureFrame.enabled)
 
     val activeBottomPanel = when {
         state.isLookDrawerOpen -> BottomDeckPanel.FILTER_STUDIO
@@ -726,23 +721,24 @@ fun CameraScreen(
                     BottomDeckPanel.FLYING_MENU -> {
                         QuickControlTray(
                             captureMode = state.captureMode,
-                            flashMode = state.flashMode,
-                            photoAspectRatio = state.photoAspectRatio,
-                            timerOption = state.timerOption,
                             exposureOffset = state.exposureOffset,
                             baselineExposureOffset = state.baselineExposureOffset,
                             evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
-                            videoQuality = state.videoQuality,
-                            onCycleFlash = viewModel::cycleFlashMode,
-                            onCyclePhotoAspectRatio = viewModel::cyclePhotoAspectRatio,
-                            onCycleTimer = viewModel::cycleTimer,
                             onExposureOffsetChange = viewModel::setExposureOffsetSteps,
-                            onToggleGrid = viewModel::toggleGrid,
-                            onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
-                            onCycleVideoQuality = viewModel::cycleVideoQualityQuick,
-                            onOpenSettings = viewModel::openSettingsSheet
+                            onToggleGrid = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleGrid()
+                            },
+                            onCycleSignatureFrame = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.cycleSignatureFrameQuick()
+                            },
+                            onClose = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.closeQuickTray()
+                            }
                         )
                     }
 
