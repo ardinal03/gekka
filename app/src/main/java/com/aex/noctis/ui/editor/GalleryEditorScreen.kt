@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -138,8 +139,13 @@ fun GalleryEditorScreen(
         ) { editing ->
             if (!editing) {
                 var showChrome by remember { mutableStateOf(true) }
+                var isPreviewZoomed by remember { mutableStateOf(false) }
+                var zoomResetTrigger by remember { mutableIntStateOf(0) }
                 BackHandler(enabled = !showChrome) {
                     showChrome = true
+                }
+                BackHandler(enabled = isPreviewZoomed) {
+                    zoomResetTrigger++
                 }
                 val pagerState = rememberPagerState(
                     initialPage = state.currentPhotoIndex.coerceIn(0, (state.galleryPhotos.size - 1).coerceAtLeast(0)),
@@ -171,6 +177,8 @@ fun GalleryEditorScreen(
                         isLoadingGallery = state.isLoadingGallery,
                         showChrome = showChrome && !isActivityExiting,
                         isActivityExiting = isActivityExiting,
+                        zoomResetTrigger = zoomResetTrigger,
+                        onZoomStateChanged = { isPreviewZoomed = it },
                         onToggleChrome = { showChrome = !showChrome },
                         onDismissProgressChange = { previewDismissProgress = it },
                         onDismissGesture = onNavigateBack
@@ -188,7 +196,13 @@ fun GalleryEditorScreen(
                             activePhoto = activePhoto,
                             currentIndex = state.currentPhotoIndex,
                             totalCount = state.galleryPhotos.size,
-                            onBack = onNavigateBack,
+                            onBack = {
+                                if (isPreviewZoomed) {
+                                    zoomResetTrigger++
+                                } else {
+                                    onNavigateBack()
+                                }
+                            },
                             onPickOtherPhoto = openDevicePicker
                         )
                     }

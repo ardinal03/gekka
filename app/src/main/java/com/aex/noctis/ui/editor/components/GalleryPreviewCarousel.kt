@@ -22,15 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,6 +46,7 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.ui.theme.NoctisColors
 import kotlin.math.abs
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
@@ -64,6 +64,8 @@ fun GalleryPreviewCarousel(
     isLoadingGallery: Boolean,
     showChrome: Boolean,
     isActivityExiting: Boolean,
+    zoomResetTrigger: Int,
+    onZoomStateChanged: (Boolean) -> Unit,
     onToggleChrome: () -> Unit,
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
@@ -80,6 +82,10 @@ fun GalleryPreviewCarousel(
 
     LaunchedEffect(pagerState.currentPage) {
         activePageZoomed = false
+    }
+
+    LaunchedEffect(activePageZoomed) {
+        onZoomStateChanged(activePageZoomed)
     }
 
     val dismissProgress = (dismissOffsetY.value / maxDragPx).coerceIn(0f, 1f)
@@ -212,6 +218,7 @@ fun GalleryPreviewCarousel(
                             bitmap = bitmap,
                             isFullReady = isFullReady,
                             isCurrentPage = isCurrent,
+                            zoomResetTrigger = if (isCurrent) zoomResetTrigger else 0,
                             onZoomStateChanged = { zoomed ->
                                 if (isCurrent) activePageZoomed = zoomed
                             },
@@ -229,22 +236,37 @@ private fun ZoomablePreviewPage(
     bitmap: Bitmap?,
     isFullReady: Boolean,
     isCurrentPage: Boolean,
+    zoomResetTrigger: Int,
     onZoomStateChanged: (Boolean) -> Unit,
     onSingleTap: () -> Unit
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember { Animatable(1f) }
+    val offsetXAnim = remember { Animatable(0f) }
+    val offsetYAnim = remember { Animatable(0f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    val zoomSpring = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 480f) }
 
     LaunchedEffect(isCurrentPage) {
-        if (!isCurrentPage && (scale != 1f || offset != Offset.Zero)) {
-            scale = 1f
-            offset = Offset.Zero
+        if (!isCurrentPage && (scaleAnim.value != 1f || offsetXAnim.value != 0f || offsetYAnim.value != 0f)) {
+            scaleAnim.snapTo(1f)
+            offsetXAnim.snapTo(0f)
+            offsetYAnim.snapTo(0f)
         }
     }
 
-    LaunchedEffect(scale > 1.02f) {
-        onZoomStateChanged(scale > 1.02f)
+    LaunchedEffect(zoomResetTrigger) {
+        if (zoomResetTrigger > 0 && isCurrentPage && scaleAnim.targetValue > 1.02f) {
+            launch { scaleAnim.animateTo(1f, zoomSpring) }
+            launch { offsetXAnim.animateTo(0f, zoomSpring) }
+            launch { offsetYAnim.animateTo(0f, zoomSpring) }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { scaleAnim.targetValue > 1.02f }
+            .distinctUntilChanged()
+            .collect { zoomed -> onZoomStateChanged(zoomed) }
     }
 
     Box(
@@ -255,9 +277,12 @@ private fun ZoomablePreviewPage(
                 detectTapGestures(
                     onTap = { onSingleTap() },
                     onDoubleTap = { tap ->
-                        if (scale > 1.05f) {
-                            scale = 1f
-                            offset = Offset.Zero
+                        if (scaleAnim.targetValue > 1.05f) {
+                            scope.launch {
+                                launch { scaleAnim.animateTo(1f, zoomSpring) }
+                                launch { offsetXAnim.animateTo(0f, zoomSpring) }
+                                launch { offsetYAnim.animateTo(0f, zoomSpring) }
+                            }
                         } else {
                             val nextScale = 2.2f
                             val cx = containerSize.width / 2f
@@ -266,8 +291,11 @@ private fun ZoomablePreviewPage(
                             val maxY = ((containerSize.height * (nextScale - 1f)) / 2f).coerceAtLeast(0f)
                             val targetX = ((cx - tap.x) * (nextScale - 1f)).coerceIn(-maxX, maxX)
                             val targetY = ((cy - tap.y) * (nextScale - 1f)).coerceIn(-maxY, maxY)
-                            scale = nextScale
-                            offset = Offset(targetX, targetY)
+                            scope.launch {
+                                launch { scaleAnim.animateTo(nextScale, zoomSpring) }
+                                launch { offsetXAnim.animateTo(targetX, zoomSpring) }
+                                launch { offsetYAnim.animateTo(targetY, zoomSpring) }
+                            }
                         }
                     }
                 )
@@ -275,6 +303,9 @@ private fun ZoomablePreviewPage(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    var gestureScale = scaleAnim.value
+                    var gestureOffsetX = offsetXAnim.value
+                    var gestureOffsetY = offsetYAnim.value
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
@@ -282,21 +313,28 @@ private fun ZoomablePreviewPage(
 
                         val zoomChange = event.calculateZoom()
                         val panChange = event.calculatePan()
-                        val shouldConsume = pressed >= 2 || scale > 1.02f
+                        val shouldConsume = pressed >= 2 || gestureScale > 1.02f
 
                         if (shouldConsume) {
-                            val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                            val nextScale = (gestureScale * zoomChange).coerceIn(1f, 4f)
                             if (nextScale <= 1.01f) {
-                                scale = 1f
-                                offset = Offset.Zero
+                                gestureScale = 1f
+                                gestureOffsetX = 0f
+                                gestureOffsetY = 0f
                             } else {
                                 val maxX = ((containerSize.width * (nextScale - 1f)) / 2f).coerceAtLeast(0f)
                                 val maxY = ((containerSize.height * (nextScale - 1f)) / 2f).coerceAtLeast(0f)
-                                scale = nextScale
-                                offset = Offset(
-                                    x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
-                                    y = (offset.y + panChange.y).coerceIn(-maxY, maxY)
-                                )
+                                gestureScale = nextScale
+                                gestureOffsetX = (gestureOffsetX + panChange.x).coerceIn(-maxX, maxX)
+                                gestureOffsetY = (gestureOffsetY + panChange.y).coerceIn(-maxY, maxY)
+                            }
+                            val snapS = gestureScale
+                            val snapX = gestureOffsetX
+                            val snapY = gestureOffsetY
+                            scope.launch {
+                                scaleAnim.snapTo(snapS)
+                                offsetXAnim.snapTo(snapX)
+                                offsetYAnim.snapTo(snapY)
                             }
                             event.changes.forEach { it.consume() }
                         }
@@ -314,10 +352,10 @@ private fun ZoomablePreviewPage(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
+                        scaleX = scaleAnim.value
+                        scaleY = scaleAnim.value
+                        translationX = offsetXAnim.value
+                        translationY = offsetYAnim.value
                     }
             )
         }
