@@ -22,9 +22,9 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SimpleTweak
-import com.aex.noctis.ui.theme.NoctisCapsuleSlider
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
+import com.aex.noctis.ui.theme.NoctisExpressiveSlider
 
 /**
  * Compact Symmetrical Inline Filter Studio (Row 1 + Capsule Fill Row 2; Row 3 staged next):
@@ -79,8 +79,8 @@ fun LookDrawer(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Row 2: Symmetrical full-width Capsule Fill Slider (`16dp` left & right)
-        NoctisCapsuleSlider(
+        // Row 2: Symmetrical full-width M3 Expressive Split-Track Slider (`16dp` left & right)
+        NoctisExpressiveSlider(
             value = tweak.intensity,
             onValueChange = onIntensityChange,
             modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)
