@@ -47,10 +47,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.GrainLevel
@@ -283,43 +287,58 @@ private fun QuickTrayTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val tileScale by animateFloatAsState(
-        targetValue = if (pressed) 0.93f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.60f, stiffness = 560f),
+        targetValue = if (pressed) 0.94f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 560f),
         label = "quick_tile_scale"
     )
     val tileBg by animateColorAsState(
-        targetValue = if (active) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+        targetValue = if (active) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.055f),
         animationSpec = tween(180),
         label = "quick_tile_bg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.85f),
+        targetValue = if (active) NoctisColors.BackgroundPure else NoctisColors.TextPrimary.copy(alpha = 0.80f),
         animationSpec = tween(180),
         label = "quick_tile_tint"
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (active) {
+            NoctisColors.BackgroundPure.copy(alpha = 0.72f)
+        } else {
+            NoctisColors.TextSecondary.copy(alpha = 0.78f)
+        },
+        animationSpec = tween(180),
+        label = "quick_tile_label"
+    )
+    val valueColor by animateColorAsState(
+        targetValue = if (active) NoctisColors.BackgroundPure else NoctisColors.TextSecondary.copy(alpha = 0.62f),
+        animationSpec = tween(180),
+        label = "quick_tile_value"
     )
 
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 58.dp)
+            .defaultMinSize(minHeight = 62.dp)
             .graphicsLayer {
                 scaleX = tileScale
                 scaleY = tileScale
             }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(tileBg)
             .clickable(
                 interactionSource = interaction,
-                indication = ripple(
-                    bounded = true,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                ),
+                indication = null,
                 role = Role.Button,
-                onClick = onClick
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
             )
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -329,18 +348,24 @@ private fun QuickTrayTile(
             tint = iconTint,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = NoctisColors.TextSecondary,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 11.sp,
+                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
+            ),
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
