@@ -54,11 +54,44 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
     }
 }
 
+class DevelopCapturedJpegUseCase(
+    private val presetRepository: PresetRepository,
+    private val mediaRepository: MediaRepository
+) {
+    suspend operator fun invoke(
+        rawJpegBytes: ByteArray,
+        preset: CameraPreset,
+        tweak: SimpleTweak,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
+        opticalFx: OpticalFxState = preset.defaultOpticalFx,
+        dateStampText: String? = null
+    ): MediaUri? {
+        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
+        val lutData = preset.lutAssetPath?.let { path ->
+            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+        }
+        return mediaRepository.saveCapturedJpeg(
+            jpegBytes = rawJpegBytes,
+            grade = resolvedGrade,
+            lutData = lutData,
+            presetName = preset.name,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName,
+            aspectRatio = aspectRatio,
+            dateStampText = dateStampText
+        )
+    }
+}
+
 class CaptureGradedPhotoUseCase(
     private val cameraGateway: CameraGateway,
     private val presetRepository: PresetRepository,
     private val mediaRepository: MediaRepository
 ) {
+    private val developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepository, mediaRepository)
+
     suspend operator fun invoke(
         preset: CameraPreset,
         tweak: SimpleTweak,
@@ -69,18 +102,14 @@ class CaptureGradedPhotoUseCase(
         dateStampText: String? = null
     ): MediaUri? {
         val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
-        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
-        val lutData = preset.lutAssetPath?.let { path ->
-            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
-        }
-        return mediaRepository.saveCapturedJpeg(
-            jpegBytes = rawJpeg,
-            grade = resolvedGrade,
-            lutData = lutData,
-            presetName = preset.name,
+        return developCapturedJpeg(
+            rawJpegBytes = rawJpeg,
+            preset = preset,
+            tweak = tweak,
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
             aspectRatio = aspectRatio,
+            opticalFx = opticalFx,
             dateStampText = dateStampText
         )
     }

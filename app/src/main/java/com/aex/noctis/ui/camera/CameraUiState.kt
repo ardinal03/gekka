@@ -17,6 +17,7 @@ import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
+import com.aex.noctis.domain.model.ViewfinderPowerPolicy
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 
@@ -25,6 +26,8 @@ sealed interface CameraFeedback {
     data object VideoSaved : CameraFeedback
     data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
+    data object DevelopQueueFull : CameraFeedback
+    data object ThermalThrottle : CameraFeedback
     data class PresetSaved(val name: String) : CameraFeedback
 }
 
@@ -63,6 +66,8 @@ data class CameraUiState(
     val shutterRangeNanos: LongRange = 250_000L..1_000_000_000L,
     val maxFocusDiopters: Float = 10.0f,
     val isCapturing: Boolean = false,
+    val pendingDevelopCount: Int = 0,
+    val powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER,
     val isRecordingVideo: Boolean = false,
     val isTransitioningVideo: Boolean = false,
     val recordingSeconds: Int = 0,

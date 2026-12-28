@@ -25,6 +25,6 @@
 ## Current Project State
 - **Brand & ID**: **Noctis** (*by AEX*) | Package: `com.aex.noctis` | Album: `DCIM/Noctis`
 - **Supported Devices**: Tier 1 Hero (`Galaxy S25 Ultra`) | Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`) | Tier 3 Standard Android (`minSdk 31`)
-- **Current Phase**: **M0–M5 Complete & GREEN (`ZERO_CODE_WARNINGS`)** | **v3.1 Execution-Ready Spec Locked** (`NOCTIS_CAMERA_SPEC.md` -> Next: `V3-A..V3-D` implementation)
+- **Current Phase**: **M0–M5 + V3-A..V3-D 100% Complete & GREEN (`ZERO_CODE_WARNINGS`)** — Ready for User Deployment Trigger (`M6: Deployment & S25U Calibration`)
 - **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`
 - **Deployment Status**: **PAUSED** (Feature-first only until user triggers deployment)

@@ -11,6 +11,7 @@ import com.aex.noctis.data.media.AndroidMediaRepository
 import com.aex.noctis.data.media.GalleryPhotoReader
 import com.aex.noctis.data.media.GalleryPreviewLoader
 import com.aex.noctis.data.media.MediaStoreSaver
+import com.aex.noctis.domain.camera.BackgroundDevelopQueue
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.repository.CameraGateway
@@ -20,6 +21,7 @@ import com.aex.noctis.domain.repository.VideoRecorderGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.DeleteCustomPresetUseCase
+import com.aex.noctis.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.GetDeviceIdentityUseCase
@@ -35,6 +37,7 @@ import com.aex.noctis.domain.usecase.StopVideoRecordingUseCase
 import com.aex.noctis.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.noctis.domain.usecase.UpdateAppSettingsUseCase
 import com.aex.noctis.engine.camera.CameraEngine
+import com.aex.noctis.engine.camera.ThermalMonitor
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.engine.shader.OffscreenBitmapProcessor
 import com.aex.noctis.engine.video.LiveLutVideoRecorder
@@ -56,6 +59,8 @@ class NoctisAppContainer(private val appContext: Context) {
     private val appScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
     )
+    private val backgroundDevelopQueue by lazy { BackgroundDevelopQueue(scope = appScope) }
+    private val thermalMonitor by lazy { ThermalMonitor(appContext) }
     private val offscreenBitmapProcessor = OffscreenBitmapProcessor()
     private val galleryPhotoReader by lazy { GalleryPhotoReader(appContext.contentResolver) }
     private val settingsDataStore by lazy { NoctisSettingsDataStore.create(appContext) }
@@ -112,6 +117,7 @@ class NoctisAppContainer(private val appContext: Context) {
     val listGalleryPhotos by lazy { ListGalleryPhotosUseCase(mediaRepository) }
     val exportGradedPhoto by lazy { ExportGradedPhotoUseCase(presetRepository, mediaRepository) }
     val applyPresetToCamera by lazy { ApplyPresetToCameraUseCase(cameraGateway) }
+    val developCapturedJpeg by lazy { DevelopCapturedJpegUseCase(presetRepository, mediaRepository) }
     val captureGradedPhoto by lazy {
         CaptureGradedPhotoUseCase(cameraGateway, presetRepository, mediaRepository)
     }
@@ -185,7 +191,11 @@ class NoctisAppContainer(private val appContext: Context) {
         resolveShaderGrade = resolveShaderGrade,
         evaluateSmartHint = evaluateSmartHint,
         applyPresetToCamera = applyPresetToCamera,
-        captureGradedPhoto = captureGradedPhoto,
+        developCapturedJpeg = developCapturedJpeg,
+        backgroundDevelopQueue = backgroundDevelopQueue,
+        thermalLevelFlow = thermalMonitor.thermalLevel,
+        onStartThermalMonitor = thermalMonitor::start,
+        onStopThermalMonitor = thermalMonitor::stop,
         startVideoRecording = startVideoRecording,
         stopVideoRecording = stopVideoRecording,
         listGalleryPhotos = listGalleryPhotos,

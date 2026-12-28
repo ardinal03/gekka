@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -285,7 +286,8 @@ fun BottomThumbBar(
     onGalleryClick: () -> Unit,
     onGalleryLongClick: () -> Unit = onGalleryClick,
     onShutterClick: () -> Unit,
-    onFlipClick: () -> Unit
+    onFlipClick: () -> Unit,
+    pendingDevelopCount: Int = 0
 ) {
     val secondaryEnabled = !isRecordingVideo && !isCapturing
 
@@ -381,6 +383,14 @@ fun BottomThumbBar(
                     contentDescription = stringResource(R.string.cd_gallery),
                     tint = if (secondaryEnabled) NoctisColors.TextPrimary else NoctisColors.TextSecondary,
                     modifier = Modifier.size(26.dp)
+                )
+            }
+            if (pendingDevelopCount > 0) {
+                CircularProgressIndicator(
+                    color = NoctisColors.AccentAmber,
+                    trackColor = Color.Black.copy(alpha = 0.35f),
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

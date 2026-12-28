@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aex.noctis.domain.camera.BackgroundDevelopQueue
 import com.aex.noctis.domain.camera.ExposureBiasPolicy
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.CaptureMode
@@ -19,6 +20,8 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.model.SmartHintAction
+import com.aex.noctis.domain.model.ThermalLevel
+import com.aex.noctis.domain.model.ThermalPolicyResolver
 import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
@@ -26,7 +29,7 @@ import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
-import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
+import com.aex.noctis.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.noctis.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.noctis.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
@@ -67,7 +70,11 @@ class CameraViewModel(
     private val resolveShaderGrade: ResolveShaderGradeUseCase,
     private val evaluateSmartHint: EvaluateSmartHintUseCase,
     private val applyPresetToCamera: ApplyPresetToCameraUseCase,
-    private val captureGradedPhoto: CaptureGradedPhotoUseCase,
+    private val developCapturedJpeg: DevelopCapturedJpegUseCase,
+    private val backgroundDevelopQueue: BackgroundDevelopQueue,
+    private val thermalLevelFlow: StateFlow<ThermalLevel>,
+    private val onStartThermalMonitor: () -> Unit,
+    private val onStopThermalMonitor: () -> Unit,
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
@@ -90,6 +97,13 @@ class CameraViewModel(
     private var hasUserSelectedPreset: Boolean = false
     @Volatile
     private var pendingPauseStop: Boolean = false
+    @Volatile
+    private var lastInteractionMs: Long = SystemClock.elapsedRealtime()
+    @Volatile
+    private var currentThermalLevel: ThermalLevel = ThermalLevel.NORMAL
+    @Volatile
+    private var isViewfinderIdle: Boolean = false
+    private var hasShownSevereThermalFeedback: Boolean = false
 
     private val _uiState = MutableStateFlow(
         CameraUiState(
@@ -108,6 +122,8 @@ class CameraViewModel(
         probeHardwareCapabilities()
         observeCatalogAndSettings()
         observeSceneHints()
+        observeBackgroundDevelop()
+        observeThermalAndIdlePower()
         refreshLastPhotoThumbnail()
     }
 
@@ -123,10 +139,84 @@ class CameraViewModel(
 
     fun onHostResumed() {
         pendingPauseStop = false
+        onStartThermalMonitor()
+        markUserInteraction()
         if (cameraGateway.capabilities.value.backCameraId == null) {
             probeHardwareCapabilities()
         }
         refreshLastPhotoThumbnail()
+    }
+
+    fun markUserInteraction() {
+        lastInteractionMs = SystemClock.elapsedRealtime()
+        if (isViewfinderIdle) {
+            isViewfinderIdle = false
+            recomputePowerPolicy()
+        }
+    }
+
+    private fun observeBackgroundDevelop() {
+        viewModelScope.launch {
+            backgroundDevelopQueue.pendingCount.collect { count ->
+                _uiState.update { it.copy(pendingDevelopCount = count) }
+            }
+        }
+        viewModelScope.launch {
+            backgroundDevelopQueue.results.collect { result ->
+                _uiState.update {
+                    it.copy(
+                        lastSavedUri = result.savedUri ?: it.lastSavedUri,
+                        feedback = if (result.succeeded) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                result.savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
+            }
+        }
+    }
+
+    private fun observeThermalAndIdlePower() {
+        viewModelScope.launch {
+            thermalLevelFlow.collect { level ->
+                currentThermalLevel = level
+                if (level == ThermalLevel.SEVERE && !hasShownSevereThermalFeedback) {
+                    hasShownSevereThermalFeedback = true
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.ThermalThrottle,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                } else if (level == ThermalLevel.NORMAL) {
+                    hasShownSevereThermalFeedback = false
+                }
+                recomputePowerPolicy()
+            }
+        }
+        viewModelScope.launch {
+            while (isActive) {
+                delay(2_000L)
+                val now = SystemClock.elapsedRealtime()
+                val shouldBeIdle = !_uiState.value.isRecordingVideo &&
+                    !_uiState.value.isCapturing &&
+                    (now - lastInteractionMs) >= ThermalPolicyResolver.IDLE_TIMEOUT_MS
+                if (shouldBeIdle != isViewfinderIdle) {
+                    isViewfinderIdle = shouldBeIdle
+                    recomputePowerPolicy()
+                }
+            }
+        }
+    }
+
+    private fun recomputePowerPolicy() {
+        val nextPolicy = ThermalPolicyResolver.resolve(
+            thermalLevel = currentThermalLevel,
+            isIdle = isViewfinderIdle,
+            isRecordingVideo = _uiState.value.isRecordingVideo
+        )
+        _uiState.update { state ->
+            if (state.powerPolicy == nextPolicy) state else state.copy(powerPolicy = nextPolicy)
+        }
     }
 
     private fun probeHardwareCapabilities() {
@@ -629,6 +719,7 @@ class CameraViewModel(
     }
 
     fun onPhotoShutterClicked() {
+        markUserInteraction()
         val state = _uiState.value
         if (state.isRecordingVideo) return
         // Allow tapping shutter during countdown to cancel an accidental 3s/10s timer
@@ -639,6 +730,15 @@ class CameraViewModel(
             return
         }
         if (state.isCapturing) return
+        if (state.pendingDevelopCount >= BackgroundDevelopQueue.DEFAULT_MAX_PENDING_JOBS) {
+            _uiState.update {
+                it.copy(
+                    feedback = CameraFeedback.DevelopQueueFull,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
 
         captureJob = viewModelScope.launch {
             _uiState.update { it.copy(isCapturing = true) }
@@ -650,29 +750,41 @@ class CameraViewModel(
                 _uiState.update { it.copy(countdownSeconds = 0) }
 
                 val current = _uiState.value
+                val frameSnapshot = signatureFrameConfig
                 val dateStampText = if (current.opticalFx.dateStampEnabled) {
                     DateStampFormatter.format()
                 } else {
                     null
                 }
-                val savedUri = captureGradedPhoto(
-                    preset = current.activePreset,
-                    tweak = current.tweak,
-                    frameConfig = signatureFrameConfig,
-                    deviceMarketingName = deviceIdentity.marketingName,
-                    aspectRatio = current.photoAspectRatio,
-                    opticalFx = current.opticalFx,
-                    dateStampText = dateStampText
-                )
-                _uiState.update {
-                    it.copy(
-                        lastSavedUri = savedUri ?: it.lastSavedUri,
-                        feedback = if (savedUri != null) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed,
-                        feedbackId = ++feedbackSeq
-                    )
-                }
-                if (savedUri != null) {
-                    refreshLastPhotoThumbnail(savedUri)
+                val rawJpeg = cameraGateway.captureJpegBytes()
+                if (rawJpeg == null) {
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.CaptureFailed,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                } else {
+                    val enqueued = backgroundDevelopQueue.tryEnqueue {
+                        developCapturedJpeg(
+                            rawJpegBytes = rawJpeg,
+                            preset = current.activePreset,
+                            tweak = current.tweak,
+                            frameConfig = frameSnapshot,
+                            deviceMarketingName = deviceIdentity.marketingName,
+                            aspectRatio = current.photoAspectRatio,
+                            opticalFx = current.opticalFx,
+                            dateStampText = dateStampText
+                        )
+                    }
+                    if (!enqueued) {
+                        _uiState.update {
+                            it.copy(
+                                feedback = CameraFeedback.DevelopQueueFull,
+                                feedbackId = ++feedbackSeq
+                            )
+                        }
+                    }
                 }
             } finally {
                 _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
@@ -693,6 +805,7 @@ class CameraViewModel(
 
     fun onHostPaused() {
         pendingPauseStop = true
+        onStopThermalMonitor()
         // Cancel any pending photo countdown timer so it never fires against a detached camera
         if (_uiState.value.countdownSeconds > 0) {
             captureJob?.cancel()

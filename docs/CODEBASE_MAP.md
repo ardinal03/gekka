@@ -24,11 +24,13 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
+| `model/ThermalModels.kt` | `[ACTIVE]` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Safe-drain idle FPS (`10s → 15fps`) & thermal preview throttling policy (protects video FPS & full capture bake) |
 | `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `4:3/3:2/1:1/16:9/Full`, `gridEnabled`, `volumeShutterEnabled`, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
 | `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
+| `camera/BackgroundDevelopQueue.kt` | `[ACTIVE]` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3 jobs`) non-blocking background photo develop queue with `NonCancellable` safe flush |
 | `camera/ExposureBiasPolicy.kt` | `[ACTIVE]` | `ExposureBiasPolicy.computeDefaultEvSteps(...)` | Computes automatic daylight `-0.3 EV` baseline steps from `CONTROL_AE_COMPENSATION_STEP` (skipped on `NIGHT` Extension) |
 | `camera/LensSelectionPolicy.kt` | `[ACTIVE]` | `LensSelectionPolicy` | Pure adaptive multi-lens discovery (`0.6x–10x`, incl. `1.5x Street 35mm`) & graceful fallback policy across 3 device tiers |
 | `camera/AspectRatioCropMath.kt` | `[ACTIVE]` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure OpenGL aspect-ratio center-crop scaling, orientation-aware still JPEG crop (`3:4/9:16/1:1/Full`) & Camera2 JPEG orientation math |
@@ -43,7 +45,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `hints/SmartHintEvaluator.kt` | `[ACTIVE]` | `SmartHintEvaluator.evaluate(...)`, `dismiss(...)`, `resetSession()` | Debounced (`1.5s` dwell, `8s` cooldown) adaptive scene hint engine |
 | `usecase/PresetUseCases.kt` | `[ACTIVE]` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, slider baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `[ACTIVE]` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
-| `usecase/CameraUseCases.kt` | `[ACTIVE]` | `ApplyPresetToCameraUseCase`, `CaptureGradedPhotoUseCase` | Applies preset hardware recipes with graceful fallbacks & captures WYSIWYG graded JPEG to `DCIM/Noctis` |
+| `usecase/CameraUseCases.kt` | `[ACTIVE]` | `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset hardware recipes (incl. daylight `-0.3 EV`) & develops/captures WYSIWYG graded sRGB JPEG to `DCIM/Noctis` |
 | `usecase/VideoRecordingUseCases.kt` | `[ACTIVE]` | `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` | Creates/commits/discards scoped `DCIM/Noctis` MP4 URIs around `VideoRecorderGateway` |
 
 ## `:data` — Android Data Adapter Module (`data/src/main/java/com/aex/noctis/data/...`)
@@ -80,6 +82,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `camera/FpsRangeSelector.kt` | `[ACTIVE]` | `FpsRangeSelector` | Selects Camera2 `CONTROL_AE_TARGET_FPS_RANGE` (`[60,60]`/`[30,30]`) in Video mode & `null` auto-FPS in Photo mode |
 | `camera/CaptureRequestConfigurator.kt` | `[ACTIVE]` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`CONTROL_ZOOM_RATIO`, `TARGET_FPS_RANGE`, `JPEG_ORIENTATION`, `EDGE_MODE_OFF`, OIS, flash, AF metering, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `[ACTIVE]` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
+| `camera/ThermalMonitor.kt` | `[ACTIVE]` | `ThermalMonitor` | Android 12+ `PowerManager.OnThermalStatusChangedListener` exposing `:domain` `ThermalLevel` `StateFlow` |
 | `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, frameNumber-synchronized `AE_PRECAPTURE_TRIGGER` flash metering + automatic Extension bypass when Flash ON/AUTO, `targetVideoFps`, `sessionGeneration`, async `CameraExtensionSession.onClosed()` handoff + 650ms watchdog, Extension `setRepeatingRequest` deduplication/70ms throttling, Extension sizes & API 33+ key filtering, sensor-oriented tap-AF + 4s auto-cancel) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/noctis/...`)
@@ -141,6 +144,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `SignatureFrameLayoutTest.kt` | `[ACTIVE]` | Disabled no-op & enabled Leica geometry/metadata formatting |
 | `:domain` `SmartHintEvaluatorTest.kt` | `[ACTIVE]` | Dwell debounce, cooldown, dismiss, adaptive 3x/non-3x portrait, concert, 0.6x macro |
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
+| `:domain` `BackgroundDevelopQueueTest.kt` | `[ACTIVE]` | Bounded capacity (`maxPendingJobs`), serial FIFO execution order & clean `pendingCount` drain |
+| `:domain` `ThermalPolicyResolverTest.kt` | `[ACTIVE]` | 10s idle 4× frame skip, MODERATE/SEVERE thermal preview FX reduction & video FPS protection |
 | `:domain` `ExposureBiasPolicyTest.kt` | `[ACTIVE]` | Daylight `-0.3 EV` dynamic step scaling (`0.1`/`1/6`/`1/3 EV`), `NIGHT` Extension skip, explicit preset override & clamping |
 | `:domain` `LensSelectionPolicyTest.kt` | `[ACTIVE]` | Hero S25U 6-lens discovery (`0.6x/1x/1.5x/3x/5x/10x`), Z Flip 2-lens adaptation & graceful 5x/Extension fallback |
 | `:domain` `AspectRatioCropMathTest.kt` | `[ACTIVE]` | 4:3 -> 19.5:9 & 9:16 -> 3:4 center-crop math, invalid-dimension guard & Camera2 JPEG orientation |

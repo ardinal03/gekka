@@ -80,6 +80,8 @@
     <string name="feedback_video_saved">Video tersimpan ke Galeri (DCIM/Noctis)</string>
     <string name="feedback_video_failed">Gagal merekam video, coba lagi</string>
     <string name="feedback_capture_failed">Gagal mengambil foto, coba lagi</string>
+    <string name="feedback_develop_queue_full">Sedang memproses foto sebelumnya…</string>
+    <string name="feedback_thermal_throttle">Perangkat hangat — preview diringankan, hasil foto tetap penuh</string>
     <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
     <string name="feedback_lut_imported">Filter LUT \"%1$s\" berhasil diimpor</string>
     <string name="feedback_lut_failed">File .cube tidak valid atau terlalu besar</string>

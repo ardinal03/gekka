@@ -436,6 +436,7 @@ fun CameraScreen(
             update = { surface ->
                 surface.updateGrade(state.resolvedGrade)
                 surface.updateLut(state.activeLutData)
+                surface.updatePowerPolicy(state.powerPolicy)
             }
         )
 
@@ -467,6 +468,7 @@ fun CameraScreen(
                             detectViewfinderGestures(
                                 isFocusReticleActive = { focusIndicatorOffset != null },
                                 onTapFocus = { offset, boxSize ->
+                                    viewModel.markUserInteraction()
                                     if (isAnyOverlayOpen) {
                                         activeProTab = null
                                         viewModel.closeQuickTray()
@@ -481,8 +483,14 @@ fun CameraScreen(
                                     val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                                     viewModel.onTapToFocus(nx, ny)
                                 },
-                                onPinchStart = { isPinchingZoom = true },
-                                onPinchZoom = { zoomFactor -> viewModel.onPinchZoomBy(zoomFactor) },
+                                onPinchStart = {
+                                    viewModel.markUserInteraction()
+                                    isPinchingZoom = true
+                                },
+                                onPinchZoom = { zoomFactor ->
+                                    viewModel.markUserInteraction()
+                                    viewModel.onPinchZoomBy(zoomFactor)
+                                },
                                 onPinchEnd = { isPinchingZoom = false },
                                 onEvDragStart = {
                                     isDraggingEv = true
@@ -511,10 +519,12 @@ fun CameraScreen(
                                     focusActivitySeq++
                                 },
                                 onHorizontalSwipe = { dir ->
+                                    viewModel.markUserInteraction()
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.cyclePresetBySwipe(dir)
                                 },
                                 onVerticalSwipeFlip = {
+                                    viewModel.markUserInteraction()
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     focusIndicatorOffset = null
                                     viewfinderHolder[0]?.triggerCameraFlipAnimation()
@@ -794,6 +804,7 @@ fun CameraScreen(
                 isRecordingVideo = state.isRecordingVideo,
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
+                pendingDevelopCount = state.pendingDevelopCount,
                 onGalleryClick = {
                     if (!state.isRecordingVideo && !state.isCapturing) {
                         val latestUri = state.lastSavedUri
@@ -881,5 +892,7 @@ private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedba
     CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
     CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
+    CameraFeedback.DevelopQueueFull -> stringResource(R.string.feedback_develop_queue_full)
+    CameraFeedback.ThermalThrottle -> stringResource(R.string.feedback_thermal_throttle)
     is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
 }

@@ -10,6 +10,7 @@ import android.util.AttributeSet
 import android.view.Surface
 import com.aex.noctis.domain.camera.AspectRatioCropMath
 import com.aex.noctis.domain.model.ResolvedShaderGrade
+import com.aex.noctis.domain.model.ViewfinderPowerPolicy
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
 import com.aex.noctis.domain.preset.SliderMapper
@@ -122,6 +123,12 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
     fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
+        requestRender()
+    }
+
+    fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
+        if (renderer.powerPolicy == policy) return
+        renderer.powerPolicy = policy
         requestRender()
     }
 
@@ -248,6 +255,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
 
         @Volatile
         var activeGrade: ResolvedShaderGrade = SliderMapper.resolveGrade(BuiltInPresets.DEFAULT)
+        @Volatile
+        var powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER
+        private var vsyncFrameCounter: Long = 0L
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
@@ -315,8 +325,25 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
             } catch (_: Exception) {
                 // Skip transient SurfaceTexture frame update error during surface teardown
             }
+
+            // Safe-drain idle/thermal throttling: SurfaceTexture was ALREADY drained above (zero
+            // BokehExt -110 deadlock); skip redundant GPU shader draws on non-selected VSync frames.
+            val policy = powerPolicy
+            val isTransitionOrRec = recordingSurface != null || flipAnimStartMs > 0L
+            vsyncFrameCounter++
+            if (!isTransitionOrRec && policy.drawEveryNthFrame > 1 &&
+                (vsyncFrameCounter % policy.drawEveryNthFrame.toLong()) != 0L
+            ) {
+                return
+            }
+
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
-            val grade = activeGrade
+            val baseGrade = activeGrade
+            val grade = when {
+                policy.pauseHeavyPreviewFx -> baseGrade.copy(halation = 0f, grain = 0f, clarity = 0f)
+                policy.disablePreviewGlow -> baseGrade.copy(halation = 0f)
+                else -> baseGrade
+            }
             val vw = viewportWidth.coerceAtLeast(1)
             val vh = viewportHeight.coerceAtLeast(1)
 
