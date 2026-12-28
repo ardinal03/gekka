@@ -16,9 +16,20 @@ class FpsRangeSelectorTest {
     )
 
     @Test
-    fun `returns null in photo mode so auto exposure can drop shutter speed`() {
-        assertNull(FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = null))
-        assertNull(FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = 0))
+    fun `prefers adaptive 30 to 60 in photo mode on S25 Ultra for silky panning`() {
+        assertEquals(30..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = null))
+        assertEquals(30..60, FpsRangeSelector.selectBounds(s25UltraRanges, targetFps = 0))
+    }
+
+    @Test
+    fun `falls back to 30fps floor in photo mode on 30fps-capped sensors`() {
+        val cappedRanges = listOf(10..30, 15..30, 24..30, 30..30)
+        assertEquals(30..30, FpsRangeSelector.selectBounds(cappedRanges, targetFps = null))
+    }
+
+    @Test
+    fun `returns null when no supported ranges exist`() {
+        assertNull(FpsRangeSelector.selectBounds(emptyList(), targetFps = null))
     }
 
     @Test

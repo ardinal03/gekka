@@ -61,10 +61,9 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         setEGLConfigChooser(RecordableEglConfigChooser())
         preserveEGLContextOnPause = true
         setRenderer(renderer)
-        // Continuous VSync rendering while visible guarantees SurfaceTexture.updateTexImage()
-        // drains Samsung Camera2 Extension (BokehExt/Core2SurfaceUtil) buffers every 16ms so
-        // synchronous YUV producers can NEVER deadlock with ETIMEDOUT (-110).
-        renderMode = RENDERMODE_CONTINUOUSLY
+        // Frame-synced rendering: wakes strictly when a real Camera2 frame arrives (1:1 pacing,
+        // zero wasted 120Hz duplicate QHD+ shader passes, cooler GPU, zero RenderThread contention).
+        renderMode = RENDERMODE_WHEN_DIRTY
     }
 
     fun setSurfaceCallbacks(
@@ -189,6 +188,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         isGlThreadPaused = false
         onResume()
         renderer.reattachIfReady()
+        requestRender()
     }
 
     fun onHostPause() {
@@ -475,6 +475,11 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
                         timeSec = elapsedSec
                     )
                 }
+            }
+
+            // Keep 120Hz animation frames flowing strictly while the 3D camera flip / blur reveal is active
+            if (flipAnimStartMs > 0L) {
+                requestRender()
             }
         }
 

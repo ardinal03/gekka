@@ -137,7 +137,8 @@ internal object CaptureRequestConfigurator {
     }
 
     fun applyStillCaptureParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
-        applyPreviewParams(builder, config)
+        // Clear preview FPS floor on still JPEG captures so dark-room shutter speed is never restricted
+        applyPreviewParams(builder, config.copy(targetFpsRange = null))
         builder.set(CaptureRequest.JPEG_ORIENTATION, config.jpegOrientationDegrees)
         builder.set(CaptureRequest.JPEG_QUALITY, STILL_JPEG_QUALITY)
     }

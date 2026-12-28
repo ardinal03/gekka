@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +47,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aex.noctis.ui.camera.DeviceTiltTracker
 import com.aex.noctis.ui.theme.NoctisColors
 import java.util.Locale
 import kotlin.math.abs
@@ -178,7 +183,7 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 @Composable
 fun ViewfinderHudOverlays(
     gridEnabled: Boolean,
-    horizonTiltDegrees: Float?,
+    isHostResumed: Boolean,
     focusIndicatorOffset: Offset?,
     focusTapSeq: Long,
     isDraggingEv: Boolean,
@@ -203,12 +208,10 @@ fun ViewfinderHudOverlays(
 
     if (gridEnabled) {
         RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
-        if (horizonTiltDegrees != null) {
-            HorizonLevelIndicator(
-                tiltDeviationDegrees = horizonTiltDegrees,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        HorizonLevelHost(
+            isHostResumed = isHostResumed,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
     // Preserve last point during graceful 260ms fade-out
@@ -334,6 +337,43 @@ private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
         drawLine(lineColor, Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height), stroke)
         drawLine(lineColor, Offset(0f, thirdH), Offset(size.width, thirdH), stroke)
         drawLine(lineColor, Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f), stroke)
+    }
+}
+
+@Composable
+private fun HorizonLevelHost(
+    isHostResumed: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var horizonTiltDegrees by remember { mutableStateOf<Float?>(null) }
+    var wasHorizonLevel by remember { mutableStateOf(false) }
+
+    DisposableEffect(context, isHostResumed) {
+        if (!isHostResumed) {
+            horizonTiltDegrees = null
+            wasHorizonLevel = false
+            return@DisposableEffect onDispose { }
+        }
+        val tiltTracker = DeviceTiltTracker(context) { deg ->
+            horizonTiltDegrees = deg
+            val nowLevel = deg != null && abs(deg) <= 1.2f
+            if (nowLevel && !wasHorizonLevel) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            wasHorizonLevel = nowLevel
+        }
+        tiltTracker.start()
+        onDispose { tiltTracker.stop() }
+    }
+
+    val tilt = horizonTiltDegrees
+    if (tilt != null) {
+        HorizonLevelIndicator(
+            tiltDeviationDegrees = tilt,
+            modifier = modifier
+        )
     }
 }
 

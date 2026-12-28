@@ -3,8 +3,13 @@ package com.aex.noctis.engine.camera
 import android.util.Range
 
 /**
- * Selects the optimal Camera2 `CONTROL_AE_TARGET_FPS_RANGE` for video recording modes (30/60fps)
- * while returning `null` in Photo mode so auto-exposure can freely drop shutter speed in low light.
+ * Selects the optimal Camera2 `CONTROL_AE_TARGET_FPS_RANGE`:
+ * - Video modes (`targetFps > 0`): locks steady 30/60fps recording cadence.
+ * - Photo preview (`targetFps == null`): picks a smooth high-floor adaptive range
+ *   (e.g. `30..60` on Galaxy S25 Ultra -> `24..30`/`30..30` fallback) so panning the phone
+ *   indoors stays silky 30–60fps instead of dropping to choppy 10–15fps. Still JPEG captures
+ *   clear `targetFpsRange` in [CaptureRequestConfigurator.applyStillCaptureParams] so night
+ *   capture exposure is never restricted.
  */
 internal object FpsRangeSelector {
 
@@ -14,8 +19,8 @@ internal object FpsRangeSelector {
     }
 
     internal fun selectBounds(availableRanges: List<IntRange>, targetFps: Int?): IntRange? {
-        val requested = targetFps?.takeIf { it > 0 } ?: return null
         if (availableRanges.isEmpty()) return null
+        val requested = targetFps?.takeIf { it > 0 } ?: return selectPhotoPreviewBounds(availableRanges)
 
         // 1. Exact fixed range (e.g. 60..60 or 30..30) gives rock-steady live-LUT video cadence
         availableRanges.firstOrNull { it.first == requested && it.last == requested }?.let { return it }
@@ -43,5 +48,24 @@ internal object FpsRangeSelector {
             .filter { it.last <= requested }
             .maxWithOrNull(compareBy<IntRange> { it.last }.thenBy { it.first })
             ?: availableRanges.minByOrNull { kotlin.math.abs(it.last - requested) }
+    }
+
+    private fun selectPhotoPreviewBounds(availableRanges: List<IntRange>): IntRange? {
+        // 1. Adaptive 30..60 (or >=24..60) gives 60fps silky panning in good light & 30fps floor indoors
+        availableRanges
+            .filter { it.first in 24..30 && it.last >= 60 }
+            .maxWithOrNull(compareBy<IntRange> { it.first }.thenBy { it.last })
+            ?.let { return it }
+
+        // 2. Smooth 24..30 or 30..30 floor on 30fps-capped sensors / front cameras
+        availableRanges
+            .filter { it.first in 24..30 && it.last >= 30 }
+            .maxWithOrNull(compareBy<IntRange> { it.last }.thenBy { it.first })
+            ?.let { return it }
+
+        // 3. Highest-floor range reaching at least 30fps
+        return availableRanges
+            .filter { it.last >= 30 }
+            .maxWithOrNull(compareBy<IntRange> { it.first }.thenBy { it.last })
     }
 }

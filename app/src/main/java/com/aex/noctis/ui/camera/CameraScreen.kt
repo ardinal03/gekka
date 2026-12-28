@@ -106,7 +106,6 @@ import com.aex.noctis.ui.settings.SettingsViewModel
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private enum class BottomDeckPanel {
@@ -201,27 +200,6 @@ fun CameraScreen(
             shutterCurtainAlpha.snapTo(0.38f)
             shutterCurtainAlpha.animateTo(0f, animationSpec = tween(durationMillis = 170))
         }
-    }
-
-    // Live Horizon Level tilt sensor (active strictly when Grid+Level enabled & screen resumed)
-    var horizonTiltDegrees by remember { mutableStateOf<Float?>(null) }
-    var wasHorizonLevel by remember { mutableStateOf(false) }
-    DisposableEffect(context, state.gridEnabled, isHostResumed, hasCameraPermission) {
-        if (!state.gridEnabled || !isHostResumed || !hasCameraPermission) {
-            horizonTiltDegrees = null
-            wasHorizonLevel = false
-            return@DisposableEffect onDispose { }
-        }
-        val tiltTracker = DeviceTiltTracker(context) { deg ->
-            horizonTiltDegrees = deg
-            val nowLevel = deg != null && abs(deg) <= 1.2f
-            if (nowLevel && !wasHorizonLevel) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
-            wasHorizonLevel = nowLevel
-        }
-        tiltTracker.start()
-        onDispose { tiltTracker.stop() }
     }
 
     val viewfinderHolder = remember { arrayOfNulls<NoctisViewfinderSurface>(1) }
@@ -550,7 +528,7 @@ fun CameraScreen(
                 }
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
-                    horizonTiltDegrees = horizonTiltDegrees,
+                    isHostResumed = isHostResumed,
                     focusIndicatorOffset = focusIndicatorOffset,
                     focusTapSeq = focusTapSeq,
                     isDraggingEv = isDraggingEv,
