@@ -145,7 +145,7 @@
     <!-- Preset Tabs & Categories -->
     <string name="tab_daily_picks">★ Pilihan</string>
     <string name="category_analog">Analog</string>
-    <string name="category_ccd_2000s">2000s CCD</string>
+    <string name="category_ccd_2000s">2000-an</string>
     <string name="category_modern">Modern</string>
     <string name="category_custom">Kustom</string>
 

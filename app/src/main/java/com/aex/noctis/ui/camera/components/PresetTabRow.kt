@@ -48,12 +48,13 @@ fun PresetTabRow(
     tabs: List<PresetTab>,
     activeTab: PresetTab,
     onSelectTab: (PresetTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = NoctisDimens.SpaceMd)
 ) {
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = NoctisDimens.SpaceMd),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         items(tabs, key = { it.name }) { tab ->
             val selected = tab == activeTab
@@ -69,7 +70,7 @@ fun PresetTabRow(
             )
             Column(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 38.dp)
+                    .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
                     .clip(RoundedCornerShape(10.dp))
                     .selectable(
                         selected = selected,

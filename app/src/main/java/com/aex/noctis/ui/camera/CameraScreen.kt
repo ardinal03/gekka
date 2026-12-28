@@ -741,33 +741,16 @@ fun CameraScreen(
                     BottomDeckPanel.FILTER_STUDIO -> {
                         LookDrawer(
                             presets = state.presets,
-                            activePreset = state.activePreset,
                             activeTab = state.activePresetTab,
-                            tagline = NoctisStringMapper.presetTagline(state.activePreset),
                             tweak = state.tweak,
-                            opticalFx = state.opticalFx,
-                            dateStampVisible = isPhotoMode,
-                            onSelectTab = viewModel::selectPresetTab,
-                            onSelectPreset = { preset ->
+                            onSelectTab = { tab ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.selectPreset(preset)
+                                viewModel.selectPresetTab(tab)
                             },
-                            onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
-                            onCycleGrain = {
+                            onOpenTweakSheet = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cycleGrainLevel()
-                            },
-                            onToggleGlow = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleGlow()
-                            },
-                            onToggleDateStamp = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleDateStamp()
-                            },
-                            onOpenTweakSheet = viewModel::openTweakSheet,
-                            onResetTweak = viewModel::resetTweak,
-                            onSaveCustomPresetClick = viewModel::openSavePresetDialog
+                                viewModel.openTweakSheet()
+                            }
                         )
                     }
 

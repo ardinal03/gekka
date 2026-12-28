@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Implemented **UI Component #4 — Step 1 (`LookDrawer` Row 1 only)** (`LookDrawer.kt`, `PresetTabRow.kt`, `CameraScreen.kt`, `strings.xml`): replaced 5-row header clutter with a clean `48dp` Row 1 (`★ Pilihan · Analog · 2000-an · Modern` + single `Atur` button with haptics), removed `"2000s CCD"` jargon, and temporarily hid Rows 2–3 per user's focused row-by-row review flow.
 - **2026-12-28**: Removed redundant `×` close button from **UI Component #3 (`QuickControlTray`)** (`QuickControlTray.kt`, `CameraScreen.kt`) since outside-tap & Back already dismiss cleanly.
 - **2026-12-28**: Slimmed **UI Component #3 (`QuickControlTray`)** (`QuickControlTray.kt`, `CameraScreen.kt`, `strings.xml`): removed all 4 controls duplicated with `CameraTopBar` (`Flash`, `Timer`, `Rasio`/`Kualitas`, `Setelan`), collapsed tray to a crisp 1-row bar (`Terang` + inline EV ruler · `Garis & Level` · Photo-only `Frame` · `×` close button) with haptics, and aligned `hasActiveQuickOverrides` dot strictly to tray controls.
 - **2026-12-28**: Cleaned **UI Component #2 (`AdaptiveLensPills`)** (`AdaptiveLensPills.kt`, `NoctisStringMapper.kt`, `strings.xml`): removed floating text labels (`Lebar`/`Normal`/`Jalanan`/`Super Zoom`) on tap & zoom ruler so the right-side vertical rail stays ultra-clean and purely numeric (`10x..0.6x` + `3.4×` ruler).
