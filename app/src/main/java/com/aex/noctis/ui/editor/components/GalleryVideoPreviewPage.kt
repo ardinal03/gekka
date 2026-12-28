@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.media.MediaPlayer
 import android.widget.VideoView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -20,18 +21,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -57,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -64,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -78,11 +78,13 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
- * Native inline Video Preview & Playback page for Noctis `DCIM/Noctis` MP4 clips:
- * - Idle state renders the crisp decoded poster frame + Leica minimalist centered Play button
- *   and duration label, eliminating `SurfaceView` clipping artifacts during horizontal swiping.
- * - Active playback mounts `VideoView` exclusively while the page is stationary & focused,
- *   auto-unmounting on page swipe or `ON_PAUSE`.
+ * Samsung One UI 7 style inline Video Preview & Playback page for Noctis `DCIM/Noctis` MP4 clips:
+ * - Auto-plays silently in a smooth loop once the pager settles (`180ms` debounce), keeping the
+ *   center of the frame 100% unobstructed (zero giant Play button blocking the shot).
+ * - Seamless poster-to-video crossfade (`MEDIA_INFO_VIDEO_RENDERING_START`) eliminates black flashes
+ *   and unmounts `VideoView` instantly on swipe or vertical dismiss so there is zero `SurfaceView` bleed.
+ * - Floating borderless translucent bottom control strip (`Play/Pause` · slim scrubber · `Mute/Unmute`)
+ *   synced with chrome visibility.
  */
 @Composable
 fun GalleryVideoPreviewPage(
@@ -90,41 +92,54 @@ fun GalleryVideoPreviewPage(
     posterBitmap: Bitmap?,
     isCurrentPage: Boolean,
     isPagerScrolling: Boolean,
+    isDismissing: Boolean,
     showChrome: Boolean,
     onSingleTap: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var playbackActive by remember(item.uri.value) { mutableStateOf(false) }
+    var surfaceMounted by remember(item.uri.value) { mutableStateOf(false) }
+    var firstFrameReady by remember(item.uri.value) { mutableStateOf(false) }
     var isPlaying by remember(item.uri.value) { mutableStateOf(false) }
-    var isMuted by remember(item.uri.value) { mutableStateOf(false) }
+    var userPaused by remember(item.uri.value) { mutableStateOf(false) }
+    var isMuted by remember(item.uri.value) { mutableStateOf(true) }
     var positionMs by remember(item.uri.value) { mutableIntStateOf(0) }
     var durationMs by remember(item.uri.value) { mutableIntStateOf(item.durationMs.toInt().coerceAtLeast(0)) }
     var mediaPlayerRef by remember(item.uri.value) { mutableStateOf<MediaPlayer?>(null) }
     var videoViewRef by remember(item.uri.value) { mutableStateOf<VideoView?>(null) }
 
-    // Unmount SurfaceView immediately on swipe or losing focus to prevent pager bleed
-    LaunchedEffect(isCurrentPage, isPagerScrolling) {
-        if (!isCurrentPage || isPagerScrolling) {
-            if (playbackActive) {
+    val canHostVideo = isCurrentPage && !isPagerScrolling && !isDismissing
+
+    // Settle-debounced silent auto-play (One UI 7 style); instant unmount on swipe/dismiss
+    LaunchedEffect(canHostVideo, userPaused) {
+        if (!canHostVideo) {
+            if (surfaceMounted) {
                 try {
                     videoViewRef?.stopPlayback()
                 } catch (_: Exception) {
-                    // Ignore teardown errors on rapid swipe
+                    // Best-effort teardown on rapid swipe
                 }
-                playbackActive = false
+                surfaceMounted = false
+                firstFrameReady = false
                 isPlaying = false
-                positionMs = 0
                 mediaPlayerRef = null
                 videoViewRef = null
             }
+            if (!isCurrentPage) {
+                positionMs = 0
+                userPaused = false
+                isMuted = true
+            }
+        } else if (!surfaceMounted && !userPaused) {
+            delay(180L)
+            surfaceMounted = true
         }
     }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && playbackActive) {
+            if (event == Lifecycle.Event.ON_PAUSE && surfaceMounted) {
                 try {
                     videoViewRef?.pause()
                 } catch (_: Exception) {
@@ -144,17 +159,31 @@ fun GalleryVideoPreviewPage(
         }
     }
 
-    LaunchedEffect(playbackActive, isPlaying) {
-        while (playbackActive && isPlaying) {
+    LaunchedEffect(surfaceMounted, isPlaying) {
+        while (surfaceMounted && isPlaying) {
             val view = videoViewRef
             if (view != null) {
                 positionMs = runCatching { view.currentPosition }.getOrDefault(positionMs)
                 val realDur = runCatching { view.duration }.getOrDefault(0)
                 if (realDur > 0) durationMs = realDur
             }
-            delay(120L)
+            delay(90L)
         }
     }
+
+    // Safety fallback in case OEM decoder doesn't emit MEDIA_INFO_VIDEO_RENDERING_START
+    LaunchedEffect(surfaceMounted, isPlaying) {
+        if (surfaceMounted && isPlaying && !firstFrameReady) {
+            delay(220L)
+            firstFrameReady = true
+        }
+    }
+
+    val posterAlpha by animateFloatAsState(
+        targetValue = if (surfaceMounted && firstFrameReady) 0f else 1f,
+        animationSpec = tween(durationMillis = 130),
+        label = "video_poster_fade"
+    )
 
     Box(
         modifier = Modifier
@@ -164,43 +193,35 @@ fun GalleryVideoPreviewPage(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (posterBitmap != null && !posterBitmap.isRecycled) {
-            Image(
-                bitmap = posterBitmap.asImageBitmap(),
-                contentDescription = item.displayName,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else if (!playbackActive) {
-            CircularProgressIndicator(
-                color = NoctisColors.AccentAmber,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(28.dp)
-            )
-        }
-
-        if (playbackActive && isCurrentPage && !isPagerScrolling) {
+        if (surfaceMounted && canHostVideo) {
             AndroidView(
                 factory = { ctx ->
                     VideoView(ctx).apply {
                         setVideoURI(item.uri.value.toUri())
                         setOnPreparedListener { mp ->
                             mediaPlayerRef = mp
+                            mp.isLooping = true
                             val vol = if (isMuted) 0f else 1f
                             mp.setVolume(vol, vol)
+                            mp.setOnInfoListener { _, what, _ ->
+                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                    firstFrameReady = true
+                                }
+                                false
+                            }
                             if (mp.duration > 0) durationMs = mp.duration
-                            start()
-                            isPlaying = true
-                        }
-                        setOnCompletionListener {
-                            isPlaying = false
-                            playbackActive = false
-                            positionMs = 0
-                            mediaPlayerRef = null
+                            if (positionMs > 0 && positionMs < mp.duration) {
+                                seekTo(positionMs)
+                            }
+                            if (!userPaused) {
+                                start()
+                                isPlaying = true
+                            }
                         }
                         setOnErrorListener { _, _, _ ->
                             isPlaying = false
-                            playbackActive = false
+                            surfaceMounted = false
+                            firstFrameReady = false
                             mediaPlayerRef = null
                             true
                         }
@@ -211,97 +232,70 @@ fun GalleryVideoPreviewPage(
             )
         }
 
-        // Idle Poster Play Button + Duration
-        AnimatedVisibility(
-            visible = !playbackActive,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(140))
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
-                val scale by animateFloatAsState(
-                    targetValue = if (pressed) 0.88f else 1f,
-                    animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
-                    label = "video_play_scale"
-                )
-                Box(
+        // Poster frame remains layered above SurfaceView until first decoded video frame renders
+        if (posterAlpha > 0.01f) {
+            if (posterBitmap != null && !posterBitmap.isRecycled) {
+                Image(
+                    bitmap = posterBitmap.asImageBitmap(),
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(60.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.54f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                playbackActive = true
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(R.string.cd_play_video),
-                        tint = NoctisColors.TextPrimary,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-
-                if (durationMs > 0) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = formatVideoDuration(durationMs.toLong()),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = NoctisColors.TextPrimary.copy(alpha = 0.90f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.52f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = posterAlpha }
+                )
+            } else if (!surfaceMounted) {
+                CircularProgressIndicator(
+                    color = NoctisColors.AccentAmber,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(28.dp)
+                )
             }
         }
 
-        // Minimalist Inline Scrubber Controls while Playing (synced with chrome visibility)
+        // Samsung One UI 7 Floating Borderless Bottom Video Controls (synced with chrome)
         AnimatedVisibility(
-            visible = playbackActive && showChrome,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(140)),
+            visible = showChrome && !isDismissing,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 126.dp)
+                .padding(start = 18.dp, end = 18.dp, bottom = 128.dp)
         ) {
-            VideoPlaybackControlBar(
+            OneUiVideoControlStrip(
                 isPlaying = isPlaying,
                 isMuted = isMuted,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 onTogglePlayPause = {
-                    val view = videoViewRef ?: return@VideoPlaybackControlBar
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (isPlaying) {
-                        view.pause()
-                        isPlaying = false
+                    if (!surfaceMounted) {
+                        userPaused = false
+                        surfaceMounted = true
                     } else {
-                        view.start()
-                        isPlaying = true
+                        val view = videoViewRef ?: return@OneUiVideoControlStrip
+                        if (isPlaying) {
+                            view.pause()
+                            isPlaying = false
+                            userPaused = true
+                        } else {
+                            view.start()
+                            isPlaying = true
+                            userPaused = false
+                        }
                     }
                 },
                 onSeekTo = { targetMs ->
-                    videoViewRef?.seekTo(targetMs)
                     positionMs = targetMs
+                    if (!surfaceMounted) {
+                        surfaceMounted = true
+                    } else {
+                        try {
+                            videoViewRef?.seekTo(targetMs)
+                        } catch (_: Exception) {
+                            // Ignore seek while preparing
+                        }
+                    }
                 },
                 onToggleMute = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -320,7 +314,7 @@ fun GalleryVideoPreviewPage(
 }
 
 @Composable
-private fun VideoPlaybackControlBar(
+private fun OneUiVideoControlStrip(
     isPlaying: Boolean,
     isMuted: Boolean,
     positionMs: Int,
@@ -333,52 +327,37 @@ private fun VideoPlaybackControlBar(
     val fraction = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xCC0A0A0A))
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onTogglePlayPause
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
-                ),
-                tint = NoctisColors.TextPrimary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
+        OneUiCircleControl(
+            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = stringResource(
+                if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
+            ),
+            tint = NoctisColors.TextPrimary,
+            onClick = onTogglePlayPause
+        )
 
         Text(
             text = formatVideoDuration(positionMs.toLong()),
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum"
             ),
-            color = NoctisColors.TextPrimary.copy(alpha = 0.85f)
+            color = NoctisColors.TextPrimary.copy(alpha = 0.88f),
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 30.dp)
         )
 
-        VideoScrubberTrack(
+        OneUiVideoScrubber(
             fraction = fraction,
             onScrub = { f -> onSeekTo((f * safeDuration).toInt()) },
             modifier = Modifier
                 .weight(1f)
-                .height(32.dp)
-                .padding(horizontal = 4.dp)
+                .height(34.dp)
         )
 
         Text(
@@ -387,43 +366,84 @@ private fun VideoPlaybackControlBar(
                 fontSize = 11.sp,
                 fontFeatureSettings = "tnum"
             ),
-            color = NoctisColors.TextSecondary
+            color = NoctisColors.TextPrimary.copy(alpha = 0.62f),
+            textAlign = TextAlign.Start,
+            modifier = Modifier.widthIn(min = 30.dp)
         )
 
-        Spacer(modifier = Modifier.width(2.dp))
-
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onToggleMute
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (isMuted) {
-                    Icons.AutoMirrored.Rounded.VolumeOff
-                } else {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                },
-                contentDescription = stringResource(R.string.cd_toggle_mute),
-                tint = NoctisColors.TextPrimary.copy(alpha = 0.90f),
-                modifier = Modifier.size(19.dp)
-            )
-        }
+        OneUiCircleControl(
+            icon = if (isMuted) {
+                Icons.AutoMirrored.Rounded.VolumeOff
+            } else {
+                Icons.AutoMirrored.Rounded.VolumeUp
+            },
+            contentDescription = stringResource(R.string.cd_toggle_mute),
+            tint = if (isMuted) NoctisColors.TextPrimary.copy(alpha = 0.86f) else NoctisColors.AccentAmber,
+            onClick = onToggleMute
+        )
     }
 }
 
 @Composable
-private fun VideoScrubberTrack(
+private fun OneUiCircleControl(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
+        label = "oneui_vid_btn"
+    )
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.48f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+@Composable
+private fun OneUiVideoScrubber(
     fraction: Float,
     onScrub: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val clamped = fraction.coerceIn(0f, 1f)
+    var isDragging by remember { mutableStateOf(false) }
+    val thumbRadiusDp by animateDpAsState(
+        targetValue = if (isDragging) 6.5.dp else 4.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "oneui_scrubber_thumb"
+    )
+    val trackStrokeDp by animateDpAsState(
+        targetValue = if (isDragging) 4.dp else 2.5.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "oneui_scrubber_track"
+    )
+
     Canvas(
         modifier = modifier
             .pointerInput(Unit) {
@@ -432,7 +452,11 @@ private fun VideoScrubberTrack(
                 }
             }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, _ ->
+                detectHorizontalDragGestures(
+                    onDragStart = { isDragging = true },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
+                ) { change, _ ->
                     change.consume()
                     if (size.width > 0) {
                         onScrub((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
@@ -441,27 +465,29 @@ private fun VideoScrubberTrack(
             }
     ) {
         val centerY = size.height / 2f
-        val thumbRadius = 5.dp.toPx()
-        val trackStart = thumbRadius
-        val trackEnd = (size.width - thumbRadius).coerceAtLeast(trackStart)
+        val thumbRadius = thumbRadiusDp.toPx()
+        val trackWidth = trackStrokeDp.toPx()
+        val pad = 7.dp.toPx()
+        val trackStart = pad
+        val trackEnd = (size.width - pad).coerceAtLeast(trackStart)
         val activeX = trackStart + (trackEnd - trackStart) * clamped
 
         drawLine(
-            color = Color.White.copy(alpha = 0.22f),
+            color = Color.White.copy(alpha = 0.28f),
             start = Offset(trackStart, centerY),
             end = Offset(trackEnd, centerY),
-            strokeWidth = 2.5.dp.toPx(),
+            strokeWidth = trackWidth,
             cap = StrokeCap.Round
         )
         drawLine(
-            color = NoctisColors.AccentAmber,
+            color = if (isDragging) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.94f),
             start = Offset(trackStart, centerY),
             end = Offset(activeX, centerY),
-            strokeWidth = 2.5.dp.toPx(),
+            strokeWidth = trackWidth,
             cap = StrokeCap.Round
         )
         drawCircle(
-            color = NoctisColors.TextPrimary,
+            color = Color.White,
             radius = thumbRadius,
             center = Offset(activeX, centerY)
         )

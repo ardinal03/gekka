@@ -1,6 +1,8 @@
 package com.aex.noctis.ui.editor.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,21 +24,29 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.ui.theme.NoctisColors
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen swipeable Leica/Apple-style Photo Preview Carousel for all photos captured by Noctis:
@@ -52,16 +63,94 @@ fun GalleryPreviewCarousel(
     isLoadingGallery: Boolean,
     showChrome: Boolean,
     onToggleChrome: () -> Unit,
+    onDismissProgressChange: (Float) -> Unit,
+    onDismissGesture: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 108.dp.toPx() }
+    val maxDragPx = with(density) { 360.dp.toPx() }
+
     var activePageZoomed by remember { mutableStateOf(false) }
+    val dismissOffsetY = remember { Animatable(0f) }
 
     LaunchedEffect(pagerState.currentPage) {
         activePageZoomed = false
     }
 
+    val dismissProgress = (dismissOffsetY.value / maxDragPx).coerceIn(0f, 1f)
+    LaunchedEffect(dismissProgress) {
+        onDismissProgressChange(dismissProgress)
+    }
+
+    val liftScale = 1f - (dismissProgress * 0.20f)
+    val liftCornerDp = (dismissProgress * 28f).dp
+
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(activePageZoomed) {
+                if (activePageZoomed) return@pointerInput
+                val touchSlop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var totalDx = 0f
+                    var totalDy = 0f
+                    var lockedVertical = false
+                    var aborted = false
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.count { it.pressed }
+                        if (pressed == 0) break
+                        if (pressed >= 2) {
+                            aborted = true
+                            break
+                        }
+                        val change = event.changes.first()
+                        val delta = change.positionChange()
+                        if (!lockedVertical) {
+                            totalDx += delta.x
+                            totalDy += delta.y
+                            if (abs(totalDx) > touchSlop && abs(totalDx) >= abs(totalDy)) {
+                                aborted = true
+                                break
+                            }
+                            if (totalDy > touchSlop && totalDy > abs(totalDx) * 1.35f) {
+                                lockedVertical = true
+                            }
+                        }
+                        if (lockedVertical) {
+                            change.consume()
+                            val nextY = (dismissOffsetY.value + delta.y).coerceAtLeast(0f)
+                            scope.launch { dismissOffsetY.snapTo(nextY) }
+                        }
+                    }
+
+                    if (lockedVertical && !aborted) {
+                        if (dismissOffsetY.value >= dismissThresholdPx) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDismissGesture()
+                        } else {
+                            scope.launch {
+                                dismissOffsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f)
+                                )
+                            }
+                        }
+                    } else if (dismissOffsetY.value > 0f) {
+                        scope.launch {
+                            dismissOffsetY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 500f)
+                            )
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         when {
@@ -84,9 +173,16 @@ fun GalleryPreviewCarousel(
                     state = pagerState,
                     beyondViewportPageCount = 1,
                     pageSpacing = 12.dp,
-                    userScrollEnabled = !activePageZoomed,
+                    userScrollEnabled = !activePageZoomed && dismissOffsetY.value < 1f,
                     key = { index -> photos.getOrNull(index)?.uri?.value ?: "page_$index" },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationY = dismissOffsetY.value
+                            scaleX = liftScale
+                            scaleY = liftScale
+                        }
+                        .clip(RoundedCornerShape(liftCornerDp))
                 ) { page ->
                     val item = photos.getOrNull(page) ?: return@HorizontalPager
                     val isCurrent = page == pagerState.currentPage
@@ -99,6 +195,7 @@ fun GalleryPreviewCarousel(
                             posterBitmap = bitmap,
                             isCurrentPage = isCurrent,
                             isPagerScrolling = pagerState.isScrollInProgress,
+                            isDismissing = dismissOffsetY.value > 2f,
                             showChrome = showChrome,
                             onSingleTap = onToggleChrome
                         )

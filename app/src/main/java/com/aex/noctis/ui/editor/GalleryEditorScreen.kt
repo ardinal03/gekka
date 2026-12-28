@@ -25,12 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -119,10 +121,14 @@ fun GalleryEditorScreen(
         }
     }
 
+    var previewDismissProgress by remember { mutableFloatStateOf(0f) }
+    val backdropAlpha = if (state.isEditing) 1f else (1f - previewDismissProgress * 0.65f).coerceIn(0.25f, 1f)
+    val chromeDismissAlpha = (1f - previewDismissProgress * 2.5f).coerceIn(0f, 1f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NoctisColors.BackgroundPure)
+            .background(NoctisColors.BackgroundPure.copy(alpha = backdropAlpha))
     ) {
         AnimatedContent(
             targetState = state.isEditing,
@@ -162,14 +168,18 @@ fun GalleryEditorScreen(
                         thumbnailBitmaps = state.thumbnailBitmaps,
                         isLoadingGallery = state.isLoadingGallery,
                         showChrome = showChrome,
-                        onToggleChrome = { showChrome = !showChrome }
+                        onToggleChrome = { showChrome = !showChrome },
+                        onDismissProgressChange = { previewDismissProgress = it },
+                        onDismissGesture = onNavigateBack
                     )
 
                     AnimatedVisibility(
                         visible = showChrome,
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(160)),
-                        modifier = Modifier.align(Alignment.TopCenter)
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .graphicsLayer { alpha = chromeDismissAlpha }
                     ) {
                         GalleryPreviewTopBar(
                             activePhoto = activePhoto,
@@ -184,7 +194,9 @@ fun GalleryEditorScreen(
                         visible = showChrome && state.galleryPhotos.isNotEmpty(),
                         enter = fadeIn(tween(180)),
                         exit = fadeOut(tween(160)),
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .graphicsLayer { alpha = chromeDismissAlpha }
                     ) {
                         GalleryPreviewBottomBar(
                             photos = state.galleryPhotos,
