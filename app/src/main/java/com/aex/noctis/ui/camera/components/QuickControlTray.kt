@@ -132,6 +132,15 @@ fun QuickControlTray(
                 )
             )
         }
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.Tune,
+                label = stringResource(R.string.tray_pro),
+                value = stringResource(if (proModeEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
+                active = proModeEnabled,
+                onClick = onToggleProMode
+            )
+        )
         if (showGrain) {
             add(
                 QuickTileSpec(
@@ -156,15 +165,6 @@ fun QuickControlTray(
                 )
             )
         }
-        add(
-            QuickTileSpec(
-                icon = Icons.Outlined.Tune,
-                label = stringResource(R.string.tray_pro),
-                value = stringResource(if (proModeEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
-                active = proModeEnabled,
-                onClick = onToggleProMode
-            )
-        )
     }
 
     val rows = tiles.chunked(3)
