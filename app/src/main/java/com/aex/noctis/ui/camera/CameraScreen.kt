@@ -96,6 +96,7 @@ import com.aex.noctis.ui.camera.components.QuickControlTray
 import com.aex.noctis.ui.camera.components.RecordingTimerPill
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SimpleTweakSheet
+import com.aex.noctis.ui.camera.components.suggestCustomPresetName
 import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
@@ -909,6 +910,7 @@ fun CameraScreen(
 
     if (state.isSavePresetDialogOpen) {
         SaveCustomPresetDialog(
+            suggestedName = suggestCustomPresetName(state.activePreset.name, state.tweak),
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
         )

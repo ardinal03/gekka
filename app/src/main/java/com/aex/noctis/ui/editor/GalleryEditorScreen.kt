@@ -24,6 +24,7 @@ import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
 import com.aex.noctis.ui.camera.components.SimpleTweakSheet
+import com.aex.noctis.ui.camera.components.suggestCustomPresetName
 import com.aex.noctis.ui.editor.components.EditorControlDock
 import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
 import com.aex.noctis.ui.editor.components.EditorTopBar
@@ -137,6 +138,7 @@ fun GalleryEditorScreen(
 
     if (state.isSavePresetDialogOpen) {
         SaveCustomPresetDialog(
+            suggestedName = suggestCustomPresetName(state.activePreset.name, state.tweak),
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
         )

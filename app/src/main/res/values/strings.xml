@@ -23,7 +23,6 @@
     <!-- Top Bar & Quick Actions -->
     <string name="action_tweak">Atur</string>
     <string name="action_reset">Reset</string>
-    <string name="action_save_preset">Simpan Preset Baru</string>
     <string name="action_cancel">Batal</string>
     <string name="action_save">Simpan</string>
     <string name="action_done">Selesai</string>
@@ -58,7 +57,6 @@
     <string name="cd_exit_pro">Keluar Mode Pro</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
-    <string name="tweak_sheet_title">Atur Halus — %1$s</string>
     <string name="slider_intensity">Kekuatan</string>
     <string name="slider_brightness">Terang / Gelap</string>
     <string name="slider_warmth">Hangat / Dingin</string>

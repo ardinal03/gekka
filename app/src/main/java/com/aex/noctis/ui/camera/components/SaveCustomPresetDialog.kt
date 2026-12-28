@@ -11,16 +11,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
+import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.ui.theme.NoctisColors
+import kotlin.math.abs
 
 private const val MAX_PRESET_NAME_LENGTH = 40
+
+/**
+ * Generates a natural Indonesian preset name suggestion from the dominant tweak axis so newbies
+ * can save a custom preset in 1 tap without struggling to invent a name (e.g. `"Gold 200 · Hangat"`).
+ */
+fun suggestCustomPresetName(basePresetName: String, tweak: SimpleTweak): String {
+    val axes = listOf(
+        abs(tweak.warmth) to if (tweak.warmth >= 0f) "Hangat" else "Sejuk",
+        abs(tweak.brightness) to if (tweak.brightness >= 0f) "Cerah" else "Gelap",
+        abs(tweak.clarity) to if (tweak.clarity >= 0f) "Tajam" else "Lembut"
+    )
+    val dominant = axes.maxByOrNull { it.first }
+    val mood = if (dominant != null && dominant.first >= 0.05f) dominant.second else "Halus"
+    return "$basePresetName · $mood".take(MAX_PRESET_NAME_LENGTH)
+}
 
 @Composable
 fun SaveCustomPresetDialog(
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    suggestedName: String = ""
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable(suggestedName) {
+        mutableStateOf(suggestedName.take(MAX_PRESET_NAME_LENGTH))
+    }
     val trimmed = name.trim()
 
     AlertDialog(

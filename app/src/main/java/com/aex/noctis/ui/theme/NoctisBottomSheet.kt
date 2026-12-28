@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,6 +69,8 @@ fun NoctisBottomSheet(
     onDismiss: () -> Unit,
     scrimAlpha: Float = 0.68f,
     dismissOnScrimTap: Boolean = true,
+    showDoneAction: Boolean = true,
+    headerAction: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -163,7 +166,9 @@ fun NoctisBottomSheet(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -172,27 +177,34 @@ fun NoctisBottomSheet(
                             style = MaterialTheme.typography.titleLarge,
                             color = NoctisColors.TextPrimary
                         )
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 64.dp, minHeight = NoctisDimens.MinTouchTarget)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(
-                                        bounded = true,
-                                        color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
-                                    ),
-                                    role = Role.Button,
-                                    onClick = onDismiss
-                                )
-                                .padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            Text(
-                                text = stringResource(R.string.action_done),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = NoctisColors.AccentAmber
+                        if (headerAction != null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                content = headerAction
                             )
+                        } else if (showDoneAction) {
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 64.dp, minHeight = NoctisDimens.MinTouchTarget)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(
+                                            bounded = true,
+                                            color = NoctisColors.AccentAmber.copy(alpha = 0.28f)
+                                        ),
+                                        role = Role.Button,
+                                        onClick = onDismiss
+                                    )
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.action_done),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = NoctisColors.AccentAmber
+                                )
+                            }
                         }
                     }
                 }
