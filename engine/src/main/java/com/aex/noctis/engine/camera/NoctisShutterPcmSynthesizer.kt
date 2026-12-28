@@ -24,9 +24,9 @@ object NoctisShutterPcmSynthesizer {
     const val DURATION_MS: Int = 48
     const val SAMPLE_COUNT: Int = (SAMPLE_RATE_HZ * DURATION_MS) / 1_000
 
-    private const val TARGET_PEAK_AMPLITUDE = 0.52
+    private const val TARGET_PEAK_AMPLITUDE = 0.85
     private const val SECOND_IMPULSE_START_SEC = 0.0225
-    private const val FADE_IN_SEC = 0.0008
+    private const val FADE_IN_SEC = 0.0006
     private const val FADE_OUT_SEC = 0.0040
 
     fun synthesizePcm16(): ShortArray {
@@ -50,26 +50,26 @@ object NoctisShutterPcmSynthesizer {
             lpNoise1 += 0.16 * (white - lpNoise1)
             lpNoise2 += 0.16 * (lpNoise1 - lpNoise2)
 
-            // Impulse 1: curtain/leaf release (`0..~14 ms`)
-            val freqBody1 = 115.0 + 95.0 * exp(-t / 0.0032)
+            // Impulse 1: curtain/leaf release (`0..~14 ms`) tuned for smartphone micro-speakers
+            val freqBody1 = 220.0 + 180.0 * exp(-t / 0.0030)
             phaseBody1 += 2.0 * PI * freqBody1 * dt
-            val body1 = sin(phaseBody1) * exp(-t / 0.0040) * 0.68
+            val body1 = sin(phaseBody1) * exp(-t / 0.0042) * 0.62
             val click1 = (
-                sin(2.0 * PI * 1450.0 * t) * 0.34 +
-                    sin(2.0 * PI * 2350.0 * t) * 0.12
-                ) * exp(-t / 0.0015)
-            val brush1 = lpNoise2 * exp(-t / 0.0022) * 0.14
+                sin(2.0 * PI * 1280.0 * t) * 0.42 +
+                    sin(2.0 * PI * 2150.0 * t) * 0.18
+                ) * exp(-t / 0.0018)
+            val brush1 = lpNoise2 * exp(-t / 0.0024) * 0.16
 
             var sample = body1 + click1 + brush1
 
             // Impulse 2: softer, warmer curtain settle (`22.5..48 ms`)
             val t2 = t - SECOND_IMPULSE_START_SEC
             if (t2 >= 0.0) {
-                val freqBody2 = 95.0 + 70.0 * exp(-t2 / 0.0038)
+                val freqBody2 = 180.0 + 130.0 * exp(-t2 / 0.0036)
                 phaseBody2 += 2.0 * PI * freqBody2 * dt
-                val body2 = sin(phaseBody2) * exp(-t2 / 0.0052) * 0.42
-                val click2 = sin(2.0 * PI * 1120.0 * t2) * exp(-t2 / 0.0018) * 0.16
-                val brush2 = lpNoise2 * exp(-t2 / 0.0026) * 0.07
+                val body2 = sin(phaseBody2) * exp(-t2 / 0.0052) * 0.40
+                val click2 = sin(2.0 * PI * 980.0 * t2) * exp(-t2 / 0.0020) * 0.20
+                val brush2 = lpNoise2 * exp(-t2 / 0.0026) * 0.08
                 sample += body2 + click2 + brush2
             }
 

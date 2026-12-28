@@ -22,16 +22,16 @@ class NoctisShutterPcmSynthesizerTest {
         assertEquals(0, pcmA.first().toInt())
         assertTrue(abs(pcmA.last().toInt()) <= 2)
 
-        // Peak must stay controlled & intimate (~0.52 FS, never jarring/clipping)
+        // Peak must stay cleanly below clipping (~0.85 FS for crisp audibility at normal media volume)
         val peak = pcmA.maxOf { abs(it.toInt()) }
-        assertTrue("Expected audible peak > 10000, got $peak", peak > 10_000)
-        assertTrue("Expected intimate peak <= 18000, got $peak", peak <= 18_000)
+        assertTrue("Expected audible peak > 20000, got $peak", peak > 20_000)
+        assertTrue("Expected non-clipping peak <= 29000, got $peak", peak <= 29_000)
 
         // Verify twin-impulse articulation (energy in both opening release and softer settle)
         val firstImpulsePeak = pcmA.slice(0 until 600).maxOf { abs(it.toInt()) }
         val secondImpulsePeak = pcmA.slice(1_080 until 1_680).maxOf { abs(it.toInt()) }
         assertTrue("First impulse should dominate", firstImpulsePeak > secondImpulsePeak)
-        assertTrue("Second settle impulse should be audible", secondImpulsePeak > 3_500)
+        assertTrue("Second settle impulse should be audible", secondImpulsePeak > 5_000)
     }
 
     @Test

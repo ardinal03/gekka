@@ -82,8 +82,11 @@ class NoctisShutterSound(context: Context) {
         releaseSoftPhotoTrackLocked()
         val pcm = NoctisShutterPcmSynthesizer.synthesizePcm16()
         val bufferBytes = pcm.size * Short.SIZE_BYTES
+        // Route through USAGE_MEDIA (STREAM_MUSIC, without requesting audio focus) so the soft
+        // shutter remains audible even when One UI System/Touch sounds are muted (streamVolume=0),
+        // while still honoring Vibrate/Silent ringer mode via resolveShouldPlay().
         val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val format = AudioFormat.Builder()
