@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -73,13 +74,15 @@ private val FILMSTRIP_ITEM_SHAPE = RoundedCornerShape(5.dp)
 /**
  * Minimalist Gallery Preview Header:
  * - Left: ripple-free `←` Back button.
- * - Right: subtle tabular index (`1 / N`) when multiple Noctis photos exist (zero gallery-picker clutter).
+ * - Center: subtle tabular index (`1 / N`) when multiple Noctis photos exist.
+ * - Right: ripple-free Gallery Picker icon to open any Samsung Gallery photo.
  */
 @Composable
 fun GalleryPreviewTopBar(
     currentIndex: Int,
     totalCount: Int,
     onBack: () -> Unit,
+    onPickOtherPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val topVeil = remember {
@@ -100,7 +103,7 @@ fun GalleryPreviewTopBar(
             .fillMaxWidth()
             .background(topVeil)
             .statusBarsPadding()
-            .padding(start = 8.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -121,7 +124,15 @@ fun GalleryPreviewTopBar(
                 ),
                 color = NoctisColors.TextPrimary.copy(alpha = 0.78f)
             )
+        } else {
+            Spacer(modifier = Modifier.width(1.dp))
         }
+
+        PreviewIconAction(
+            icon = Icons.Outlined.PhotoLibrary,
+            contentDescription = stringResource(R.string.cd_pick_other_photo),
+            onClick = onPickOtherPhoto
+        )
     }
 }
 

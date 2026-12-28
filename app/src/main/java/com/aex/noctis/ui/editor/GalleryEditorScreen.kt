@@ -142,7 +142,8 @@ fun GalleryEditorScreen(
                         GalleryPreviewTopBar(
                             currentIndex = state.currentPhotoIndex,
                             totalCount = state.galleryPhotos.size,
-                            onBack = onNavigateBack
+                            onBack = onNavigateBack,
+                            onPickOtherPhoto = openDevicePicker
                         )
                     }
 
