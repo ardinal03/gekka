@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Placed `%` readout cleanly on the right side of **`NoctisExpressiveSlider`** (`NoctisExpressiveSlider.kt`, vertically centered with track, tabular-nums, Amber highlight while dragging).
 - **2026-12-28**: Fixed frame-0 `coerceIn` crash in **`NoctisExpressiveSlider`** when `trackWidthPx == 0f` before `onSizeChanged` (`maxShift = (trackWidthPx / 2f - 22f).coerceAtLeast(0f)`).
 - **2026-12-28**: Built **Material 3 Expressive Split-Track Vertical-Bar Slider (`NoctisExpressiveSlider`)** matching user's `docs/img.png` reference (`NoctisExpressiveSlider.kt`, `LookDrawer.kt`): `16dp` split track (`8dp` outer / `2dp` inner cut corners + `6dp` gap), tactile vertical Warm Amber bar handle (`4dp×32dp` -> `3dp×36dp` on drag), 5 stop dots (`0/25/50/75/100%`) with haptic detents, and drag-only floating `%` readout for 100% vertical/horizontal symmetry.
 - **2026-12-28**: Upgraded **`LookDrawer` Row 2 to Symmetrical Capsule Fill Slider (`NoctisCapsuleSlider`) & Vertically Centered `PresetTabRow`** (`NoctisCapsuleSlider.kt`, `PresetTabRow.kt`, `LookDrawer.kt`): replaced the tick slider with an iOS/One UI 7-inspired full-width matte capsule (`28dp->32dp` drag bloom, Warm Amber gradient fill, nested contrast-adaptive `%` readout, 10% haptic detents), centered tab text vertically with `Atur`, and aligned both rows symmetrically to the `16dp` left/right grid.

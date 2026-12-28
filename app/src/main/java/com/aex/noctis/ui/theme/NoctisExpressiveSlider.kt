@@ -1,23 +1,19 @@
 package com.aex.noctis.ui.theme
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,22 +29,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Material 3 Expressive Split-Track Vertical-Bar Slider (`0f..1f`):
- * - Symmetrical full-width `16dp` split track (`8dp` outer semicircular caps, `2dp` inner cut
- *   corners separated by a crisp `6dp` gap around the vertical Amber handle).
+ * - `16dp` split track (`8dp` outer semicircular caps, `2dp` inner cut corners separated by a
+ *   crisp `6dp` gap around the vertical Amber handle) + 5 subtle stop dots (`0/25/50/75/100%`).
  * - Tactile vertical handle (`4dp×32dp` idle -> `3dp×36dp` squeeze-bloom while dragging).
- * - 5 subtle stop dots (`0/25/50/75/100%`) with micro-haptic detents and floating `%` readout
- *   shown cleanly while dragging so the idle bar remains 100% symmetrical.
+ * - Clean tabular `%` readout vertically centered on the right edge.
  */
 @Composable
 fun NoctisExpressiveSlider(
@@ -57,11 +50,9 @@ fun NoctisExpressiveSlider(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val clamped = value.coerceIn(0f, 1f)
     val latestOnChange by rememberUpdatedState(onValueChange)
     var isDragging by remember { mutableStateOf(false) }
-    var trackWidthPx by remember { mutableFloatStateOf(0f) }
     var lastHapticBucket by remember { mutableIntStateOf((clamped * 4f).roundToInt()) }
 
     val handleWidth by animateDpAsState(
@@ -78,53 +69,52 @@ fun NoctisExpressiveSlider(
     val activePath = remember { Path() }
     val inactivePath = remember { Path() }
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(NoctisDimens.MinTouchTarget)
-            .onSizeChanged { trackWidthPx = it.width.toFloat() }
-            .pointerInput(Unit) {
-                val insetPx = 8.dp.toPx()
-                fun xToValue(xPx: Float): Float {
-                    val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
-                    return ((xPx - insetPx) / usable).coerceIn(0f, 1f)
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true)
-                    down.consume()
-                    isDragging = true
-                    val initial = xToValue(down.position.x)
-                    val initialBucket = (initial * 4f).roundToInt()
-                    if (initialBucket != lastHapticBucket) {
-                        lastHapticBucket = initialBucket
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    latestOnChange(initial)
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val active = event.changes.firstOrNull { it.pressed }
-                        if (active == null) {
-                            isDragging = false
-                            break
-                        }
-                        active.consume()
-                        val next = xToValue(active.position.x)
-                        val bucket = (next * 4f).roundToInt()
-                        if (bucket != lastHapticBucket) {
-                            lastHapticBucket = bucket
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        latestOnChange(next)
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
+            .height(NoctisDimens.MinTouchTarget),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Canvas(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .height(NoctisDimens.MinTouchTarget)
+                .pointerInput(Unit) {
+                    val insetPx = 8.dp.toPx()
+                    fun xToValue(xPx: Float): Float {
+                        val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
+                        return ((xPx - insetPx) / usable).coerceIn(0f, 1f)
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        down.consume()
+                        isDragging = true
+                        val initial = xToValue(down.position.x)
+                        val initialBucket = (initial * 4f).roundToInt()
+                        if (initialBucket != lastHapticBucket) {
+                            lastHapticBucket = initialBucket
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        latestOnChange(initial)
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val active = event.changes.firstOrNull { it.pressed }
+                            if (active == null) {
+                                isDragging = false
+                                break
+                            }
+                            active.consume()
+                            val next = xToValue(active.position.x)
+                            val bucket = (next * 4f).roundToInt()
+                            if (bucket != lastHapticBucket) {
+                                lastHapticBucket = bucket
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            latestOnChange(next)
+                        }
+                    }
+                }
         ) {
             val trackH = 16.dp.toPx()
             val outerR = CornerRadius(trackH / 2f, trackH / 2f)
@@ -208,31 +198,18 @@ fun NoctisExpressiveSlider(
             )
         }
 
-        // Crisp `%` readout floats gently above the vertical bar ONLY while dragging
-        val insetPx = with(density) { 8.dp.toPx() }
-        val usablePx = (trackWidthPx - insetPx * 2f).coerceAtLeast(1f)
-        val rawCenterX = insetPx + clamped * usablePx
-        val maxShift = (trackWidthPx / 2f - 22f).coerceAtLeast(0f)
-        val clampedBadgeOffsetX = (rawCenterX - trackWidthPx / 2f).coerceIn(-maxShift, maxShift)
-        val liftY = with(density) { (-30).dp.roundToPx() }
+        Spacer(modifier = Modifier.width(10.dp))
 
-        AnimatedVisibility(
-            visible = isDragging,
-            enter = fadeIn(tween(110)),
-            exit = fadeOut(tween(180)),
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset { IntOffset(clampedBadgeOffsetX.roundToInt(), liftY) }
-        ) {
-            Text(
-                text = "${(clamped * 100f).roundToInt()}%",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = NoctisColors.AccentAmber,
-                maxLines = 1
-            )
-        }
+        Text(
+            text = "${(clamped * 100f).roundToInt()}%",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (isDragging) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.90f),
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(38.dp)
+        )
     }
 }
