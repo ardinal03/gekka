@@ -264,33 +264,20 @@ private fun InlineEvRulerBar(
             .padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Fixed 78dp label + signed tabular readout guarantees 0px slider shift across -17..+17
-        Row(
-            modifier = Modifier.width(78.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.tray_ev),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = NoctisColors.TextSecondary,
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = evText,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = if (isModified) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.85f),
-                maxLines = 1
-            )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
+        // Fixed 38dp signed tabular readout balances the 36dp right Reset slot (0px shift, zero word repetition)
+        Text(
+            text = evText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (isModified) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.85f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.width(38.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
         NoctisExpressiveSlider(
             value = visualRel,
             onValueChange = { rel ->

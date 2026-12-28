@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Removed redundant `"Terang"` word from `QuickControlTray`'s EV bar (`QuickControlTray.kt`), leaving a clean centered `38dp` tabular value (`+3`/`0`/`-12`) on the left balancing the `36dp` Reset slot on the right.
 - **2026-12-28**: Streamlined `QuickControlTray`'s `Terang` EV bar layout (`QuickControlTray.kt`, `NoctisExpressiveSlider.kt`): replaced redundant left Sun icon with a fixed-width `78dp` `"Terang +X"` tabular readout on the left, full clean `NoctisExpressiveSlider(showValueLabel = false)` in the center, and fixed `36dp` Reset icon on the right (0px shift).
 - **2026-12-28**: Decoupled visual float tracking (`visualRel`) from integer Camera2 EV steps inside `QuickControlTray`'s `InlineEvRulerBar` (`QuickControlTray.kt`) so the Expressive slider handle glides smoothly 1:1 at 120Hz without integer step-snapping.
 - **2026-12-28**: Upgraded **`QuickControlTray` `Terang` EV bar** (`QuickControlTray.kt`) to bipolar **`NoctisExpressiveSlider`** centered symmetrically at baseline `0` with fixed-width tabular readout & fixed `36dp` fading `Refresh` reset slot — eliminating horizontal slider jumping ("pindah-pindah posisi") and legacy `NoctisSlider`/ripple clutter.
