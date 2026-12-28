@@ -32,12 +32,12 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,8 +65,7 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
-import com.aex.noctis.ui.theme.NoctisDimens
-import com.aex.noctis.ui.theme.NoctisSlider
+import com.aex.noctis.ui.theme.NoctisExpressiveSlider
 import kotlin.math.roundToInt
 
 private data class QuickTileSpec(
@@ -227,54 +226,87 @@ private fun InlineEvRulerBar(
     evRange: IntRange,
     onExposureOffsetChange: (Int) -> Unit
 ) {
-    val minEv = evRange.first.toFloat()
-    val maxEv = evRange.last.coerceAtLeast(evRange.first + 1).toFloat()
-    val relativeEv = exposureOffset - baselineExposureOffset
+    val haptic = LocalHapticFeedback.current
+    val halfSpan = minOf(
+        (baselineExposureOffset - evRange.first).coerceAtLeast(1),
+        (evRange.last - baselineExposureOffset).coerceAtLeast(1)
+    )
+    val relativeEv = (exposureOffset - baselineExposureOffset).coerceIn(-halfSpan, halfSpan)
+    val isModified = relativeEv != 0
+    val resetAlpha by animateFloatAsState(
+        targetValue = if (isModified) 1f else 0f,
+        animationSpec = tween(160),
+        label = "ev_reset_alpha"
+    )
+    val resetScale by animateFloatAsState(
+        targetValue = if (isModified) 1f else 0.72f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
+        label = "ev_reset_scale"
+    )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
+            .padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = Icons.Outlined.WbSunny,
             contentDescription = null,
-            tint = NoctisColors.AccentAmber,
-            modifier = Modifier.size(16.dp)
+            tint = if (isModified) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
-            style = MaterialTheme.typography.labelMedium,
-            color = NoctisColors.AccentAmber
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        NoctisSlider(
-            value = exposureOffset.toFloat().coerceIn(minEv, maxEv),
-            onValueChange = { v -> onExposureOffsetChange(v.roundToInt()) },
-            valueRange = minEv..maxEv,
+        Spacer(modifier = Modifier.width(10.dp))
+        NoctisExpressiveSlider(
+            value = relativeEv.toFloat(),
+            onValueChange = { rel ->
+                val targetStep = (baselineExposureOffset + rel.roundToInt()).coerceIn(evRange)
+                if (targetStep != exposureOffset) {
+                    onExposureOffsetChange(targetStep)
+                }
+            },
+            valueRange = -halfSpan.toFloat()..halfSpan.toFloat(),
+            formatValue = { rel ->
+                val v = rel.roundToInt()
+                when {
+                    v > 0 -> "+$v"
+                    else -> "$v"
+                }
+            },
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(4.dp))
+        // Fixed-width 36dp slot guarantees 0px slider shift when Reset fades in/out
         Box(
             modifier = Modifier
-                .defaultMinSize(minWidth = 52.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = true, color = NoctisColors.AccentAmber.copy(alpha = 0.28f)),
-                    enabled = relativeEv != 0,
-                    role = Role.Button
-                ) {
-                    onExposureOffsetChange(baselineExposureOffset)
-                },
+                .size(36.dp)
+                .graphicsLayer {
+                    alpha = resetAlpha
+                    scaleX = resetScale
+                    scaleY = resetScale
+                }
+                .then(
+                    if (isModified) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onExposureOffsetChange(baselineExposureOffset)
+                            }
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = stringResource(R.string.action_reset),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (relativeEv != 0) NoctisColors.AccentAmber else NoctisColors.TextSecondary.copy(alpha = 0.5f)
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = stringResource(R.string.action_reset),
+                tint = NoctisColors.AccentAmber,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
