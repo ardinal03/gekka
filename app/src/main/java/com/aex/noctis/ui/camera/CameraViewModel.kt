@@ -324,7 +324,8 @@ class CameraViewModel(
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
                         volumeShutterEnabled = settings.volumeShutterEnabled,
-                        shutterSoundEnabled = settings.shutterSoundEnabled,
+                        photoShutterSoundEnabled = settings.photoShutterSoundEnabled,
+                        videoShutterSoundEnabled = settings.videoShutterSoundEnabled,
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
@@ -828,7 +829,7 @@ class CameraViewModel(
                 } else {
                     null
                 }
-                if (current.shutterSoundEnabled || isShutterSoundMandatory()) {
+                if (current.photoShutterSoundEnabled || isShutterSoundMandatory()) {
                     onPlayShutterSound()
                 }
                 val rawJpeg = cameraGateway.captureJpegBytes()
@@ -965,7 +966,7 @@ class CameraViewModel(
                         isQuickTrayOpen = false
                     )
                 }
-                if (_uiState.value.shutterSoundEnabled || isShutterSoundMandatory()) {
+                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
                     onPlayVideoStartSound()
                 }
                 recomputePowerPolicy()
@@ -990,7 +991,7 @@ class CameraViewModel(
             _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
-                if (_uiState.value.shutterSoundEnabled || isShutterSoundMandatory()) {
+                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
                     onPlayVideoStopSound()
                 }
                 _uiState.update {

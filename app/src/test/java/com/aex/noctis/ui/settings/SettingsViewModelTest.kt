@@ -39,11 +39,18 @@ class SettingsViewModelTest {
             openContentStream = { null }
         )
 
-        assertFalse(vm.uiState.value.settings.shutterSoundEnabled)
-        vm.setShutterSoundEnabled(true)
-        assertTrue(vm.uiState.value.settings.shutterSoundEnabled)
-        vm.setShutterSoundEnabled(false)
-        assertFalse(vm.uiState.value.settings.shutterSoundEnabled)
+        assertFalse(vm.uiState.value.settings.photoShutterSoundEnabled)
+        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
+        vm.setPhotoShutterSoundEnabled(true)
+        assertTrue(vm.uiState.value.settings.photoShutterSoundEnabled)
+        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
+        vm.setVideoShutterSoundEnabled(true)
+        assertTrue(vm.uiState.value.settings.videoShutterSoundEnabled)
+        vm.setPhotoShutterSoundEnabled(false)
+        assertFalse(vm.uiState.value.settings.photoShutterSoundEnabled)
+        assertTrue(vm.uiState.value.settings.videoShutterSoundEnabled)
+        vm.setVideoShutterSoundEnabled(false)
+        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
 
         vm.setVideoQuality(VideoQualityOption.UHD_4K_60)
         vm.setSignatureFrameEnabled(true)

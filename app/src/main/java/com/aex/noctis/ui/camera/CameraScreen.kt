@@ -303,6 +303,8 @@ fun CameraScreen(
     // Clean system Back dismissal for inline drawers, TopBar morph menu, & active Pro slider
     BackHandler(
         enabled = !state.isSettingsSheetOpen &&
+            !state.isTweakSheetOpen &&
+            !state.isSavePresetDialogOpen &&
             (expandedTopMenu != null || state.isLookDrawerOpen || state.isQuickTrayOpen || activeProTab != null)
     ) {
         when {
@@ -393,8 +395,8 @@ fun CameraScreen(
         hasFilmFxOverride
 
     val activeBottomPanel = when {
-        state.isLookDrawerOpen -> BottomDeckPanel.FILTER_STUDIO
-        state.isQuickTrayOpen && !state.isRecordingVideo -> BottomDeckPanel.FLYING_MENU
+        state.isLookDrawerOpen && !state.isTweakSheetOpen -> BottomDeckPanel.FILTER_STUDIO
+        state.isQuickTrayOpen && !state.isRecordingVideo && !state.isTweakSheetOpen -> BottomDeckPanel.FLYING_MENU
         else -> BottomDeckPanel.IDLE
     }
 
@@ -609,6 +611,8 @@ fun CameraScreen(
                 // 100% Background-Free Floating Smart Hint at top edge of viewfinder (swipe-to-dismiss)
                 val showSmartHint = state.activeHint != null &&
                     state.presetSwipeBannerName == null &&
+                    !state.isTweakSheetOpen &&
+                    !state.isSettingsSheetOpen &&
                     (activeBottomPanel == BottomDeckPanel.IDLE ||
                         (activeBottomPanel == BottomDeckPanel.FILTER_STUDIO &&
                             state.activeHint?.action == SmartHintAction.EnableFlash))
@@ -638,7 +642,9 @@ fun CameraScreen(
         AnimatedVisibility(
             visible = state.activeLens != LensType.FRONT &&
                 state.availableBackLenses.isNotEmpty() &&
-                activeBottomPanel == BottomDeckPanel.IDLE,
+                activeBottomPanel == BottomDeckPanel.IDLE &&
+                !state.isTweakSheetOpen &&
+                !state.isSettingsSheetOpen,
             enter = fadeIn(tween(180)) + slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 460f)) { it / 2 },
             exit = fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { it / 3 },
             modifier = Modifier

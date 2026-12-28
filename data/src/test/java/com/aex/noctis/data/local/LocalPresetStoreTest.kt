@@ -49,7 +49,8 @@ class LocalPresetStoreTest {
 
                 assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
                 assertFalse(repo.settings.value.proModeEnabled)
-                assertFalse(repo.settings.value.shutterSoundEnabled)
+                assertFalse(repo.settings.value.photoShutterSoundEnabled)
+                assertFalse(repo.settings.value.videoShutterSoundEnabled)
                 assertFalse(repo.settings.value.signatureFrame.enabled)
 
                 repo.toggleFavorite(BuiltInPresets.LEICA_MONO_BW.id)
@@ -66,7 +67,8 @@ class LocalPresetStoreTest {
                 repo.updateSettings {
                     it.copy(
                         proModeEnabled = true,
-                        shutterSoundEnabled = true,
+                        photoShutterSoundEnabled = true,
+                        videoShutterSoundEnabled = true,
                         signatureFrame = SignatureFrameConfig(
                             enabled = true,
                             style = SignatureFrameStyle.MATTE_BLACK
@@ -91,7 +93,8 @@ class LocalPresetStoreTest {
                 assertEquals(GrainLevel.COARSE, reloadedCustom?.defaultOpticalFx?.grain)
                 assertTrue(reloadedCustom?.defaultOpticalFx?.glowEnabled == true)
                 assertTrue(reloaded.settings.value.proModeEnabled)
-                assertTrue(reloaded.settings.value.shutterSoundEnabled)
+                assertTrue(reloaded.settings.value.photoShutterSoundEnabled)
+                assertTrue(reloaded.settings.value.videoShutterSoundEnabled)
                 assertTrue(reloaded.settings.value.signatureFrame.enabled)
                 assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
                 assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)

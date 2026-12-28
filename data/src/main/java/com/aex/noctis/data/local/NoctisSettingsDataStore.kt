@@ -80,7 +80,10 @@ class NoctisSettingsDataStore(
             proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
             gridEnabled = prefs[KEY_GRID_ENABLED] ?: false,
             volumeShutterEnabled = prefs[KEY_VOLUME_SHUTTER_ENABLED] ?: true,
-            shutterSoundEnabled = prefs[KEY_SHUTTER_SOUND_ENABLED] ?: false,
+            photoShutterSoundEnabled = prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED]
+                ?: prefs[KEY_SHUTTER_SOUND_ENABLED]
+                ?: false,
+            videoShutterSoundEnabled = prefs[KEY_VIDEO_SHUTTER_SOUND_ENABLED] ?: false,
             dateStampEnabled = prefs[KEY_DATE_STAMP_ENABLED] ?: false,
             photoAspectRatio = photoAspectRatio,
             signatureFrame = SignatureFrameConfig(
@@ -99,7 +102,8 @@ class NoctisSettingsDataStore(
         prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
         prefs[KEY_GRID_ENABLED] = settings.gridEnabled
         prefs[KEY_VOLUME_SHUTTER_ENABLED] = settings.volumeShutterEnabled
-        prefs[KEY_SHUTTER_SOUND_ENABLED] = settings.shutterSoundEnabled
+        prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED] = settings.photoShutterSoundEnabled
+        prefs[KEY_VIDEO_SHUTTER_SOUND_ENABLED] = settings.videoShutterSoundEnabled
         prefs[KEY_DATE_STAMP_ENABLED] = settings.dateStampEnabled
         prefs[KEY_PHOTO_ASPECT_RATIO] = settings.photoAspectRatio.name
         prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
@@ -116,6 +120,8 @@ class NoctisSettingsDataStore(
         private val KEY_GRID_ENABLED = booleanPreferencesKey("grid_enabled")
         private val KEY_VOLUME_SHUTTER_ENABLED = booleanPreferencesKey("volume_shutter_enabled")
         private val KEY_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("shutter_sound_enabled")
+        private val KEY_PHOTO_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("photo_shutter_sound_enabled")
+        private val KEY_VIDEO_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("video_shutter_sound_enabled")
         private val KEY_DATE_STAMP_ENABLED = booleanPreferencesKey("date_stamp_enabled")
         private val KEY_PHOTO_ASPECT_RATIO = stringPreferencesKey("photo_aspect_ratio")
         private val KEY_FRAME_ENABLED = booleanPreferencesKey("signature_frame_enabled")

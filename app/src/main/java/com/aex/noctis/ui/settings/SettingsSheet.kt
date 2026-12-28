@@ -106,10 +106,17 @@ fun SettingsSheet(
             )
             SettingsHairlineDivider()
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_shutter_sound_title),
-                subtitle = stringResource(R.string.settings_shutter_sound_subtitle),
-                checked = state.settings.shutterSoundEnabled,
-                onCheckedChange = viewModel::setShutterSoundEnabled
+                title = stringResource(R.string.settings_photo_shutter_sound_title),
+                subtitle = stringResource(R.string.settings_photo_shutter_sound_subtitle),
+                checked = state.settings.photoShutterSoundEnabled,
+                onCheckedChange = viewModel::setPhotoShutterSoundEnabled
+            )
+            SettingsHairlineDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_video_shutter_sound_title),
+                subtitle = stringResource(R.string.settings_video_shutter_sound_subtitle),
+                checked = state.settings.videoShutterSoundEnabled,
+                onCheckedChange = viewModel::setVideoShutterSoundEnabled
             )
 
             Spacer(modifier = Modifier.height(26.dp))

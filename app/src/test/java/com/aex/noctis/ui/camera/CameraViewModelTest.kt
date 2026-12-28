@@ -100,21 +100,48 @@ class CameraViewModelTest {
     }
 
     @Test
-    fun `shutter sound is silent by default and plays only when enabled or region-mandatory`() = runBlocking {
-        val fixture = Fixture(initialSettings = AppSettings(shutterSoundEnabled = false))
+    fun `photo and video shutter sounds are silent by default and toggled independently`() = runBlocking {
+        val fixture = Fixture(
+            initialSettings = AppSettings(
+                photoShutterSoundEnabled = false,
+                videoShutterSoundEnabled = false
+            )
+        )
         try {
             // Default OFF: photo capture plays 0 shutter sounds
             fixture.viewModel.onPhotoShutterClicked()
             assertEquals(1, fixture.cameraGateway.captureCalls)
             assertEquals(0, fixture.shutterSoundCalls)
 
-            // Enable shutter sound via settings: photo capture plays 1 click
-            fixture.presetRepo.updateSettings { it.copy(shutterSoundEnabled = true) }
-            assertTrue(fixture.viewModel.uiState.value.shutterSoundEnabled)
+            // Enable PHOTO shutter sound only: photo plays click, video stays silent
+            fixture.presetRepo.updateSettings { it.copy(photoShutterSoundEnabled = true) }
+            assertTrue(fixture.viewModel.uiState.value.photoShutterSoundEnabled)
+            assertFalse(fixture.viewModel.uiState.value.videoShutterSoundEnabled)
             fixture.viewModel.onPhotoShutterClicked()
             assertEquals(1, fixture.shutterSoundCalls)
 
-            // Video start & stop play sounds when enabled
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+            awaitCondition {
+                fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertEquals(0, fixture.videoStartSoundCalls)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+            awaitCondition {
+                !fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertEquals(0, fixture.videoStopSoundCalls)
+
+            // Enable VIDEO sound only (photo OFF): photo stays silent, video start & stop play
+            fixture.presetRepo.updateSettings {
+                it.copy(photoShutterSoundEnabled = false, videoShutterSoundEnabled = true)
+            }
+            fixture.viewModel.setCaptureMode(CaptureMode.PHOTO)
+            fixture.viewModel.onPhotoShutterClicked()
+            assertEquals(1, fixture.shutterSoundCalls)
+
             fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
             fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
             awaitCondition {
@@ -130,8 +157,10 @@ class CameraViewModelTest {
             }
             assertEquals(1, fixture.videoStopSoundCalls)
 
-            // Disable shutter sound again, but mark region as mandatory -> still plays
-            fixture.presetRepo.updateSettings { it.copy(shutterSoundEnabled = false) }
+            // Disable both, but mark region as mandatory -> still plays
+            fixture.presetRepo.updateSettings {
+                it.copy(photoShutterSoundEnabled = false, videoShutterSoundEnabled = false)
+            }
             fixture.mandatorySound = true
             fixture.viewModel.setCaptureMode(CaptureMode.PHOTO)
             fixture.viewModel.onPhotoShutterClicked()
