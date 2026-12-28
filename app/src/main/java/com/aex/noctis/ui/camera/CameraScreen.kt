@@ -860,7 +860,7 @@ fun CameraScreen(
                         val latestUri = state.lastSavedUri
                         if (latestUri != null) {
                             onOpenGalleryEditor(latestUri)
-                        } else {
+                        } else if (state.pendingDevelopCount == 0) {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )

@@ -227,25 +227,25 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
      * ever reach the display.
      */
     fun onHostPause() {
-        keepScreenOn = false
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        keepScreenOn = false
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
     }
 
     fun onHostStop() {
-        keepScreenOn = false
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        keepScreenOn = false
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
         if (!isGlThreadPaused) {

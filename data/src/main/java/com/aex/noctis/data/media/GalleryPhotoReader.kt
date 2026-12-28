@@ -67,7 +67,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Images.Media.HEIGHT
         )
         val queryArgs = buildNoctisQueryArgs(
-            sortColumn = MediaStore.Images.Media.DATE_TAKEN,
+            sortColumn = MediaStore.Images.Media.DATE_ADDED,
             limit = limit
         )
         val items = mutableListOf<GalleryPhotoItem>()
@@ -120,7 +120,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Video.Media.DURATION
         )
         val queryArgs = buildNoctisQueryArgs(
-            sortColumn = MediaStore.Video.Media.DATE_TAKEN,
+            sortColumn = MediaStore.Video.Media.DATE_ADDED,
             limit = limit
         )
         val items = mutableListOf<GalleryPhotoItem>()

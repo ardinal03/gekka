@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -50,6 +51,8 @@ import com.aex.noctis.ui.editor.components.GalleryPreviewTopBar
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisEditorialDialog
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -151,10 +154,13 @@ fun GalleryEditorScreen(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage, state.galleryPhotos.size) {
-        if (state.galleryPhotos.isNotEmpty() && pagerState.currentPage in state.galleryPhotos.indices) {
-            viewModel.onGalleryPageSelected(pagerState.currentPage)
-        }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { page ->
+                viewModel.onGalleryPageSelected(page)
+            }
     }
 
     Box(

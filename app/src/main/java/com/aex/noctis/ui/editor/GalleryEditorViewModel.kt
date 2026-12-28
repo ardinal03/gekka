@@ -141,7 +141,8 @@ class GalleryEditorViewModel(
             displayName = "",
             dateTakenMs = 0L,
             width = validThumb.width,
-            height = validThumb.height
+            height = validThumb.height,
+            isVideo = sourceUri.value.contains("/video/")
         )
         return GalleryEditorUiState(
             sourceUri = sourceUri,
@@ -197,7 +198,35 @@ class GalleryEditorViewModel(
                 loadPhotoInternal(sourceUri)
             }
         } else {
+            if (sourceUri.value.isNotBlank()) {
+                preloadInitialSeedPreview(sourceUri)
+            }
             loadGalleryCarousel(focusUri = sourceUri)
+        }
+    }
+
+    private fun preloadInitialSeedPreview(uri: MediaUri) {
+        val key = uri.value
+        if (_uiState.value.previewBitmaps.containsKey(key) || !inFlightPreviews.add(key)) return
+        viewModelScope.launch {
+            try {
+                val decoded = loadOriginalPreview(uri)
+                if (decoded != null) {
+                    _uiState.update { st ->
+                        val updatedMap = st.previewBitmaps + (key to decoded)
+                        val isCurrent = st.sourceUri == uri
+                        st.copy(
+                            previewBitmaps = updatedMap,
+                            originalBitmap = if (isCurrent) decoded else st.originalBitmap,
+                            gradedBitmap = if (isCurrent && !st.hasAppliedEdit) decoded else st.gradedBitmap,
+                            isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
+                            loadFailed = if (isCurrent) false else st.loadFailed
+                        )
+                    }
+                }
+            } finally {
+                inFlightPreviews.remove(key)
+            }
         }
     }
 

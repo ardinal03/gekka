@@ -1,6 +1,7 @@
 package com.aex.noctis
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
@@ -22,6 +23,7 @@ import com.aex.noctis.ui.theme.NoctisTheme
 class MainActivity : ComponentActivity() {
 
     private val consumedVolumeKeys = mutableSetOf<Int>()
+    private var isLaunchingGallery: Boolean = false
 
     private val cameraViewModel: CameraViewModel by lazy {
         val container = (application as NoctisApplication).container
@@ -65,15 +67,30 @@ class MainActivity : ComponentActivity() {
                     createViewfinderSurface = container::createViewfinderSurface,
                     onGalleryThumbBoundsChanged = container::updateGalleryThumbBounds,
                     onOpenGalleryEditor = { mediaUri ->
-                        container.seedGalleryThumbnail(
-                            uri = mediaUri,
-                            bitmap = cameraViewModel.peekCachedThumbnail(mediaUri)
-                        )
-                        startActivity(GalleryActivity.createIntent(this, mediaUri))
+                        if (!isLaunchingGallery) {
+                            isLaunchingGallery = true
+                            container.seedGalleryThumbnail(
+                                uri = mediaUri,
+                                bitmap = cameraViewModel.peekCachedThumbnail(mediaUri)
+                            )
+                            try {
+                                startActivity(
+                                    GalleryActivity.createIntent(this, mediaUri)
+                                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                )
+                            } catch (_: Exception) {
+                                isLaunchingGallery = false
+                            }
+                        }
                     }
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isLaunchingGallery = false
     }
 
     override fun onPause() {
