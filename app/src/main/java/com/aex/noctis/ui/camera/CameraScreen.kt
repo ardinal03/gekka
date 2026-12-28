@@ -366,6 +366,7 @@ fun CameraScreen(
 
     val hasActiveQuickOverrides = state.exposureOffset != state.baselineExposureOffset ||
         state.gridEnabled ||
+        state.proModeEnabled ||
         (isPhotoMode && state.signatureFrame.enabled) ||
         hasFilmFxOverride
 
@@ -738,6 +739,7 @@ fun CameraScreen(
                             evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
+                            proModeEnabled = state.proModeEnabled,
                             opticalFx = state.opticalFx,
                             showGrain = showGrainTile,
                             showGlow = showGlowTile,
@@ -749,6 +751,11 @@ fun CameraScreen(
                             onCycleSignatureFrame = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.cycleSignatureFrameQuick()
+                            },
+                            onToggleProMode = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                activeProTab = null
+                                viewModel.toggleProModeQuick()
                             },
                             onCycleGrain = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

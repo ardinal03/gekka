@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,11 +63,18 @@ import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisSlider
 import kotlin.math.roundToInt
 
+private data class QuickTileSpec(
+    val icon: ImageVector,
+    val label: String,
+    val value: String,
+    val active: Boolean,
+    val onClick: () -> Unit
+)
+
 /**
- * Slim Quick Control Strip (`⊞` menu) keeping the idle viewfinder 100% unobstructed:
- * - Row 1 (Camera aids): `Terang` (+ expandable inline EV slider) · `Garis & Level` · Photo-only `Frame`.
- * - Contextual Row 2 (Preset Film FX): shown ONLY for presets carrying native Grain and/or Glow
- *   character (`Grain` · `Glow`), staying hidden on clean presets.
+ * Symmetrical 3-Column (`3×2`) Quick Control Grid (`⊞` menu):
+ * - Every tile occupies an identical 1/3 column width across both rows (`Terang`, `Garis & Level`,
+ *   Photo-only `Frame`, contextual preset `Grain`/`Glow`, & `Mode Pro`).
  */
 @Composable
 fun QuickControlTray(
@@ -76,17 +84,90 @@ fun QuickControlTray(
     evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
+    proModeEnabled: Boolean,
     opticalFx: OpticalFxState,
     showGrain: Boolean,
     showGlow: Boolean,
     onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
+    onToggleProMode: () -> Unit,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
     val relativeEv = exposureOffset - baselineExposureOffset
+
+    val tiles = buildList {
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.WbSunny,
+                label = stringResource(R.string.tray_ev),
+                value = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
+                active = showEvRuler || relativeEv != 0,
+                onClick = { showEvRuler = !showEvRuler }
+            )
+        )
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.GridOn,
+                label = stringResource(R.string.tray_grid),
+                value = stringResource(if (gridEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
+                active = gridEnabled,
+                onClick = onToggleGrid
+            )
+        )
+        if (captureMode == CaptureMode.PHOTO) {
+            add(
+                QuickTileSpec(
+                    icon = Icons.Outlined.CropFree,
+                    label = stringResource(R.string.tray_frame),
+                    value = when {
+                        !signatureFrame.enabled -> stringResource(R.string.noctis_state_off)
+                        signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
+                        else -> stringResource(R.string.frame_short_black)
+                    },
+                    active = signatureFrame.enabled,
+                    onClick = onCycleSignatureFrame
+                )
+            )
+        }
+        if (showGrain) {
+            add(
+                QuickTileSpec(
+                    icon = Icons.Outlined.Grain,
+                    label = stringResource(R.string.tray_grain),
+                    value = stringResource(NoctisStringMapper.grainLevelRes(opticalFx.grain)),
+                    active = opticalFx.grain != GrainLevel.OFF,
+                    onClick = onCycleGrain
+                )
+            )
+        }
+        if (showGlow) {
+            add(
+                QuickTileSpec(
+                    icon = Icons.Outlined.AutoAwesome,
+                    label = stringResource(R.string.tray_glow),
+                    value = stringResource(
+                        if (opticalFx.glowEnabled) R.string.noctis_state_on else R.string.noctis_state_off
+                    ),
+                    active = opticalFx.glowEnabled,
+                    onClick = onToggleGlow
+                )
+            )
+        }
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.Tune,
+                label = stringResource(R.string.tray_pro),
+                value = stringResource(if (proModeEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
+                active = proModeEnabled,
+                onClick = onToggleProMode
+            )
+        )
+    }
+
+    val rows = tiles.chunked(3)
 
     Column(
         modifier = Modifier
@@ -106,75 +187,27 @@ fun QuickControlTray(
             )
         }
 
-        // Row 1: Unique camera aids
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            QuickTrayTile(
-                icon = Icons.Outlined.WbSunny,
-                label = stringResource(R.string.tray_ev),
-                value = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
-                active = showEvRuler || relativeEv != 0,
-                onClick = { showEvRuler = !showEvRuler },
-                modifier = Modifier.weight(1f)
-            )
-
-            QuickTrayTile(
-                icon = Icons.Outlined.GridOn,
-                label = stringResource(R.string.tray_grid),
-                value = stringResource(if (gridEnabled) R.string.noctis_state_on else R.string.noctis_state_off),
-                active = gridEnabled,
-                onClick = onToggleGrid,
-                modifier = Modifier.weight(1f)
-            )
-
-            if (captureMode == CaptureMode.PHOTO) {
-                QuickTrayTile(
-                    icon = Icons.Outlined.CropFree,
-                    label = stringResource(R.string.tray_frame),
-                    value = when {
-                        !signatureFrame.enabled -> stringResource(R.string.noctis_state_off)
-                        signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
-                        else -> stringResource(R.string.frame_short_black)
-                    },
-                    active = signatureFrame.enabled,
-                    onClick = onCycleSignatureFrame,
-                    modifier = Modifier.weight(1f)
-                )
+        rows.forEachIndexed { rowIndex, rowTiles ->
+            if (rowIndex > 0) {
+                Spacer(modifier = Modifier.height(6.dp))
             }
-        }
-
-        // Contextual Row 2: Preset Film FX (Grain / Glow) shown ONLY on presets that have them
-        if (showGrain || showGlow) {
-            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showGrain) {
+                rowTiles.forEach { spec ->
                     QuickTrayTile(
-                        icon = Icons.Outlined.Grain,
-                        label = stringResource(R.string.tray_grain),
-                        value = stringResource(NoctisStringMapper.grainLevelRes(opticalFx.grain)),
-                        active = opticalFx.grain != GrainLevel.OFF,
-                        onClick = onCycleGrain,
+                        icon = spec.icon,
+                        label = spec.label,
+                        value = spec.value,
+                        active = spec.active,
+                        onClick = spec.onClick,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (showGlow) {
-                    QuickTrayTile(
-                        icon = Icons.Outlined.AutoAwesome,
-                        label = stringResource(R.string.tray_glow),
-                        value = stringResource(
-                            if (opticalFx.glowEnabled) R.string.noctis_state_on else R.string.noctis_state_off
-                        ),
-                        active = opticalFx.glowEnabled,
-                        onClick = onToggleGlow,
-                        modifier = Modifier.weight(1f)
-                    )
+                repeat(3 - rowTiles.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

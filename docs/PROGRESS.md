@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Standardized **`QuickControlTray`** into a uniform **3-column (`3×2`) grid** (`QuickControlTray.kt`, `CameraScreen.kt`, `strings.xml`): every tile (`Terang`, `Garis & Level`, Photo-only `Frame`, contextual preset `Grain`/`Glow`, & `Mode Pro`) now shares an exact 1/3 column width with spacer padding on partial rows for crisp vertical symmetry.
 - **2026-12-28**: Moved contextual **`Grain` & `Glow`** into the right **`⊞` (`QuickControlTray`)** (`QuickControlTray.kt`, `CameraScreen.kt`, `strings.xml`, deleted `FilmFxViewfinderBar.kt`): keeps the idle viewfinder 100% unobstructed across all 17 presets while showing `Grain`/`Glow` tiles as a contextual second row inside `⊞` ONLY on presets that carry them.
 - **2026-12-28**: Restored airy background-free top-viewfinder **`SmartHintChip`** without `×` (pure swipe-to-dismiss, avoiding bottom-deck stacking) while keeping zero-jargon copy and safe `statusTopDp + 56dp` top clearance (`SmartHintChip.kt`, `CameraScreen.kt`).
 - **2026-12-28**: Relocated & simplified **UI Component #6 (`SmartHintChip`)** (`SmartHintChip.kt`, `CameraScreen.kt`, `strings.xml`): moved from unreachable top edge into the one-handed thumb zone directly above the bottom deck (zero Shutter shift), styled as a clean dark-glass capsule with an explicit `×` close button + swipe-to-dismiss, and removed `"Wide Macro"` / `"Portrait 3x"` jargon.
