@@ -88,7 +88,6 @@ import com.aex.noctis.ui.camera.components.CameraPermissionGate
 import com.aex.noctis.ui.camera.components.CameraTopBar
 import com.aex.noctis.ui.camera.components.DateStampOverlayPreview
 import com.aex.noctis.ui.camera.components.FeedbackBanner
-import com.aex.noctis.ui.camera.components.FilmFxViewfinderBar
 import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.LookDrawer
 import com.aex.noctis.ui.camera.components.ProControlTab
@@ -360,9 +359,15 @@ fun CameraScreen(
         label = "vf_bottom_pad"
     )
 
+    val showGrainTile = state.activePreset.defaultOpticalFx.grain != GrainLevel.OFF
+    val showGlowTile = state.activePreset.defaultOpticalFx.glowEnabled
+    val hasFilmFxOverride = (showGrainTile && state.opticalFx.grain != state.activePreset.defaultOpticalFx.grain) ||
+        (showGlowTile && state.opticalFx.glowEnabled != state.activePreset.defaultOpticalFx.glowEnabled)
+
     val hasActiveQuickOverrides = state.exposureOffset != state.baselineExposureOffset ||
         state.gridEnabled ||
-        (isPhotoMode && state.signatureFrame.enabled)
+        (isPhotoMode && state.signatureFrame.enabled) ||
+        hasFilmFxOverride
 
     val activeBottomPanel = when {
         state.isLookDrawerOpen -> BottomDeckPanel.FILTER_STUDIO
@@ -370,13 +375,7 @@ fun CameraScreen(
         else -> BottomDeckPanel.IDLE
     }
 
-    val showGrainChip = state.activePreset.defaultOpticalFx.grain != GrainLevel.OFF
-    val showGlowChip = state.activePreset.defaultOpticalFx.glowEnabled
-    val showFilmFxBar = (showGrainChip || showGlowChip) && !state.isRecordingVideo
-
-    val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE ||
-        state.proModeEnabled ||
-        showFilmFxBar
+    val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE || state.proModeEnabled
     val bottomScrimMaxAlpha by animateFloatAsState(
         targetValue = if (isPanelElevated) 0.82f else 0.45f,
         animationSpec = tween(240),
@@ -739,6 +738,9 @@ fun CameraScreen(
                             evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
+                            opticalFx = state.opticalFx,
+                            showGrain = showGrainTile,
+                            showGlow = showGlowTile,
                             onExposureOffsetChange = viewModel::setExposureOffsetSteps,
                             onToggleGrid = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -747,6 +749,14 @@ fun CameraScreen(
                             onCycleSignatureFrame = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.cycleSignatureFrameQuick()
+                            },
+                            onCycleGrain = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.cycleGrainLevel()
+                            },
+                            onToggleGlow = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleGlow()
                             }
                         )
                     }
@@ -779,23 +789,6 @@ fun CameraScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (showFilmFxBar) {
-                                FilmFxViewfinderBar(
-                                    opticalFx = state.opticalFx,
-                                    showGrain = showGrainChip,
-                                    showGlow = showGlowChip,
-                                    onCycleGrain = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.cycleGrainLevel()
-                                    },
-                                    onToggleGlow = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        viewModel.toggleGlow()
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-
                             if (state.proModeEnabled) {
                                 HiddenProBar(
                                     overrides = state.proOverrides,

@@ -44,6 +44,8 @@
     <string name="tray_ev">Terang</string>
     <string name="tray_grid">Garis &amp; Level</string>
     <string name="tray_frame">Frame</string>
+    <string name="tray_grain">Grain</string>
+    <string name="tray_glow">Glow</string>
     <string name="tray_settings">Setelan</string>
     <string name="flash_off">Mati</string>
     <string name="flash_auto">Auto</string>

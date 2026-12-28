@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
+import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
@@ -50,17 +52,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
+import com.aex.noctis.domain.model.GrainLevel
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisSlider
 import kotlin.math.roundToInt
 
 /**
- * Slim 1-Row Quick Control Strip (unique camera aids not duplicated in [CameraTopBar]):
- * - Photo: `Terang` (+ expandable inline EV slider) · `Garis & Level` · `Frame`.
- * - Video: `Terang` · `Garis & Level` (hides photo-only `Frame`).
+ * Slim Quick Control Strip (`⊞` menu) keeping the idle viewfinder 100% unobstructed:
+ * - Row 1 (Camera aids): `Terang` (+ expandable inline EV slider) · `Garis & Level` · Photo-only `Frame`.
+ * - Contextual Row 2 (Preset Film FX): shown ONLY for presets carrying native Grain and/or Glow
+ *   character (`Grain` · `Glow`), staying hidden on clean presets.
  */
 @Composable
 fun QuickControlTray(
@@ -70,9 +76,14 @@ fun QuickControlTray(
     evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
+    opticalFx: OpticalFxState,
+    showGrain: Boolean,
+    showGlow: Boolean,
     onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
-    onCycleSignatureFrame: () -> Unit
+    onCycleSignatureFrame: () -> Unit,
+    onCycleGrain: () -> Unit,
+    onToggleGlow: () -> Unit
 ) {
     var showEvRuler by remember { mutableStateOf(false) }
     val relativeEv = exposureOffset - baselineExposureOffset
@@ -95,6 +106,7 @@ fun QuickControlTray(
             )
         }
 
+        // Row 1: Unique camera aids
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -131,6 +143,39 @@ fun QuickControlTray(
                     onClick = onCycleSignatureFrame,
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // Contextual Row 2: Preset Film FX (Grain / Glow) shown ONLY on presets that have them
+        if (showGrain || showGlow) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showGrain) {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.Grain,
+                        label = stringResource(R.string.tray_grain),
+                        value = stringResource(NoctisStringMapper.grainLevelRes(opticalFx.grain)),
+                        active = opticalFx.grain != GrainLevel.OFF,
+                        onClick = onCycleGrain,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (showGlow) {
+                    QuickTrayTile(
+                        icon = Icons.Outlined.AutoAwesome,
+                        label = stringResource(R.string.tray_glow),
+                        value = stringResource(
+                            if (opticalFx.glowEnabled) R.string.noctis_state_on else R.string.noctis_state_off
+                        ),
+                        active = opticalFx.glowEnabled,
+                        onClick = onToggleGlow,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
