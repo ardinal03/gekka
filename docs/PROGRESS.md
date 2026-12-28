@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Decoupled visual float tracking (`visualRel`) from integer Camera2 EV steps inside `QuickControlTray`'s `InlineEvRulerBar` (`QuickControlTray.kt`) so the Expressive slider handle glides smoothly 1:1 at 120Hz without integer step-snapping.
 - **2026-12-28**: Upgraded **`QuickControlTray` `Terang` EV bar** (`QuickControlTray.kt`) to bipolar **`NoctisExpressiveSlider`** centered symmetrically at baseline `0` with fixed-width tabular readout & fixed `36dp` fading `Refresh` reset slot — eliminating horizontal slider jumping ("pindah-pindah posisi") and legacy `NoctisSlider`/ripple clutter.
 - **2026-12-28**: Refined **`QuickControlTray` active tiles** (`QuickControlTray.kt`) to Dark Leica Hardware style: quiet transparent inactive tiles with dimmed `Mati` text, subtle `White 9%` dark matte active surface, crisp Warm Amber icon/value, and a spring-expanding `16×2dp` Amber LED indicator bar underneath (zero loud yellow blocks, zero stacked ripples).
 - **2026-12-28**: Upgraded **`QuickControlTray` active tile states** (`QuickControlTray.kt`) to high-contrast Solid Warm Amber Inverted tiles (deep obsidian icon & bold value when ON, subdued dark-matte plate when OFF), removing stacked touch ripples in favor of pure spring press recoil + micro-haptic tick.

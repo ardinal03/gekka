@@ -39,7 +39,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -232,6 +234,13 @@ private fun InlineEvRulerBar(
         (evRange.last - baselineExposureOffset).coerceAtLeast(1)
     )
     val relativeEv = (exposureOffset - baselineExposureOffset).coerceIn(-halfSpan, halfSpan)
+    // Continuous float keeps the Expressive slider handle gliding 1:1 at 120Hz while quantizing EV steps to Camera2
+    var visualRel by remember { mutableFloatStateOf(relativeEv.toFloat()) }
+    LaunchedEffect(relativeEv) {
+        if (visualRel.roundToInt() != relativeEv) {
+            visualRel = relativeEv.toFloat()
+        }
+    }
     val isModified = relativeEv != 0
     val resetAlpha by animateFloatAsState(
         targetValue = if (isModified) 1f else 0f,
@@ -258,8 +267,9 @@ private fun InlineEvRulerBar(
         )
         Spacer(modifier = Modifier.width(10.dp))
         NoctisExpressiveSlider(
-            value = relativeEv.toFloat(),
+            value = visualRel,
             onValueChange = { rel ->
+                visualRel = rel
                 val targetStep = (baselineExposureOffset + rel.roundToInt()).coerceIn(evRange)
                 if (targetStep != exposureOffset) {
                     onExposureOffsetChange(targetStep)
@@ -293,6 +303,7 @@ private fun InlineEvRulerBar(
                             role = Role.Button,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                visualRel = 0f
                                 onExposureOffsetChange(baselineExposureOffset)
                             }
                         )
