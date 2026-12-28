@@ -530,12 +530,35 @@ class CameraViewModel(
         updateAppSettings { it.copy(gridEnabled = !it.gridEnabled) }
     }
 
-    fun cyclePhotoAspectRatio() {
-        val entries = PhotoAspectRatio.entries
+    fun setPhotoAspectRatio(ratio: PhotoAspectRatio) {
         updateAppSettings { settings ->
-            val nextIdx = (entries.indexOf(settings.photoAspectRatio) + 1) % entries.size
-            settings.copy(photoAspectRatio = entries[nextIdx])
+            if (settings.photoAspectRatio == ratio) settings else settings.copy(photoAspectRatio = ratio)
         }
+    }
+
+    fun setVideoQuality(quality: VideoQualityOption) {
+        updateAppSettings { settings ->
+            if (settings.videoQuality == quality) settings else settings.copy(videoQuality = quality)
+        }
+    }
+
+    fun setFlashMode(mode: FlashMode) {
+        if (_uiState.value.isRecordingVideo) return
+        if (_uiState.value.flashMode == mode) return
+        cameraGateway.setFlashMode(mode)
+        _uiState.update { state ->
+            val clearedHint = if (mode != FlashMode.OFF && state.activeHint?.action == SmartHintAction.EnableFlash) {
+                null
+            } else {
+                state.activeHint
+            }
+            state.copy(flashMode = mode, activeHint = clearedHint)
+        }
+    }
+
+    fun setTimerOption(option: TimerOption) {
+        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        _uiState.update { it.copy(timerOption = option) }
     }
 
     fun toggleProModeQuick() {
@@ -555,42 +578,6 @@ class CameraViewModel(
             }
             settings.copy(signatureFrame = next)
         }
-    }
-
-    fun cycleVideoQualityQuick() {
-        val entries = VideoQualityOption.entries
-        updateAppSettings { settings ->
-            val nextIdx = (entries.indexOf(settings.videoQuality) + 1) % entries.size
-            settings.copy(videoQuality = entries[nextIdx])
-        }
-    }
-
-    fun cycleFlashMode() {
-        if (_uiState.value.isRecordingVideo) return
-        val next = when (_uiState.value.flashMode) {
-            FlashMode.OFF -> FlashMode.AUTO
-            FlashMode.AUTO -> FlashMode.ON
-            FlashMode.ON -> FlashMode.OFF
-        }
-        cameraGateway.setFlashMode(next)
-        _uiState.update { state ->
-            val clearedHint = if (next != FlashMode.OFF && state.activeHint?.action == SmartHintAction.EnableFlash) {
-                null
-            } else {
-                state.activeHint
-            }
-            state.copy(flashMode = next, activeHint = clearedHint)
-        }
-    }
-
-    fun cycleTimer() {
-        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
-        val next = when (_uiState.value.timerOption) {
-            TimerOption.OFF -> TimerOption.THREE_SEC
-            TimerOption.THREE_SEC -> TimerOption.TEN_SEC
-            TimerOption.TEN_SEC -> TimerOption.OFF
-        }
-        _uiState.update { it.copy(timerOption = next) }
     }
 
     fun openTweakSheet() = _uiState.update {

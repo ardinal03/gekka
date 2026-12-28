@@ -1,14 +1,35 @@
 package com.aex.noctis.ui.camera.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,20 +47,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.FlashMode
@@ -50,11 +77,24 @@ import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
+enum class TopBarMenu {
+    FLASH,
+    TIMER,
+    FORMAT
+}
+
+private val ORDERED_TOP_VIDEO_QUALITIES = listOf(
+    VideoQualityOption.FHD_1080_30,
+    VideoQualityOption.FHD_1080_60,
+    VideoQualityOption.UHD_4K_30,
+    VideoQualityOption.UHD_4K_60
+)
+
 /**
- * Clean Beginner-Friendly Camera Top Bar:
- * - Photo mode: 4 direct 1-tap controls (`Flash` · `Timer` · `Rasio` · `Setelan`).
- * - Video mode: 3 direct 1-tap controls (`Flash` · `Kualitas` · `Setelan`).
- * - Every button meets 48dp minimum touch target with subtle bounded ripples.
+ * Enterprise Interactive Morphing Camera Top Bar (Leica / One UI 7 / Apple Camera):
+ * - Collapsed: 4 ripple-free spring-recoil actions (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`)
+ *   with icon scale-morph, vertical odometer roll for format label, and `60°` mechanical gear turn.
+ * - Expanded: Smoothly morphs in-place into direct 1-tap option choices with Warm Amber LED bars.
  */
 @Composable
 fun CameraTopBar(
@@ -63,11 +103,123 @@ fun CameraTopBar(
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
     timerOption: TimerOption,
+    expandedMenu: TopBarMenu?,
     controlsEnabled: Boolean,
-    onCycleFlash: () -> Unit,
-    onCycleTimer: () -> Unit,
-    onCycleFormat: () -> Unit,
+    onExpandMenu: (TopBarMenu?) -> Unit,
+    onSelectFlash: (FlashMode) -> Unit,
+    onSelectTimer: (TimerOption) -> Unit,
+    onSelectPhotoRatio: (PhotoAspectRatio) -> Unit,
+    onSelectVideoQuality: (VideoQualityOption) -> Unit,
     onOpenSettings: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var settingsGearRotation by remember { mutableFloatStateOf(0f) }
+    val animatedGearRotation by animateFloatAsState(
+        targetValue = settingsGearRotation,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 360f),
+        label = "topbar_gear_spin"
+    )
+    val textShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.90f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 8f
+        )
+    }
+
+    AnimatedContent(
+        targetState = expandedMenu,
+        transitionSpec = {
+            (fadeIn(tween(180)) + scaleIn(tween(180, easing = FastOutSlowInEasing), initialScale = 0.96f))
+                .togetherWith(
+                    fadeOut(tween(120)) + scaleOut(tween(120, easing = FastOutSlowInEasing), targetScale = 0.96f)
+                )
+        },
+        label = "topbar_morph_menu"
+    ) { menu ->
+        when (menu) {
+            null -> CollapsedTopBarRow(
+                captureMode = captureMode,
+                photoAspectRatio = photoAspectRatio,
+                videoQuality = videoQuality,
+                flashMode = flashMode,
+                timerOption = timerOption,
+                controlsEnabled = controlsEnabled,
+                gearRotation = animatedGearRotation,
+                textShadow = textShadow,
+                onTapFlash = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onExpandMenu(TopBarMenu.FLASH)
+                },
+                onTapTimer = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onExpandMenu(TopBarMenu.TIMER)
+                },
+                onTapFormat = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onExpandMenu(TopBarMenu.FORMAT)
+                },
+                onTapSettings = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    settingsGearRotation += 60f
+                    onOpenSettings()
+                }
+            )
+
+            TopBarMenu.FLASH -> InlineFlashSelectorRow(
+                selected = flashMode,
+                shadow = textShadow,
+                onSelect = { mode ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectFlash(mode)
+                    onExpandMenu(null)
+                }
+            )
+
+            TopBarMenu.TIMER -> InlineTimerSelectorRow(
+                selected = timerOption,
+                shadow = textShadow,
+                onSelect = { option ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectTimer(option)
+                    onExpandMenu(null)
+                }
+            )
+
+            TopBarMenu.FORMAT -> InlineFormatSelectorRow(
+                captureMode = captureMode,
+                selectedRatio = photoAspectRatio,
+                selectedQuality = videoQuality,
+                shadow = textShadow,
+                onSelectRatio = { ratio ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectPhotoRatio(ratio)
+                    onExpandMenu(null)
+                },
+                onSelectQuality = { quality ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectVideoQuality(quality)
+                    onExpandMenu(null)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollapsedTopBarRow(
+    captureMode: CaptureMode,
+    photoAspectRatio: PhotoAspectRatio,
+    videoQuality: VideoQualityOption,
+    flashMode: FlashMode,
+    timerOption: TimerOption,
+    controlsEnabled: Boolean,
+    gearRotation: Float,
+    textShadow: Shadow,
+    onTapFlash: () -> Unit,
+    onTapTimer: () -> Unit,
+    onTapFormat: () -> Unit,
+    onTapSettings: () -> Unit
 ) {
     val formatLabel = when {
         captureMode == CaptureMode.PHOTO -> stringResource(NoctisStringMapper.photoAspectRatioRes(photoAspectRatio))
@@ -90,14 +242,6 @@ fun CameraTopBar(
         }
     )
 
-    val textShadow = remember {
-        Shadow(
-            color = Color.Black.copy(alpha = 0.90f),
-            offset = Offset(0f, 1.5f),
-            blurRadius = 8f
-        )
-    }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -105,12 +249,12 @@ fun CameraTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TopIconAction(
+        TopMorphIconAction(
             icon = flashIcon,
             contentDescription = "${stringResource(R.string.tray_flash)}: $flashDesc",
             active = flashMode != FlashMode.OFF,
             enabled = controlsEnabled,
-            onClick = onCycleFlash
+            onClick = onTapFlash
         )
 
         if (captureMode == CaptureMode.PHOTO) {
@@ -118,77 +262,83 @@ fun CameraTopBar(
                 timerOption = timerOption,
                 enabled = controlsEnabled,
                 shadow = textShadow,
-                onClick = onCycleTimer
+                onClick = onTapTimer
             )
         }
 
-        Box(
-            modifier = Modifier
-                .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(
-                        bounded = true,
-                        color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                    ),
-                    enabled = controlsEnabled,
-                    role = Role.Button,
-                    onClick = onCycleFormat
-                )
-                .padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = formatLabel,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    shadow = textShadow
-                ),
-                color = NoctisColors.TextPrimary
-            )
-        }
+        TopFormatOdometerAction(
+            label = formatLabel,
+            enabled = controlsEnabled,
+            shadow = textShadow,
+            onClick = onTapFormat
+        )
 
-        TopIconAction(
+        TopMorphIconAction(
             icon = Icons.Outlined.Settings,
             contentDescription = stringResource(R.string.tray_settings),
             active = false,
             enabled = controlsEnabled,
-            onClick = onOpenSettings
+            iconRotation = gearRotation,
+            onClick = onTapSettings
         )
     }
 }
 
 @Composable
-private fun TopIconAction(
+private fun TopMorphIconAction(
     icon: ImageVector,
     contentDescription: String,
     active: Boolean,
     enabled: Boolean,
+    iconRotation: Float = 0f,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        label = "topbar_icon_scale"
+    )
+    val tint by animateColorAsState(
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.90f),
+        animationSpec = tween(180),
+        label = "topbar_icon_tint"
+    )
+
     Box(
         modifier = Modifier
             .size(NoctisDimens.MinTouchTarget)
-            .clip(CircleShape)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(
-                    bounded = true,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                ),
+                interactionSource = interaction,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.88f),
-            modifier = Modifier.size(22.dp)
-        )
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.80f))
+                    .togetherWith(fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.80f))
+            },
+            label = "topbar_icon_morph"
+        ) { targetIcon ->
+            Icon(
+                imageVector = targetIcon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = iconRotation }
+            )
+        }
     }
 }
 
@@ -205,16 +355,29 @@ private fun TopTimerAction(
         TimerOption.THREE_SEC -> stringResource(R.string.timer_3s)
         TimerOption.TEN_SEC -> stringResource(R.string.timer_10s)
     }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        label = "topbar_timer_scale"
+    )
+    val tint by animateColorAsState(
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.90f),
+        animationSpec = tween(180),
+        label = "topbar_timer_tint"
+    )
+
     Row(
         modifier = Modifier
             .defaultMinSize(minWidth = NoctisDimens.MinTouchTarget, minHeight = NoctisDimens.MinTouchTarget)
-            .clip(RoundedCornerShape(10.dp))
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(
-                    bounded = true,
-                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
-                ),
+                interactionSource = interaction,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
@@ -226,20 +389,279 @@ private fun TopTimerAction(
         Icon(
             imageVector = if (active) Icons.Outlined.Timer else Icons.Outlined.TimerOff,
             contentDescription = "${stringResource(R.string.tray_timer)}: $label",
-            tint = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.88f),
+            tint = tint,
             modifier = Modifier.size(21.dp)
         )
-        if (active) {
-            Spacer(modifier = Modifier.width(4.dp))
+        AnimatedVisibility(
+            visible = active,
+            enter = fadeIn(tween(150)) + expandHorizontally(),
+            exit = fadeOut(tween(110)) + shrinkHorizontally()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                        shadow = shadow
+                    ),
+                    color = NoctisColors.AccentAmber
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopFormatOdometerAction(
+    label: String,
+    enabled: Boolean,
+    shadow: Shadow,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        label = "topbar_format_scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 56.dp, minHeight = NoctisDimens.MinTouchTarget)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(160)))
+                    .togetherWith(
+                        slideOutVertically(tween(140, easing = FastOutSlowInEasing)) { -it / 2 } + fadeOut(tween(110))
+                    )
+                    .using(SizeTransform(clip = true))
+            },
+            label = "topbar_format_roll"
+        ) { currentLabel ->
+            Text(
+                text = currentLabel,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                    shadow = shadow
+                ),
+                color = NoctisColors.TextPrimary
+            )
+        }
+    }
+}
+
+@Composable
+private fun InlineFlashSelectorRow(
+    selected: FlashMode,
+    shadow: Shadow,
+    onSelect: (FlashMode) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InlineTopOption(
+            label = stringResource(R.string.flash_off),
+            icon = Icons.Outlined.FlashOff,
+            selected = selected == FlashMode.OFF,
+            shadow = shadow,
+            onClick = { onSelect(FlashMode.OFF) }
+        )
+        InlineTopOption(
+            label = stringResource(R.string.flash_auto),
+            icon = Icons.Outlined.FlashAuto,
+            selected = selected == FlashMode.AUTO,
+            shadow = shadow,
+            onClick = { onSelect(FlashMode.AUTO) }
+        )
+        InlineTopOption(
+            label = stringResource(R.string.flash_on),
+            icon = Icons.Outlined.FlashOn,
+            selected = selected == FlashMode.ON,
+            shadow = shadow,
+            onClick = { onSelect(FlashMode.ON) }
+        )
+    }
+}
+
+@Composable
+private fun InlineTimerSelectorRow(
+    selected: TimerOption,
+    shadow: Shadow,
+    onSelect: (TimerOption) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        InlineTopOption(
+            label = stringResource(R.string.timer_off),
+            icon = Icons.Outlined.TimerOff,
+            selected = selected == TimerOption.OFF,
+            shadow = shadow,
+            onClick = { onSelect(TimerOption.OFF) }
+        )
+        InlineTopOption(
+            label = stringResource(R.string.timer_3s),
+            icon = Icons.Outlined.Timer,
+            selected = selected == TimerOption.THREE_SEC,
+            shadow = shadow,
+            onClick = { onSelect(TimerOption.THREE_SEC) }
+        )
+        InlineTopOption(
+            label = stringResource(R.string.timer_10s),
+            icon = Icons.Outlined.Timer,
+            selected = selected == TimerOption.TEN_SEC,
+            shadow = shadow,
+            onClick = { onSelect(TimerOption.TEN_SEC) }
+        )
+    }
+}
+
+@Composable
+private fun InlineFormatSelectorRow(
+    captureMode: CaptureMode,
+    selectedRatio: PhotoAspectRatio,
+    selectedQuality: VideoQualityOption,
+    shadow: Shadow,
+    onSelectRatio: (PhotoAspectRatio) -> Unit,
+    onSelectQuality: (VideoQualityOption) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (captureMode == CaptureMode.PHOTO) {
+            PhotoAspectRatio.entries.forEach { ratio ->
+                InlineTopOption(
+                    label = stringResource(NoctisStringMapper.photoAspectRatioRes(ratio)),
+                    icon = null,
+                    selected = ratio == selectedRatio,
+                    shadow = shadow,
+                    onClick = { onSelectRatio(ratio) }
+                )
+            }
+        } else {
+            ORDERED_TOP_VIDEO_QUALITIES.forEach { quality ->
+                val labelRes = when (quality) {
+                    VideoQualityOption.FHD_1080_30 -> R.string.video_quality_seg_1080_30
+                    VideoQualityOption.FHD_1080_60 -> R.string.video_quality_seg_1080_60
+                    VideoQualityOption.UHD_4K_30 -> R.string.video_quality_seg_4k_30
+                    VideoQualityOption.UHD_4K_60 -> R.string.video_quality_seg_4k_60
+                }
+                InlineTopOption(
+                    label = stringResource(labelRes),
+                    icon = null,
+                    selected = quality == selectedQuality,
+                    shadow = shadow,
+                    onClick = { onSelectQuality(quality) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineTopOption(
+    label: String,
+    icon: ImageVector?,
+    selected: Boolean,
+    shadow: Shadow,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
+        label = "topbar_opt_scale"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.82f),
+        animationSpec = tween(150),
+        label = "topbar_opt_color"
+    )
+    val ledWidth by animateDpAsState(
+        targetValue = if (selected) 14.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "topbar_opt_led"
+    )
+
+    Column(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = NoctisDimens.MinTouchTarget)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
                     shadow = shadow
                 ),
-                color = NoctisColors.AccentAmber
+                color = contentColor,
+                maxLines = 1
             )
         }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .width(ledWidth)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(NoctisColors.AccentAmber)
+        )
     }
 }
 

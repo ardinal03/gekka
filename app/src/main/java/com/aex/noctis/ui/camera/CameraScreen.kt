@@ -86,6 +86,7 @@ import com.aex.noctis.ui.camera.components.BottomModeRow
 import com.aex.noctis.ui.camera.components.BottomThumbBar
 import com.aex.noctis.ui.camera.components.CameraPermissionGate
 import com.aex.noctis.ui.camera.components.CameraTopBar
+import com.aex.noctis.ui.camera.components.TopBarMenu
 import com.aex.noctis.ui.camera.components.DateStampOverlayPreview
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.HiddenProBar
@@ -262,6 +263,7 @@ fun CameraScreen(
     var evDragContinuousValue by remember { mutableStateOf<Float?>(null) }
     var isPinchingZoom by remember { mutableStateOf(false) }
     var activeProTab by remember { mutableStateOf<ProControlTab?>(null) }
+    var expandedTopMenu by remember { mutableStateOf<TopBarMenu?>(null) }
 
     LaunchedEffect(state.proModeEnabled, state.isLookDrawerOpen, state.isQuickTrayOpen) {
         if (!state.proModeEnabled || state.isLookDrawerOpen || state.isQuickTrayOpen) {
@@ -269,9 +271,30 @@ fun CameraScreen(
         }
     }
 
-    // Clean system Back dismissal for inline drawers & active Pro slider
-    BackHandler(enabled = !state.isSettingsSheetOpen && (state.isLookDrawerOpen || state.isQuickTrayOpen || activeProTab != null)) {
+    LaunchedEffect(
+        state.isLookDrawerOpen,
+        state.isQuickTrayOpen,
+        state.isSettingsSheetOpen,
+        state.isRecordingVideo,
+        state.captureMode
+    ) {
+        expandedTopMenu = null
+    }
+
+    LaunchedEffect(expandedTopMenu) {
+        if (expandedTopMenu != null) {
+            delay(4_500L)
+            expandedTopMenu = null
+        }
+    }
+
+    // Clean system Back dismissal for inline drawers, TopBar morph menu, & active Pro slider
+    BackHandler(
+        enabled = !state.isSettingsSheetOpen &&
+            (expandedTopMenu != null || state.isLookDrawerOpen || state.isQuickTrayOpen || activeProTab != null)
+    ) {
         when {
+            expandedTopMenu != null -> expandedTopMenu = null
             activeProTab != null -> activeProTab = null
             state.isLookDrawerOpen -> viewModel.closeLookDrawer()
             state.isQuickTrayOpen -> viewModel.closeQuickTray()
@@ -290,7 +313,7 @@ fun CameraScreen(
     val currentBaselineEv by rememberUpdatedState(state.baselineExposureOffset)
     val currentEvRange by rememberUpdatedState(state.evRange)
     val isAnyOverlayOpen by rememberUpdatedState(
-        state.isQuickTrayOpen || state.isLookDrawerOpen || activeProTab != null
+        expandedTopMenu != null || state.isQuickTrayOpen || state.isLookDrawerOpen || activeProTab != null
     )
     val isPhotoMode = state.captureMode == CaptureMode.PHOTO
     val isFramedMatte = isPhotoMode && (
@@ -399,6 +422,7 @@ fun CameraScreen(
             .pointerInput(Unit) {
                 detectTapGestures {
                     if (isAnyOverlayOpen) {
+                        expandedTopMenu = null
                         activeProTab = null
                         viewModel.closeQuickTray()
                         viewModel.closeLookDrawer()
@@ -453,6 +477,7 @@ fun CameraScreen(
                                 isFocusReticleActive = { focusIndicatorOffset != null },
                                 onTapFocus = { offset, boxSize ->
                                     if (isAnyOverlayOpen) {
+                                        expandedTopMenu = null
                                         activeProTab = null
                                         viewModel.closeQuickTray()
                                         viewModel.closeLookDrawer()
@@ -640,21 +665,15 @@ fun CameraScreen(
                         videoQuality = state.videoQuality,
                         flashMode = state.flashMode,
                         timerOption = state.timerOption,
+                        expandedMenu = expandedTopMenu,
                         controlsEnabled = !state.isCapturing,
-                        onCycleFlash = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.cycleFlashMode()
-                        },
-                        onCycleTimer = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.cycleTimer()
-                        },
-                        onCycleFormat = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (isPhotoMode) viewModel.cyclePhotoAspectRatio() else viewModel.cycleVideoQualityQuick()
-                        },
+                        onExpandMenu = { expandedTopMenu = it },
+                        onSelectFlash = viewModel::setFlashMode,
+                        onSelectTimer = viewModel::setTimerOption,
+                        onSelectPhotoRatio = viewModel::setPhotoAspectRatio,
+                        onSelectVideoQuality = viewModel::setVideoQuality,
                         onOpenSettings = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            expandedTopMenu = null
                             viewModel.closeQuickTray()
                             viewModel.closeLookDrawer()
                             viewModel.openSettingsSheet()
