@@ -1,4 +1,4 @@
-> **[CONSOLIDATED / ARCHIVED — 2026-12-28]**: Proposal v3 ini telah dikonsolidasikan sepenuhnya ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec).
+> **[CONSOLIDATED / ARCHIVED — 2026-12-28]**: Proposal v3 ini telah dikonsolidasikan sepenuhnya ke **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** (v3 Final Master Spec).
 
 # RFC / Proposal Pengembangan: Vintage & Character Camera Rebuild (Samsung S25 Ultra)
 

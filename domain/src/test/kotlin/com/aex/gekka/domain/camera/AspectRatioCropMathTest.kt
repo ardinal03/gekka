@@ -1,0 +1,97 @@
+package com.aex.gekka.domain.camera
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AspectRatioCropMathTest {
+
+    @Test
+    fun `center crops 4x3 camera feed onto tall 19_5x9 viewfinder without stretching`() {
+        // Portrait upright 4:3 buffer = 1080x1440 (aspect 0.75) on S25 Ultra 1080x2340 (aspect ~0.4615)
+        val (scaleU, scaleV) = AspectRatioCropMath.computeCenterCropScale(
+            sourceWidth = 1080,
+            sourceHeight = 1440,
+            targetWidth = 1080,
+            targetHeight = 2340
+        )
+        assertTrue("Expected horizontal crop (scaleU < 1f), got $scaleU", scaleU < 1f)
+        assertEquals(1f, scaleV, 0.0001f)
+        assertEquals(0.6154f, scaleU, 0.005f)
+    }
+
+    @Test
+    fun `center crops wider target vertically when source is taller than target`() {
+        // Source 9:16 portrait (1080x1920) -> Target 3:4 portrait (1080x1440)
+        val (scaleU, scaleV) = AspectRatioCropMath.computeCenterCropScale(
+            sourceWidth = 1080,
+            sourceHeight = 1920,
+            targetWidth = 1080,
+            targetHeight = 1440
+        )
+        assertEquals(1f, scaleU, 0.0001f)
+        assertEquals(0.75f, scaleV, 0.0001f)
+    }
+
+    @Test
+    fun `returns identity scale when aspect ratios match or dimensions invalid`() {
+        assertEquals(
+            CenterCropScale(1f, 1f),
+            AspectRatioCropMath.computeCenterCropScale(1080, 1920, 720, 1280)
+        )
+        assertEquals(
+            CenterCropScale(1f, 1f),
+            AspectRatioCropMath.computeCenterCropScale(0, 1920, 1080, 1920)
+        )
+    }
+
+    @Test
+    fun `computes upright JPEG orientation for back and front cameras across rotations`() {
+        // Official Camera2 formula for clockwise device orientation:
+        // Back sensor mounted at 90 deg: (sensor + device) % 360
+        assertEquals(90, AspectRatioCropMath.computeJpegOrientation(90, 0, isFrontFacing = false))
+        assertEquals(180, AspectRatioCropMath.computeJpegOrientation(90, 90, isFrontFacing = false))
+        assertEquals(270, AspectRatioCropMath.computeJpegOrientation(90, 180, isFrontFacing = false))
+        assertEquals(0, AspectRatioCropMath.computeJpegOrientation(90, 270, isFrontFacing = false))
+
+        // Front sensor mounted at 270 deg: (sensor - device + 360) % 360
+        assertEquals(270, AspectRatioCropMath.computeJpegOrientation(270, 0, isFrontFacing = true))
+        assertEquals(180, AspectRatioCropMath.computeJpegOrientation(270, 90, isFrontFacing = true))
+        assertEquals(90, AspectRatioCropMath.computeJpegOrientation(270, 180, isFrontFacing = true))
+        assertEquals(0, AspectRatioCropMath.computeJpegOrientation(270, 270, isFrontFacing = true))
+    }
+
+    @Test
+    fun `center crops still photos to 9x16, 1x1, and inverted landscape 16x9 cleanly`() {
+        // Portrait 3:4 (3000x4000) -> 3:4 identity
+        assertEquals(
+            PixelCropRect(0, 0, 3000, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 3f / 4f)
+        )
+        // Portrait 3:4 (3000x4000) -> 1:1 square (3000x3000 centered)
+        assertEquals(
+            PixelCropRect(0, 500, 3000, 3000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 1f)
+        )
+        // Portrait 3:4 (3000x4000) -> 9:16 (2250x4000 centered)
+        assertEquals(
+            PixelCropRect(375, 0, 2250, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 9f / 16f)
+        )
+        // Landscape 4:3 (4000x3000) with 9:16 portrait target -> natural 16:9 landscape (4000x2250)
+        assertEquals(
+            PixelCropRect(0, 375, 4000, 2250),
+            AspectRatioCropMath.computeStillCropRect(4000, 3000, 9f / 16f)
+        )
+        // Portrait 3:4 (3000x4000) -> 3:2 film ratio (2666x4000 centered)
+        assertEquals(
+            PixelCropRect(167, 0, 2666, 4000),
+            AspectRatioCropMath.computeStillCropRect(3000, 4000, 2f / 3f)
+        )
+        // Landscape 4:3 (4000x3000) with 2:3 portrait target -> natural 3:2 landscape (4000x2666)
+        assertEquals(
+            PixelCropRect(0, 167, 4000, 2666),
+            AspectRatioCropMath.computeStillCropRect(4000, 3000, 2f / 3f)
+        )
+    }
+}

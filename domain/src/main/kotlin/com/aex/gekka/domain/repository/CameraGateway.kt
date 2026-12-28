@@ -1,0 +1,41 @@
+package com.aex.gekka.domain.repository
+
+import com.aex.gekka.domain.model.CameraSessionState
+import com.aex.gekka.domain.model.DeviceCameraCapabilities
+import com.aex.gekka.domain.model.DeviceIdentity
+import com.aex.gekka.domain.model.ExtensionMode
+import com.aex.gekka.domain.model.FlashMode
+import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.ProOverrides
+import com.aex.gekka.domain.model.SceneMetrics
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Pure domain port abstracting Android Camera2 / CameraX hardware control.
+ * Implemented by `:engine` (`CameraEngine`).
+ */
+interface CameraGateway {
+    val capabilities: StateFlow<DeviceCameraCapabilities>
+    val sessionState: StateFlow<CameraSessionState>
+    val sceneMetrics: StateFlow<SceneMetrics>
+
+    fun probeCapabilities(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities
+    fun setLens(lens: LensType)
+    fun setZoomRatio(zoomRatio: Float)
+    fun setExtensionMode(mode: ExtensionMode)
+    fun setExposureOffset(evSteps: Int)
+    fun setReduceEdgeSharpening(enabled: Boolean)
+    fun setFlashMode(mode: FlashMode)
+    fun setProOverrides(overrides: ProOverrides)
+    fun setDeviceRotationDegrees(degrees: Int)
+    fun setTargetVideoFps(fps: Int?)
+    fun triggerTapToFocus(normalizedX: Float, normalizedY: Float)
+    fun triggerTapToFocus(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ) = triggerTapToFocus(normalizedX, normalizedY)
+    suspend fun captureJpegBytes(): ByteArray?
+    fun release()
+}

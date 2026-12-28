@@ -49,8 +49,8 @@
     <string name="flash_off">Off</string>
     <string name="flash_auto">Auto</string>
     <string name="flash_on">On</string>
-    <string name="noctis_state_on">On</string>
-    <string name="noctis_state_off">Off</string>
+    <string name="gekka_state_on">On</string>
+    <string name="gekka_state_off">Off</string>
     <string name="frame_short_white">White</string>
     <string name="frame_short_black">Black</string>
     <string name="cd_flying_menu">Quick controls menu</string>
@@ -165,7 +165,7 @@
     <string name="editor_info_resolution">Resolution</string>
     <string name="editor_info_size">Size</string>
     <string name="editor_info_location">Location</string>
-    <string name="editor_info_location_noctis">DCIM/Gekka</string>
+    <string name="editor_info_location_gekka">DCIM/Gekka</string>
     <string name="editor_info_location_device">Device Gallery</string>
     <string name="fallback_photo_name">Photo</string>
     <string name="placeholder_dash">—</string>

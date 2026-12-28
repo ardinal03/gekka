@@ -1,4 +1,4 @@
-# Noctis (by AEX) — Galaxy Flagship Camera Preset App (Workspace Rules)
+# Gekka (by AEX) — Galaxy Flagship Camera Preset App (Workspace Rules)
 
 ## 1. Token-Saving Analysis Protocol (MANDATORY)
 - **NEVER read full source files blindly** when analyzing features, architecture, or bugs.
@@ -18,14 +18,14 @@ After completing ANY task (feature, refactor, bugfix, schema change, or mileston
 ## 3. Strict Single Responsibility Principle (SRP — Small Focused Files)
 - **Prefer many small, single-responsibility files over large multi-class / high-LOC files.**
 - Every class, interface, Use Case, data adapter, GL helper, or distinct Compose UI component with its own responsibility MUST live in its own dedicated file (target `<= ~180 LOC` per file; avoid dumping multiple unrelated classes or UI sections into one file).
-- Keep strict 4-module Clean Architecture boundaries (`:domain` pure JVM <- `:data`, `:engine` <- `:app` Presentation + `di/NoctisAppContainer`).
+- Keep strict 4-module Clean Architecture boundaries (`:domain` pure JVM <- `:data`, `:engine` <- `:app` Presentation + `di/GekkaAppContainer`).
 
 ## 4. Feature-First Focus (NO Premature Deployment)
 - **Do NOT work on deployment** (APK release signing, Play Store configs, CI/CD release pipelines, or unsolicited ADB device installs/probes) until the user explicitly triggers deployment.
 - Focus exclusively on feature implementation, architecture, shader/preset quality, and local verification (Gradle compile / unit tests when the project is scaffolded).
 
 ## 5. Product & Engineering Guardrails
-- **Brand & IDs**: App name **Gekka** (*by AEX*, rebranded from Noctis), `applicationId` `com.aex.gekka` (internal Kotlin namespace `com.aex.noctis`), gallery album `DCIM/Gekka`, Golden Gecko Eye (vertical 3-pinhole slit iris `#E5A93B` on `#000000`) adaptive & monochrome icon.
+- **Brand & IDs**: App name **Gekka** (*by AEX*), package & `applicationId` `com.aex.gekka`, gallery album `DCIM/Gekka`, Golden Gecko Eye (vertical 3-pinhole slit iris `#E5A93B` on `#000000`) adaptive & monochrome icon.
 - **Target & Compatibility**: Personal-first (release-ready), 100% offline native Android app (`minSdk 31`, Kotlin + Jetpack Compose + Camera2/CameraX + OpenGL ES 3.2/AGSL). **Tiered Support**: Hero calibration for **Samsung Galaxy S25 Ultra**, Verified support for **Samsung Galaxy Flagships (S22–S25 & Z Fold/Flip)**, graceful Standard Mode on other Android 12+ Camera2 devices.
 - **Surface UX**: Zero camera jargon. Users pick curated presets ("filter pintar") and adjust simple human sliders (*Kekuatan, Terang/Gelap, Hangat/Dingin, Tajam/Lembut*). Optional Leica-style Signature Frame (default OFF). Pro controls (ISO/Shutter/MF/WB/RAW) live strictly behind a hidden optional **Mode Pro** toggle (off by default).
 - **Aesthetic & Language**: Dark Pro-Minimalist (AMOLED pure black + Warm Amber/Gold `#E5A93B`, Leica/Halide vibe, one-handed layout). Mixed language: aesthetic English preset names + clear casual Indonesian UI labels & Smart Hints.

@@ -1,9 +1,9 @@
-> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
+> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
 
-# Brand & UI/UX Specification — Noctis (by AEX)
+# Brand & UI/UX Specification — Gekka (by AEX)
 
-## 1. Brand Identity, Icon & Visual Tokens (`ui/theme/NoctisTheme.kt`)
-- **Brand Name**: **Noctis** (*Settings/About attribution: `Noctis by AEX`*)
+## 1. Brand Identity, Icon & Visual Tokens (`ui/theme/GekkaTheme.kt`)
+- **Brand Name**: **Gekka** (*Settings/About attribution: `Gekka by AEX`*)
 - **Launcher Icon**: **Minimalist Gold Lens Ring** — crisp geometric Warm Amber (`#E5A93B`) thin aperture/lens ring with a single golden highlight dot on `#000000` pure black (Android Adaptive Icon + monochrome layer for One UI themed icons).
 - **Splash Screen**: Android 12+ SplashScreen API (<300ms) showing `#000000` + Gold Lens Ring -> direct instant viewfinder.
 - **Aesthetic**: Dark Pro-Minimalist inspired by **Leica / Halide** — pure AMOLED black, Warm Amber/Gold signature accents, unobstructed viewfinder, comfortable one-handed thumb zone.
@@ -13,7 +13,7 @@
 | `BackgroundPure` | `#000000` | Main canvas / AMOLED black backdrop |
 | `SurfaceElevated` | `#121214` | Bottom sheets, preset cards, settings panel |
 | `SurfacePill` | `#1F1F24` (80% alpha) | Floating lens pills, Smart Hint chips |
-| `AccentAmber` | `#E5A93B` | Signature Noctis Warm Amber/Gold: active preset, active lens, icon glint |
+| `AccentAmber` | `#E5A93B` | Signature Gekka Warm Amber/Gold: active preset, active lens, icon glint |
 | `AccentShutterRed` | `#E53935` | Video recording button & active REC dot |
 | `TextPrimary` | `#F5F5F7` | Primary labels, preset names |
 | `TextSecondary` | `#9A9AA3` | Indonesian taglines, inactive tabs, `by AEX` subtitle |
@@ -24,12 +24,12 @@
 - **Where Available**: Quick toggle inside **Gallery Editor** (per-photo preview & export) + optional default toggle in **Settings**.
 - **Layout**: Clean thin white or matte-black bottom bar beneath the photo with subtle editorial typography:
   - Left: Device marketing name (e.g., `GALAXY S25 ULTRA`)
-  - Right: Active preset name + Noctis mark (e.g., `KYOTO NIGHT  •  NOCTIS`)
+  - Right: Active preset name + Gekka mark (e.g., `KYOTO NIGHT  •  GEKKA`)
 
 ## 3. Screen & Component Tree
 
 ```text
-NoctisNavHost
+GekkaNavHost
 ├── CameraScreen (Ultra-Airy Zero-Pill Editorial Camera — Hasselblad/Leica × One UI 7 × Pixel 9 Pro)
 │   ├── WhisperTopStatusStrip (0% background bare format label + Warm Amber override tokens over ultra-whisper `45%->0%` top fade)
 │   ├── FixedFullScreenViewfinder (0dp edge-to-edge atomic GPU sub-viewport + 2-phase vertical GPU 3D flip & frosted-blur focus-pull reveal synced to new camera frame + 170ms Leica optical shutter curtain flash)
@@ -41,10 +41,10 @@ NoctisNavHost
 │       ├── AnimatedContent(BottomDeckPanel — spring float-in, universal outside-tap dismiss across viewfinder, letterbox & bottom-deck gradient):
 │       │   ├── IDLE: optional borderless `HiddenProBar` (hoisted slider + 1-tap `×` exit) + bare `BottomLookAndMenuRow` (`● Active Look ⌃` left & `⊞` right)
 │       │   ├── FLYING_MENU: full-width borderless `QuickControlTray` (`2×4` bounded-ripple tiles + divider-free inline EV Ruler)
-│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (no `×`, 16dp grid-aligned Header / full-width underlined Tabs / `NoctisSlider` + right-aligned `100%`, frame-0 centered star-free `PresetCarousel`)
+│       │   └── FILTER_STUDIO: full-width borderless `LookDrawer` (no `×`, 16dp grid-aligned Header / full-width underlined Tabs / `GekkaSlider` + right-aligned `100%`, frame-0 centered star-free `PresetCarousel`)
 │       ├── BottomThumbBar (Immovable: pop-in `54dp` Preview / bare icon | spring-recoil `78dp` Shutter + Video morph | clean camera-free `Cached` Flip icon with crisp `180°` turn)
 │       └── BottomModeRow (Quietly anchored BELOW Shutter: borderless `FOTO     VIDEO` with spring-expanding Warm Amber underline)
-├── SimpleTweakSheet (In-tree `NoctisBottomSheet` — deliberate `Selesai`/Back/handle dismiss, zero accidental swipe/tap close)
+├── SimpleTweakSheet (In-tree `GekkaBottomSheet` — deliberate `Selesai`/Back/handle dismiss, zero accidental swipe/tap close)
 │   ├── Slider: `Kekuatan` (0%..100%)
 │   ├── Slider: `Terang / Gelap` (-100..+100)
 │   ├── Slider: `Hangat / Dingin` (-100..+100)
@@ -61,7 +61,7 @@ NoctisNavHost
     ├── `Frame Signature` [Switch — default OFF, subtitle: "Tambahkan border estetik nama HP & preset"]
     ├── `Kualitas Video` (`4K 30fps` / `4K 60fps` / `1080p`)
     ├── `Mode Pro (Lanjutan)` [Switch — default OFF, subtitle: "Buka kontrol manual ISO, Shutter & RAW"]
-    └── Footer: `Noctis — by AEX`
+    └── Footer: `Gekka — by AEX`
 ```
 
 ## 4. Copy & Language Rules (Mixed ID / EN)

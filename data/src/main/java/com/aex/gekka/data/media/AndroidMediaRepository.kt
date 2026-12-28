@@ -1,0 +1,184 @@
+package com.aex.gekka.data.media
+
+import android.graphics.Bitmap
+import androidx.core.net.toUri
+import com.aex.gekka.domain.model.GalleryPhotoItem
+import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.ResolvedShaderGrade
+import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.preset.CubeLutData
+import com.aex.gekka.domain.repository.MediaRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Concrete Android implementation of `:domain`'s [MediaRepository].
+ */
+class AndroidMediaRepository(
+    private val saver: MediaStoreSaver,
+    private val reader: GalleryPhotoReader,
+    private val bitmapGrader: BitmapGrader
+) : MediaRepository {
+
+    override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
+        withContext(Dispatchers.IO) {
+            reader.listAppOwnedPhotos(limit)
+        }
+
+    override suspend fun deleteAppPhoto(uri: MediaUri): Boolean =
+        withContext(Dispatchers.IO) {
+            reader.deleteAppOwnedPhoto(uri.value.toUri())
+        }
+
+    override suspend fun saveCapturedJpeg(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio,
+        dateStampText: String?
+    ): MediaUri? = saveCapturedJpegWithAspect(
+        jpegBytes = jpegBytes,
+        grade = grade,
+        lutData = lutData,
+        presetName = presetName,
+        frameConfig = frameConfig,
+        deviceMarketingName = deviceMarketingName,
+        aspectRatio = aspectRatio,
+        fullAspectOverride = null,
+        dateStampText = dateStampText
+    )
+
+    override suspend fun saveCapturedJpegWithAspect(
+        jpegBytes: ByteArray,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        aspectRatio: PhotoAspectRatio,
+        fullAspectOverride: Float?,
+        dateStampText: String?
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        val targetAspect = if (aspectRatio == PhotoAspectRatio.FULL &&
+            fullAspectOverride != null &&
+            fullAspectOverride.isFinite() &&
+            fullAspectOverride > 0.2f
+        ) {
+            fullAspectOverride
+        } else {
+            aspectRatio.portraitAspect
+        }
+        val exifMetadata = reader.readSafeExifFromBytes(jpegBytes)
+        val decoded = reader.decodeOrientedBytes(
+            jpegBytes = jpegBytes,
+            portraitTargetAspect = targetAspect
+        ) ?: return@withContext null
+        gradeFrameAndSave(
+            decoded = decoded,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName,
+            dateStampText = dateStampText,
+            exifMetadata = exifMetadata
+        )
+    }
+
+    override fun hasEnoughStorageBytes(minBytes: Long): Boolean =
+        saver.hasEnoughStorageBytes(minBytes)
+
+    override fun cleanupStalePendingMedia() =
+        saver.cleanupStalePendingMedia()
+
+    override suspend fun exportGradedPhoto(
+        sourceUri: MediaUri,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        dateStampText: String?
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        val uri = sourceUri.value.toUri()
+        val exifMetadata = reader.readSafeExifFromUri(uri)
+        val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
+        gradeFrameAndSave(
+            decoded = decoded,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName,
+            dateStampText = dateStampText,
+            exifMetadata = exifMetadata
+        )
+    }
+
+    override fun createPendingVideoUri(presetSlug: String): MediaUri? =
+        saver.createPendingVideoUri(presetSlug)?.let { MediaUri(it.toString()) }
+
+    override fun commitPendingVideo(uri: MediaUri) =
+        saver.commitPendingVideo(uri.value.toUri())
+
+    override fun discardPendingVideo(uri: MediaUri) =
+        saver.discardPendingUri(uri.value.toUri())
+
+    private fun gradeFrameAndSave(
+        decoded: Bitmap,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        presetName: String,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        dateStampText: String?,
+        exifMetadata: SafeExifMetadata? = null
+    ): MediaUri? {
+        var graded: Bitmap? = null
+        var stamped: Bitmap? = null
+        var finalBitmap: Bitmap? = null
+        return try {
+            graded = bitmapGrader.grade(decoded, grade, lutData)
+            if (graded !== decoded && !decoded.isRecycled) {
+                decoded.recycle()
+            }
+            stamped = DateStampRenderer.applyIfEnabled(graded, dateStampText)
+            if (stamped !== graded && !graded.isRecycled) {
+                graded.recycle()
+            }
+            finalBitmap = SignatureFrameRenderer.applyIfEnabled(
+                source = stamped,
+                config = frameConfig,
+                deviceMarketingName = deviceMarketingName,
+                presetName = presetName
+            )
+            if (finalBitmap !== stamped && !stamped.isRecycled) {
+                stamped.recycle()
+            }
+            saver.saveJpeg(
+                bitmap = finalBitmap,
+                presetSlug = presetName,
+                exifMetadata = exifMetadata
+            )?.let { MediaUri(it.toString()) }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            if (finalBitmap != null && finalBitmap !== stamped && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {
+                finalBitmap.recycle()
+            }
+            if (stamped != null && stamped !== graded && stamped !== decoded && !stamped.isRecycled) {
+                stamped.recycle()
+            }
+            if (graded != null && graded !== decoded && !graded.isRecycled) {
+                graded.recycle()
+            }
+            if (!decoded.isRecycled) {
+                decoded.recycle()
+            }
+        }
+    }
+}

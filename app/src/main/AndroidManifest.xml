@@ -16,13 +16,13 @@
         Play Store Photo & Video Permissions Policy compliant:
         - ZERO READ_MEDIA_IMAGES / READ_MEDIA_VIDEO / READ_EXTERNAL_STORAGE declarations.
         - Gallery Re-Preset Editor uses Android System Photo Picker (PickVisualMedia).
-        - Saving to DCIM/Noctis & reading app-owned captures uses Scoped MediaStore (Android 12+).
+        - Saving to DCIM/Gekka & reading app-owned captures uses Scoped MediaStore (Android 12+).
     -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
-        android:name=".NoctisApplication"
+        android:name=".GekkaApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="false"
@@ -31,7 +31,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Noctis.Starting"
+        android:theme="@style/Theme.Gekka.Starting"
         tools:ignore="UnusedTranslation"
         tools:targetApi="33">
         <activity
@@ -39,7 +39,7 @@
             android:exported="true"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.Noctis.Starting"
+            android:theme="@style/Theme.Gekka.Starting"
             tools:ignore="LockedOrientationActivity,DiscouragedApi">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -51,12 +51,12 @@
             android:name=".GalleryActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.Noctis.GalleryOverlay" />
+            android:theme="@style/Theme.Gekka.GalleryOverlay" />
 
         <activity
             android:name=".EditorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.Noctis" />
+            android:theme="@style/Theme.Gekka" />
     </application>
 </manifest>

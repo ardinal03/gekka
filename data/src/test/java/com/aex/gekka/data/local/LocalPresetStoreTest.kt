@@ -1,0 +1,221 @@
+package com.aex.gekka.data.local
+
+import com.aex.gekka.domain.model.ColorGradeParams
+import com.aex.gekka.domain.model.GrainLevel
+import com.aex.gekka.domain.model.GekkaConstants.Lut
+import com.aex.gekka.domain.model.GekkaConstants.Storage
+import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.SignatureFrameStyle
+import com.aex.gekka.domain.model.VideoQualityOption
+import com.aex.gekka.domain.preset.BuiltInPresets
+import com.aex.gekka.domain.preset.CubeLutParseException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+
+class LocalPresetStoreTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `persists favorites, Gson custom presets, and async Jetpack DataStore settings across reloads`() =
+        runBlocking {
+            val dir = tempFolder.newFolder("gekka_store")
+            val dsFile = File(dir, "gekka_settings.preferences_pb")
+            val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val dataStore = GekkaSettingsDataStore.createForFile(dsFile, sharedScope)
+
+            try {
+                val repo = LocalPresetRepository(
+                    rootDir = dir,
+                    settingsDataStore = dataStore,
+                    ioScope = sharedScope
+                )
+                repo.awaitSettingsSync()
+
+                assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
+                assertFalse(repo.settings.value.proModeEnabled)
+                assertFalse(repo.settings.value.photoShutterSoundEnabled)
+                assertFalse(repo.settings.value.videoShutterSoundEnabled)
+                assertFalse(repo.settings.value.signatureFrame.enabled)
+
+                repo.toggleFavorite(BuiltInPresets.LEICA_MONO_BW.id)
+                val saved = repo.saveCustomPresetWithFx(
+                    name = "Senja Jakarta",
+                    taglineId = "Hangat sore hari",
+                    grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f),
+                    defaultOpticalFx = OpticalFxState(
+                        grain = GrainLevel.COARSE,
+                        glowEnabled = true,
+                        dateStampEnabled = false
+                    )
+                )
+                repo.updateSettings {
+                    it.copy(
+                        proModeEnabled = true,
+                        photoShutterSoundEnabled = true,
+                        videoShutterSoundEnabled = true,
+                        signatureFrame = SignatureFrameConfig(
+                            enabled = true,
+                            style = SignatureFrameStyle.MATTE_BLACK
+                        ),
+                        videoQuality = VideoQualityOption.UHD_4K_60
+                    )
+                }
+                repo.awaitSettingsSync()
+
+                val reloaded = LocalPresetRepository(
+                    rootDir = dir,
+                    settingsDataStore = dataStore,
+                    ioScope = sharedScope
+                )
+                reloaded.awaitSettingsSync()
+
+                assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.LEICA_MONO_BW.id }.isFavorite)
+                val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
+                assertNotNull(reloadedCustom)
+                assertEquals("Senja Jakarta", reloadedCustom?.name)
+                assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
+                assertEquals(GrainLevel.COARSE, reloadedCustom?.defaultOpticalFx?.grain)
+                assertTrue(reloadedCustom?.defaultOpticalFx?.glowEnabled == true)
+                assertTrue(reloaded.settings.value.proModeEnabled)
+                assertTrue(reloaded.settings.value.photoShutterSoundEnabled)
+                assertTrue(reloaded.settings.value.videoShutterSoundEnabled)
+                assertTrue(reloaded.settings.value.signatureFrame.enabled)
+                assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
+                assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)
+
+                assertTrue(reloaded.renameCustomPreset(saved.id, "Senja Baru"))
+                assertEquals("Senja Baru", reloaded.presets.value.first { it.id == saved.id }.name)
+                assertTrue(reloaded.deleteCustomPreset(saved.id))
+                assertEquals(BuiltInPresets.ALL.size, reloaded.presets.value.size)
+            } finally {
+                sharedScope.cancel()
+            }
+        }
+
+    @Test
+    fun `recovers cleanly with default favorites when catalog JSON on disk is corrupted`() {
+        val dir = tempFolder.newFolder("gekka_corrupt")
+        File(dir, Storage.PRESET_CATALOG_FILE).writeText("{ corrupted_json !!!", Charsets.UTF_8)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "corrupt_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `blocks oversized LUT stream to prevent OutOfMemoryError`() {
+        val dir = tempFolder.newFolder("gekka_oom")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "oom_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            val oversizedStream = object : InputStream() {
+                private var remaining = Lut.MAX_FILE_BYTES + 4096L
+                override fun read(): Int = if (remaining-- > 0) '#'.code else -1
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (remaining <= 0) return -1
+                    val count = minOf(len.toLong(), remaining).toInt()
+                    b.fill('#'.code.toByte(), off, off + count)
+                    remaining -= count
+                    return count
+                }
+            }
+            repo.importCubeLutAsPreset("Giant", oversizedStream)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `imports 3D cube LUT into internal storage and cleans up file on delete`() {
+        val dir = tempFolder.newFolder("gekka_lut")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(
+            File(dir, "lut_settings.preferences_pb"),
+            scope
+        )
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+
+            val cubeData = """
+                TITLE "Tokyo Teal"
+                LUT_3D_SIZE 2
+                0.0 0.0 0.0
+                1.0 0.0 0.0
+                0.0 1.0 0.0
+                1.0 1.0 0.0
+                0.0 0.0 1.0
+                1.0 0.0 1.0
+                0.0 1.0 1.0
+                1.0 1.0 1.0
+            """.trimIndent()
+
+            val imported = repo.importCubeLutAsPreset(
+                presetName = null,
+                inputStream = ByteArrayInputStream(cubeData.toByteArray())
+            )
+            assertEquals("Tokyo Teal", imported.name)
+            assertNotNull(imported.lutAssetPath)
+            val lutFile = File(File(dir, Storage.LUTS_SUBDIR), imported.lutAssetPath!!)
+            assertTrue(lutFile.exists())
+
+            val loadedLut = repo.loadLut(imported.lutAssetPath!!)
+            assertNotNull(loadedLut)
+            assertEquals(2, loadedLut?.size)
+
+            // Derived custom preset sharing the same LUT protects file until last owner is deleted
+            val derived = repo.saveCustomPreset(
+                name = "Tokyo Teal Soft",
+                taglineId = "",
+                grade = ColorGradeParams(contrast = 0.95f),
+                lutAssetPath = imported.lutAssetPath
+            )
+            assertTrue(repo.deleteCustomPreset(imported.id))
+            assertTrue(lutFile.exists())
+            assertTrue(repo.deleteCustomPreset(derived.id))
+            assertFalse(lutFile.exists())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `survives schema-drifted JSON with null entries and unknown enums without startup crash`() {
+        val dir = tempFolder.newFolder("gekka_drifted")
+        File(dir, Storage.PRESET_CATALOG_FILE).writeText(
+            """{"favorites":[null,"leica_natural"],"customPresets":[null,{"id":"c1","name":"Safe","category":"REMOVED_CAT","grade":{"contrast":null},"hardware":{"preferredExtension":"UNKNOWN_EXT"}}]}""",
+            Charsets.UTF_8
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "drift_ds.preferences_pb"), scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            assertTrue(repo.presets.value.any { it.id == "c1" && it.name == "Safe" })
+            // Legacy favorite "leica_natural" migrates automatically to "docu_neutral"
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
+        } finally {
+            scope.cancel()
+        }
+    }
+}

@@ -1,12 +1,12 @@
-# Documentation Index — Noctis (by AEX)
+# Documentation Index — Gekka (by AEX)
 
-> **Token Rule**: Always start here. Open **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** first as the single canonical specification, or the targeted operational doc below instead of scanning source files.
+> **Token Rule**: Always start here. Open **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** first as the single canonical specification, or the targeted operational doc below instead of scanning source files.
 
 ## Quick Router
 
 | If your task involves... | Read this doc first |
 | :--- | :--- |
-| **Canonical Master Spec (v3 Final)** — Product, Architecture, 17 Presets, Optical FX, S25U Automation, UI/UX, `Lanjutan & Lab`, Verification Ledger & Diff | **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** |
+| **Canonical Master Spec (v3 Final)** — Product, Architecture, 17 Presets, Optical FX, S25U Automation, UI/UX, `Lanjutan & Lab`, Verification Ledger & Diff | **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** |
 | **UI Component Map & Newbie UX Audit** — Atomic-to-screen UI inventory, verified behaviors, newbie UX improvements & `[TBD]` ledger | **[UI_COMPONENT_AUDIT.md](./UI_COMPONENT_AUDIT.md)** |
 | **Mode Edit Gallery UI Breakdown (`E1`–`E7`)** — Atomic component-by-component design & decision doc for Gallery Editor | **[EDITOR_UI_BREAKDOWN.md](./EDITOR_UI_BREAKDOWN.md)** |
 | Finding files, classes, interfaces, key functions | [CODEBASE_MAP.md](./CODEBASE_MAP.md) |

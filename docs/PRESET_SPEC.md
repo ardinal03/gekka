@@ -1,4 +1,4 @@
-> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
+> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
 
 # Preset Engine, Shader Uniforms & Curated Catalog Spec
 
@@ -69,7 +69,7 @@ Every render target (Viewfinder OES, Video Encoder Surface, Photo Capture, Galle
 - Streams line-by-line on `Dispatchers.IO`, ignores `#` comments and blank lines, validates exact `size^3` float triplets, stores normalized copy in app internal `filesDir/luts/<uuid>.cube`.
 - Uploaded as `GL_TEXTURE_3D` (`GL_RGB16F` or `GL_RGB8` fallback) with `GL_LINEAR` filtering and `GL_CLAMP_TO_EDGE`.
 
-## 5. Curated Built-In Preset Catalog (Initial 12 Noctis Galaxy Flagship Presets)
+## 5. Curated Built-In Preset Catalog (Initial 12 Gekka Galaxy Flagship Presets)
 
 | ID | Preset Name (EN) | Tagline (ID) | Category | Signature Look & Hidden S25U Tuning |
 | :--- | :--- | :--- | :--- | :--- |

@@ -8,13 +8,13 @@
     <!-- Outer Optical Lens Halo -->
     <path
         android:fillColor="@android:color/transparent"
-        android:strokeColor="@color/noctis_icon_monochrome_subtle"
+        android:strokeColor="@color/gekka_icon_monochrome_subtle"
         android:strokeWidth="1.6"
         android:pathData="M54,25.5 A28.5,28.5 0 1,0 54,82.5 A28.5,28.5 0 1,0 54,25.5 Z" />
 
     <!-- Gecko Iris with True Negative-Space Vertical Pinhole Slit & Catchlight (evenOdd) -->
     <path
-        android:fillColor="@color/noctis_icon_monochrome"
+        android:fillColor="@color/gekka_icon_monochrome"
         android:fillType="evenOdd"
         android:pathData="M54,30.5 A23.5,23.5 0 1,0 54,77.5 A23.5,23.5 0 1,0 54,30.5 Z M54,34.5 C54.8,37.8 57.8,40.0 57.8,43.0 C57.8,45.2 55.9,46.0 55.9,47.6 C55.9,49.4 59.5,50.8 59.5,54.0 C59.5,57.2 55.9,58.6 55.9,60.4 C55.9,62.0 57.8,62.8 57.8,65.0 C57.8,68.0 54.8,70.2 54.0,73.5 C53.2,70.2 50.2,68.0 50.2,65.0 C50.2,62.8 52.1,62.0 52.1,60.4 C52.1,58.6 48.5,57.2 48.5,54.0 C48.5,50.8 52.1,49.4 52.1,47.6 C52.1,46.0 50.2,45.2 50.2,43.0 C50.2,40.0 53.2,37.8 54.0,34.5 Z M64.2,41.6 A2.7,2.7 0 1,0 64.2,47.0 A2.7,2.7 0 1,0 64.2,41.6 Z" />
 </vector>

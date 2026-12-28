@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Noctis" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/noctis_bg_pure</item>
+    <style name="Theme.Gekka" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gekka_bg_pure</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:enforceStatusBarContrast">false</item>
     </style>
 
-    <style name="Theme.Noctis.GalleryOverlay" parent="Theme.Noctis">
+    <style name="Theme.Gekka.GalleryOverlay" parent="Theme.Gekka">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackgroundCacheHint">@null</item>
@@ -18,9 +18,9 @@
         <item name="android:enforceStatusBarContrast">false</item>
     </style>
 
-    <style name="Theme.Noctis.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/noctis_bg_pure</item>
+    <style name="Theme.Gekka.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/gekka_bg_pure</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.Noctis</item>
+        <item name="postSplashScreenTheme">@style/Theme.Gekka</item>
     </style>
 </resources>

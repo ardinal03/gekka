@@ -1,0 +1,1074 @@
+package com.aex.gekka.ui.camera
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aex.gekka.domain.camera.BackgroundDevelopQueue
+import com.aex.gekka.domain.camera.ExposureBiasPolicy
+import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.CameraSessionState
+import com.aex.gekka.domain.model.CaptureMode
+import com.aex.gekka.domain.model.DeviceIdentity
+import com.aex.gekka.domain.model.FlashMode
+import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PresetTab
+import com.aex.gekka.domain.model.ProOverrides
+import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.SignatureFrameStyle
+import com.aex.gekka.domain.model.SimpleTweak
+import com.aex.gekka.domain.model.SmartHintAction
+import com.aex.gekka.domain.model.ThermalLevel
+import com.aex.gekka.domain.model.ThermalPolicyResolver
+import com.aex.gekka.domain.model.TimerOption
+import com.aex.gekka.domain.model.VideoQualityOption
+import com.aex.gekka.domain.model.VideoRecordingState
+import com.aex.gekka.domain.preset.BuiltInPresets
+import com.aex.gekka.domain.preset.CubeLutData
+import com.aex.gekka.domain.preset.DateStampFormatter
+import com.aex.gekka.domain.repository.CameraGateway
+import com.aex.gekka.domain.usecase.ApplyPresetToCameraUseCase
+import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
+import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
+import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
+import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
+import com.aex.gekka.domain.usecase.ObservePresetsUseCase
+import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
+import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
+import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
+import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
+import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Pure Clean Architecture ViewModel consuming ONLY `:domain` contracts and Use Cases.
+ * - Combines preset catalog & DataStore settings atomically (no startup race or dropped custom presets).
+ * - Re-probes Camera2 capabilities after runtime permission grant.
+ * - Executes all video start/stop & LUT/disk operations off the Main Thread.
+ */
+class CameraViewModel(
+    private val deviceIdentity: DeviceIdentity,
+    private val cameraGateway: CameraGateway,
+    private val observePresets: ObservePresetsUseCase,
+    private val observeAppSettings: ObserveAppSettingsUseCase,
+    private val updateAppSettings: UpdateAppSettingsUseCase,
+    private val toggleFavoritePreset: ToggleFavoritePresetUseCase,
+    private val saveCustomPreset: SaveCustomPresetUseCase,
+    private val resolveShaderGrade: ResolveShaderGradeUseCase,
+    private val evaluateSmartHint: EvaluateSmartHintUseCase,
+    private val applyPresetToCamera: ApplyPresetToCameraUseCase,
+    private val developCapturedJpeg: DevelopCapturedJpegUseCase,
+    private val backgroundDevelopQueue: BackgroundDevelopQueue,
+    private val thermalLevelFlow: StateFlow<ThermalLevel>,
+    private val onStartThermalMonitor: () -> Unit,
+    private val onStopThermalMonitor: () -> Unit,
+    private val onPlayShutterSound: () -> Unit = {},
+    private val onPlayVideoStartSound: () -> Unit = {},
+    private val onPlayVideoStopSound: () -> Unit = {},
+    private val isShutterSoundMandatory: () -> Boolean = { false },
+    private val onReleaseShutterSound: () -> Unit = {},
+    private val startVideoRecording: StartVideoRecordingUseCase,
+    private val stopVideoRecording: StopVideoRecordingUseCase,
+    private val videoRecordingStateFlow: StateFlow<VideoRecordingState> = MutableStateFlow(VideoRecordingState.Idle),
+    private val hasEnoughStorage: (Long) -> Boolean = { true },
+    private val listGalleryPhotos: ListGalleryPhotosUseCase,
+    private val loadLut: (String) -> CubeLutData?,
+    private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
+    private val teardownScope: CoroutineScope,
+    private val clockMs: () -> Long = SystemClock::elapsedRealtime
+) : ViewModel() {
+
+    private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
+    private var videoQualityOption = VideoQualityOption.UHD_4K_30
+    private var lastBackLens: LensType = LensType.WIDE
+    @Volatile
+    private var deviceRotationDegrees: Int = 0
+    @Volatile
+    private var activeFullAspectRatio: Float? = null
+    private var lastFlipTimestampMs: Long = 0L
+    private var feedbackSeq: Long = 0L
+    private var swipeBannerSeq: Long = 0L
+    private var recordingTimerJob: Job? = null
+    private var captureJob: Job? = null
+    private var lutLoadJob: Job? = null
+    private var thumbnailLoadJob: Job? = null
+    private var loadedLutPath: String? = null
+    private var hasUserSelectedPreset: Boolean = false
+    private var hasAppliedInitialPreset: Boolean = false
+    @Volatile
+    private var pendingPauseStop: Boolean = false
+    @Volatile
+    private var currentThermalLevel: ThermalLevel = ThermalLevel.NORMAL
+    private var hasShownSevereThermalFeedback: Boolean = false
+
+    private val _uiState = MutableStateFlow(
+        CameraUiState(
+            deviceIdentity = deviceIdentity,
+            resolvedGrade = resolveShaderGrade(
+                BuiltInPresets.DEFAULT,
+                SimpleTweak.DEFAULT,
+                BuiltInPresets.DEFAULT.defaultOpticalFx
+            ),
+            showStandardModeBanner = deviceIdentity.isStandardFallback
+        )
+    )
+    val uiState: StateFlow<CameraUiState> = _uiState.asStateFlow()
+
+    init {
+        probeHardwareCapabilities()
+        observeCatalogAndSettings()
+        observeCameraAndRecorderErrors()
+        observeSceneHints()
+        observeBackgroundDevelop()
+        observeThermalPower()
+        refreshLastPhotoThumbnail()
+    }
+
+    private fun observeCameraAndRecorderErrors() {
+        viewModelScope.launch {
+            cameraGateway.sessionState.collect { session ->
+                if (session is CameraSessionState.Error && !pendingPauseStop) {
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.CameraUnavailable,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            videoRecordingStateFlow.collect { recState ->
+                if (recState is VideoRecordingState.Error &&
+                    _uiState.value.isRecordingVideo &&
+                    !_uiState.value.isTransitioningVideo
+                ) {
+                    stopActiveRecordingAsync()
+                }
+            }
+        }
+    }
+
+    fun onCameraPermissionGranted() {
+        probeHardwareCapabilities()
+        val state = _uiState.value
+        val applied = applyPresetToCamera.applyWithResult(
+            preset = state.activePreset,
+            currentLens = state.activeLens,
+            deviceIdentity = deviceIdentity,
+            respectPreferredLens = false,
+            forceAutoExtension = state.captureMode == CaptureMode.VIDEO
+        )
+        hasAppliedInitialPreset = true
+        _uiState.update {
+            it.copy(
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps
+            )
+        }
+    }
+
+    fun onHostResumed() {
+        pendingPauseStop = false
+        onStartThermalMonitor()
+        if (cameraGateway.capabilities.value.backCameraId == null) {
+            probeHardwareCapabilities()
+        }
+        refreshLastPhotoThumbnail()
+    }
+
+    private fun observeBackgroundDevelop() {
+        viewModelScope.launch {
+            backgroundDevelopQueue.pendingCount.collect { count ->
+                _uiState.update { it.copy(pendingDevelopCount = count) }
+            }
+        }
+        viewModelScope.launch {
+            backgroundDevelopQueue.results.collect { result ->
+                _uiState.update {
+                    it.copy(
+                        lastSavedUri = result.savedUri ?: it.lastSavedUri,
+                        feedback = if (result.succeeded) CameraFeedback.PhotoSaved else CameraFeedback.CaptureFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                result.savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
+            }
+        }
+    }
+
+    private fun observeThermalPower() {
+        viewModelScope.launch {
+            thermalLevelFlow.collect { level ->
+                currentThermalLevel = level
+                if (level == ThermalLevel.SEVERE && !hasShownSevereThermalFeedback) {
+                    hasShownSevereThermalFeedback = true
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.ThermalThrottle,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                } else if (level == ThermalLevel.NORMAL) {
+                    hasShownSevereThermalFeedback = false
+                }
+                recomputePowerPolicy()
+            }
+        }
+    }
+
+    private fun recomputePowerPolicy() {
+        val nextPolicy = ThermalPolicyResolver.resolve(
+            thermalLevel = currentThermalLevel,
+            isIdle = false,
+            isRecordingVideo = _uiState.value.isRecordingVideo
+        )
+        _uiState.update { state ->
+            if (state.powerPolicy == nextPolicy) state else state.copy(powerPolicy = nextPolicy)
+        }
+    }
+
+    private fun probeHardwareCapabilities() {
+        val caps = cameraGateway.probeCapabilities(deviceIdentity)
+        val minZ = caps.minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+        val maxZ = caps.maxZoomRatio.takeIf { it.isFinite() && it >= minZ }?.coerceAtMost(10.0f) ?: minZ
+        val activePreset = _uiState.value.activePreset
+        val defaultEv = ExposureBiasPolicy.computeDefaultEvSteps(
+            extensionMode = activePreset.hardware.preferredExtension,
+            presetEvOffset = activePreset.hardware.cameraEvOffset,
+            stepEv = caps.exposureCompStepEv,
+            evRange = caps.exposureCompRange
+        )
+        _uiState.update { state ->
+            state.copy(
+                availableBackLenses = caps.availableBackLenses,
+                hasFrontCamera = caps.hasFrontCamera,
+                minZoomRatio = minZ,
+                maxZoomRatio = maxZ,
+                exposureOffset = defaultEv,
+                baselineExposureOffset = defaultEv,
+                evRange = caps.exposureCompRange,
+                isoRange = caps.isoRange,
+                shutterRangeNanos = caps.shutterRangeNanos,
+                maxFocusDiopters = caps.maxFocusDiopters
+            )
+        }
+    }
+
+    private fun observeCatalogAndSettings() {
+        viewModelScope.launch {
+            combine(observePresets(), observeAppSettings()) { presetList, settings ->
+                presetList to settings
+            }.collect { (presetList, settings) ->
+                signatureFrameConfig = settings.signatureFrame
+                videoQualityOption = settings.videoQuality
+
+                var resolvedActive: CameraPreset = BuiltInPresets.DEFAULT
+                var proToApply = ProOverrides(enabled = false)
+                var presetChanged = false
+
+                _uiState.update { state ->
+                    val currentStillExists = presetList.firstOrNull { it.id == state.activePreset.id }
+                    val restoredFromSettings = if (!hasUserSelectedPreset) {
+                        presetList.firstOrNull { it.id == settings.lastSelectedPresetId }
+                    } else {
+                        null
+                    }
+                    val nextActive = restoredFromSettings
+                        ?: currentStillExists
+                        ?: presetList.firstOrNull()
+                        ?: BuiltInPresets.DEFAULT
+
+                    presetChanged = nextActive.id != state.activePreset.id
+                    val nextTweak = if (presetChanged) SimpleTweak.DEFAULT else state.tweak
+                    val baseOpticalFx = if (presetChanged) nextActive.defaultOpticalFx else state.opticalFx
+                    val nextOpticalFx = baseOpticalFx.copy(dateStampEnabled = settings.dateStampEnabled)
+                    val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
+                        PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
+                    ) {
+                        PresetTab.DAILY_PICKS
+                    } else {
+                        state.activePresetTab
+                    }
+                    resolvedActive = nextActive
+                    proToApply = if (settings.proModeEnabled) {
+                        state.proOverrides.copy(enabled = true)
+                    } else {
+                        ProOverrides(enabled = false)
+                    }
+
+                    state.copy(
+                        presets = presetList,
+                        activePreset = nextActive,
+                        activePresetTab = nextTab,
+                        tweak = nextTweak,
+                        opticalFx = nextOpticalFx,
+                        resolvedGrade = resolveShaderGrade(nextActive, nextTweak, nextOpticalFx),
+                        proModeEnabled = settings.proModeEnabled,
+                        proOverrides = proToApply,
+                        gridEnabled = settings.gridEnabled,
+                        volumeShutterEnabled = settings.volumeShutterEnabled,
+                        photoShutterSoundEnabled = settings.photoShutterSoundEnabled,
+                        videoShutterSoundEnabled = settings.videoShutterSoundEnabled,
+                        photoAspectRatio = settings.photoAspectRatio,
+                        signatureFrame = settings.signatureFrame,
+                        videoQuality = settings.videoQuality,
+                        showStandardModeBanner = deviceIdentity.isStandardFallback &&
+                            !settings.standardModeBannerDismissed
+                    )
+                }
+
+                cameraGateway.setProOverrides(proToApply)
+                if (presetChanged || !hasAppliedInitialPreset) {
+                    hasAppliedInitialPreset = true
+                    val applied = applyPresetToCamera.applyWithResult(
+                        preset = resolvedActive,
+                        currentLens = _uiState.value.activeLens,
+                        deviceIdentity = deviceIdentity,
+                        respectPreferredLens = false,
+                        forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
+                    )
+                    _uiState.update { state ->
+                        val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
+                            .any { it.id == resolvedActive.id }
+                        state.copy(
+                            activePresetTab = if (tabHasPreset) {
+                                state.activePresetTab
+                            } else {
+                                PresetTab.tabForPreset(resolvedActive)
+                            },
+                            exposureOffset = applied.baselineEvSteps,
+                            baselineExposureOffset = applied.baselineEvSteps
+                        )
+                    }
+                }
+                syncCameraTargetVideoFps()
+                ensureLutHydrated(resolvedActive.lutAssetPath)
+            }
+        }
+    }
+
+    private fun observeSceneHints() {
+        viewModelScope.launch {
+            cameraGateway.sceneMetrics.collect { metrics ->
+                val state = _uiState.value
+                if (state.isCapturing ||
+                    state.isRecordingVideo ||
+                    state.activeLens == LensType.FRONT ||
+                    state.activeHint?.action == SmartHintAction.EnableFlash
+                ) {
+                    return@collect
+                }
+                val hint = evaluateSmartHint(
+                    metrics = metrics,
+                    activePreset = state.activePreset,
+                    availableLenses = cameraGateway.capabilities.value.allAvailableLenses,
+                    nowMs = clockMs()
+                )
+                if (hint != null) {
+                    _uiState.update { it.copy(activeHint = hint) }
+                }
+            }
+        }
+    }
+
+    fun selectPresetTab(tab: PresetTab) {
+        _uiState.update { it.copy(activePresetTab = tab) }
+    }
+
+    fun selectPreset(preset: CameraPreset, respectPreferredLens: Boolean = false) {
+        hasUserSelectedPreset = true
+        hasAppliedInitialPreset = true
+        val prevLens = _uiState.value.activeLens
+        val nextTweak = SimpleTweak.DEFAULT
+        val nextOpticalFx = preset.defaultOpticalFx.copy(dateStampEnabled = _uiState.value.opticalFx.dateStampEnabled)
+        val nextGrade = resolveShaderGrade(preset, nextTweak, nextOpticalFx)
+        val applied = applyPresetToCamera.applyWithResult(
+            preset = preset,
+            currentLens = prevLens,
+            deviceIdentity = deviceIdentity,
+            respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo,
+            forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
+        )
+        val nextLens = applied.lens
+        if (nextLens != LensType.FRONT) lastBackLens = nextLens
+
+        _uiState.update { state ->
+            val flashPrompt = evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
+            val lensChanged = nextLens != prevLens
+            val nextZoom = when {
+                nextLens == LensType.FRONT -> 1.0f
+                lensChanged -> nextLens.nominalZoom.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+                else -> state.currentZoomRatio
+            }
+            val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
+                .any { it.id == preset.id }
+            state.copy(
+                activePreset = preset,
+                activePresetTab = if (tabHasPreset) state.activePresetTab else PresetTab.tabForPreset(preset),
+                tweak = nextTweak,
+                opticalFx = nextOpticalFx,
+                resolvedGrade = nextGrade,
+                activeLens = nextLens,
+                currentZoomRatio = nextZoom,
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps,
+                activeHint = flashPrompt
+            )
+        }
+        updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
+        syncCameraTargetVideoFps()
+        loadActiveLutAsync(preset.lutAssetPath)
+    }
+
+    fun cycleGrainLevel() = updateOpticalFx { it.copy(grain = it.grain.next()) }
+
+    fun toggleGlow() = updateOpticalFx { it.copy(glowEnabled = !it.glowEnabled) }
+
+    private fun updateOpticalFx(transform: (OpticalFxState) -> OpticalFxState) {
+        _uiState.update { state ->
+            val updated = transform(state.opticalFx)
+            state.copy(
+                opticalFx = updated,
+                resolvedGrade = resolveShaderGrade(state.activePreset, state.tweak, updated)
+            )
+        }
+    }
+
+    fun cyclePresetBySwipe(direction: Int) {
+        val state = _uiState.value
+        if (state.presets.size <= 1) return
+        val currentIdx = state.presets.indexOfFirst { it.id == state.activePreset.id }.coerceAtLeast(0)
+        val step = if (direction >= 0) 1 else -1
+        val nextIdx = (currentIdx + step + state.presets.size) % state.presets.size
+        val nextPreset = state.presets[nextIdx]
+        selectPreset(nextPreset, respectPreferredLens = false)
+        _uiState.update {
+            it.copy(
+                presetSwipeBannerName = nextPreset.name,
+                presetSwipeBannerId = ++swipeBannerSeq
+            )
+        }
+    }
+
+    fun clearPresetSwipeBanner() = _uiState.update { it.copy(presetSwipeBannerName = null) }
+
+    fun toggleFavorite(presetId: String) {
+        viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
+    }
+
+    fun selectLens(lens: LensType) {
+        if (lens != LensType.FRONT) lastBackLens = lens
+        cameraGateway.setLens(lens)
+        val snapZoom = if (lens == LensType.FRONT) 1.0f else lens.nominalZoom
+        _uiState.update {
+            it.copy(
+                activeLens = lens,
+                currentZoomRatio = snapZoom.coerceIn(it.minZoomRatio, it.maxZoomRatio),
+                activeHint = null
+            )
+        }
+    }
+
+    fun onPinchZoomBy(zoomFactor: Float) {
+        val state = _uiState.value
+        if (state.activeLens == LensType.FRONT || !zoomFactor.isFinite() || zoomFactor <= 0f) return
+        setAbsoluteZoomRatio(state.currentZoomRatio * zoomFactor)
+    }
+
+    fun setAbsoluteZoomRatio(targetZoom: Float) {
+        val state = _uiState.value
+        if (state.activeLens == LensType.FRONT || !targetZoom.isFinite() || targetZoom <= 0f) return
+        val nextZoom = targetZoom.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        if (kotlin.math.abs(nextZoom - state.currentZoomRatio) < 0.002f) return
+        cameraGateway.setZoomRatio(nextZoom)
+        val nearestLens = state.availableBackLenses.minByOrNull {
+            kotlin.math.abs(it.nominalZoom - nextZoom)
+        } ?: state.activeLens
+        lastBackLens = nearestLens
+        _uiState.update {
+            it.copy(
+                currentZoomRatio = nextZoom,
+                activeLens = nearestLens
+            )
+        }
+    }
+
+    fun setExposureOffsetSteps(steps: Int) {
+        val state = _uiState.value
+        val clamped = steps.coerceIn(state.evRange)
+        if (clamped == state.exposureOffset) return
+        cameraGateway.setExposureOffset(clamped)
+        _uiState.update { it.copy(exposureOffset = clamped) }
+    }
+
+    fun canFlipCamera(): Boolean {
+        val state = _uiState.value
+        val now = clockMs()
+        return state.hasFrontCamera &&
+            !state.isRecordingVideo &&
+            !state.isTransitioningVideo &&
+            !state.isCapturing &&
+            (lastFlipTimestampMs == 0L || (now - lastFlipTimestampMs) >= FLIP_COOLDOWN_MS)
+    }
+
+    fun flipCamera(): Boolean {
+        if (!canFlipCamera()) return false
+        lastFlipTimestampMs = clockMs()
+        val state = _uiState.value
+        selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
+        return true
+    }
+
+    fun setCaptureMode(mode: CaptureMode) {
+        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        if (_uiState.value.captureMode == mode) return
+        _uiState.update { it.copy(captureMode = mode, isQuickTrayOpen = false) }
+        val current = _uiState.value
+        val applied = applyPresetToCamera.applyWithResult(
+            preset = current.activePreset,
+            currentLens = current.activeLens,
+            deviceIdentity = deviceIdentity,
+            respectPreferredLens = false,
+            forceAutoExtension = mode == CaptureMode.VIDEO
+        )
+        _uiState.update {
+            it.copy(
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps
+            )
+        }
+        syncCameraTargetVideoFps()
+    }
+
+    fun toggleQuickTray() {
+        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        _uiState.update {
+            it.copy(
+                isQuickTrayOpen = !it.isQuickTrayOpen,
+                isLookDrawerOpen = false
+            )
+        }
+    }
+
+    fun closeQuickTray() = _uiState.update { it.copy(isQuickTrayOpen = false) }
+
+    fun toggleLookDrawer() {
+        _uiState.update {
+            it.copy(
+                isLookDrawerOpen = !it.isLookDrawerOpen,
+                isQuickTrayOpen = false
+            )
+        }
+    }
+
+    fun closeLookDrawer() = _uiState.update { it.copy(isLookDrawerOpen = false) }
+
+    fun toggleGrid() {
+        updateAppSettings { it.copy(gridEnabled = !it.gridEnabled) }
+    }
+
+    fun setPhotoAspectRatio(ratio: PhotoAspectRatio) {
+        updateAppSettings { settings ->
+            if (settings.photoAspectRatio == ratio) settings else settings.copy(photoAspectRatio = ratio)
+        }
+    }
+
+    fun setVideoQuality(quality: VideoQualityOption) {
+        updateAppSettings { settings ->
+            if (settings.videoQuality == quality) settings else settings.copy(videoQuality = quality)
+        }
+    }
+
+    fun setFlashMode(mode: FlashMode) {
+        if (_uiState.value.isRecordingVideo) return
+        if (_uiState.value.flashMode == mode) return
+        cameraGateway.setFlashMode(mode)
+        _uiState.update { state ->
+            val clearedHint = if (mode != FlashMode.OFF && state.activeHint?.action == SmartHintAction.EnableFlash) {
+                null
+            } else {
+                state.activeHint
+            }
+            state.copy(flashMode = mode, activeHint = clearedHint)
+        }
+    }
+
+    fun setTimerOption(option: TimerOption) {
+        if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
+        _uiState.update { it.copy(timerOption = option) }
+    }
+
+    fun toggleProModeQuick() {
+        updateAppSettings { it.copy(proModeEnabled = !it.proModeEnabled) }
+    }
+
+    fun cycleSignatureFrameQuick() {
+        updateAppSettings { settings ->
+            val current = settings.signatureFrame
+            val next = when {
+                !current.enabled -> current.copy(enabled = true, style = SignatureFrameStyle.CLEAN_WHITE)
+                current.style == SignatureFrameStyle.CLEAN_WHITE -> current.copy(
+                    enabled = true,
+                    style = SignatureFrameStyle.MATTE_BLACK
+                )
+                else -> current.copy(enabled = false)
+            }
+            settings.copy(signatureFrame = next)
+        }
+    }
+
+    fun openTweakSheet() = _uiState.update {
+        it.copy(isTweakSheetOpen = true, isQuickTrayOpen = false)
+    }
+    fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
+    fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
+    fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
+    fun openSettingsSheet() {
+        if (_uiState.value.isRecordingVideo) return
+        _uiState.update {
+            it.copy(
+                isSettingsSheetOpen = true,
+                isQuickTrayOpen = false,
+                isLookDrawerOpen = false
+            )
+        }
+    }
+    fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
+    fun resetTweak() {
+        _uiState.update { state ->
+            val defaultFx = state.activePreset.defaultOpticalFx.copy(
+                dateStampEnabled = state.opticalFx.dateStampEnabled
+            )
+            state.copy(
+                tweak = SimpleTweak.DEFAULT,
+                opticalFx = defaultFx,
+                resolvedGrade = resolveShaderGrade(state.activePreset, SimpleTweak.DEFAULT, defaultFx)
+            )
+        }
+    }
+
+    fun updateProOverrides(transform: (ProOverrides) -> ProOverrides) {
+        var applied = ProOverrides()
+        _uiState.update { state ->
+            val updated = transform(state.proOverrides).copy(enabled = state.proModeEnabled)
+            applied = updated
+            state.copy(proOverrides = updated)
+        }
+        cameraGateway.setProOverrides(applied)
+    }
+
+    fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
+        _uiState.update { state ->
+            val updated = transform(state.tweak).clamped()
+            state.copy(
+                tweak = updated,
+                resolvedGrade = resolveShaderGrade(state.activePreset, updated, state.opticalFx)
+            )
+        }
+    }
+
+    fun confirmSaveCustomPreset(name: String) {
+        val state = _uiState.value
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                saveCustomPreset(
+                    name = name,
+                    basePreset = state.activePreset,
+                    tweak = state.tweak,
+                    opticalFx = state.opticalFx
+                )
+            }
+            hasUserSelectedPreset = true
+            _uiState.update {
+                it.copy(
+                    activePreset = saved,
+                    activePresetTab = PresetTab.CUSTOM,
+                    tweak = SimpleTweak.DEFAULT,
+                    opticalFx = state.opticalFx,
+                    resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT, state.opticalFx),
+                    isSavePresetDialogOpen = false,
+                    isTweakSheetOpen = false,
+                    feedback = CameraFeedback.PresetSaved(saved.name),
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
+        }
+    }
+
+    fun applySmartHint() {
+        val hint = _uiState.value.activeHint ?: return
+        when (val action = hint.action) {
+            SmartHintAction.EnableFlash -> {
+                cameraGateway.setFlashMode(FlashMode.ON)
+                _uiState.update { it.copy(flashMode = FlashMode.ON) }
+            }
+            is SmartHintAction.ApplyPreset -> {
+                _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
+                    selectPreset(it, respectPreferredLens = true)
+                }
+            }
+            is SmartHintAction.SwitchLens -> selectLens(action.lens)
+            is SmartHintAction.SwitchLensAndPreset -> {
+                selectLens(action.lens)
+                _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
+                    selectPreset(it, respectPreferredLens = false)
+                }
+            }
+        }
+        _uiState.update { it.copy(activeHint = null) }
+    }
+
+    fun canHandleVolumeShutter(): Boolean {
+        val s = _uiState.value
+        return s.volumeShutterEnabled &&
+            !s.isSettingsSheetOpen &&
+            !s.isSavePresetDialogOpen &&
+            !s.isTweakSheetOpen
+    }
+
+    fun onVolumeShutterPressed(hasAudioPermission: Boolean) {
+        if (!canHandleVolumeShutter()) return
+        if (_uiState.value.captureMode == CaptureMode.PHOTO) {
+            onPhotoShutterClicked()
+        } else {
+            toggleVideoRecording(hasAudioPermission = hasAudioPermission)
+        }
+    }
+
+    fun dismissSmartHint() {
+        val hint = _uiState.value.activeHint ?: return
+        evaluateSmartHint.dismiss(hint.id, clockMs())
+        _uiState.update { it.copy(activeHint = null) }
+    }
+
+    fun dismissStandardModeBanner() {
+        updateAppSettings { it.copy(standardModeBannerDismissed = true) }
+        _uiState.update { it.copy(showStandardModeBanner = false) }
+    }
+
+    fun onTapToFocus(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int = 0,
+        viewportHeight: Int = 0
+    ) = cameraGateway.triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+
+    fun updateFullAspectRatio(aspect: Float) {
+        if (aspect.isFinite() && aspect > 0.2f) {
+            activeFullAspectRatio = aspect
+        }
+    }
+
+    fun onDeviceRotationChanged(degrees: Int) {
+        deviceRotationDegrees = degrees
+        cameraGateway.setDeviceRotationDegrees(degrees)
+        _uiState.update { it.copy(deviceRotationDegrees = degrees) }
+    }
+
+    fun onPhotoShutterClicked() {
+        val state = _uiState.value
+        if (state.isRecordingVideo) return
+        // Allow tapping shutter during countdown to cancel an accidental 3s/10s timer
+        if (state.countdownSeconds > 0) {
+            captureJob?.cancel()
+            captureJob = null
+            _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+            return
+        }
+        if (state.isCapturing) return
+        if (!hasEnoughStorage(MIN_PHOTO_STORAGE_BYTES)) {
+            _uiState.update {
+                it.copy(
+                    feedback = CameraFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+        if (state.pendingDevelopCount >= BackgroundDevelopQueue.DEFAULT_MAX_PENDING_JOBS) {
+            _uiState.update {
+                it.copy(
+                    feedback = CameraFeedback.DevelopQueueFull,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+
+        captureJob = viewModelScope.launch {
+            _uiState.update { it.copy(isCapturing = true) }
+            try {
+                for (remaining in state.timerOption.seconds downTo 1) {
+                    _uiState.update { it.copy(countdownSeconds = remaining) }
+                    delay(1_000L)
+                }
+                _uiState.update { it.copy(countdownSeconds = 0) }
+
+                val current = _uiState.value
+                val frameSnapshot = signatureFrameConfig
+                val dateStampText = if (current.opticalFx.dateStampEnabled) {
+                    DateStampFormatter.format()
+                } else {
+                    null
+                }
+                if (current.photoShutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayShutterSound()
+                }
+                val rawJpeg = cameraGateway.captureJpegBytes()
+                if (rawJpeg == null) {
+                    if (!pendingPauseStop) {
+                        _uiState.update {
+                            it.copy(
+                                feedback = CameraFeedback.CaptureFailed,
+                                feedbackId = ++feedbackSeq
+                            )
+                        }
+                    }
+                } else {
+                    val fullAspectSnapshot = activeFullAspectRatio
+                    val enqueued = backgroundDevelopQueue.tryEnqueue {
+                        developCapturedJpeg(
+                            rawJpegBytes = rawJpeg,
+                            preset = current.activePreset,
+                            tweak = current.tweak,
+                            frameConfig = frameSnapshot,
+                            deviceMarketingName = deviceIdentity.marketingName,
+                            aspectRatio = current.photoAspectRatio,
+                            opticalFx = current.opticalFx,
+                            dateStampText = dateStampText,
+                            fullAspectOverride = fullAspectSnapshot
+                        )
+                    }
+                    if (!enqueued) {
+                        _uiState.update {
+                            it.copy(
+                                feedback = CameraFeedback.DevelopQueueFull,
+                                feedbackId = ++feedbackSeq
+                            )
+                        }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+            }
+        }
+    }
+
+    fun toggleVideoRecording(hasAudioPermission: Boolean) {
+        val state = _uiState.value
+        if (state.isTransitioningVideo || state.isCapturing) return
+        if (state.isRecordingVideo) {
+            stopActiveRecordingAsync()
+        } else {
+            if (!hasEnoughStorage(MIN_VIDEO_STORAGE_BYTES)) {
+                _uiState.update {
+                    it.copy(
+                        feedback = CameraFeedback.LowStorage,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                return
+            }
+            pendingPauseStop = false
+            startActiveRecordingAsync(hasAudioPermission)
+        }
+    }
+
+    fun onHostPaused() {
+        pendingPauseStop = true
+        onStopThermalMonitor()
+        // Cancel any pending photo countdown timer so it never fires against a detached camera
+        if (_uiState.value.countdownSeconds > 0) {
+            captureJob?.cancel()
+            captureJob = null
+            _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+        }
+        if (_uiState.value.isRecordingVideo && !_uiState.value.isTransitioningVideo) {
+            stopActiveRecordingAsync(useTeardownScope = true)
+        }
+    }
+
+    fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
+
+    fun peekCachedThumbnail(uri: MediaUri): Bitmap? {
+        val state = _uiState.value
+        return if (state.lastSavedUri == uri) state.lastPhotoThumbnail else null
+    }
+
+    override fun onCleared() {
+        recordingTimerJob?.cancel()
+        captureJob?.cancel()
+        val wasRecording = _uiState.value.isRecordingVideo
+        // Perform blocking teardown off the Main Thread on application-scoped IO dispatcher
+        teardownScope.launch {
+            if (wasRecording) {
+                stopVideoRecording()
+            }
+            onReleaseShutterSound()
+            cameraGateway.release()
+        }
+    }
+
+    private fun startActiveRecordingAsync(hasAudioPermission: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTransitioningVideo = true) }
+            try {
+                val preset = _uiState.value.activePreset
+                val targetFps = preset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+                cameraGateway.setTargetVideoFps(targetFps)
+                val startedUri = withContext(Dispatchers.IO) {
+                    startVideoRecording(
+                        presetName = preset.name,
+                        quality = videoQualityOption,
+                        preferredPresetFps = preset.hardware.preferredVideoFps,
+                        withAudio = hasAudioPermission,
+                        rotationDegrees = deviceRotationDegrees
+                    )
+                }
+                if (startedUri == null) {
+                    _uiState.update {
+                        it.copy(
+                            feedback = CameraFeedback.VideoFailed,
+                            feedbackId = ++feedbackSeq
+                        )
+                    }
+                    return@launch
+                }
+                // If host paused while MediaRecorder was preparing, abort immediately to prevent background leak
+                if (pendingPauseStop) {
+                    withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        isRecordingVideo = true,
+                        isTransitioningVideo = false,
+                        recordingSeconds = 0,
+                        activeHint = null,
+                        isQuickTrayOpen = false
+                    )
+                }
+                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayVideoStartSound()
+                }
+                recomputePowerPolicy()
+                recordingTimerJob?.cancel()
+                recordingTimerJob = viewModelScope.launch {
+                    while (isActive) {
+                        delay(1_000L)
+                        _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isTransitioningVideo = false) }
+            }
+        }
+    }
+
+    private fun stopActiveRecordingAsync(useTeardownScope: Boolean = false) {
+        recordingTimerJob?.cancel()
+        recordingTimerJob = null
+        val targetScope = if (useTeardownScope) teardownScope else viewModelScope
+        targetScope.launch {
+            _uiState.update { it.copy(isTransitioningVideo = true) }
+            try {
+                val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
+                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
+                    onPlayVideoStopSound()
+                }
+                _uiState.update {
+                    it.copy(
+                        isRecordingVideo = false,
+                        recordingSeconds = 0,
+                        lastSavedUri = savedUri ?: it.lastSavedUri,
+                        feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
+                recomputePowerPolicy()
+                syncCameraTargetVideoFps()
+            } finally {
+                _uiState.update { it.copy(isTransitioningVideo = false) }
+            }
+        }
+    }
+
+    private fun syncCameraTargetVideoFps() {
+        val state = _uiState.value
+        val fps = if (state.captureMode == CaptureMode.VIDEO || state.isRecordingVideo) {
+            state.activePreset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+        } else {
+            null
+        }
+        cameraGateway.setTargetVideoFps(fps)
+    }
+
+    private fun ensureLutHydrated(lutPath: String?) {
+        if (lutPath != loadedLutPath || (lutPath != null && _uiState.value.activeLutData == null)) {
+            loadActiveLutAsync(lutPath)
+        }
+    }
+
+    private fun loadActiveLutAsync(lutPath: String?) {
+        loadedLutPath = lutPath
+        lutLoadJob?.cancel()
+        if (lutPath == null) {
+            _uiState.update { it.copy(activeLutData = null) }
+            return
+        }
+        lutLoadJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { loadLut(lutPath) }
+            if (loadedLutPath == lutPath) {
+                _uiState.update { it.copy(activeLutData = loaded) }
+            }
+        }
+    }
+
+    private fun refreshLastPhotoThumbnail(explicitUri: MediaUri? = null) {
+        thumbnailLoadJob?.cancel()
+        thumbnailLoadJob = viewModelScope.launch {
+            val targetUri = explicitUri ?: runCatching {
+                listGalleryPhotos(limit = 1).firstOrNull()?.uri
+            }.getOrNull()
+            if (targetUri == null) {
+                if (explicitUri == null) {
+                    _uiState.update { it.copy(lastSavedUri = null, lastPhotoThumbnail = null) }
+                }
+                return@launch
+            }
+            val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull()
+            if (!isActive) return@launch
+            _uiState.update {
+                it.copy(
+                    lastSavedUri = targetUri,
+                    lastPhotoThumbnail = thumb ?: it.lastPhotoThumbnail
+                )
+            }
+        }
+    }
+
+    private companion object {
+        private const val FLIP_COOLDOWN_MS = 450L
+        private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
+        private const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
+    }
+}

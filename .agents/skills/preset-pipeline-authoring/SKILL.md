@@ -27,7 +27,7 @@ Use this skill whenever adding or modifying built-in presets, custom preset pers
 4. **Preset Naming, Copy & Optional Signature Frame**:
    - Preset names use aesthetic concise English (e.g., `Leica Natural`, `Kyoto Night`).
    - Short descriptions, tags, and hints use clear casual Indonesian without photography jargon.
-   - Optional Leica-style Signature Frame (`GALAXY <MODEL> • <PRESET> • NOCTIS`) is strictly opt-in (default OFF) and rendered cleanly during export without mutating original source photos.
+   - Optional Leica-style Signature Frame (`GALAXY <MODEL> • <PRESET> • GEKKA`) is strictly opt-in (default OFF) and rendered cleanly during export without mutating original source photos.
 
 ## Post-Edit Sync
 - Update `docs/PRESET_SPEC.md` (catalog table or uniform spec) and `docs/CODEBASE_MAP.md` after changes.

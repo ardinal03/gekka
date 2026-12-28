@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="noctis_bg_pure">#000000</color>
-    <color name="noctis_accent_amber">#E5A93B</color>
-    <color name="noctis_accent_amber_bright">#F2C15A</color>
-    <color name="noctis_accent_amber_deep">#BA7C1A</color>
-    <color name="noctis_accent_amber_subtle">#70E5A93B</color>
-    <color name="noctis_eye_catchlight">#FFF8E7</color>
-    <color name="noctis_icon_monochrome">#FFFFFF</color>
-    <color name="noctis_icon_monochrome_subtle">#99FFFFFF</color>
+    <color name="gekka_bg_pure">#000000</color>
+    <color name="gekka_accent_amber">#E5A93B</color>
+    <color name="gekka_accent_amber_bright">#F2C15A</color>
+    <color name="gekka_accent_amber_deep">#BA7C1A</color>
+    <color name="gekka_accent_amber_subtle">#70E5A93B</color>
+    <color name="gekka_eye_catchlight">#FFF8E7</color>
+    <color name="gekka_icon_monochrome">#FFFFFF</color>
+    <color name="gekka_icon_monochrome_subtle">#99FFFFFF</color>
 </resources>

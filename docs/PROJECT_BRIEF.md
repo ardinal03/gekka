@@ -1,13 +1,13 @@
-> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[NOCTIS_CAMERA_SPEC.md](./NOCTIS_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
+> **[SUPERSEDED / ARCHIVED — 2026-12-28]**: Dokumen ini telah dikonsolidasikan ke **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** (v3 Final Master Spec). Gunakan dokumen master tersebut sebagai *single source of truth*.
 
-# Project Brief — Noctis (by AEX)
+# Project Brief — Gekka (by AEX)
 
 ## 1. Core Identity & Brand
-- **App Name**: **Noctis** (*attribution: `Noctis by AEX`*)
-- **Permanent IDs**: Package `com.aex.noctis` | Gallery Album `DCIM/Noctis`
+- **App Name**: **Gekka** (*attribution: `Gekka by AEX`*)
+- **Permanent IDs**: Package `com.aex.gekka` | Gallery Album `DCIM/Gekka`
 - **Positioning**: Personal-first, **release-ready** native Android camera & preset app (device-neutral brand & package ID so future APK sharing or Play Store publication requires zero refactoring).
 - **Target Hardware**: Optimized for **Samsung Galaxy Flagships (S22 / S23 / S24 / S25 series & Z Fold / Z Flip)** with **Galaxy S25 Ultra** as the Hero Device (Stock One UI, non-root, Knox intact), plus graceful Standard Mode fallback on other Android 12+ (`minSdk 31`) Camera2 devices.
-- **Problem Solved**: Flagship Galaxy phones have extraordinary multi-lens hardware, but manual photography jargon (ISO, shutter, WB, RAW) intimidates non-photographers. **Noctis** lets users pick curated built-in smart presets ("filter pintar") so photos and videos come out pro-grade effortlessly.
+- **Problem Solved**: Flagship Galaxy phones have extraordinary multi-lens hardware, but manual photography jargon (ISO, shutter, WB, RAW) intimidates non-photographers. **Gekka** lets users pick curated built-in smart presets ("filter pintar") so photos and videos come out pro-grade effortlessly.
 - **Connectivity**: 100% offline. Zero auth, zero cloud, zero ads, instant viewfinder startup.
 
 ## 2. Locked Product Decisions
@@ -20,7 +20,7 @@
 | **Preset Library** | All-Rounder Curated Pack (Natural DSLR-like, Film Fuji/Kodak, Moody Night, Vibrant Food/Travel, Dramatic B&W) |
 | **Smart Assistance** | Subtle Smart Hints (low-light, face/portrait, close macro -> gentle 1-tap suggestion chip, non-intrusive) |
 | **Preset Control** | Favorites + Intensity (0–100%) + Simple human sliders (Terang/Gelap, Hangat/Dingin, Tajam/Lembut) + Save custom preset + Import `.cube` LUT + Hidden optional **Mode Pro** toggle (off by default) |
-| **Storage & Gallery** | Saves 1 ready-to-use photo/video directly to Samsung Gallery (`DCIM/Noctis`) + in-app Gallery Editor + Optional Leica-style Signature Frame (default OFF) |
+| **Storage & Gallery** | Saves 1 ready-to-use photo/video directly to Samsung Gallery (`DCIM/Gekka`) + in-app Gallery Editor + Optional Leica-style Signature Frame (default OFF) |
 | **Visual Style** | Dark Pro-Minimalist (AMOLED `#000000` + Warm Amber/Gold `#E5A93B`, Minimalist Gold Lens Ring icon, one-handed ergonomics) |
 | **Language** | Mixed: aesthetic English preset names (`Leica Natural`, `Kyoto Night`) + casual jargon-free Indonesian UI labels & Smart Hints |
 

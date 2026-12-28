@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.aex.noctis.engine"
+    namespace = "com.aex.gekka.engine"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1

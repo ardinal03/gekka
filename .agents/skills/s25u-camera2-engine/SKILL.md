@@ -6,7 +6,7 @@ description: >-
   Smart Hint scene analysis, video recording, and hidden Pro Mode overrides.
 ---
 
-# Galaxy Flagship Camera2 & Hardware Engine Skill (Noctis)
+# Galaxy Flagship Camera2 & Hardware Engine Skill (Gekka)
 
 Use this skill when working on camera sessions, 3-Tier Galaxy Flagship device detection, lens switching, Camera2 Extensions, MediaStore capture, video recording, Smart Hints, or the hidden Pro Mode.
 
