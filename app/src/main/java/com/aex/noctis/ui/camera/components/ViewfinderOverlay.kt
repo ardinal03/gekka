@@ -1,8 +1,10 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -206,12 +209,19 @@ fun ViewfinderHudOverlays(
         )
     }
 
-    if (gridEnabled) {
-        RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
-        HorizonLevelHost(
-            isHostResumed = isHostResumed,
-            modifier = Modifier.fillMaxSize()
-        )
+    AnimatedVisibility(
+        visible = gridEnabled,
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(180)),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
+            HorizonLevelHost(
+                isHostResumed = isHostResumed,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 
     // Preserve last point during graceful 260ms fade-out
@@ -328,15 +338,22 @@ fun ViewfinderHudOverlays(
 @Composable
 private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val stroke = 0.75.dp.toPx()
-        val lineColor = Color.White.copy(alpha = 0.24f)
+        val backingStroke = 1.3.dp.toPx()
+        val lineStroke = 0.6.dp.toPx()
+        val backingColor = Color.Black.copy(alpha = 0.16f)
+        val lineColor = Color.White.copy(alpha = 0.34f)
         val thirdW = size.width / 3f
         val thirdH = size.height / 3f
 
-        drawLine(lineColor, Offset(thirdW, 0f), Offset(thirdW, size.height), stroke)
-        drawLine(lineColor, Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height), stroke)
-        drawLine(lineColor, Offset(0f, thirdH), Offset(size.width, thirdH), stroke)
-        drawLine(lineColor, Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f), stroke)
+        fun drawDualLine(start: Offset, end: Offset) {
+            drawLine(backingColor, start, end, backingStroke)
+            drawLine(lineColor, start, end, lineStroke)
+        }
+
+        drawDualLine(Offset(thirdW, 0f), Offset(thirdW, size.height))
+        drawDualLine(Offset(thirdW * 2f, 0f), Offset(thirdW * 2f, size.height))
+        drawDualLine(Offset(0f, thirdH), Offset(size.width, thirdH))
+        drawDualLine(Offset(0f, thirdH * 2f), Offset(size.width, thirdH * 2f))
     }
 }
 
@@ -358,7 +375,12 @@ private fun HorizonLevelHost(
         }
         val tiltTracker = DeviceTiltTracker(context) { deg ->
             horizonTiltDegrees = deg
-            val nowLevel = deg != null && abs(deg) <= 1.2f
+            val absDeg = deg?.let { abs(it) }
+            val nowLevel = when {
+                absDeg == null -> false
+                wasHorizonLevel -> absDeg <= 1.4f
+                else -> absDeg <= 1.0f
+            }
             if (nowLevel && !wasHorizonLevel) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
@@ -369,81 +391,117 @@ private fun HorizonLevelHost(
     }
 
     val tilt = horizonTiltDegrees
+    val showInstrument = tilt != null && abs(tilt) <= 22f
+    var lastValidTilt by remember { mutableFloatStateOf(0f) }
     if (tilt != null) {
+        lastValidTilt = tilt
+    }
+
+    AnimatedVisibility(
+        visible = showInstrument,
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(220)),
+        modifier = modifier
+    ) {
         HorizonLevelIndicator(
-            tiltDeviationDegrees = tilt,
-            modifier = modifier
+            tiltDeviationDegrees = lastValidTilt,
+            isLevelLocked = wasHorizonLevel,
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
 
+/**
+ * Leica SL3 / Hasselblad X2D Open-Center Optical Virtual Horizon:
+ * - Leaves the central `48dp` optical aperture unobstructed so the horizon never cuts across
+ *   the subject's face or focal point.
+ * - Twin oil-damped `1dp` razor arms pivot smoothly around center between fixed outer index ticks,
+ *   locking flush in Warm Amber (`#E5A93B`) when level and fading cleanly away past `±22°`.
+ */
 @Composable
 private fun HorizonLevelIndicator(
     tiltDeviationDegrees: Float,
+    isLevelLocked: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isLevel = abs(tiltDeviationDegrees) <= 1.2f
-    val displayAngle = if (isLevel) 0f else -tiltDeviationDegrees
+    val targetAngle = if (isLevelLocked) 0f else -tiltDeviationDegrees
+    val smoothAngle by animateFloatAsState(
+        targetValue = targetAngle,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 240f),
+        label = "optical_horizon_angle"
+    )
+    val armColor by animateColorAsState(
+        targetValue = if (isLevelLocked) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.88f),
+        animationSpec = tween(160),
+        label = "optical_horizon_arm_color"
+    )
+    val indexColor by animateColorAsState(
+        targetValue = if (isLevelLocked) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.56f),
+        animationSpec = tween(160),
+        label = "optical_horizon_index_color"
+    )
+    val armStrokeDp by animateDpAsState(
+        targetValue = if (isLevelLocked) 1.5.dp else 1.1.dp,
+        animationSpec = tween(160),
+        label = "optical_horizon_stroke"
+    )
 
     Canvas(modifier = modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
-        val innerGap = 38.dp.toPx()
-        val outerEnd = 68.dp.toPx()
-        val capHalf = 4.dp.toPx()
-        val refStroke = 1.2.dp.toPx()
-        val shadowColor = Color.Black.copy(alpha = 0.45f)
-        val refColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.65f)
-        val guideColor = if (isLevel) NoctisColors.AccentAmber.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.24f)
+        val centerApertureHalf = 24.dp.toPx()
+        val armOuter = 72.dp.toPx()
+        val indexInner = 78.dp.toPx()
+        val indexOuter = 88.dp.toPx()
+        val armStroke = armStrokeDp.toPx()
+        val indexStroke = 1.0.dp.toPx()
+        val shadowColor = Color.Black.copy(alpha = 0.36f)
+        val shadowPad = 1.1.dp.toPx()
 
-        // Subtle fixed horizontal reference guide across center + tiny vertical center mark
-        drawLine(
-            color = guideColor,
-            start = Offset(cx - innerGap, cy),
-            end = Offset(cx + innerGap, cy),
-            strokeWidth = 0.9.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = refColor.copy(alpha = 0.65f),
-            start = Offset(cx, cy - 4.dp.toPx()),
-            end = Offset(cx, cy + 4.dp.toPx()),
-            strokeWidth = 1.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-
-        // Left & right fixed reference wings + crisp vertical end-caps `[ —   +   — ]`
-        drawLine(shadowColor, Offset(cx - outerEnd, cy + 0.8.dp.toPx()), Offset(cx - innerGap, cy + 0.8.dp.toPx()), refStroke + 0.8.dp.toPx(), StrokeCap.Round)
-        drawLine(refColor, Offset(cx - outerEnd, cy), Offset(cx - innerGap, cy), refStroke, StrokeCap.Round)
-        drawLine(refColor, Offset(cx - outerEnd, cy - capHalf), Offset(cx - outerEnd, cy + capHalf), refStroke, StrokeCap.Round)
-
-        drawLine(shadowColor, Offset(cx + innerGap, cy + 0.8.dp.toPx()), Offset(cx + outerEnd, cy + 0.8.dp.toPx()), refStroke + 0.8.dp.toPx(), StrokeCap.Round)
-        drawLine(refColor, Offset(cx + innerGap, cy), Offset(cx + outerEnd, cy), refStroke, StrokeCap.Round)
-        drawLine(refColor, Offset(cx + outerEnd, cy - capHalf), Offset(cx + outerEnd, cy + capHalf), refStroke, StrokeCap.Round)
-
-        // Live rotating center level bar — aligns flush with the guide & glows Warm Amber when level
-        val barHalf = 34.dp.toPx()
-        val barColor = if (isLevel) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.92f)
-        val barStroke = if (isLevel) 2.2.dp.toPx() else 1.5.dp.toPx()
-        rotate(degrees = displayAngle, pivot = Offset(cx, cy)) {
+        fun drawOpticalSegment(start: Offset, end: Offset, color: Color, strokeWidth: Float) {
             drawLine(
                 color = shadowColor,
-                start = Offset(cx - barHalf, cy + 0.9.dp.toPx()),
-                end = Offset(cx + barHalf, cy + 0.9.dp.toPx()),
-                strokeWidth = barStroke + 1.dp.toPx(),
-                cap = StrokeCap.Round
+                start = start,
+                end = end,
+                strokeWidth = strokeWidth + shadowPad,
+                cap = StrokeCap.Butt
             )
             drawLine(
-                color = barColor,
-                start = Offset(cx - barHalf, cy),
-                end = Offset(cx + barHalf, cy),
-                strokeWidth = barStroke,
-                cap = StrokeCap.Round
+                color = color,
+                start = start,
+                end = end,
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Butt
             )
-            drawCircle(
-                color = barColor,
-                radius = 2.4.dp.toPx(),
-                center = Offset(cx, cy)
+        }
+
+        // Fixed outer horizontal reference index ticks (`—` on far left & right)
+        drawOpticalSegment(
+            start = Offset(cx - indexOuter, cy),
+            end = Offset(cx - indexInner, cy),
+            color = indexColor,
+            strokeWidth = indexStroke
+        )
+        drawOpticalSegment(
+            start = Offset(cx + indexInner, cy),
+            end = Offset(cx + indexOuter, cy),
+            color = indexColor,
+            strokeWidth = indexStroke
+        )
+
+        // Oil-damped rotating left & right horizon arms flanking the open 48dp center aperture
+        rotate(degrees = smoothAngle, pivot = Offset(cx, cy)) {
+            drawOpticalSegment(
+                start = Offset(cx - armOuter, cy),
+                end = Offset(cx - centerApertureHalf, cy),
+                color = armColor,
+                strokeWidth = armStroke
+            )
+            drawOpticalSegment(
+                start = Offset(cx + centerApertureHalf, cy),
+                end = Offset(cx + armOuter, cy),
+                color = armColor,
+                strokeWidth = armStroke
             )
         }
     }

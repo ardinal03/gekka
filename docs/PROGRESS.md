@@ -55,6 +55,7 @@
 - [x] **V3-D**: Serial Background Develop queue (`max 3 jobs`) + Safe-Drain Idle FPS drop & `PowerManager` thermal throttling
 
 ## Changelog
+- **2026-12-28**: Upgraded **`Garis & Level`** (`ViewfinderOverlay.kt`) to a **Leica SL3 / Hasselblad X2D Open-Center Optical Horizon** (`48dp` unobstructed center aperture, twin oil-damped `1.1dp->1.5dp` razor arms pivoting between fixed outer index ticks, Warm Amber lock with `1.0°`/`1.4°` hysteresis + haptic, auto-fade past `±22°`) paired with a readable dual-hairline 3×3 grid & `200ms` fade transition.
 - **2026-12-28**: Removed redundant `"Terang"` word from `QuickControlTray`'s EV bar (`QuickControlTray.kt`), leaving a clean centered `38dp` tabular value (`+3`/`0`/`-12`) on the left balancing the `36dp` Reset slot on the right.
 - **2026-12-28**: Streamlined `QuickControlTray`'s `Terang` EV bar layout (`QuickControlTray.kt`, `NoctisExpressiveSlider.kt`): replaced redundant left Sun icon with a fixed-width `78dp` `"Terang +X"` tabular readout on the left, full clean `NoctisExpressiveSlider(showValueLabel = false)` in the center, and fixed `36dp` Reset icon on the right (0px shift).
 - **2026-12-28**: Decoupled visual float tracking (`visualRel`) from integer Camera2 EV steps inside `QuickControlTray`'s `InlineEvRulerBar` (`QuickControlTray.kt`) so the Expressive slider handle glides smoothly 1:1 at 120Hz without integer step-snapping.
