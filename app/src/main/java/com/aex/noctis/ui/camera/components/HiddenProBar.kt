@@ -42,7 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -201,9 +203,9 @@ private fun ProColumnTab(
     )
     val labelColor by animateColorAsState(
         targetValue = if (selected || isManual) {
-            NoctisColors.TextPrimary.copy(alpha = 0.88f)
+            NoctisColors.TextPrimary
         } else {
-            NoctisColors.TextSecondary.copy(alpha = 0.68f)
+            NoctisColors.TextPrimary.copy(alpha = 0.78f)
         },
         animationSpec = tween(160),
         label = "pro_tab_label"
@@ -212,11 +214,18 @@ private fun ProColumnTab(
         targetValue = if (selected || isManual) {
             NoctisColors.AccentAmber
         } else {
-            NoctisColors.TextSecondary.copy(alpha = 0.56f)
+            NoctisColors.TextPrimary.copy(alpha = 0.64f)
         },
         animationSpec = tween(160),
         label = "pro_tab_value"
     )
+    val textShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.75f),
+            offset = Offset(0f, 1f),
+            blurRadius = 4f
+        )
+    }
     val ledWidth by animateDpAsState(
         targetValue = when {
             selected -> 16.dp
@@ -254,7 +263,8 @@ private fun ProColumnTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 10.sp,
                 letterSpacing = 0.8.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                shadow = textShadow
             ),
             color = labelColor,
             maxLines = 1
@@ -265,7 +275,8 @@ private fun ProColumnTab(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = if (selected || isManual) FontWeight.SemiBold else FontWeight.Medium,
-                fontFeatureSettings = "tnum"
+                fontFeatureSettings = "tnum",
+                shadow = textShadow
             ),
             color = valueColor,
             maxLines = 1

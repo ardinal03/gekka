@@ -48,7 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -352,24 +354,31 @@ private fun QuickTrayTile(
         label = "quick_tile_bg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.68f),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.84f),
         animationSpec = tween(180),
         label = "quick_tile_tint"
     )
     val labelColor by animateColorAsState(
         targetValue = if (active) {
-            NoctisColors.TextPrimary.copy(alpha = 0.90f)
+            NoctisColors.TextPrimary
         } else {
-            NoctisColors.TextSecondary.copy(alpha = 0.68f)
+            NoctisColors.TextPrimary.copy(alpha = 0.78f)
         },
         animationSpec = tween(180),
         label = "quick_tile_label"
     )
     val valueColor by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextSecondary.copy(alpha = 0.46f),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.62f),
         animationSpec = tween(180),
         label = "quick_tile_value"
     )
+    val textShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.75f),
+            offset = Offset(0f, 1f),
+            blurRadius = 4f
+        )
+    }
     val indicatorWidth by animateDpAsState(
         targetValue = if (active) 16.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
@@ -409,7 +418,8 @@ private fun QuickTrayTile(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 11.sp,
-                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal
+                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                shadow = textShadow
             ),
             color = labelColor,
             maxLines = 1,
@@ -419,7 +429,8 @@ private fun QuickTrayTile(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                shadow = textShadow
             ),
             color = valueColor,
             maxLines = 1,
