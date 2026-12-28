@@ -3,7 +3,9 @@ package com.aex.noctis.ui.camera.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -20,15 +22,14 @@ import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SimpleTweak
+import com.aex.noctis.ui.theme.NoctisCapsuleSlider
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
-import com.aex.noctis.ui.theme.NoctisTickSlider
 
 /**
- * Compact Inline Filter Studio (Row 1 + Luxury Precision Tick Row 2; Row 3 PresetCarousel staged next):
- * - Row 1: Editorial preset category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern` · `Kustom`) + `Atur`.
- * - Row 2: Label-free Leica/Apple-style [NoctisTickSlider] with 41 hairline ticks, 10% haptic detents,
- *   and tabular `%` readout.
+ * Compact Symmetrical Inline Filter Studio (Row 1 + Capsule Fill Row 2; Row 3 staged next):
+ * - Both rows align strictly to the unified `16dp` left/right architectural grid with exact
+ *   vertical center balance across tabs, `Atur` icon, and the full-width [NoctisCapsuleSlider].
  */
 @Composable
 fun LookDrawer(
@@ -45,20 +46,21 @@ fun LookDrawer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 2.dp)
+            .padding(top = 4.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Row 1: Category tabs + single `Atur` button
+        // Row 1: Symmetrically aligned `16dp` tabs + right-flush `Atur` button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = 6.dp),
+                .padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             PresetTabRow(
                 tabs = visibleTabs,
                 activeTab = activeTab,
                 onSelectTab = onSelectTab,
-                contentPadding = PaddingValues(start = NoctisDimens.SpaceMd, end = 4.dp),
+                contentPadding = PaddingValues(start = 8.dp, end = 4.dp),
                 modifier = Modifier.weight(1f)
             )
 
@@ -75,8 +77,10 @@ fun LookDrawer(
             }
         }
 
-        // Row 2: Label-free Luxury Precision Tick Slider
-        NoctisTickSlider(
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // Row 2: Symmetrical full-width Capsule Fill Slider (`16dp` left & right)
+        NoctisCapsuleSlider(
             value = tweak.intensity,
             onValueChange = onIntensityChange,
             modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)

@@ -8,9 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,7 +66,7 @@ fun PresetTabRow(
                 animationSpec = tween(160),
                 label = "preset_tab_color"
             )
-            Column(
+            Box(
                 modifier = Modifier
                     .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
                     .clip(RoundedCornerShape(10.dp))
@@ -82,9 +80,8 @@ fun PresetTabRow(
                         role = Role.Tab,
                         onClick = { onSelectTab(tab) }
                     )
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = stringResource(NoctisStringMapper.presetTabRes(tab)),
@@ -95,9 +92,10 @@ fun PresetTabRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(5.dp))
                 Box(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 7.dp)
                         .width(26.dp * underlineFraction)
                         .height(2.dp)
                         .clip(RoundedCornerShape(1.dp))
