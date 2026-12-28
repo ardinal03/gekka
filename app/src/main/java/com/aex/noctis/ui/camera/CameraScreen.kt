@@ -609,7 +609,7 @@ fun CameraScreen(
             exit = fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { it / 3 },
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(bottom = 52.dp)
+                .padding(top = 24.dp)
         ) {
             AdaptiveLensPills(
                 lenses = state.availableBackLenses,

@@ -132,3 +132,13 @@ Item berikut **tidak dapat dikonfirmasi 100% dari pembacaan kode UI statis** dan
 4. **`[TBD - Verify Against Existing Code]` Filter kapabilitas hardware pada `VideoQualitySelectorRow`**: apakah opsi `4K 60fps` otomatis disembunyikan/fallback pada kamera depan atau perangkat Tier 3 yang tidak mendukung `4K 60fps` di `VideoEncoderSelector`.
 5. **`[TBD - Verify Against Existing Code]` Interaksi `android:windowSoftInputMode="adjustNothing"` dengan keyboard lunak (IME)** pada `SaveCustomPresetDialog` dan `RenamePresetDialog` saat mode layar terbagi (*split-screen*) atau layar compact (Z Flip).
 6. **`[TBD - Verify Against Existing Code]` Jarak aman `BottomModeRow` terhadap gesture bar navigasi Samsung One UI** pada pengaturan sensitivitas gestur tepi bawah (*swipe-up home / recent apps*).
+
+---
+
+## 4. Feedback Putaran Kedua (Enterprise Polish Backlog)
+
+> Catatan feedback langsung dari validasi user di perangkat fisik — dikerjakan di Putaran Kedua setelah seluruh komponen dasar selesai dirapikan satu per satu.
+
+| Komponen | Feedback User | Target Polish (Putaran 2) |
+| :--- | :--- | :--- |
+| **#1 `CameraTopBar`** | Belum ada animasi interaktif / terasa kurang "enterprise". | Tambahkan mikro-animasi interaktif per tombol: spring press recoil (`0.90x`), `AnimatedContent` morph halus antar status ikon Flash/Timer/Rasio (slide/fade/scale), transisi warna Amber halus, & optional inline expand pill untuk opsi Rasio/Timer/Flash agar terasa mewah ala Leica/Apple/Samsung flagship. |

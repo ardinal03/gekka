@@ -36,11 +36,11 @@
     <string name="ratio_9_16">16:9</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
-    <string name="lens_label_ultrawide">Wide</string>
+    <string name="lens_label_ultrawide">Lebar</string>
     <string name="lens_label_wide">Normal</string>
-    <string name="lens_label_street">Street 35mm</string>
-    <string name="lens_label_portrait">Portrait 67mm</string>
-    <string name="lens_label_zoom">Zoom 115mm</string>
+    <string name="lens_label_street">Jalanan</string>
+    <string name="lens_label_portrait">Potret</string>
+    <string name="lens_label_zoom">Zoom Jauh</string>
     <string name="lens_label_super_zoom">Super Zoom</string>
     <string name="lens_label_front">Depan</string>
     <string name="telemetry_video_4k_30">4K 30</string>

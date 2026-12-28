@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -58,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.ui.resources.NoctisStringMapper
@@ -97,6 +97,14 @@ fun AdaptiveLensPills(
     var lastDetentBucket by remember { mutableIntStateOf((currentZoomRatio * 2f).roundToInt()) }
 
     val orderedLenses = remember(lenses) { lenses.sortedByDescending { it.nominalZoom } }
+    val rowHeight = 44.dp
+    val railHeight = (rowHeight * orderedLenses.size.coerceAtLeast(1)).coerceAtLeast(220.dp)
+    val activeIndex = orderedLenses.indexOf(activeLens).coerceAtLeast(0)
+    val activeRowY by animateDpAsState(
+        targetValue = rowHeight * activeIndex,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "zoom_readout_row_y"
+    )
     val latestZoom by rememberUpdatedState(currentZoomRatio)
     val safeMin = minZoomRatio.coerceAtLeast(0.5f)
     val safeMax = maxZoomRatio.coerceAtLeast(safeMin + 0.1f)
@@ -122,8 +130,8 @@ fun AdaptiveLensPills(
     Box(
         contentAlignment = Alignment.CenterEnd,
         modifier = modifier
-            .width(60.dp)
-            .height(252.dp)
+            .width(64.dp)
+            .height(railHeight)
             .pointerInput(safeMin, safeMax) {
                 val slopPx = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -239,8 +247,8 @@ fun AdaptiveLensPills(
 
                         Row(
                             modifier = Modifier
-                                .width(60.dp)
-                                .defaultMinSize(minHeight = 38.dp)
+                                .width(64.dp)
+                                .height(rowHeight)
                                 .clip(RoundedCornerShape(10.dp))
                                 .combinedClickable(
                                     interactionSource = remember { MutableInteractionSource() },
@@ -307,7 +315,7 @@ fun AdaptiveLensPills(
             }
         }
 
-        // Beginner-friendly floating readout ("Street 35mm · 1.5×") shown briefly on lens tap
+        // Beginner-friendly floating readout aligned pixel-for-pixel beside the active lens row
         if (!isRulerExpanded && showFriendlyReadout) {
             val friendlyName = stringResource(NoctisStringMapper.lensFriendlyRes(activeLens))
             val readoutShadow = remember {
@@ -317,19 +325,24 @@ fun AdaptiveLensPills(
                     blurRadius = 10f
                 )
             }
-            Text(
-                text = "$friendlyName · ${activeLens.pillLabel}",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    shadow = readoutShadow
-                ),
-                color = NoctisColors.AccentAmber,
-                maxLines = 1,
+            Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .wrapContentSize(align = Alignment.CenterEnd, unbounded = true)
-                    .offset(x = (-10).dp)
-            )
+                    .align(Alignment.TopStart)
+                    .height(rowHeight)
+                    .offset { IntOffset((-8).dp.roundToPx(), activeRowY.roundToPx()) }
+                    .wrapContentSize(align = Alignment.CenterEnd, unbounded = true),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    text = friendlyName,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        shadow = readoutShadow
+                    ),
+                    color = NoctisColors.AccentAmber,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
