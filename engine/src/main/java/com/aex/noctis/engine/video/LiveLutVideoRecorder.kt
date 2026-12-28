@@ -30,6 +30,7 @@ class LiveLutVideoRecorder(
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val recorderLock = Any()
+    private val hookLock = Any()
 
     @Volatile
     private var surfaceAttachBlockingCallback: ((Surface, Int, Int) -> Boolean)? = null
@@ -37,6 +38,7 @@ class LiveLutVideoRecorder(
     private var surfaceDetachBlockingCallback: (() -> Unit)? = null
 
     private var mediaRecorder: MediaRecorder? = null
+    private var activeInputSurface: Surface? = null
     private var activePfd: ParcelFileDescriptor? = null
     private var activeUri: MediaUri? = null
     private var activeAudioFocusRequest: AudioFocusRequest? = null
@@ -58,14 +60,14 @@ class LiveLutVideoRecorder(
         onAttachBlocking: (Surface, Int, Int) -> Boolean,
         onDetachBlocking: () -> Unit
     ) {
-        synchronized(recorderLock) {
+        synchronized(hookLock) {
             surfaceAttachBlockingCallback = onAttachBlocking
             surfaceDetachBlockingCallback = onDetachBlocking
         }
     }
 
     fun unbindGlSurfaceHooks() {
-        synchronized(recorderLock) {
+        synchronized(hookLock) {
             surfaceAttachBlockingCallback = null
             surfaceDetachBlockingCallback = null
         }
@@ -74,7 +76,7 @@ class LiveLutVideoRecorder(
     override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean =
         synchronized(recorderLock) {
             if (mediaRecorder != null) return false
-            val attach = surfaceAttachBlockingCallback ?: return false
+            val attach = synchronized(hookLock) { surfaceAttachBlockingCallback } ?: return false
 
             var lastError: String? = null
             if (startRecorderAttemptLocked(outputUri, config, withAudio = config.withAudio, attach = attach) {
@@ -112,6 +114,7 @@ class LiveLutVideoRecorder(
         val bitrate = computeBitrate(videoW, videoH, profile.fps)
 
         val recorder = MediaRecorder(appContext)
+        var inputSurface: Surface? = null
         return try {
             if (withAudio) {
                 requestRecordingAudioFocusLocked()
@@ -137,22 +140,25 @@ class LiveLutVideoRecorder(
             }
             recorder.prepare()
 
-            val inputSurface = recorder.surface
-            if (!attach(inputSurface, videoW, videoH)) {
+            val createdSurface = recorder.surface
+            inputSurface = createdSurface
+            if (!attach(createdSurface, videoW, videoH)) {
                 error("Failed to attach EGL recording surface on GL thread.")
             }
             recorder.start()
 
             mediaRecorder = recorder
+            activeInputSurface = createdSurface
             activePfd = pfd
             activeUri = outputUri
             _recordingState.value = VideoRecordingState.Recording(outputUri = outputUri, elapsedSeconds = 0)
             true
         } catch (err: Throwable) {
-            surfaceDetachBlockingCallback?.invoke()
+            synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
             abandonRecordingAudioFocusLocked()
             safeCleanup { recorder.reset() }
             safeCleanup { recorder.release() }
+            safeCleanup { inputSurface?.release() }
             safeCleanup { pfd.close() }
             onErrorMsg(err.message ?: "Failed to start video recorder.")
             false
@@ -162,11 +168,13 @@ class LiveLutVideoRecorder(
     override fun stopRecording(): Pair<MediaUri?, Boolean> = synchronized(recorderLock) {
         val recorder = mediaRecorder ?: return null to false
         val uri = activeUri
+        val inputSurface = activeInputSurface
         mediaRecorder = null
+        activeInputSurface = null
         activeUri = null
 
         // Synchronously detach GL EGLSurface BEFORE stopping MediaRecorder so GL thread never swaps on dead surface
-        surfaceDetachBlockingCallback?.invoke()
+        synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
         val stoppedCleanly = runCatching {
             recorder.stop()
             true
@@ -175,6 +183,7 @@ class LiveLutVideoRecorder(
         abandonRecordingAudioFocusLocked()
         safeCleanup { recorder.reset() }
         safeCleanup { recorder.release() }
+        safeCleanup { inputSurface?.release() }
         safeCleanup { activePfd?.close() }
         activePfd = null
         _recordingState.value = VideoRecordingState.Idle

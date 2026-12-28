@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -84,7 +85,7 @@ fun LookDrawer(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .padding(horizontal = NoctisDimens.SpaceMd),
             contentAlignment = Alignment.Center
         ) {

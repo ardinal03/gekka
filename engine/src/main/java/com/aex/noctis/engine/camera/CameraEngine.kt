@@ -755,6 +755,7 @@ class CameraEngine(
 
         val captureSize = CameraSizeSelector.chooseStillCaptureSize(chars, extStillSizes)
         val localHandler = synchronized(threadLock) { cameraHandler }
+        safeClose { imageReader?.setOnImageAvailableListener(null, null) }
         safeClose { imageReader?.close() }
         imageReader = ImageReader.newInstance(
             captureSize.width,
@@ -1185,6 +1186,7 @@ class CameraEngine(
         safeClose { extensionSession?.close() }
         extensionSession = null
         activeExtensionKeys = null
+        safeClose { captureSession?.stopRepeating() }
         safeClose { captureSession?.close() }
         captureSession = null
     }
@@ -1197,6 +1199,7 @@ class CameraEngine(
         closeSessionsOnlyLocked()
         safeClose { cameraDevice?.close() }
         cameraDevice = null
+        safeClose { imageReader?.setOnImageAvailableListener(null, null) }
         safeClose { imageReader?.close() }
         imageReader = null
         activeCameraId = null
