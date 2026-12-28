@@ -78,7 +78,6 @@ class NoctisSettingsDataStore(
         return AppSettings(
             lastSelectedPresetId = LegacyPresetIdMigrator.migrateOrKeep(rawPresetId),
             proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
-            filmFxControlsEnabled = prefs[KEY_FILM_FX_CONTROLS_ENABLED] ?: false,
             gridEnabled = prefs[KEY_GRID_ENABLED] ?: false,
             volumeShutterEnabled = prefs[KEY_VOLUME_SHUTTER_ENABLED] ?: true,
             dateStampEnabled = prefs[KEY_DATE_STAMP_ENABLED] ?: false,
@@ -97,7 +96,6 @@ class NoctisSettingsDataStore(
     private fun encode(prefs: MutablePreferences, settings: AppSettings) {
         prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
         prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
-        prefs[KEY_FILM_FX_CONTROLS_ENABLED] = settings.filmFxControlsEnabled
         prefs[KEY_GRID_ENABLED] = settings.gridEnabled
         prefs[KEY_VOLUME_SHUTTER_ENABLED] = settings.volumeShutterEnabled
         prefs[KEY_DATE_STAMP_ENABLED] = settings.dateStampEnabled
@@ -113,7 +111,6 @@ class NoctisSettingsDataStore(
     companion object {
         private val KEY_LAST_PRESET_ID = stringPreferencesKey("last_selected_preset_id")
         private val KEY_PRO_MODE_ENABLED = booleanPreferencesKey("pro_mode_enabled")
-        private val KEY_FILM_FX_CONTROLS_ENABLED = booleanPreferencesKey("film_fx_controls_enabled")
         private val KEY_GRID_ENABLED = booleanPreferencesKey("grid_enabled")
         private val KEY_VOLUME_SHUTTER_ENABLED = booleanPreferencesKey("volume_shutter_enabled")
         private val KEY_DATE_STAMP_ENABLED = booleanPreferencesKey("date_stamp_enabled")

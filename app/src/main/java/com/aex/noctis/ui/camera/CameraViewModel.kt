@@ -281,7 +281,6 @@ class CameraViewModel(
                         opticalFx = nextOpticalFx,
                         resolvedGrade = resolveShaderGrade(nextActive, nextTweak, nextOpticalFx),
                         proModeEnabled = settings.proModeEnabled,
-                        filmFxControlsEnabled = settings.filmFxControlsEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
                         volumeShutterEnabled = settings.volumeShutterEnabled,

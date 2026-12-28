@@ -46,17 +46,20 @@ import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Exclusive Opt-In Viewfinder Film FX Bar (`Grain` & `Glow`):
- * - Hidden by default (toggled via `Settings > Lanjutan & Lab > Efek Film`) so casual users see
- *   a clean viewfinder while enthusiasts get instant Grain/Glow control when enabled.
+ * Contextual Exclusive Viewfinder Film FX Bar (`Grain` &/or `Glow`):
+ * - Appears automatically ONLY for presets that carry native Grain and/or Glow character,
+ *   staying 100% hidden on clean presets (no extra Settings toggle required).
  */
 @Composable
 fun FilmFxViewfinderBar(
     opticalFx: OpticalFxState,
+    showGrain: Boolean,
+    showGlow: Boolean,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (!showGrain && !showGlow) return
     val grainStateLabel = stringResource(NoctisStringMapper.grainLevelRes(opticalFx.grain))
     val glowLabel = stringResource(if (opticalFx.glowEnabled) R.string.fx_glow_on else R.string.fx_glow_off)
 
@@ -64,24 +67,26 @@ fun FilmFxViewfinderBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = NoctisDimens.SpaceMd),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FilmFxChip(
-            icon = Icons.Outlined.Grain,
-            label = stringResource(R.string.fx_grain_format, grainStateLabel),
-            active = opticalFx.grain != GrainLevel.OFF,
-            onClick = onCycleGrain,
-            modifier = Modifier.weight(1f)
-        )
+        if (showGrain) {
+            FilmFxChip(
+                icon = Icons.Outlined.Grain,
+                label = stringResource(R.string.fx_grain_format, grainStateLabel),
+                active = opticalFx.grain != GrainLevel.OFF,
+                onClick = onCycleGrain
+            )
+        }
 
-        FilmFxChip(
-            icon = Icons.Outlined.AutoAwesome,
-            label = glowLabel,
-            active = opticalFx.glowEnabled,
-            onClick = onToggleGlow,
-            modifier = Modifier.weight(1f)
-        )
+        if (showGlow) {
+            FilmFxChip(
+                icon = Icons.Outlined.AutoAwesome,
+                label = glowLabel,
+                active = opticalFx.glowEnabled,
+                onClick = onToggleGlow
+            )
+        }
     }
 }
 
@@ -113,7 +118,7 @@ private fun FilmFxChip(
 
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = NoctisDimens.MinTouchTarget)
+            .defaultMinSize(minHeight = 40.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -126,7 +131,7 @@ private fun FilmFxChip(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {

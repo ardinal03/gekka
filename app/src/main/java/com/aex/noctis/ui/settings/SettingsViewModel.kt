@@ -77,10 +77,6 @@ class SettingsViewModel(
         updateAppSettings { it.copy(proModeEnabled = enabled) }
     }
 
-    fun setFilmFxControlsEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(filmFxControlsEnabled = enabled) }
-    }
-
     fun startRenamePreset(preset: CameraPreset) {
         _uiState.update { it.copy(renamingPreset = preset) }
     }

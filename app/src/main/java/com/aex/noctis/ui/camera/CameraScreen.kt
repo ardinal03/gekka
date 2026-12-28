@@ -73,6 +73,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CaptureMode
+import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.PhotoAspectRatio
@@ -368,9 +369,13 @@ fun CameraScreen(
         else -> BottomDeckPanel.IDLE
     }
 
+    val showGrainChip = state.activePreset.defaultOpticalFx.grain != GrainLevel.OFF
+    val showGlowChip = state.activePreset.defaultOpticalFx.glowEnabled
+    val showFilmFxBar = (showGrainChip || showGlowChip) && !state.isRecordingVideo
+
     val isPanelElevated = activeBottomPanel != BottomDeckPanel.IDLE ||
         state.proModeEnabled ||
-        state.filmFxControlsEnabled
+        showFilmFxBar
     val bottomScrimMaxAlpha by animateFloatAsState(
         targetValue = if (isPanelElevated) 0.82f else 0.45f,
         animationSpec = tween(240),
@@ -763,9 +768,11 @@ fun CameraScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (state.filmFxControlsEnabled && !state.isRecordingVideo) {
+                            if (showFilmFxBar) {
                                 FilmFxViewfinderBar(
                                     opticalFx = state.opticalFx,
+                                    showGrain = showGrainChip,
+                                    showGlow = showGlowChip,
                                     onCycleGrain = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         viewModel.cycleGrainLevel()

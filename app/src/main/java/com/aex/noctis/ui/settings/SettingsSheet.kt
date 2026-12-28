@@ -129,9 +129,7 @@ fun SettingsSheet(
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceLg))
             AdvancedLabSection(
                 proModeEnabled = state.settings.proModeEnabled,
-                filmFxControlsEnabled = state.settings.filmFxControlsEnabled,
-                onProModeChange = viewModel::setProModeEnabled,
-                onFilmFxControlsChange = viewModel::setFilmFxControlsEnabled
+                onProModeChange = viewModel::setProModeEnabled
             )
 
             Spacer(modifier = Modifier.height(NoctisDimens.SpaceXl))
