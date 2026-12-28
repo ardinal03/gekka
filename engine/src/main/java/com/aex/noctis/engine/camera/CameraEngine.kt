@@ -81,6 +81,7 @@ class CameraEngine(
     private var sensorOrientationDegrees: Int = 90
     private var activeSupportsOis: Boolean = false
     private var activeSupportsEdgeOff: Boolean = true
+    private var activeSupportsContinuousVideoAf: Boolean = false
     private var activeMaxAfRegions: Int = 1
     private var activeMaxAeRegions: Int = 1
     private var activeEvRange: IntRange = -2..2
@@ -633,6 +634,8 @@ class CameraEngine(
         activeSupportsOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
         val edgeModes = chars?.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)
         activeSupportsEdgeOff = edgeModes?.contains(CameraCharacteristics.EDGE_MODE_OFF) != false
+        val afModes = chars?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+        activeSupportsContinuousVideoAf = afModes?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) == true
         val evRaw = chars?.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
         activeEvRange = if (evRaw != null) evRaw.lower..evRaw.upper else -2..2
         val isoRaw = chars?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
@@ -1003,6 +1006,7 @@ class CameraEngine(
         exposureOffset = exposureOffset.coerceIn(activeEvRange.first, activeEvRange.last),
         supportsOis = activeSupportsOis,
         supportsEdgeOff = activeSupportsEdgeOff,
+        supportsContinuousVideoAf = activeSupportsContinuousVideoAf,
         reduceEdgeSharpening = reduceEdgeSharpening,
         maxAfRegions = activeMaxAfRegions,
         maxAeRegions = activeMaxAeRegions,

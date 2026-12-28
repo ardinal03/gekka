@@ -15,6 +15,7 @@ internal data class RequestConfigSnapshot(
     val exposureOffset: Int,
     val supportsOis: Boolean,
     val supportsEdgeOff: Boolean,
+    val supportsContinuousVideoAf: Boolean = true,
     val reduceEdgeSharpening: Boolean,
     val maxAfRegions: Int,
     val maxAeRegions: Int,
@@ -48,7 +49,14 @@ internal object CaptureRequestConfigurator {
         }
 
         setIfSupported(CaptureRequest.CONTROL_ZOOM_RATIO, config.zoomRatio)
-        setIfSupported(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+        // Prefer CONTINUOUS_VIDEO for smooth hysteresis-damped 60fps PDAF without CONTINUOUS_PICTURE
+        // contrast-sweep focus hunting ("fokus maju-mundur") in indoor lighting.
+        val continuousAfMode = if (config.supportsContinuousVideoAf) {
+            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+        } else {
+            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+        }
+        setIfSupported(CaptureRequest.CONTROL_AF_MODE, continuousAfMode)
         setIfSupported(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)
 
         if (config.supportsOis) {
