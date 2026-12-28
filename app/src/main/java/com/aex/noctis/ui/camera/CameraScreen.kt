@@ -128,7 +128,8 @@ fun CameraScreen(
     viewModel: CameraViewModel,
     settingsViewModel: SettingsViewModel,
     createViewfinderSurface: (Context) -> NoctisViewfinderSurface,
-    onOpenGalleryEditor: (MediaUri) -> Unit
+    onOpenGalleryEditor: (MediaUri) -> Unit,
+    onGalleryThumbBoundsChanged: (left: Float, top: Float, right: Float, bottom: Float) -> Unit = { _, _, _, _ -> }
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -852,6 +853,7 @@ fun CameraScreen(
                         )
                     }
                 },
+                onGalleryThumbBoundsChanged = onGalleryThumbBoundsChanged,
                 onShutterClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (state.captureMode == CaptureMode.PHOTO) {

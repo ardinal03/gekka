@@ -2,6 +2,7 @@ package com.aex.noctis.di
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import android.provider.OpenableColumns
@@ -209,6 +210,17 @@ class NoctisAppContainer(private val appContext: Context) {
 
     @Volatile
     private var pendingGallerySeed: Pair<MediaUri, Bitmap>? = null
+
+    @Volatile
+    private var galleryThumbBoundsPx: RectF? = null
+
+    fun updateGalleryThumbBounds(left: Float, top: Float, right: Float, bottom: Float) {
+        if (right > left && bottom > top) {
+            galleryThumbBoundsPx = RectF(left, top, right, bottom)
+        }
+    }
+
+    fun readGalleryThumbBounds(): RectF? = galleryThumbBoundsPx?.let { RectF(it) }
 
     fun seedGalleryThumbnail(uri: MediaUri, bitmap: Bitmap?) {
         pendingGallerySeed = if (bitmap != null && !bitmap.isRecycled) uri to bitmap else null

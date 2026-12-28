@@ -44,6 +44,6 @@
             android:name=".GalleryActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustNothing"
-            android:theme="@style/Theme.Noctis" />
+            android:theme="@style/Theme.Noctis.GalleryOverlay" />
     </application>
 </manifest>

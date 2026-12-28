@@ -66,7 +66,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun GalleryEditorScreen(
     viewModel: GalleryEditorViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    chromeRevealAlpha: Float = 1f,
+    isActivityExiting: Boolean = false
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
@@ -122,7 +124,7 @@ fun GalleryEditorScreen(
     }
 
     var previewDismissProgress by remember { mutableFloatStateOf(0f) }
-    val chromeDismissAlpha = (1f - previewDismissProgress * 2.5f).coerceIn(0f, 1f)
+    val chromeDismissAlpha = (1f - previewDismissProgress * 2.5f).coerceIn(0f, 1f) * chromeRevealAlpha
 
     Box(
         modifier = Modifier
@@ -166,7 +168,8 @@ fun GalleryEditorScreen(
                         previewBitmaps = state.previewBitmaps,
                         thumbnailBitmaps = state.thumbnailBitmaps,
                         isLoadingGallery = state.isLoadingGallery,
-                        showChrome = showChrome,
+                        showChrome = showChrome && !isActivityExiting,
+                        isActivityExiting = isActivityExiting,
                         onToggleChrome = { showChrome = !showChrome },
                         onDismissProgressChange = { previewDismissProgress = it },
                         onDismissGesture = onNavigateBack

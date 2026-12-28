@@ -3,6 +3,7 @@ package com.aex.noctis
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -13,12 +14,13 @@ import androidx.lifecycle.ViewModelProvider
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.editor.GalleryEditorScreen
 import com.aex.noctis.ui.editor.GalleryEditorViewModel
+import com.aex.noctis.ui.editor.components.GalleryCircleRevealHost
 import com.aex.noctis.ui.theme.NoctisTheme
 
 /**
- * Dedicated Activity for Noctis Gallery Preview Carousel & Re-Preset Studio.
- * Hosting Gallery in its own window lets Android SurfaceFlinger run native 120Hz
- * Activity transitions & Predictive Back cleanly over MainActivity's camera GLSurfaceView.
+ * Dedicated translucent-window Activity for Noctis Gallery Preview Carousel & Re-Preset Studio.
+ * Uses shared-coordinate circular reveal (`GalleryCircleRevealHost`) from/to the Camera's `54.dp`
+ * bottom-left preview circle so opening and EVERY back/dismiss mechanism share the exact same arc.
  */
 class GalleryActivity : ComponentActivity() {
 
@@ -38,21 +40,49 @@ class GalleryActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        disableSystemActivityTransitions()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
 
+        val container = (application as NoctisApplication).container
+        val originBoundsPx = container.readGalleryThumbBounds()
         val viewModel = editorViewModel
 
         setContent {
             NoctisTheme {
-                GalleryEditorScreen(
-                    viewModel = viewModel,
-                    onNavigateBack = { finish() }
-                )
+                GalleryCircleRevealHost(
+                    originBoundsPx = originBoundsPx,
+                    onFinishActivity = { finishWithoutSystemTransition() }
+                ) { chromeRevealAlpha, isExiting, onRequestExit ->
+                    GalleryEditorScreen(
+                        viewModel = viewModel,
+                        chromeRevealAlpha = chromeRevealAlpha,
+                        isActivityExiting = isExiting,
+                        onNavigateBack = onRequestExit
+                    )
+                }
             }
+        }
+    }
+
+    private fun disableSystemActivityTransitions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
+        }
+    }
+
+    private fun finishWithoutSystemTransition() {
+        finish()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
         }
     }
 

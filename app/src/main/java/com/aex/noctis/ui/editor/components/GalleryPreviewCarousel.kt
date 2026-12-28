@@ -3,6 +3,7 @@ package com.aex.noctis.ui.editor.components
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -62,6 +63,7 @@ fun GalleryPreviewCarousel(
     thumbnailBitmaps: Map<String, Bitmap>,
     isLoadingGallery: Boolean,
     showChrome: Boolean,
+    isActivityExiting: Boolean,
     onToggleChrome: () -> Unit,
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
@@ -133,6 +135,12 @@ fun GalleryPreviewCarousel(
                         if (dismissOffsetY.value >= dismissThresholdPx) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDismissGesture()
+                            scope.launch {
+                                dismissOffsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(durationMillis = 260)
+                                )
+                            }
                         } else {
                             scope.launch {
                                 dismissOffsetY.animateTo(
@@ -195,7 +203,7 @@ fun GalleryPreviewCarousel(
                             posterBitmap = bitmap,
                             isCurrentPage = isCurrent,
                             isPagerScrolling = pagerState.isScrollInProgress,
-                            isDismissing = dismissOffsetY.value > 2f,
+                            isDismissing = isActivityExiting || dismissOffsetY.value > 2f,
                             showChrome = showChrome,
                             onSingleTap = onToggleChrome
                         )

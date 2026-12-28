@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -285,6 +287,7 @@ fun BottomThumbBar(
     lastPhotoThumbnail: Bitmap?,
     onGalleryClick: () -> Unit,
     onGalleryLongClick: () -> Unit = onGalleryClick,
+    onGalleryThumbBoundsChanged: (left: Float, top: Float, right: Float, bottom: Float) -> Unit = { _, _, _, _ -> },
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit,
     pendingDevelopCount: Int = 0
@@ -350,6 +353,10 @@ fun BottomThumbBar(
         Box(
             modifier = Modifier
                 .size(54.dp)
+                .onGloballyPositioned { coords ->
+                    val rect = coords.boundsInWindow()
+                    onGalleryThumbBoundsChanged(rect.left, rect.top, rect.right, rect.bottom)
+                }
                 .graphicsLayer {
                     scaleX = thumbPopScale.value
                     scaleY = thumbPopScale.value

@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                     viewModel = cameraViewModel,
                     settingsViewModel = settingsViewModel,
                     createViewfinderSurface = container::createViewfinderSurface,
+                    onGalleryThumbBoundsChanged = container::updateGalleryThumbBounds,
                     onOpenGalleryEditor = { mediaUri ->
                         container.seedGalleryThumbnail(
                             uri = mediaUri,
