@@ -1,5 +1,6 @@
 package com.aex.noctis.domain.preset
 
+import com.aex.noctis.domain.model.ExtensionMode
 import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.model.PresetTab
@@ -27,6 +28,7 @@ class BuiltInPresetsTest {
             assertTrue(preset.name.isNotBlank())
             assertTrue(preset.taglineId.isNotBlank())
             assertTrue(preset.isBuiltIn)
+            assertEquals(ExtensionMode.AUTO, preset.hardware.preferredExtension)
         }
     }
 

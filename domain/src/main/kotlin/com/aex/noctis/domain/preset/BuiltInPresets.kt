@@ -84,7 +84,7 @@ object BuiltInPresets {
             halationAmount = 0.28f,
             vignetteAmount = 0.22f
         ),
-        hardware = HardwareRecipe(preferredExtension = ExtensionMode.NIGHT, reduceEdgeSharpening = true),
+        hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false),
         isDailyPick = true,
         isFavorite = true
@@ -107,7 +107,7 @@ object BuiltInPresets {
             clarity = 0.12f,
             vignetteAmount = 0.18f
         ),
-        hardware = HardwareRecipe(preferredExtension = ExtensionMode.HDR, reduceEdgeSharpening = true),
+        hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
     )
 
@@ -128,7 +128,7 @@ object BuiltInPresets {
             clarity = 0.10f,
             vignetteAmount = 0.14f
         ),
-        hardware = HardwareRecipe(preferredExtension = ExtensionMode.HDR, reduceEdgeSharpening = true),
+        hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
     )
 
@@ -265,7 +265,7 @@ object BuiltInPresets {
             clarity = -0.08f,
             vignetteAmount = 0.12f
         ),
-        hardware = HardwareRecipe(preferredExtension = ExtensionMode.BOKEH, reduceEdgeSharpening = true),
+        hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
     )
 
@@ -386,7 +386,7 @@ object BuiltInPresets {
             halationAmount = 0.24f,
             vignetteAmount = 0.22f
         ),
-        hardware = HardwareRecipe(preferredExtension = ExtensionMode.NIGHT, reduceEdgeSharpening = true),
+        hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false)
     )
 
