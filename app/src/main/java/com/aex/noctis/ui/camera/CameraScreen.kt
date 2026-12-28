@@ -209,6 +209,9 @@ fun CameraScreen(
         val orientationTracker = DeviceOrientationTracker(context, viewModel::onDeviceRotationChanged)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_START -> {
+                    viewfinderHolder[0]?.onHostStart()
+                }
                 Lifecycle.Event.ON_RESUME -> {
                     isHostResumed = true
                     val nowGranted = ContextCompat.checkSelfPermission(
@@ -231,6 +234,9 @@ fun CameraScreen(
                     orientationTracker.disable()
                     viewModel.onHostPaused()
                     viewfinderHolder[0]?.onHostPause()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    viewfinderHolder[0]?.onHostStop()
                 }
                 else -> Unit
             }

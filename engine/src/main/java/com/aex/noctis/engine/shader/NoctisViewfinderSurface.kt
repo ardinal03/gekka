@@ -184,18 +184,39 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun onHostResume() {
-        isGlThreadPaused = false
-        onResume()
-        renderer.reattachIfReady()
-        requestRender()
+    fun onHostStart() {
+        if (isGlThreadPaused) {
+            isGlThreadPaused = false
+            onResume()
+        }
     }
 
+    fun onHostResume() {
+        if (isGlThreadPaused) {
+            isGlThreadPaused = false
+            onResume()
+        }
+        renderer.reattachIfReady()
+    }
+
+    /**
+     * Pauses Camera2 on `ON_PAUSE` (zero camera/ISP battery drain while translucent `GalleryActivity`
+     * is open) WITHOUT tearing down `GLSurfaceView`'s `EGLSurface`. Because we run in
+     * `RENDERMODE_WHEN_DIRTY`, the GL thread stays 100% idle and holds the last live GPU frame
+     * intact — eliminating the `EGLSurface` recreation black flicker on return.
+     */
     fun onHostPause() {
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
-        isGlThreadPaused = true
-        onPause()
+    }
+
+    fun onHostStop() {
+        detachRecordingSurfaceBlocking()
+        onSurfaceTextureDestroyed?.invoke(false)
+        if (!isGlThreadPaused) {
+            isGlThreadPaused = true
+            onPause()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -519,7 +540,6 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         fun reattachIfReady() {
             val st = surfaceTexture ?: return
             if (viewportWidth > 0 && viewportHeight > 0) {
-                requestRender()
                 onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
             }
         }
