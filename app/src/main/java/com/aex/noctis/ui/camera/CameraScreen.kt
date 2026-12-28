@@ -749,11 +749,16 @@ fun CameraScreen(
                     BottomDeckPanel.FILTER_STUDIO -> {
                         LookDrawer(
                             presets = state.presets,
+                            activePresetId = state.activePreset.id,
                             activeTab = state.activePresetTab,
                             tweak = state.tweak,
                             onSelectTab = { tab ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPresetTab(tab)
+                            },
+                            onSelectPreset = { preset ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.selectPreset(preset)
                             },
                             onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
                             onOpenTweakSheet = {

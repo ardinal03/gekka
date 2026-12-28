@@ -1,18 +1,18 @@
 package com.aex.noctis.ui.camera.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,26 +32,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.aex.noctis.domain.model.CameraPreset
-import com.aex.noctis.domain.model.PresetCategory
-import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
-private val PRESET_CARD_WIDTH = 128.dp
+private val PRESET_CARD_WIDTH = 96.dp
 private val PRESET_CARD_SPACING = 8.dp
+private val PRESET_CARD_SHAPE = RoundedCornerShape(12.dp)
 
 /**
- * Seamless Borderless Matte Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
- * - Opens instantly centered on the active preset on frame 0 and snaps cleanly on tab changes.
- * - Clean editorial typography with subtle `★` Daily Pick marker and bounded `10dp` ripples.
+ * Compact Color-Swatch Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
+ * - Each preset renders a curated multi-stop tone swatch reflecting its real color character
+ *   plus a clean 1-line preset name (zero redundant category text).
+ * - Opens centered on the active preset on frame 0 and animates smoothly on selection.
  */
 @Composable
 fun PresetCarousel(
@@ -99,88 +103,114 @@ fun PresetCarousel(
             horizontalArrangement = Arrangement.spacedBy(PRESET_CARD_SPACING)
         ) {
             items(presets, key = { it.id }) { preset ->
-                val isSelected = preset.id == activePresetId
-                val cardTint by animateColorAsState(
-                    targetValue = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.045f),
-                    animationSpec = tween(180),
-                    label = "preset_card_tint"
+                PresetSwatchCard(
+                    preset = preset,
+                    isSelected = preset.id == activePresetId,
+                    onClick = { onSelectPreset(preset) }
                 )
-                val barWidth by animateDpAsState(
-                    targetValue = if (isSelected) 30.dp else 18.dp,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
-                    label = "preset_bar_width"
-                )
-                val titleColor by animateColorAsState(
-                    targetValue = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary,
-                    animationSpec = tween(180),
-                    label = "preset_title_color"
-                )
-                Column(
-                    modifier = Modifier
-                        .width(PRESET_CARD_WIDTH)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(cardTint)
-                        .selectable(
-                            selected = isSelected,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(
-                                bounded = true,
-                                color = NoctisColors.AccentAmber.copy(alpha = 0.22f)
-                            ),
-                            role = Role.Tab,
-                            onClick = { onSelectPreset(preset) }
-                        )
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(barWidth)
-                                .height(2.5.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    if (isSelected) NoctisColors.AccentAmber else presetAccentTone(preset)
-                                )
-                        )
-                        if (preset.isDailyPick) {
-                            Text(
-                                text = "★",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.AccentAmber.copy(alpha = 0.7f)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = preset.name,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = titleColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(NoctisStringMapper.categoryRes(preset.category)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = NoctisColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
     }
 }
 
-private fun presetAccentTone(preset: CameraPreset): Color = when (preset.category) {
-    PresetCategory.ANALOG -> Color(0xFFD6A461)
-    PresetCategory.CCD_2000S -> Color(0xFF5D8CC2)
-    PresetCategory.MODERN -> Color(0xFF8C97A4)
-    PresetCategory.CUSTOM -> NoctisColors.AccentAmber
+@Composable
+private fun PresetSwatchCard(
+    preset: CameraPreset,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        label = "preset_card_scale"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) NoctisColors.AccentAmber else Color.White.copy(alpha = 0.09f),
+        animationSpec = tween(160),
+        label = "preset_border_color"
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (isSelected) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.90f),
+        animationSpec = tween(160),
+        label = "preset_title_color"
+    )
+    val swatchColors = remember(preset.id) { presetSwatchColors(preset.id) }
+
+    Column(
+        modifier = Modifier
+            .width(PRESET_CARD_WIDTH)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(PRESET_CARD_SHAPE)
+            .background(if (isSelected) Color(0xFF1A1712) else Color(0xFF141417))
+            .border(
+                width = if (isSelected) 1.5.dp else 0.75.dp,
+                color = borderColor,
+                shape = PRESET_CARD_SHAPE
+            )
+            .selectable(
+                selected = isSelected,
+                interactionSource = interaction,
+                indication = ripple(
+                    bounded = true,
+                    color = NoctisColors.AccentAmber.copy(alpha = 0.24f)
+                ),
+                role = Role.Tab,
+                onClick = onClick
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .background(
+                    Brush.linearGradient(
+                        colors = swatchColors,
+                        start = Offset.Zero,
+                        end = Offset(240f, 96f)
+                    )
+                )
+        )
+
+        Text(
+            text = preset.name,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 11.5.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = titleColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 7.dp)
+        )
+    }
+}
+
+private fun presetSwatchColors(presetId: String): List<Color> = when (presetId) {
+    "gold_200" -> listOf(Color(0xFF5C3B1E), Color(0xFFC88A3B), Color(0xFFF2C97D))
+    "superia_400" -> listOf(Color(0xFF223836), Color(0xFF4E7B6D), Color(0xFFC2B89A))
+    "cine_800t" -> listOf(Color(0xFF0E2638), Color(0xFF245A6E), Color(0xFFD95338))
+    "koda_64" -> listOf(Color(0xFF4A261B), Color(0xFFA84A28), Color(0xFFD9A75A))
+    "velvia_50" -> listOf(Color(0xFF184A5E), Color(0xFF388A65), Color(0xFFE69938))
+    "hp5_400_bw" -> listOf(Color(0xFF262628), Color(0xFF78787D), Color(0xFFC8C8CE))
+    "trix_400_bw" -> listOf(Color(0xFF0B0B0D), Color(0xFF4B4B50), Color(0xFFEAEAEF))
+    "cyber_2004" -> listOf(Color(0xFF283E58), Color(0xFF6892B8), Color(0xFFE0D5C2))
+    "finepix_chrome" -> listOf(Color(0xFF2E4D4A), Color(0xFFD67B42), Color(0xFFF0C66B))
+    "dv_cam_2001" -> listOf(Color(0xFF313A32), Color(0xFF757E65), Color(0xFFC4A573))
+    "dslr_classic" -> listOf(Color(0xFF3C3028), Color(0xFF9A745B), Color(0xFFDFC4A8))
+    "party_flash" -> listOf(Color(0xFF1E1B2E), Color(0xFF8C4B68), Color(0xFFF2C88B))
+    "cinema_2383" -> listOf(Color(0xFF15333E), Color(0xFF3F6C74), Color(0xFFD69C68))
+    "docu_neutral" -> listOf(Color(0xFF2E3035), Color(0xFF6E737D), Color(0xFFC5C7CC))
+    "editorial_matte" -> listOf(Color(0xFF4A3E36), Color(0xFF9E8875), Color(0xFFDFCFC0))
+    "neon_night" -> listOf(Color(0xFF121A3B), Color(0xFF4B398C), Color(0xFFC956A6))
+    "leica_mono_bw" -> listOf(Color(0xFF09090A), Color(0xFF5E5E63), Color(0xFFF2F2F5))
+    else -> listOf(Color(0xFF2A2114), Color(0xFF9E7128), NoctisColors.AccentAmber)
 }

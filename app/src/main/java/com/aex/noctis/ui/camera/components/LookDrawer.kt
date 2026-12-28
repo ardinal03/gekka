@@ -27,20 +27,24 @@ import com.aex.noctis.ui.theme.NoctisDimens
 import com.aex.noctis.ui.theme.NoctisExpressiveSlider
 
 /**
- * Compact Symmetrical Inline Filter Studio (Row 1 + Capsule Fill Row 2; Row 3 staged next):
- * - Both rows align strictly to the unified `16dp` left/right architectural grid with exact
- *   vertical center balance across tabs, `Atur` icon, and the full-width [NoctisCapsuleSlider].
+ * Compact 3-Row Symmetrical Inline Filter Studio:
+ * - Row 1: Vertically centered preset category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern`) + `Atur`.
+ * - Row 2: Material 3 Expressive split-track [NoctisExpressiveSlider] with right-aligned `%`.
+ * - Row 3: Color-swatch [PresetCarousel] showing each preset's visual tone character.
  */
 @Composable
 fun LookDrawer(
     presets: List<CameraPreset>,
+    activePresetId: String,
     activeTab: PresetTab,
     tweak: SimpleTweak,
     onSelectTab: (PresetTab) -> Unit,
+    onSelectPreset: (CameraPreset) -> Unit,
     onIntensityChange: (Float) -> Unit,
     onOpenTweakSheet: () -> Unit
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
+    val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
     val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
 
     Column(
@@ -79,11 +83,20 @@ fun LookDrawer(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // Row 2: Symmetrical full-width M3 Expressive Split-Track Slider (`16dp` left & right)
+        // Row 2: M3 Expressive Split-Track Intensity Slider
         NoctisExpressiveSlider(
             value = tweak.intensity,
             onValueChange = onIntensityChange,
             modifier = Modifier.padding(horizontal = NoctisDimens.SpaceMd)
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Row 3: Color-Swatch Preset Strip
+        PresetCarousel(
+            presets = filteredPresets,
+            activePresetId = activePresetId,
+            onSelectPreset = onSelectPreset
         )
     }
 }
