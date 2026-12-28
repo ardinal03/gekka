@@ -140,11 +140,9 @@ fun GalleryEditorScreen(
                         modifier = Modifier.align(Alignment.TopCenter)
                     ) {
                         GalleryPreviewTopBar(
-                            activePhoto = state.galleryPhotos.getOrNull(state.currentPhotoIndex),
                             currentIndex = state.currentPhotoIndex,
                             totalCount = state.galleryPhotos.size,
-                            onBack = onNavigateBack,
-                            onPickOtherPhoto = openDevicePicker
+                            onBack = onNavigateBack
                         )
                     }
 

@@ -84,10 +84,10 @@ fun GalleryPreviewCarousel(
                     beyondViewportPageCount = 1,
                     pageSpacing = 12.dp,
                     userScrollEnabled = !activePageZoomed,
-                    key = { index -> photos[index].uri.value },
+                    key = { index -> photos.getOrNull(index)?.uri?.value ?: "page_$index" },
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
-                    val item = photos[page]
+                    val item = photos.getOrNull(page) ?: return@HorizontalPager
                     val isCurrent = page == pagerState.currentPage
                     val bitmap = previewBitmaps[item.uri.value] ?: thumbnailBitmaps[item.uri.value]
                     val isFullReady = previewBitmaps.containsKey(item.uri.value)
