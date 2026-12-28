@@ -121,6 +121,9 @@
     <string name="cd_delete_preset">Hapus preset</string>
 
     <!-- Gallery Re-Preset Editor -->
+    <string name="action_edit">Edit</string>
+    <string name="cd_back">Kembali</string>
+    <string name="editor_empty_gallery">Belum ada foto Noctis</string>
     <string name="editor_hold_compare">Tahan foto untuk lihat asli</string>
     <string name="editor_preview_hint">Pilih preset untuk edit ulang</string>
     <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>

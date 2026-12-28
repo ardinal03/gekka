@@ -208,6 +208,7 @@ class NoctisAppContainer(private val appContext: Context) {
         GalleryEditorViewModel(
             sourceUri = sourceUri,
             deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
+            listGalleryPhotos = listGalleryPhotos,
             observePresets = observePresets,
             observeAppSettings = observeAppSettings,
             resolveShaderGrade = resolveShaderGrade,
@@ -217,6 +218,7 @@ class NoctisAppContainer(private val appContext: Context) {
             exportGradedPhoto = exportGradedPhoto,
             loadLut = presetRepository::loadLut,
             loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri) },
+            loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
             loadPhotoDateTakenMs = { uri -> galleryPreviewLoader.loadPhotoDateTakenMs(uri) },
             renderPreview = { bmp, grade, lut, frame, device, preset, dateStamp ->
                 galleryPreviewLoader.renderGradedPreview(bmp, grade, lut, frame, device, preset, dateStamp)

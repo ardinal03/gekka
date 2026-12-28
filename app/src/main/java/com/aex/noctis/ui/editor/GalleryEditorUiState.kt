@@ -3,6 +3,7 @@ package com.aex.noctis.ui.editor
 import android.graphics.Bitmap
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
+import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PresetTab
@@ -21,6 +22,12 @@ sealed interface EditorFeedback {
 data class GalleryEditorUiState(
     val sourceUri: MediaUri,
     val deviceIdentity: DeviceIdentity,
+    val isEditing: Boolean = false,
+    val galleryPhotos: List<GalleryPhotoItem> = emptyList(),
+    val currentPhotoIndex: Int = 0,
+    val isLoadingGallery: Boolean = true,
+    val previewBitmaps: Map<String, Bitmap> = emptyMap(),
+    val thumbnailBitmaps: Map<String, Bitmap> = emptyMap(),
     val presets: List<CameraPreset> = BuiltInPresets.ALL,
     val activePreset: CameraPreset = BuiltInPresets.DEFAULT,
     val activePresetTab: PresetTab = PresetTab.DAILY_PICKS,

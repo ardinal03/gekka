@@ -120,9 +120,11 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/navigation/NoctisNavHost.kt` | `[ACTIVE]` | `NoctisNavHost` | Jetpack Navigation Compose host routing `camera` <-> `editor?uri=...` |
 | `ui/camera/components/RecordingTimerPill.kt` | `[ACTIVE]` | `RecordingTimerPill` | 100% background-free pulsing red REC dot + shadowed `MM:SS` live timer during video recording |
 | `ui/camera/components/HiddenProBar.kt` | `[ACTIVE]` | `HiddenProBar`, `ProControlTab` | Opt-in symmetrical 4-column Dark Leica Hardware manual Pro bar (`ISO`, `SS`, `MF`, `WB` with `16×2dp` LED indicator & animated 120Hz `NoctisExpressiveSlider` + right `Auto` reset) |
-| `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Re-Preset Editor state & feedback events |
-| `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Debounced GPU preview, Before/After compare, Signature Frame toggle, `.cube` import & full-res export |
-| `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Dark Pro-Minimalist Gallery Re-Preset Editor screen coordinator |
+| `ui/editor/GalleryEditorUiState.kt` | `[ACTIVE]` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Preview Carousel (`isEditing`, `galleryPhotos`, LRU `previewBitmaps`/`thumbnailBitmaps`) & Re-Preset Editor state |
+| `ui/editor/GalleryEditorViewModel.kt` | `[ACTIVE]` | `GalleryEditorViewModel` | Noctis `DCIM/Noctis` gallery loader with LRU bitmap window, Preview/Edit mode transitions, debounced GPU preview & full-res export |
+| `ui/editor/GalleryEditorScreen.kt` | `[ACTIVE]` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel transitioning cleanly into Re-Preset Studio when user taps `Edit` |
+| `ui/editor/components/GalleryPreviewCarousel.kt` | `[ACTIVE]` | `GalleryPreviewCarousel` | Full-screen `HorizontalPager` browsing all Noctis captures with pinch-to-zoom (`1x..4x`), double-tap zoom & tap-to-toggle-chrome |
+| `ui/editor/components/GalleryPreviewChrome.kt` | `[ACTIVE]` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | Minimalist gallery viewer header (`←` · Date & `1 / N` · Photo Picker), synced thumbnail filmstrip & clean `Edit` trigger |
 | `ui/editor/components/EditorTopBar.kt` | `[ACTIVE]` | `EditorTopBar` | Borderless `Batal` \| `48dp` Gallery Picker \| hint \| bold Warm Amber `Simpan` header |
 | `ui/editor/components/EditorPhotoCanvas.kt` | `[ACTIVE]` | `EditorPhotoCanvas` | Photo canvas with press-and-hold Before/After + borderless gradient `ASLI` badge |
 | `ui/editor/components/EditorControlDock.kt` | `[ACTIVE]` | `EditorControlDock` | Inline Kekuatan slider, borderless `Atur` / Signature Frame Off-Putih-Hitam / `Impor .cube` strip & `PresetCarousel` |
