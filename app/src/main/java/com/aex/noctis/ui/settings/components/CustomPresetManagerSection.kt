@@ -23,16 +23,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +53,8 @@ import androidx.compose.ui.unit.sp
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisDialogTextField
+import com.aex.noctis.ui.theme.NoctisEditorialDialog
 
 private const val MAX_PRESET_NAME_LENGTH = 40
 private val MINI_SWATCH_SHAPE = RoundedCornerShape(4.dp)
@@ -173,43 +173,22 @@ fun CustomPresetManagerSection(
     }
 
     pendingDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteId = null },
-            containerColor = NoctisColors.SurfaceElevated,
-            title = {
-                Text(
-                    text = stringResource(R.string.settings_delete_confirm_title),
-                    color = NoctisColors.TextPrimary
-                )
+        NoctisEditorialDialog(
+            title = stringResource(R.string.settings_delete_confirm_title),
+            confirmLabel = stringResource(R.string.action_delete),
+            destructive = true,
+            onConfirm = {
+                pendingDeleteId = null
+                onDeleteClick(target.id)
             },
-            text = {
-                Text(
-                    text = stringResource(R.string.settings_delete_confirm_body, target.name),
-                    color = NoctisColors.TextSecondary
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDeleteId = null
-                        onDeleteClick(target.id)
-                    }
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_delete),
-                        color = NoctisColors.AccentShutterRed
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteId = null }) {
-                    Text(
-                        text = stringResource(R.string.action_cancel),
-                        color = NoctisColors.TextSecondary
-                    )
-                }
-            }
-        )
+            onDismiss = { pendingDeleteId = null }
+        ) {
+            Text(
+                text = stringResource(R.string.settings_delete_confirm_body, target.name),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = NoctisColors.TextSecondary
+            )
+        }
     }
 }
 
@@ -316,49 +295,21 @@ fun RenamePresetDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by rememberSaveable(initialName) { mutableStateOf(initialName.take(MAX_PRESET_NAME_LENGTH)) }
-    val trimmed = name.trim()
+    val textState = rememberTextFieldState(initialText = initialName.take(MAX_PRESET_NAME_LENGTH))
+    val trimmed = textState.text.toString().trim()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = NoctisColors.SurfaceElevated,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_rename_title),
-                color = NoctisColors.TextPrimary
-            )
-        },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= MAX_PRESET_NAME_LENGTH) name = it },
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.settings_rename_hint),
-                        color = NoctisColors.TextSecondary
-                    )
-                }
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(trimmed) },
-                enabled = trimmed.isNotEmpty()
-            ) {
-                Text(
-                    text = stringResource(R.string.action_save),
-                    color = if (trimmed.isNotEmpty()) NoctisColors.AccentAmber else NoctisColors.TextSecondary
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.action_cancel),
-                    color = NoctisColors.TextSecondary
-                )
-            }
-        }
-    )
+    NoctisEditorialDialog(
+        title = stringResource(R.string.settings_rename_title),
+        confirmLabel = stringResource(R.string.action_save),
+        confirmEnabled = trimmed.isNotEmpty(),
+        onConfirm = { onConfirm(trimmed) },
+        onDismiss = onDismiss
+    ) {
+        NoctisDialogTextField(
+            state = textState,
+            placeholder = stringResource(R.string.settings_rename_hint),
+            maxLength = MAX_PRESET_NAME_LENGTH,
+            onDone = { if (trimmed.isNotEmpty()) onConfirm(trimmed) }
+        )
+    }
 }

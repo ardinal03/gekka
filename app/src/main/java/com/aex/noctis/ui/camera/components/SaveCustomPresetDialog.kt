@@ -1,18 +1,12 @@
 package com.aex.noctis.ui.camera.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.SimpleTweak
-import com.aex.noctis.ui.theme.NoctisColors
+import com.aex.noctis.ui.theme.NoctisDialogTextField
+import com.aex.noctis.ui.theme.NoctisEditorialDialog
 import kotlin.math.abs
 
 private const val MAX_PRESET_NAME_LENGTH = 40
@@ -38,48 +32,21 @@ fun SaveCustomPresetDialog(
     onDismiss: () -> Unit,
     suggestedName: String = ""
 ) {
-    var name by rememberSaveable(suggestedName) {
-        mutableStateOf(suggestedName.take(MAX_PRESET_NAME_LENGTH))
-    }
-    val trimmed = name.trim()
+    val textState = rememberTextFieldState(initialText = suggestedName.take(MAX_PRESET_NAME_LENGTH))
+    val trimmed = textState.text.toString().trim()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = NoctisColors.SurfaceElevated,
-        title = {
-            Text(
-                text = stringResource(R.string.dialog_save_preset_title),
-                color = NoctisColors.TextPrimary
-            )
-        },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.length <= MAX_PRESET_NAME_LENGTH) name = it },
-                singleLine = true,
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.dialog_save_preset_hint),
-                        color = NoctisColors.TextSecondary
-                    )
-                }
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(trimmed) },
-                enabled = trimmed.isNotEmpty()
-            ) {
-                Text(
-                    text = stringResource(R.string.action_save),
-                    color = if (trimmed.isNotEmpty()) NoctisColors.AccentAmber else NoctisColors.TextSecondary
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.action_cancel), color = NoctisColors.TextSecondary)
-            }
-        }
-    )
+    NoctisEditorialDialog(
+        title = stringResource(R.string.dialog_save_preset_title),
+        confirmLabel = stringResource(R.string.action_save),
+        confirmEnabled = trimmed.isNotEmpty(),
+        onConfirm = { onConfirm(trimmed) },
+        onDismiss = onDismiss
+    ) {
+        NoctisDialogTextField(
+            state = textState,
+            placeholder = stringResource(R.string.dialog_save_preset_hint),
+            maxLength = MAX_PRESET_NAME_LENGTH,
+            onDone = { if (trimmed.isNotEmpty()) onConfirm(trimmed) }
+        )
+    }
 }
