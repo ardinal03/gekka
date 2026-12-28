@@ -52,7 +52,8 @@ fun NoctisExpressiveSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    formatValue: (Float) -> String = { "${(it * 100f).roundToInt()}%" }
+    formatValue: (Float) -> String = { "${(it * 100f).roundToInt()}%" },
+    showValueLabel: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
@@ -243,22 +244,24 @@ fun NoctisExpressiveSlider(
             )
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        if (showValueLabel) {
+            Spacer(modifier = Modifier.width(10.dp))
 
-        Text(
-            text = formatValue(clamped),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = if (isDragging || (isBipolar && abs(clamped) > 0.005f)) {
-                NoctisColors.AccentAmber
-            } else {
-                NoctisColors.TextPrimary.copy(alpha = 0.90f)
-            },
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.width(44.dp)
-        )
+            Text(
+                text = formatValue(clamped),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (isDragging || (isBipolar && abs(clamped) > 0.005f)) {
+                    NoctisColors.AccentAmber
+                } else {
+                    NoctisColors.TextPrimary.copy(alpha = 0.90f)
+                },
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.width(44.dp)
+            )
+        }
     }
 }

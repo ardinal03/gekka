@@ -253,19 +253,44 @@ private fun InlineEvRulerBar(
         label = "ev_reset_scale"
     )
 
+    val evText = when {
+        relativeEv > 0 -> "+$relativeEv"
+        else -> "$relativeEv"
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = Icons.Outlined.WbSunny,
-            contentDescription = null,
-            tint = if (isModified) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
+        // Fixed 78dp label + signed tabular readout guarantees 0px slider shift across -17..+17
+        Row(
+            modifier = Modifier.width(78.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.tray_ev),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                color = NoctisColors.TextSecondary,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = evText,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (isModified) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.85f),
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
         NoctisExpressiveSlider(
             value = visualRel,
             onValueChange = { rel ->
@@ -276,16 +301,10 @@ private fun InlineEvRulerBar(
                 }
             },
             valueRange = -halfSpan.toFloat()..halfSpan.toFloat(),
-            formatValue = { rel ->
-                val v = rel.roundToInt()
-                when {
-                    v > 0 -> "+$v"
-                    else -> "$v"
-                }
-            },
+            showValueLabel = false,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         // Fixed-width 36dp slot guarantees 0px slider shift when Reset fades in/out
         Box(
             modifier = Modifier
