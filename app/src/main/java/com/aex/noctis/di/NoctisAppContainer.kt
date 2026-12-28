@@ -212,6 +212,9 @@ class NoctisAppContainer(private val appContext: Context) {
     private var pendingGallerySeed: Pair<MediaUri, Bitmap>? = null
 
     @Volatile
+    private var pendingEditorSeed: Triple<MediaUri, Bitmap, Boolean>? = null
+
+    @Volatile
     private var galleryThumbBoundsPx: RectF? = null
 
     fun updateGalleryThumbBounds(left: Float, top: Float, right: Float, bottom: Float) {
@@ -236,14 +239,36 @@ class NoctisAppContainer(private val appContext: Context) {
         }
     }
 
+    fun seedEditorPreviewSeed(uri: MediaUri, bitmap: Bitmap?, isFullPreview: Boolean) {
+        pendingEditorSeed = if (bitmap != null && !bitmap.isRecycled) {
+            Triple(uri, bitmap, isFullPreview)
+        } else {
+            null
+        }
+    }
+
+    fun consumeEditorPreviewSeed(uri: MediaUri): Pair<Bitmap, Boolean>? {
+        val current = pendingEditorSeed
+        pendingEditorSeed = null
+        return if (current != null && current.first == uri && !current.second.isRecycled) {
+            current.second to current.third
+        } else {
+            null
+        }
+    }
+
     fun createGalleryEditorViewModel(
         sourceUri: MediaUri,
-        initialThumbnail: Bitmap? = null
+        initialThumbnail: Bitmap? = null,
+        startInEditMode: Boolean = false,
+        initialSeedIsFullPreview: Boolean = false
     ): GalleryEditorViewModel =
         GalleryEditorViewModel(
             sourceUri = sourceUri,
             deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
             initialThumbnail = initialThumbnail,
+            startInEditMode = startInEditMode,
+            initialSeedIsFullPreview = initialSeedIsFullPreview,
             listGalleryPhotos = listGalleryPhotos,
             deleteGalleryPhoto = deleteGalleryPhoto,
             observePresets = observePresets,

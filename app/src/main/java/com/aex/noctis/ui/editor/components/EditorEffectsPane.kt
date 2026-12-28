@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Flare
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material3.Icon
@@ -39,7 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -56,16 +56,14 @@ import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.ui.resources.NoctisStringMapper
-import com.aex.noctis.ui.settings.components.SettingsHairlineDivider
 import com.aex.noctis.ui.settings.components.SettingsSlidingSegmentedBar
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
 /**
- * Tab 3 (`Efek`) of the Gallery Re-Preset Editor Dock:
- * - Row 1: Uniform 3-column Dark Leica Hardware tiles (`Grain`, `Glow`, `Tanggal`) with Amber LED bars.
+ * Tab 3 (`Efek`) of the Photo Editor — compact 2-row Dark Leica Hardware layout matching Tab 2 (`Atur`):
+ * - Row 1: Uniform 3-column hardware tiles (`Grain`, `Glow`, `Tanggal`) with Amber LED bars.
  * - Row 2: Precision 3-segment sliding-pill `Frame Signature` bar (`Mati · Putih · Hitam`).
- * - Row 3: Flat hairline-separated `Impor Filter (.cube)` row (ripple-free opacity press).
  */
 @Composable
 internal fun EditorEffectsPane(
@@ -74,8 +72,7 @@ internal fun EditorEffectsPane(
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit,
     onToggleDateStamp: () -> Unit,
-    onSelectSignatureFrame: (enabled: Boolean, style: SignatureFrameStyle) -> Unit,
-    onImportCubeLutClick: () -> Unit
+    onSelectSignatureFrame: (enabled: Boolean, style: SignatureFrameStyle) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val selectedFrameIndex = when {
@@ -87,8 +84,8 @@ internal fun EditorEffectsPane(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NoctisDimens.SpaceMd),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = NoctisDimens.SpaceMd, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Row 1: Uniform 3-column Dark Leica Hardware FX tiles
         Row(
@@ -126,54 +123,40 @@ internal fun EditorEffectsPane(
         }
 
         // Row 2: Direct 3-segment sliding-pill Frame Signature bar (`Mati · Putih · Hitam`)
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(R.string.editor_frame_label),
-                style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
-                color = NoctisColors.TextSecondary,
-                modifier = Modifier.padding(bottom = 6.dp)
+        SettingsSlidingSegmentedBar(
+            count = 3,
+            selectedIndex = selectedFrameIndex
+        ) {
+            FrameSegmentItem(
+                label = stringResource(R.string.editor_frame_seg_off),
+                swatchColor = null,
+                selected = selectedFrameIndex == 0,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectSignatureFrame(false, signatureFrame.style)
+                },
+                modifier = Modifier.weight(1f)
             )
-            SettingsSlidingSegmentedBar(
-                count = 3,
-                selectedIndex = selectedFrameIndex
-            ) {
-                FrameSegmentItem(
-                    label = stringResource(R.string.editor_frame_seg_off),
-                    swatchColor = null,
-                    selected = selectedFrameIndex == 0,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectSignatureFrame(false, signatureFrame.style)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                FrameSegmentItem(
-                    label = stringResource(R.string.editor_frame_seg_white),
-                    swatchColor = Color(0xFFF4F3EE),
-                    selected = selectedFrameIndex == 1,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectSignatureFrame(true, SignatureFrameStyle.CLEAN_WHITE)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                FrameSegmentItem(
-                    label = stringResource(R.string.editor_frame_seg_black),
-                    swatchColor = Color(0xFF141416),
-                    selected = selectedFrameIndex == 2,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectSignatureFrame(true, SignatureFrameStyle.MATTE_BLACK)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Row 3: Flat hairline-separated `.cube` LUT import row
-        Column(modifier = Modifier.fillMaxWidth()) {
-            SettingsHairlineDivider()
-            ImportCubeFlatRow(onClick = onImportCubeLutClick)
+            FrameSegmentItem(
+                label = stringResource(R.string.editor_frame_seg_white),
+                swatchColor = Color(0xFFF4F3EE),
+                selected = selectedFrameIndex == 1,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectSignatureFrame(true, SignatureFrameStyle.CLEAN_WHITE)
+                },
+                modifier = Modifier.weight(1f)
+            )
+            FrameSegmentItem(
+                label = stringResource(R.string.editor_frame_seg_black),
+                swatchColor = Color(0xFF141416),
+                selected = selectedFrameIndex == 2,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectSignatureFrame(true, SignatureFrameStyle.MATTE_BLACK)
+                },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -196,18 +179,18 @@ private fun EditorFxHardwareTile(
         label = "editor_fx_tile_scale"
     )
     val tileBg by animateColorAsState(
-        targetValue = if (active) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.03f),
-        animationSpec = tween(180),
+        targetValue = if (active) Color.White.copy(alpha = 0.09f) else Color.Transparent,
+        animationSpec = tween(170),
         label = "editor_fx_tile_bg"
     )
     val iconTint by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.80f),
-        animationSpec = tween(180),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.82f),
+        animationSpec = tween(170),
         label = "editor_fx_tile_tint"
     )
     val valueColor by animateColorAsState(
-        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
-        animationSpec = tween(180),
+        targetValue = if (active) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.64f),
+        animationSpec = tween(170),
         label = "editor_fx_tile_val"
     )
     val ledWidth by animateDpAsState(
@@ -215,6 +198,9 @@ private fun EditorFxHardwareTile(
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "editor_fx_led_w"
     )
+    val textShadow = remember {
+        Shadow(color = Color.Black.copy(alpha = 0.75f), offset = Offset(0f, 1f), blurRadius = 4f)
+    }
 
     Column(
         modifier = modifier
@@ -223,7 +209,7 @@ private fun EditorFxHardwareTile(
                 scaleX = tileScale
                 scaleY = tileScale
             }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(tileBg)
             .clickable(
                 interactionSource = interaction,
@@ -247,16 +233,21 @@ private fun EditorFxHardwareTile(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp),
-            color = if (active) NoctisColors.TextPrimary else NoctisColors.TextPrimary.copy(alpha = 0.76f),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 11.sp,
+                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                shadow = textShadow
+            ),
+            color = if (active) NoctisColors.TextPrimary else NoctisColors.TextPrimary.copy(alpha = 0.78f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.5.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                fontSize = 12.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                shadow = textShadow
             ),
             color = valueColor,
             maxLines = 1,
@@ -282,7 +273,7 @@ private fun FrameSegmentItem(
     modifier: Modifier = Modifier
 ) {
     val labelColor by animateColorAsState(
-        targetValue = if (selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.72f),
+        targetValue = if (selected) NoctisColors.AccentAmber else NoctisColors.TextPrimary.copy(alpha = 0.76f),
         animationSpec = tween(160),
         label = "editor_frame_seg_color"
     )
@@ -320,59 +311,6 @@ private fun FrameSegmentItem(
             ),
             color = labelColor,
             maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun ImportCubeFlatRow(onClick: () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.58f else 1f,
-        animationSpec = tween(90),
-        label = "editor_import_cube_alpha"
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 46.dp)
-            .graphicsLayer { alpha = pressAlpha }
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
-            )
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.FileUpload,
-            contentDescription = null,
-            tint = NoctisColors.AccentAmber,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.editor_import_cube_row),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            ),
-            color = NoctisColors.TextPrimary,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Outlined.ChevronRight,
-            contentDescription = null,
-            tint = NoctisColors.TextSecondary.copy(alpha = 0.65f),
-            modifier = Modifier.size(18.dp)
         )
     }
 }

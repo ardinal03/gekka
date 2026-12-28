@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -46,6 +47,10 @@ class GalleryActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        window.isNavigationBarContrastEnforced = false
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
 
         val container = (application as NoctisApplication).container
         val originBoundsPx = container.readGalleryThumbBounds()
@@ -61,6 +66,10 @@ class GalleryActivity : ComponentActivity() {
                         viewModel = viewModel,
                         chromeRevealAlpha = chromeRevealAlpha,
                         isActivityExiting = isExiting,
+                        onOpenPhotoEditor = { uri, bitmap, isFullPreview ->
+                            container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
+                            EditorActivity.createIntent(this, uri)
+                        },
                         onNavigateBack = onRequestExit
                     )
                 }

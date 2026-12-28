@@ -2,6 +2,9 @@
 <resources>
     <style name="Theme.Noctis" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/noctis_bg_pure</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
     </style>
 
     <style name="Theme.Noctis.GalleryOverlay" parent="Theme.Noctis">
@@ -10,6 +13,9 @@
         <item name="android:colorBackgroundCacheHint">@null</item>
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
     </style>
 
     <style name="Theme.Noctis.Starting" parent="Theme.SplashScreen">

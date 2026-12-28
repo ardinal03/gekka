@@ -1,16 +1,16 @@
 package com.aex.noctis.ui.editor
 
+import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,12 +37,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.aex.noctis.EditorActivity
 import com.aex.noctis.R
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.ui.camera.components.FeedbackBanner
-import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
-import com.aex.noctis.ui.camera.components.suggestCustomPresetName
-import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
 import com.aex.noctis.ui.editor.components.GalleryPhotoInfoSheet
 import com.aex.noctis.ui.editor.components.GalleryPreviewBottomBar
 import com.aex.noctis.ui.editor.components.GalleryPreviewCarousel
@@ -53,14 +51,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Noctis Gallery Viewer & Re-Preset Studio (Samsung One UI 7 × Leica FOTOS):
- * - Lands cleanly in full-screen Preview Carousel (`isEditing = false`) browsing all `DCIM/Noctis`
- *   captures with parted center filmstrip, pinch-to-zoom, and 4-icon `Share · Edit · Info · Delete`.
- * - Tapping `Edit` smoothly transitions into the Re-Preset Studio for the active photo.
+ * Noctis Gallery Preview Carousel hosted by `GalleryActivity` (Samsung One UI 7 × Leica FOTOS):
+ * - Pure full-screen photo + video viewer with 120Hz parted filmstrip, pinch-to-zoom, and
+ *   4-icon `Share · Edit · Info · Delete`.
+ * - Tapping `Edit` launches the dedicated `EditorActivity` with a 1-shot in-RAM preview seed.
  */
 @Composable
 fun GalleryEditorScreen(
     viewModel: GalleryEditorViewModel,
+    onOpenPhotoEditor: (uri: MediaUri, previewBitmap: Bitmap?, isFullPreview: Boolean) -> Intent,
     onNavigateBack: () -> Unit,
     chromeRevealAlpha: Float = 1f,
     isActivityExiting: Boolean = false
@@ -70,10 +69,15 @@ fun GalleryEditorScreen(
     val scope = rememberCoroutineScope()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    // Block back during active export; return from Edit Mode back to Preview Carousel on Back
-    BackHandler(enabled = state.isExporting || state.isEditing) {
-        if (!state.isExporting && state.isEditing) {
-            viewModel.exitEditMode()
+    val editorLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val savedUri = result.data
+                ?.getStringExtra(EditorActivity.EXTRA_EXPORTED_URI)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::MediaUri)
+            viewModel.refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = true)
         }
     }
 
@@ -114,10 +118,38 @@ fun GalleryEditorScreen(
 
     var previewDismissProgress by remember { mutableFloatStateOf(0f) }
     val chromeDismissAlpha = (1f - previewDismissProgress * 2.5f).coerceIn(0f, 1f) * chromeRevealAlpha
-    val backdropAlpha = if (state.isEditing) {
-        1f
-    } else {
-        (1f - previewDismissProgress * 1.15f).coerceIn(0f, 1f)
+    val backdropAlpha = (1f - previewDismissProgress * 1.15f).coerceIn(0f, 1f)
+
+    var showChrome by remember { mutableStateOf(true) }
+    var isPreviewZoomed by remember { mutableStateOf(false) }
+    var zoomResetTrigger by remember { mutableIntStateOf(0) }
+
+    BackHandler(enabled = !showChrome) {
+        showChrome = true
+    }
+    BackHandler(enabled = isPreviewZoomed) {
+        zoomResetTrigger++
+    }
+
+    val pagerState = rememberPagerState(
+        initialPage = state.currentPhotoIndex.coerceIn(0, (state.galleryPhotos.size - 1).coerceAtLeast(0)),
+        pageCount = { state.galleryPhotos.size }
+    )
+
+    LaunchedEffect(state.currentPhotoIndex, state.galleryPhotos.size) {
+        if (!pagerState.isScrollInProgress &&
+            state.galleryPhotos.isNotEmpty() &&
+            state.currentPhotoIndex in state.galleryPhotos.indices &&
+            pagerState.currentPage != state.currentPhotoIndex
+        ) {
+            pagerState.scrollToPage(state.currentPhotoIndex)
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage, state.galleryPhotos.size) {
+        if (state.galleryPhotos.isNotEmpty() && pagerState.currentPage in state.galleryPhotos.indices) {
+            viewModel.onGalleryPageSelected(pagerState.currentPage)
+        }
     }
 
     Box(
@@ -125,129 +157,87 @@ fun GalleryEditorScreen(
             .fillMaxSize()
             .background(NoctisColors.BackgroundPure.copy(alpha = backdropAlpha))
     ) {
-        AnimatedContent(
-            targetState = state.isEditing,
-            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
-            label = "gallery_mode_transition"
-        ) { editing ->
-            if (!editing) {
-                var showChrome by remember { mutableStateOf(true) }
-                var isPreviewZoomed by remember { mutableStateOf(false) }
-                var zoomResetTrigger by remember { mutableIntStateOf(0) }
-                BackHandler(enabled = !showChrome) {
-                    showChrome = true
-                }
-                BackHandler(enabled = isPreviewZoomed) {
-                    zoomResetTrigger++
-                }
-                val pagerState = rememberPagerState(
-                    initialPage = state.currentPhotoIndex.coerceIn(0, (state.galleryPhotos.size - 1).coerceAtLeast(0)),
-                    pageCount = { state.galleryPhotos.size }
-                )
+        GalleryPreviewCarousel(
+            photos = state.galleryPhotos,
+            pagerState = pagerState,
+            previewBitmaps = state.previewBitmaps,
+            thumbnailBitmaps = state.thumbnailBitmaps,
+            isLoadingGallery = state.isLoadingGallery,
+            showChrome = showChrome && !isActivityExiting,
+            isActivityExiting = isActivityExiting,
+            zoomResetTrigger = zoomResetTrigger,
+            onZoomStateChanged = { isPreviewZoomed = it },
+            onToggleChrome = { showChrome = !showChrome },
+            onDismissProgressChange = { previewDismissProgress = it },
+            onDismissGesture = onNavigateBack
+        )
 
-                LaunchedEffect(state.currentPhotoIndex, state.galleryPhotos.size) {
-                    if (!pagerState.isScrollInProgress &&
-                        state.galleryPhotos.isNotEmpty() &&
-                        state.currentPhotoIndex in state.galleryPhotos.indices &&
-                        pagerState.currentPage != state.currentPhotoIndex
-                    ) {
-                        pagerState.scrollToPage(state.currentPhotoIndex)
+        AnimatedVisibility(
+            visible = showChrome,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .graphicsLayer { alpha = chromeDismissAlpha }
+        ) {
+            GalleryPreviewTopBar(
+                activePhoto = activePhoto,
+                currentIndex = state.currentPhotoIndex,
+                totalCount = state.galleryPhotos.size,
+                onBack = {
+                    if (isPreviewZoomed) {
+                        zoomResetTrigger++
+                    } else {
+                        onNavigateBack()
                     }
-                }
+                },
+                onPickOtherPhoto = openDevicePicker
+            )
+        }
 
-                LaunchedEffect(pagerState.currentPage, state.galleryPhotos.size) {
-                    if (state.galleryPhotos.isNotEmpty() && pagerState.currentPage in state.galleryPhotos.indices) {
-                        viewModel.onGalleryPageSelected(pagerState.currentPage)
-                    }
-                }
-
-                Box(modifier = Modifier.fillMaxSize()) {
-                    GalleryPreviewCarousel(
-                        photos = state.galleryPhotos,
-                        pagerState = pagerState,
-                        previewBitmaps = state.previewBitmaps,
-                        thumbnailBitmaps = state.thumbnailBitmaps,
-                        isLoadingGallery = state.isLoadingGallery,
-                        showChrome = showChrome && !isActivityExiting,
-                        isActivityExiting = isActivityExiting,
-                        zoomResetTrigger = zoomResetTrigger,
-                        onZoomStateChanged = { isPreviewZoomed = it },
-                        onToggleChrome = { showChrome = !showChrome },
-                        onDismissProgressChange = { previewDismissProgress = it },
-                        onDismissGesture = onNavigateBack
-                    )
-
-                    AnimatedVisibility(
-                        visible = showChrome,
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(160)),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .graphicsLayer { alpha = chromeDismissAlpha }
-                    ) {
-                        GalleryPreviewTopBar(
-                            activePhoto = activePhoto,
-                            currentIndex = state.currentPhotoIndex,
-                            totalCount = state.galleryPhotos.size,
-                            onBack = {
-                                if (isPreviewZoomed) {
-                                    zoomResetTrigger++
-                                } else {
-                                    onNavigateBack()
-                                }
-                            },
-                            onPickOtherPhoto = openDevicePicker
+        AnimatedVisibility(
+            visible = showChrome && state.galleryPhotos.isNotEmpty(),
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .graphicsLayer { alpha = chromeDismissAlpha }
+        ) {
+            GalleryPreviewBottomBar(
+                photos = state.galleryPhotos,
+                currentIndex = state.currentPhotoIndex,
+                thumbnailBitmaps = state.thumbnailBitmaps,
+                hasActiveItem = activePhoto != null,
+                canEdit = activePhoto != null && !activePhoto.isVideo,
+                canDelete = activePhoto != null,
+                onRequestThumbnail = viewModel::ensureThumbnailLoaded,
+                onSelectIndex = { idx ->
+                    scope.launch { pagerState.scrollToPage(idx) }
+                },
+                onScrubToIndex = { idx ->
+                    scope.launch { pagerState.scrollToPage(idx) }
+                },
+                onShare = shareActivePhoto,
+                onEnterEditMode = {
+                    val photo = activePhoto ?: return@GalleryPreviewBottomBar
+                    if (!photo.isVideo) {
+                        val fullBmp = state.previewBitmaps[photo.uri.value]
+                        val fallbackThumb = state.thumbnailBitmaps[photo.uri.value]
+                        val intent = onOpenPhotoEditor(
+                            photo.uri,
+                            fullBmp ?: fallbackThumb,
+                            fullBmp != null
                         )
+                        editorLauncher.launch(intent)
                     }
-
-                    AnimatedVisibility(
-                        visible = showChrome && state.galleryPhotos.isNotEmpty(),
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(160)),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .graphicsLayer { alpha = chromeDismissAlpha }
-                    ) {
-                        GalleryPreviewBottomBar(
-                            photos = state.galleryPhotos,
-                            currentIndex = state.currentPhotoIndex,
-                            thumbnailBitmaps = state.thumbnailBitmaps,
-                            hasActiveItem = activePhoto != null,
-                            canEdit = activePhoto != null && !activePhoto.isVideo,
-                            canDelete = activePhoto != null,
-                            onRequestThumbnail = viewModel::ensureThumbnailLoaded,
-                            onSelectIndex = { idx ->
-                                scope.launch { pagerState.scrollToPage(idx) }
-                            },
-                            onScrubToIndex = { idx ->
-                                scope.launch { pagerState.scrollToPage(idx) }
-                            },
-                            onShare = shareActivePhoto,
-                            onEnterEditMode = viewModel::enterEditMode,
-                            onShowInfo = viewModel::openInfoSheet,
-                            onRequestDelete = { showDeleteConfirm = true }
-                        )
-                    }
-                }
-            } else {
-                // Stage 0: Full-bleed natural-size editor photo canvas while editor controls are
-                // staged & rebuilt 1 component at a time per user's component-by-component review.
-                Box(modifier = Modifier.fillMaxSize()) {
-                    EditorPhotoCanvas(
-                        originalBitmap = state.originalBitmap,
-                        gradedBitmap = state.gradedBitmap,
-                        isLoading = state.isLoadingPhoto,
-                        loadFailed = state.loadFailed,
-                        isComparingOriginal = state.isComparingOriginal,
-                        onCompareChange = viewModel::setComparingOriginal,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
+                },
+                onShowInfo = viewModel::openInfoSheet,
+                onRequestDelete = { showDeleteConfirm = true }
+            )
         }
 
         GalleryPhotoInfoSheet(
-            visible = !state.isEditing && state.isInfoSheetOpen,
+            visible = state.isInfoSheetOpen,
             photo = activePhoto,
             previewBitmap = activePhoto?.let { state.previewBitmaps[it.uri.value] },
             fileSizeBytes = state.activePhotoSizeBytes,
@@ -269,7 +259,7 @@ fun GalleryEditorScreen(
         }
     }
 
-    if (showDeleteConfirm && !state.isEditing && activePhoto != null) {
+    if (showDeleteConfirm && activePhoto != null) {
         val isExternalPhoto = activePhoto.id < 0L
         val isVideo = activePhoto.isVideo
         NoctisEditorialDialog(
@@ -302,14 +292,6 @@ fun GalleryEditorScreen(
                 color = NoctisColors.TextSecondary
             )
         }
-    }
-
-    if (state.isEditing && state.isSavePresetDialogOpen) {
-        SaveCustomPresetDialog(
-            suggestedName = suggestCustomPresetName(state.activePreset.name, state.tweak),
-            onConfirm = viewModel::confirmSaveCustomPreset,
-            onDismiss = viewModel::closeSavePresetDialog
-        )
     }
 }
 

@@ -133,11 +133,8 @@ fun EditorControlDock(
                     )
 
                     EditorToolTab.ADJUST -> EditorAdjustPane(
-                        presetName = activePreset.name,
                         tweak = tweak,
-                        onUpdateTweak = onUpdateTweak,
-                        onResetTweak = onResetTweak,
-                        onSaveCustomPresetClick = onSaveCustomPresetClick
+                        onUpdateTweak = onUpdateTweak
                     )
 
                     EditorToolTab.EFFECTS -> EditorEffectsPane(
@@ -146,8 +143,7 @@ fun EditorControlDock(
                         onCycleGrain = onCycleGrain,
                         onToggleGlow = onToggleGlow,
                         onToggleDateStamp = onToggleDateStamp,
-                        onSelectSignatureFrame = onSelectSignatureFrame,
-                        onImportCubeLutClick = onImportCubeLutClick
+                        onSelectSignatureFrame = onSelectSignatureFrame
                     )
                 }
             }
@@ -190,6 +186,62 @@ fun EditorControlDock(
                 selected = activeToolTab == EditorToolTab.EFFECTS,
                 hasIndicatorDot = hasEffectsOverride && activeToolTab != EditorToolTab.EFFECTS,
                 onClick = { activeToolTab = EditorToolTab.EFFECTS },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Standalone Dark Leica/Hasselblad Bottom 3-Tab Selector Bar (`Preset · Atur · Efek`):
+ * - Flat, ripple-free (spring recoil + micro-haptic), spring `18×2dp` Warm Amber LED bar,
+ *   and subtle Amber override dot on inactive tabs.
+ */
+@Composable
+fun EditorBottomTabBar(
+    activeToolTab: EditorToolTab?,
+    hasAdjustOverride: Boolean,
+    hasEffectsOverride: Boolean,
+    onSelectToolTab: (EditorToolTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(Color.White.copy(alpha = 0.08f))
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EditorBottomTabItem(
+                icon = Icons.Outlined.AutoAwesome,
+                label = stringResource(R.string.editor_tab_preset),
+                selected = activeToolTab == EditorToolTab.PRESET,
+                hasIndicatorDot = false,
+                onClick = { onSelectToolTab(EditorToolTab.PRESET) },
+                modifier = Modifier.weight(1f)
+            )
+            EditorBottomTabItem(
+                icon = Icons.Outlined.Tune,
+                label = stringResource(R.string.editor_tab_adjust),
+                selected = activeToolTab == EditorToolTab.ADJUST,
+                hasIndicatorDot = hasAdjustOverride && activeToolTab != EditorToolTab.ADJUST,
+                onClick = { onSelectToolTab(EditorToolTab.ADJUST) },
+                modifier = Modifier.weight(1f)
+            )
+            EditorBottomTabItem(
+                icon = Icons.Outlined.BlurOn,
+                label = stringResource(R.string.editor_tab_effects),
+                selected = activeToolTab == EditorToolTab.EFFECTS,
+                hasIndicatorDot = hasEffectsOverride && activeToolTab != EditorToolTab.EFFECTS,
+                onClick = { onSelectToolTab(EditorToolTab.EFFECTS) },
                 modifier = Modifier.weight(1f)
             )
         }

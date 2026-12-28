@@ -298,11 +298,14 @@ private fun ZoomablePreviewPage(
                 )
             }
             .pointerInput(Unit) {
+                val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val downPos = down.position
                     var gestureScale = scaleAnim.value
                     var gestureOffsetX = offsetXAnim.value
                     var gestureOffsetY = offsetYAnim.value
+                    var panMovedPastSlop = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
@@ -310,9 +313,15 @@ private fun ZoomablePreviewPage(
 
                         val zoomChange = event.calculateZoom()
                         val panChange = event.calculatePan()
-                        val shouldConsume = pressed >= 2 || gestureScale > 1.02f
+                        val isZoomed = gestureScale > 1.02f
+                        if (pressed == 1 && isZoomed && !panMovedPastSlop) {
+                            val p = event.changes.first { it.pressed }.position
+                            if (abs(p.x - downPos.x) > touchSlop || abs(p.y - downPos.y) > touchSlop) {
+                                panMovedPastSlop = true
+                            }
+                        }
 
-                        if (shouldConsume) {
+                        if (pressed >= 2 || (isZoomed && panMovedPastSlop)) {
                             val nextScale = (gestureScale * zoomChange).coerceIn(1f, 4f)
                             if (nextScale <= 1.01f) {
                                 gestureScale = 1f
