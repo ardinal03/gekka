@@ -1,16 +1,22 @@
 package com.aex.noctis.engine.camera
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.MediaActionSound
 import android.os.Build
 
 /**
- * Lightweight ringer-aware & region-compliant [MediaActionSound] controller.
- * - Plays system shutter / video cues when ringer mode is `RINGER_MODE_NORMAL` OR when the
- *   device/region enforces mandatory shutter audio (`MediaActionSound.mustPlayShutterSound()` on API 33+).
+ * Lightweight ringer-aware & region-compliant shutter / video audio cue controller.
+ * - Photo shutter uses Noctis's bespoke soft mechanical leaf-shutter PCM (~48 ms) via a static
+ *   low-latency [AudioTrack] (`USAGE_ASSISTANCE_SONIFICATION`) so captures feel tactile and quiet
+ *   instead of the harsh stock system camera click.
+ * - Video start/stop keeps Android's refined [MediaActionSound] chimes.
+ * - Regions with mandatory shutter audio (`MediaActionSound.mustPlayShutterSound()` on API 33+)
+ *   automatically fall back to the legally required system [MediaActionSound.SHUTTER_CLICK].
  * - Stays silent in Vibrate / Silent mode in non-mandatory regions.
- * - Lazily re-initializes if used again after [release].
  */
 class NoctisShutterSound(context: Context) {
 
@@ -18,12 +24,24 @@ class NoctisShutterSound(context: Context) {
         context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val soundLock = Any()
     private var actionSound: MediaActionSound? = null
+    private var softPhotoTrack: AudioTrack? = null
 
-    fun playShutterClick() = playIfAllowed(MediaActionSound.SHUTTER_CLICK)
+    fun playShutterClick() {
+        val mandatory = isMandatoryByRegion()
+        val mode = runCatching { audioManager?.ringerMode }.getOrNull()
+        if (!resolveShouldPlay(userEnabled = true, isRegionMandatory = mandatory, ringerMode = mode)) {
+            return
+        }
+        if (shouldUseMandatorySystemShutter(isRegionMandatory = mandatory)) {
+            playSystemActionSound(MediaActionSound.SHUTTER_CLICK)
+        } else {
+            playSoftMechanicalShutter()
+        }
+    }
 
-    fun playVideoStart() = playIfAllowed(MediaActionSound.START_VIDEO_RECORDING)
+    fun playVideoStart() = playVideoCueIfAllowed(MediaActionSound.START_VIDEO_RECORDING)
 
-    fun playVideoStop() = playIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
+    fun playVideoStop() = playVideoCueIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
 
     fun release() {
         synchronized(soundLock) {
@@ -33,11 +51,84 @@ class NoctisShutterSound(context: Context) {
                 // Best-effort MediaActionSound teardown
             }
             actionSound = null
+            releaseSoftPhotoTrackLocked()
         }
     }
 
-    private fun playIfAllowed(soundType: Int) {
-        if (!shouldPlay()) return
+    private fun playSoftMechanicalShutter() {
+        synchronized(soundLock) {
+            try {
+                val track = ensureSoftPhotoTrackLocked() ?: return
+                if (track.playState != AudioTrack.PLAYSTATE_STOPPED) {
+                    track.stop()
+                }
+                track.reloadStaticData()
+                track.play()
+            } catch (_: Exception) {
+                releaseSoftPhotoTrackLocked()
+            }
+        }
+    }
+
+    private fun ensureSoftPhotoTrackLocked(): AudioTrack? {
+        val existing = softPhotoTrack
+        if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
+            return existing
+        }
+        releaseSoftPhotoTrackLocked()
+        val pcm = NoctisShutterPcmSynthesizer.synthesizePcm16()
+        val bufferBytes = pcm.size * Short.SIZE_BYTES
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(NoctisShutterPcmSynthesizer.SAMPLE_RATE_HZ)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val created = AudioTrack.Builder()
+            .setAudioAttributes(attributes)
+            .setAudioFormat(format)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(bufferBytes)
+            .build()
+        if (created.state != AudioTrack.STATE_INITIALIZED) {
+            created.release()
+            return null
+        }
+        val written = created.write(pcm, 0, pcm.size)
+        if (written <= 0) {
+            created.release()
+            return null
+        }
+        softPhotoTrack = created
+        return created
+    }
+
+    private fun releaseSoftPhotoTrackLocked() {
+        val track = softPhotoTrack ?: return
+        softPhotoTrack = null
+        try {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.stop()
+            }
+            track.release()
+        } catch (_: Exception) {
+            // Best-effort AudioTrack teardown
+        }
+    }
+
+    private fun playVideoCueIfAllowed(soundType: Int) {
+        val mandatory = isMandatoryByRegion()
+        val mode = runCatching { audioManager?.ringerMode }.getOrNull()
+        if (!resolveShouldPlay(userEnabled = true, isRegionMandatory = mandatory, ringerMode = mode)) {
+            return
+        }
+        playSystemActionSound(soundType)
+    }
+
+    private fun playSystemActionSound(soundType: Int) {
         synchronized(soundLock) {
             try {
                 val player = actionSound ?: MediaActionSound().also { created ->
@@ -57,20 +148,13 @@ class NoctisShutterSound(context: Context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             runCatching { MediaActionSound.mustPlayShutterSound() }.getOrDefault(false)
 
-    private fun shouldPlay(): Boolean {
-        val mode = runCatching { audioManager?.ringerMode }.getOrNull()
-        return resolveShouldPlay(
-            userEnabled = true,
-            isRegionMandatory = isMandatoryByRegion(),
-            ringerMode = mode
-        )
-    }
-
     internal companion object {
         fun resolveShouldPlay(
             userEnabled: Boolean,
             isRegionMandatory: Boolean,
             ringerMode: Int?
         ): Boolean = isRegionMandatory || (userEnabled && ringerMode == AudioManager.RINGER_MODE_NORMAL)
+
+        fun shouldUseMandatorySystemShutter(isRegionMandatory: Boolean): Boolean = isRegionMandatory
     }
 }
