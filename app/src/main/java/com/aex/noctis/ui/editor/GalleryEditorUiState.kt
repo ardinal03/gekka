@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
+import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.preset.BuiltInPresets
@@ -20,8 +22,10 @@ data class GalleryEditorUiState(
     val sourceUri: MediaUri,
     val deviceIdentity: DeviceIdentity,
     val presets: List<CameraPreset> = BuiltInPresets.ALL,
-    val activePreset: CameraPreset = BuiltInPresets.LEICA_NATURAL,
+    val activePreset: CameraPreset = BuiltInPresets.DEFAULT,
+    val activePresetTab: PresetTab = PresetTab.DAILY_PICKS,
     val tweak: SimpleTweak = SimpleTweak.DEFAULT,
+    val opticalFx: OpticalFxState = BuiltInPresets.DEFAULT.defaultOpticalFx,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val originalBitmap: Bitmap? = null,
     val gradedBitmap: Bitmap? = null,

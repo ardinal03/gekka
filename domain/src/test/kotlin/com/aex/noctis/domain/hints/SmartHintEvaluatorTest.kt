@@ -26,15 +26,15 @@ class SmartHintEvaluatorTest {
         val evaluator = SmartHintEvaluator(dwellMs = 1_500L, cooldownMs = 8_000L)
         val darkScene = SceneMetrics(iso = 2400, aeBrightness = 0.15f)
 
-        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 1_000L))
-        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 2_000L))
+        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L))
+        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 2_000L))
 
-        val hint = evaluator.evaluate(darkScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 2_500L)
+        val hint = evaluator.evaluate(darkScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 2_500L)
         assertNotNull(hint)
-        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.KYOTO_NIGHT.id), hint?.action)
+        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id), hint?.action)
 
         // Cooldown blocks immediate re-emission
-        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 5_000L))
+        assertNull(evaluator.evaluate(darkScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 5_000L))
     }
 
     @Test
@@ -42,32 +42,32 @@ class SmartHintEvaluatorTest {
         val portraitScene = SceneMetrics(faceCount = 1, largestFaceAreaRatio = 0.14f, activeLens = LensType.WIDE)
 
         val evalUltra = SmartHintEvaluator(dwellMs = 1_000L)
-        evalUltra.evaluate(portraitScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 0L)
-        val ultraHint = evalUltra.evaluate(portraitScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 1_000L)
+        evalUltra.evaluate(portraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 0L)
+        val ultraHint = evalUltra.evaluate(portraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L)
         assertEquals(
-            SmartHintAction.SwitchLensAndPreset(LensType.TELE_3X, BuiltInPresets.SOFT_PORTRAIT.id),
+            SmartHintAction.SwitchLensAndPreset(LensType.TELE_3X, BuiltInPresets.DSLR_CLASSIC.id),
             ultraHint?.action
         )
 
         val flipLenses = setOf(LensType.ULTRAWIDE, LensType.WIDE, LensType.FRONT)
         val evalFlip = SmartHintEvaluator(dwellMs = 1_000L)
-        evalFlip.evaluate(portraitScene, BuiltInPresets.LEICA_NATURAL, flipLenses, nowMs = 0L)
-        val flipHint = evalFlip.evaluate(portraitScene, BuiltInPresets.LEICA_NATURAL, flipLenses, nowMs = 1_000L)
-        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.SOFT_PORTRAIT.id), flipHint?.action)
+        evalFlip.evaluate(portraitScene, BuiltInPresets.DOCU_NEUTRAL, flipLenses, nowMs = 0L)
+        val flipHint = evalFlip.evaluate(portraitScene, BuiltInPresets.DOCU_NEUTRAL, flipLenses, nowMs = 1_000L)
+        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.GOLD_200.id), flipHint?.action)
     }
 
     @Test
-    fun `prioritizes concert 5x hint over general low light and respects dismiss`() {
+    fun `prioritizes high-zoom night hint over general low light and respects dismiss`() {
         val evaluator = SmartHintEvaluator(dwellMs = 1_000L, cooldownMs = 5_000L)
         val concertScene = SceneMetrics(iso = 3200, currentZoomRatio = 5.0f, activeLens = LensType.PERISCOPE_5X)
 
-        evaluator.evaluate(concertScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 0L)
-        val hint = evaluator.evaluate(concertScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 1_000L)
-        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.CONCERT_STAGE.id), hint?.action)
+        evaluator.evaluate(concertScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 0L)
+        val hint = evaluator.evaluate(concertScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L)
+        assertEquals(SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id), hint?.action)
 
         evaluator.dismiss(hint!!.id, nowMs = 1_500L)
-        evaluator.evaluate(concertScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 10_000L)
-        assertNull(evaluator.evaluate(concertScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 12_000L))
+        evaluator.evaluate(concertScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 10_000L)
+        assertNull(evaluator.evaluate(concertScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 12_000L))
     }
 
     @Test
@@ -75,8 +75,8 @@ class SmartHintEvaluatorTest {
         val evaluator = SmartHintEvaluator(dwellMs = 1_000L)
         val macroScene = SceneMetrics(focusDistanceDiopters = 8.5f, activeLens = LensType.WIDE)
 
-        evaluator.evaluate(macroScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 0L)
-        val hint = evaluator.evaluate(macroScene, BuiltInPresets.LEICA_NATURAL, s25UltraLenses, nowMs = 1_000L)
+        evaluator.evaluate(macroScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 0L)
+        val hint = evaluator.evaluate(macroScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L)
         assertEquals(SmartHintAction.SwitchLens(LensType.ULTRAWIDE), hint?.action)
     }
 }

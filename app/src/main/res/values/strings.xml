@@ -51,10 +51,6 @@
     <string name="flash_off">Mati</string>
     <string name="flash_auto">Auto</string>
     <string name="flash_on">Nyala</string>
-    <string name="tweak_tab_strength">Kekuatan</string>
-    <string name="tweak_tab_brightness">Terang</string>
-    <string name="tweak_tab_warmth">Hangat</string>
-    <string name="tweak_tab_clarity">Tajam</string>
     <string name="noctis_state_on">Nyala</string>
     <string name="noctis_state_off">Mati</string>
     <string name="frame_short_white">Putih</string>
@@ -132,14 +128,21 @@
     <string name="cd_gallery">Buka Editor Galeri</string>
     <string name="cd_dismiss">Tutup</string>
 
-    <!-- Preset Categories -->
-    <string name="category_natural">Natural</string>
-    <string name="category_portrait">Portrait</string>
-    <string name="category_film">Film</string>
-    <string name="category_night">Malam</string>
-    <string name="category_travel_food">Travel &amp; Food</string>
-    <string name="category_video">Video</string>
-    <string name="category_bw">Hitam Putih</string>
+    <!-- Optical FX Toggles -->
+    <string name="fx_grain_format">Grain: %1$s</string>
+    <string name="fx_grain_off">Mati</string>
+    <string name="fx_grain_soft">Halus</string>
+    <string name="fx_grain_coarse">Kasar</string>
+    <string name="fx_glow_off">Glow: Mati</string>
+    <string name="fx_glow_on">Glow: Nyala</string>
+    <string name="fx_date_off">Tanggal: Mati</string>
+    <string name="fx_date_on">Tanggal: Nyala</string>
+
+    <!-- Preset Tabs & Categories -->
+    <string name="tab_daily_picks">★ Pilihan</string>
+    <string name="category_analog">Analog</string>
+    <string name="category_ccd_2000s">2000s CCD</string>
+    <string name="category_modern">Modern</string>
     <string name="category_custom">Kustom</string>
 
     <!-- Video Quality Options -->
@@ -149,24 +152,29 @@
     <string name="video_quality_1080_60">1080p 60fps</string>
 
     <!-- Smart Hints (Jargon-Free Indonesian) -->
-    <string name="hint_concert_5x">Zoom jauh di gelap — coba Concert Stage</string>
-    <string name="hint_macro_ultrawide">Objek dekat — pindah ke 0.6x Macro</string>
-    <string name="hint_portrait_3x">Foto orang? Coba Soft Portrait 3x</string>
-    <string name="hint_portrait_soft">Foto orang? Coba Soft Portrait</string>
-    <string name="hint_low_light_night">Cahaya redup — coba Kyoto Night</string>
+    <string name="hint_concert_5x">Zoom malam — coba Cine 800T</string>
+    <string name="hint_macro_ultrawide">Objek dekat — pindah ke Wide Macro</string>
+    <string name="hint_portrait_3x">Foto orang? Coba Portrait 3x</string>
+    <string name="hint_portrait_soft">Foto orang? Coba Gold 200</string>
+    <string name="hint_low_light_night">Cahaya redup — coba Cine 800T</string>
 
-    <!-- Built-In Preset Taglines -->
+    <!-- Built-In 17 Preset 1-Line Situation Hints -->
     <string name="tagline_custom_default">Preset racikan pribadi</string>
-    <string name="tagline_leica_natural">Warna asli &amp; tajam pas, anti lebay</string>
-    <string name="tagline_clean_daylight">Cerah bersih untuk harian</string>
-    <string name="tagline_soft_portrait">Kulit halus natural, bokeh cakep</string>
-    <string name="tagline_golden_skin">Hangat estetik buat foto orang &amp; selfie</string>
-    <string name="tagline_portra_warm">Tone film analog lembut &amp; hangat</string>
-    <string name="tagline_fuji_classic">Nuansa film Jepang, hijau &amp; biru khas</string>
-    <string name="tagline_kyoto_night">Malam sinematik, lampu kota rapi</string>
-    <string name="tagline_concert_5x">Zoom panggung 5x, lampu nggak silau</string>
-    <string name="tagline_cafe_moody">Estetik ruangan redup &amp; kopi</string>
-    <string name="tagline_food_pop">Warna makanan segar &amp; menggugah</string>
-    <string name="tagline_cinema_teal">Langsung sinematik buat video &amp; foto</string>
-    <string name="tagline_noir_bw">Hitam-putih dramatis ala street photo</string>
+    <string name="tagline_gold_200">Hangat keemasan; paling aman untuk sore hari &amp; foto orang.</string>
+    <string name="tagline_superia_400">Warna segar &amp; kontras; cocok untuk jalanan &amp; cuaca mendung.</string>
+    <string name="tagline_cine_800t">Nuansa film malam; memunculkan pendar merah pada lampu kota.</string>
+    <string name="tagline_koda_64">Warna klasik &amp; tegas; pas untuk bangunan &amp; cahaya matahari terik.</string>
+    <string name="tagline_velvia_50">Warna sangat hidup &amp; dramatis; ideal untuk pemandangan alam &amp; langit.</string>
+    <string name="tagline_hp5_400_bw">Hitam putih klasik yang lembut; bagus untuk ekspresi &amp; candid.</string>
+    <string name="tagline_trix_400_bw">Hitam putih tegas &amp; dramatis; cocok untuk permainan bayangan.</string>
+    <string name="tagline_cyber_2004">Vibe kamera digital awal 2000-an; pas untuk hangout bareng teman.</string>
+    <string name="tagline_finepix_chrome">Warna retro cerah &amp; unik; cocok untuk kafe &amp; objek warna-warni.</string>
+    <string name="tagline_dv_cam_2001">Nuansa rekaman camcorder lama; santai &amp; nostalgik.</string>
+    <string name="tagline_dslr_classic">Warna natural kamera profesional era 2000-an; pas untuk foto portrait.</string>
+    <string name="tagline_party_flash">Efek kamera saku dengan flash malam hari (nyalakan flash).</string>
+    <string name="tagline_cinema_2383">Tampilan ala film layar lebar; warna kulit tetap bersih &amp; natural.</string>
+    <string name="tagline_docu_neutral">Warna jujur &amp; rapi tanpa berlebihan; cocok untuk travel &amp; makanan.</string>
+    <string name="tagline_editorial_matte">Lembut ala majalah modern; pas untuk outfit &amp; interior.</string>
+    <string name="tagline_neon_night">Sentuhan biru-ungu modern untuk suasana kota di malam hari.</string>
+    <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis.</string>
 </resources>

@@ -38,6 +38,7 @@ uniform float uVignette;
 uniform float uFadeBlack;
 uniform float uTimeSec;
 uniform vec2 uTexelSize;
+uniform float uViewportAspect;
 uniform float uBlurAmount;
 
 uniform int uHasLut;
@@ -135,9 +136,13 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = mix(vec3(uFadeBlack), vec3(1.0), c);
     }
 
-    // 10. Subtle film grain (quantized discrete grain grid prevents banding on 12MP photos)
+    // 10. Aspect- & crop-aware film grain (square particles across 4:3, 3:2, 1:1, 16:9, Full & Editor)
     if (uGrain > 0.001) {
-        vec2 grainCell = floor(screenUv * vec2(1200.0, 1600.0));
+        float safeAspect = max(uViewportAspect, 0.25);
+        vec2 grainRes = (safeAspect >= 1.0)
+            ? vec2(1080.0 * safeAspect, 1080.0)
+            : vec2(1080.0, 1080.0 / safeAspect);
+        vec2 grainCell = floor(screenUv * grainRes);
         float frameSeed = floor(uTimeSec * 24.0);
         float n = hash12(grainCell + vec2(frameSeed * 17.3, frameSeed * 31.7)) - 0.5;
         float midWeight = 1.0 - abs(luma(c) - 0.5) * 1.4;

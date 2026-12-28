@@ -73,6 +73,18 @@ object NoctisConstants {
         const val MAX_FILE_BYTES = 12L * 1024L * 1024L
     }
 
+    object OpticalFx {
+        const val GRAIN_SOFT = 0.075f
+        const val GRAIN_COARSE = 0.18f
+        const val DEFAULT_GLOW_HALATION = 0.22f
+        const val DATE_STAMP_COLOR_ARGB = 0xFFFF6E24.toInt()
+        const val DATE_STAMP_GLOW_ARGB = 0xCCFF3D00.toInt()
+        const val DATE_STAMP_TEXT_SIZE_RATIO = 0.036f
+        const val DATE_STAMP_MIN_TEXT_SIZE_PX = 18f
+        const val DATE_STAMP_MARGIN_RATIO = 0.048f
+        const val DATE_STAMP_MIN_MARGIN_PX = 18f
+    }
+
     object SmartHint {
         const val DEFAULT_DWELL_MS = 1_500L
         const val DEFAULT_COOLDOWN_MS = 8_000L
@@ -127,6 +139,7 @@ object NoctisConstants {
         const val FADE_BLACK = "uFadeBlack"
         const val TIME_SEC = "uTimeSec"
         const val TEXEL_SIZE = "uTexelSize"
+        const val VIEWPORT_ASPECT = "uViewportAspect"
         const val BLUR_AMOUNT = "uBlurAmount"
     }
 }

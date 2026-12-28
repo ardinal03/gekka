@@ -21,7 +21,8 @@ interface MediaRepository {
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
+        dateStampText: String? = null
     ): MediaUri?
 
     suspend fun exportGradedPhoto(
@@ -30,7 +31,8 @@ interface MediaRepository {
         lutData: CubeLutData?,
         presetName: String,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        dateStampText: String? = null
     ): MediaUri?
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?

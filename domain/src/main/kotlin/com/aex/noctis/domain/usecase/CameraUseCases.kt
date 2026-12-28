@@ -5,6 +5,7 @@ import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
@@ -56,10 +57,12 @@ class CaptureGradedPhotoUseCase(
         tweak: SimpleTweak,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4
+        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
+        opticalFx: OpticalFxState = preset.defaultOpticalFx,
+        dateStampText: String? = null
     ): MediaUri? {
         val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
-        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
+        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
             withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
         }
@@ -70,7 +73,8 @@ class CaptureGradedPhotoUseCase(
             presetName = preset.name,
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
-            aspectRatio = aspectRatio
+            aspectRatio = aspectRatio,
+            dateStampText = dateStampText
         )
     }
 }

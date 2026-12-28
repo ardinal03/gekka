@@ -29,10 +29,12 @@ class GalleryPreviewLoader(
         lutData: CubeLutData?,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        presetName: String
+        presetName: String,
+        dateStampText: String? = null
     ): Bitmap? = withContext(Dispatchers.Default) {
         if (original.isRecycled) return@withContext null
         var graded: Bitmap? = null
+        var stamped: Bitmap? = null
         runCatching {
             val safeGraded = bitmapGrader.grade(original, grade, lutData)
             graded = safeGraded
@@ -40,17 +42,24 @@ class GalleryPreviewLoader(
                 if (safeGraded !== original && !safeGraded.isRecycled) safeGraded.recycle()
                 return@runCatching null
             }
+            val safeStamped = DateStampRenderer.applyIfEnabled(safeGraded, dateStampText)
+            stamped = safeStamped
+            if (safeStamped !== safeGraded && safeGraded !== original && !safeGraded.isRecycled) {
+                safeGraded.recycle()
+            }
             val framed = SignatureFrameRenderer.applyIfEnabled(
-                source = safeGraded,
+                source = safeStamped,
                 config = frameConfig,
                 deviceMarketingName = deviceMarketingName,
                 presetName = presetName
             )
-            if (framed !== safeGraded && safeGraded !== original && !safeGraded.isRecycled) {
-                safeGraded.recycle()
+            if (framed !== safeStamped && safeStamped !== original && !safeStamped.isRecycled) {
+                safeStamped.recycle()
             }
             framed
         }.onFailure {
+            val s = stamped
+            if (s != null && s !== graded && s !== original && !s.isRecycled) s.recycle()
             val g = graded
             if (g != null && g !== original && !g.isRecycled) g.recycle()
         }.getOrNull()

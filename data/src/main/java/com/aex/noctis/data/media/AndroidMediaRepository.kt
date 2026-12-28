@@ -34,11 +34,20 @@ class AndroidMediaRepository(
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        aspectRatio: PhotoAspectRatio
+        aspectRatio: PhotoAspectRatio,
+        dateStampText: String?
     ): MediaUri? = withContext(Dispatchers.IO) {
         val decoded = reader.decodeOrientedBytes(jpegBytes) ?: return@withContext null
         val cropped = cropToAspectOrSelf(decoded, aspectRatio)
-        gradeFrameAndSave(cropped, grade, lutData, presetName, frameConfig, deviceMarketingName)
+        gradeFrameAndSave(
+            decoded = cropped,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName,
+            dateStampText = dateStampText
+        )
     }
 
     private fun cropToAspectOrSelf(source: Bitmap, aspectRatio: PhotoAspectRatio): Bitmap {
@@ -67,10 +76,19 @@ class AndroidMediaRepository(
         lutData: CubeLutData?,
         presetName: String,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        dateStampText: String?
     ): MediaUri? = withContext(Dispatchers.IO) {
         val decoded = reader.decodeOrientedBitmap(sourceUri.value.toUri()) ?: return@withContext null
-        gradeFrameAndSave(decoded, grade, lutData, presetName, frameConfig, deviceMarketingName)
+        gradeFrameAndSave(
+            decoded = decoded,
+            grade = grade,
+            lutData = lutData,
+            presetName = presetName,
+            frameConfig = frameConfig,
+            deviceMarketingName = deviceMarketingName,
+            dateStampText = dateStampText
+        )
     }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? =
@@ -88,32 +106,39 @@ class AndroidMediaRepository(
         lutData: CubeLutData?,
         presetName: String,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        dateStampText: String?
     ): MediaUri? {
         var graded: Bitmap? = null
+        var stamped: Bitmap? = null
         var finalBitmap: Bitmap? = null
         return try {
             graded = bitmapGrader.grade(decoded, grade, lutData)
-            // Eagerly release decoded bitmap before framing (~50MB peak RAM reduction on 4K exports)
             if (graded !== decoded && !decoded.isRecycled) {
                 decoded.recycle()
             }
+            stamped = DateStampRenderer.applyIfEnabled(graded, dateStampText)
+            if (stamped !== graded && !graded.isRecycled) {
+                graded.recycle()
+            }
             finalBitmap = SignatureFrameRenderer.applyIfEnabled(
-                source = graded,
+                source = stamped,
                 config = frameConfig,
                 deviceMarketingName = deviceMarketingName,
                 presetName = presetName
             )
-            // Eagerly release pre-frame bitmap before JPEG compression
-            if (finalBitmap !== graded && !graded.isRecycled) {
-                graded.recycle()
+            if (finalBitmap !== stamped && !stamped.isRecycled) {
+                stamped.recycle()
             }
             saver.saveJpeg(bitmap = finalBitmap, presetSlug = presetName)?.let { MediaUri(it.toString()) }
         } catch (_: Throwable) {
             null
         } finally {
-            if (finalBitmap != null && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {
+            if (finalBitmap != null && finalBitmap !== stamped && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {
                 finalBitmap.recycle()
+            }
+            if (stamped != null && stamped !== graded && stamped !== decoded && !stamped.isRecycled) {
+                stamped.recycle()
             }
             if (graded != null && graded !== decoded && !graded.isRecycled) {
                 graded.recycle()

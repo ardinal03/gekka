@@ -20,7 +20,7 @@ enum class PhotoAspectRatio(val portraitWidthRatio: Float, val portraitHeightRat
 }
 
 data class AppSettings(
-    val lastSelectedPresetId: String = BuiltInPresets.LEICA_NATURAL.id,
+    val lastSelectedPresetId: String = BuiltInPresets.DEFAULT.id,
     val proModeEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,

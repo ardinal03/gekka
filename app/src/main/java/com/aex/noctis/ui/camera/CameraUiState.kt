@@ -7,7 +7,9 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
@@ -29,10 +31,13 @@ sealed interface CameraFeedback {
 data class CameraUiState(
     val deviceIdentity: DeviceIdentity,
     val presets: List<CameraPreset> = BuiltInPresets.ALL,
-    val activePreset: CameraPreset = BuiltInPresets.LEICA_NATURAL,
+    val activePreset: CameraPreset = BuiltInPresets.DEFAULT,
+    val activePresetTab: PresetTab = PresetTab.DAILY_PICKS,
     val tweak: SimpleTweak = SimpleTweak.DEFAULT,
+    val opticalFx: OpticalFxState = BuiltInPresets.DEFAULT.defaultOpticalFx,
     val resolvedGrade: ResolvedShaderGrade,
     val activeLutData: CubeLutData? = null,
+    val deviceRotationDegrees: Int = 0,
     val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
     val activeLens: LensType = LensType.WIDE,

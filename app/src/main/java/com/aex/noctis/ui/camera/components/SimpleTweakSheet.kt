@@ -11,9 +11,14 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -71,6 +76,7 @@ fun SimpleTweakSheet(
                 value = tweak.brightness,
                 valueRange = -1f..1f,
                 displayText = formatSignedPercent(tweak.brightness),
+                showSunIcon = true,
                 onValueChange = { v -> onUpdateTweak { it.copy(brightness = v) } }
             )
             HumanSliderRow(
@@ -148,6 +154,7 @@ private fun HumanSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     displayText: String,
+    showSunIcon: Boolean = false,
     onValueChange: (Float) -> Unit
 ) {
     Column(
@@ -160,11 +167,22 @@ private fun HumanSliderRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = NoctisColors.TextPrimary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showSunIcon) {
+                    Icon(
+                        imageVector = Icons.Outlined.WbSunny,
+                        contentDescription = null,
+                        tint = NoctisColors.AccentAmber,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NoctisColors.TextPrimary
+                )
+            }
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.labelMedium,

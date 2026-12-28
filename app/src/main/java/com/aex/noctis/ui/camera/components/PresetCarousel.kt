@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,9 +28,8 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -45,13 +45,13 @@ import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import com.aex.noctis.ui.theme.NoctisDimens
 
-private val PRESET_CARD_WIDTH = 124.dp
+private val PRESET_CARD_WIDTH = 128.dp
 private val PRESET_CARD_SPACING = 8.dp
 
 /**
  * Seamless Borderless Matte Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
- * - Opens instantly centered on the active preset on frame 0 (zero smooth-scroll animation).
- * - Clean star-free typography with bounded container ripple (`RoundedCornerShape(10.dp)`).
+ * - Opens instantly centered on the active preset on frame 0 and snaps cleanly on tab changes.
+ * - Clean editorial typography with subtle `★` Daily Pick marker and bounded `10dp` ripples.
  */
 @Composable
 fun PresetCarousel(
@@ -67,26 +67,23 @@ fun PresetCarousel(
         val viewportWidthPx = with(density) { maxWidth.roundToPx() }
         val stridePx = (cardWidthPx + gapPx).coerceAtLeast(1)
 
-        val activeIndex = presets.indexOfFirst { it.id == activePresetId }.coerceAtLeast(0)
-        val targetScrollPx = (activeIndex * stridePx - (viewportWidthPx - cardWidthPx) / 2 + padPx)
-            .coerceAtLeast(0)
-        val initialIndex = if (presets.isEmpty()) {
-            0
+        val activeIndex = presets.indexOfFirst { it.id == activePresetId }
+        val (initialIndex, initialOffset) = if (presets.isEmpty() || activeIndex < 0) {
+            0 to 0
         } else {
-            (targetScrollPx / stridePx).coerceIn(0, presets.lastIndex)
+            val targetScrollPx = (activeIndex * stridePx - (viewportWidthPx - cardWidthPx) / 2 + padPx)
+                .coerceAtLeast(0)
+            (targetScrollPx / stridePx).coerceIn(0, presets.lastIndex) to (targetScrollPx % stridePx).coerceAtLeast(0)
         }
-        val initialOffset = if (presets.isEmpty()) 0 else (targetScrollPx % stridePx).coerceAtLeast(0)
 
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = initialIndex,
             initialFirstVisibleItemScrollOffset = initialOffset
         )
 
-        // Handles async cold-load where presets arrive after frame 0 (instant snap, zero animation)
-        var hadInitialPresets by remember { mutableStateOf(presets.isNotEmpty()) }
-        LaunchedEffect(presets.isNotEmpty()) {
-            if (!hadInitialPresets && presets.isNotEmpty()) {
-                hadInitialPresets = true
+        val listSignature = remember(presets) { presets.map { it.id } }
+        LaunchedEffect(listSignature) {
+            if (presets.isNotEmpty()) {
                 listState.scrollToItem(initialIndex, initialOffset)
             }
         }
@@ -130,16 +127,29 @@ fun PresetCarousel(
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(barWidth)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(
-                                if (isSelected) NoctisColors.AccentAmber else presetAccentTone(preset)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(barWidth)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (isSelected) NoctisColors.AccentAmber else presetAccentTone(preset)
+                                )
+                        )
+                        if (preset.isDailyPick) {
+                            Text(
+                                text = "★",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) NoctisColors.AccentAmber else NoctisColors.AccentAmber.copy(alpha = 0.7f)
                             )
-                    )
-                    Spacer(modifier = Modifier.height(7.dp))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = preset.name,
                         style = MaterialTheme.typography.labelMedium.copy(
@@ -164,12 +174,8 @@ fun PresetCarousel(
 }
 
 private fun presetAccentTone(preset: CameraPreset): Color = when (preset.category) {
-    PresetCategory.NATURAL -> Color(0xFF7B8794)
-    PresetCategory.PORTRAIT -> Color(0xFFC48B6B)
-    PresetCategory.FILM -> Color(0xFFD6A461)
-    PresetCategory.NIGHT -> Color(0xFF5D76B8)
-    PresetCategory.TRAVEL_FOOD -> Color(0xFFDF8D41)
-    PresetCategory.VIDEO -> Color(0xFF2B8A96)
-    PresetCategory.BW -> Color(0xFFB5B5BC)
+    PresetCategory.ANALOG -> Color(0xFFD6A461)
+    PresetCategory.CCD_2000S -> Color(0xFF5D8CC2)
+    PresetCategory.MODERN -> Color(0xFF8C97A4)
     PresetCategory.CUSTOM -> NoctisColors.AccentAmber
 }

@@ -207,8 +207,8 @@ class NoctisAppContainer(private val appContext: Context) {
             exportGradedPhoto = exportGradedPhoto,
             loadLut = presetRepository::loadLut,
             loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri) },
-            renderPreview = { bmp, grade, lut, frame, device, preset ->
-                galleryPreviewLoader.renderGradedPreview(bmp, grade, lut, frame, device, preset)
+            renderPreview = { bmp, grade, lut, frame, device, preset, dateStamp ->
+                galleryPreviewLoader.renderGradedPreview(bmp, grade, lut, frame, device, preset, dateStamp)
             },
             openContentStream = { uriString ->
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()

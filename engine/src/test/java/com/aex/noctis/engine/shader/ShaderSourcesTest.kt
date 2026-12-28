@@ -31,7 +31,7 @@ class ShaderSourcesTest {
             ShaderUniforms.VIGNETTE, ShaderUniforms.FADE_BLACK,
             ShaderUniforms.HAS_LUT, ShaderUniforms.LUT_SIZE, ShaderUniforms.LUT_DOMAIN_MIN,
             ShaderUniforms.LUT_DOMAIN_MAX, ShaderUniforms.LUT_TEX, ShaderUniforms.TIME_SEC,
-            ShaderUniforms.TEXEL_SIZE
+            ShaderUniforms.TEXEL_SIZE, ShaderUniforms.VIEWPORT_ASPECT
         )
         requiredUniforms.forEach { uniform ->
             assertTrue("OES missing $uniform", oesShader.contains(uniform))

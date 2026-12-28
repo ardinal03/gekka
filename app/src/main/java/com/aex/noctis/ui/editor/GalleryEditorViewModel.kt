@@ -6,12 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
+import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.noctis.domain.usecase.ImportCubeLutUseCase
 import com.aex.noctis.domain.usecase.ObserveAppSettingsUseCase
@@ -53,7 +56,8 @@ class GalleryEditorViewModel(
         CubeLutData?,
         SignatureFrameConfig,
         String,
-        String
+        String,
+        String?
     ) -> Bitmap?,
     private val openContentStream: (String) -> InputStream?,
     private val resolveDisplayName: (String) -> String? = { null }
@@ -86,8 +90,21 @@ class GalleryEditorViewModel(
                 val activeId = _uiState.value.activePreset.id
                 val current = presetList.firstOrNull { it.id == activeId }
                     ?: presetList.firstOrNull()
-                    ?: BuiltInPresets.LEICA_NATURAL
-                _uiState.update { it.copy(presets = presetList, activePreset = current) }
+                    ?: BuiltInPresets.DEFAULT
+                _uiState.update { state ->
+                    val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
+                        PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
+                    ) {
+                        PresetTab.DAILY_PICKS
+                    } else {
+                        state.activePresetTab
+                    }
+                    state.copy(
+                        presets = presetList,
+                        activePreset = current,
+                        activePresetTab = nextTab
+                    )
+                }
             }
         }
 
@@ -131,8 +148,30 @@ class GalleryEditorViewModel(
         }
     }
 
+    fun selectPresetTab(tab: PresetTab) {
+        _uiState.update { it.copy(activePresetTab = tab) }
+    }
+
     fun selectPreset(preset: CameraPreset) {
-        _uiState.update { it.copy(activePreset = preset, tweak = SimpleTweak.DEFAULT, hasAppliedEdit = true) }
+        _uiState.update {
+            it.copy(
+                activePreset = preset,
+                tweak = SimpleTweak.DEFAULT,
+                opticalFx = preset.defaultOpticalFx,
+                hasAppliedEdit = true
+            )
+        }
+        schedulePreviewRender(debounceMs = 0L)
+    }
+
+    fun cycleGrainLevel() = updateOpticalFx { it.copy(grain = it.grain.next()) }
+
+    fun toggleGlow() = updateOpticalFx { it.copy(glowEnabled = !it.glowEnabled) }
+
+    fun toggleDateStamp() = updateOpticalFx { it.copy(dateStampEnabled = !it.dateStampEnabled) }
+
+    private fun updateOpticalFx(transform: (OpticalFxState) -> OpticalFxState) {
+        _uiState.update { it.copy(opticalFx = transform(it.opticalFx), hasAppliedEdit = true) }
         schedulePreviewRender(debounceMs = 0L)
     }
 
@@ -145,7 +184,16 @@ class GalleryEditorViewModel(
         schedulePreviewRender(debounceMs = 45L)
     }
 
-    fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
+    fun resetTweak() {
+        _uiState.update {
+            it.copy(
+                tweak = SimpleTweak.DEFAULT,
+                opticalFx = it.activePreset.defaultOpticalFx,
+                hasAppliedEdit = true
+            )
+        }
+        schedulePreviewRender(debounceMs = 0L)
+    }
 
     fun cycleSignatureFrame() {
         _uiState.update { state ->
@@ -177,12 +225,19 @@ class GalleryEditorViewModel(
         val state = _uiState.value
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
+                saveCustomPreset(
+                    name = name,
+                    basePreset = state.activePreset,
+                    tweak = state.tweak,
+                    opticalFx = state.opticalFx
+                )
             }
             _uiState.update {
                 it.copy(
                     activePreset = saved,
+                    activePresetTab = PresetTab.CUSTOM,
                     tweak = SimpleTweak.DEFAULT,
+                    opticalFx = state.opticalFx,
                     isSavePresetDialogOpen = false,
                     isTweakSheetOpen = false,
                     feedback = EditorFeedback.PresetSaved(saved.name),
@@ -206,7 +261,9 @@ class GalleryEditorViewModel(
                 _uiState.update {
                     it.copy(
                         activePreset = imported,
+                        activePresetTab = PresetTab.CUSTOM,
                         tweak = SimpleTweak.DEFAULT,
+                        opticalFx = imported.defaultOpticalFx,
                         hasAppliedEdit = true,
                         feedback = EditorFeedback.LutImported(imported.name),
                         feedbackId = ++feedbackSeq
@@ -230,12 +287,19 @@ class GalleryEditorViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isExporting = true) }
             try {
+                val dateStampText = if (state.opticalFx.dateStampEnabled) {
+                    DateStampFormatter.format()
+                } else {
+                    null
+                }
                 val exported = exportGradedPhoto(
                     sourceUri = state.sourceUri,
                     preset = state.activePreset,
                     tweak = state.tweak,
                     frameConfig = state.signatureFrame,
-                    deviceMarketingName = deviceIdentity.marketingName
+                    deviceMarketingName = deviceIdentity.marketingName,
+                    opticalFx = state.opticalFx,
+                    dateStampText = dateStampText
                 )
                 _uiState.update {
                     it.copy(
@@ -262,7 +326,7 @@ class GalleryEditorViewModel(
             if (debounceMs > 0L) delay(debounceMs)
             val state = _uiState.value
             val original = state.originalBitmap ?: return@launch
-            val grade = resolveShaderGrade(state.activePreset, state.tweak)
+            val grade = resolveShaderGrade(state.activePreset, state.tweak, state.opticalFx)
             val lutPath = state.activePreset.lutAssetPath
             val lutData = if (lutPath == activeLutCache.first) {
                 activeLutCache.second
@@ -271,6 +335,11 @@ class GalleryEditorViewModel(
                     activeLutCache = lutPath to it
                 }
             }
+            val dateStampText = if (state.opticalFx.dateStampEnabled) {
+                DateStampFormatter.format()
+            } else {
+                null
+            }
 
             val nextGraded = renderPreview(
                 original,
@@ -278,7 +347,8 @@ class GalleryEditorViewModel(
                 lutData,
                 state.signatureFrame,
                 deviceIdentity.marketingName,
-                state.activePreset.name
+                state.activePreset.name,
+                dateStampText
             ) ?: return@launch
 
             _uiState.update { it.copy(gradedBitmap = nextGraded) }

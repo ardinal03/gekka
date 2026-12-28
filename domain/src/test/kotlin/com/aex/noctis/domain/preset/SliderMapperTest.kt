@@ -1,6 +1,9 @@
 package com.aex.noctis.domain.preset
 
 import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.GrainLevel
+import com.aex.noctis.domain.model.NoctisConstants.OpticalFx
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.SimpleTweak
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -9,12 +12,31 @@ import org.junit.Test
 class SliderMapperTest {
 
     @Test
-    fun `default tweak preserves preset grade values`() {
-        val resolved = SliderMapper.resolveGrade(BuiltInPresets.LEICA_NATURAL, SimpleTweak.DEFAULT)
+    fun `default tweak preserves preset grade values and default Optical FX`() {
+        val resolved = SliderMapper.resolveGrade(BuiltInPresets.DOCU_NEUTRAL, SimpleTweak.DEFAULT)
         assertEquals(1.0f, resolved.intensity, 0.001f)
-        assertEquals(BuiltInPresets.LEICA_NATURAL.grade.exposureBias, resolved.exposure, 0.001f)
-        assertEquals(BuiltInPresets.LEICA_NATURAL.grade.warmth, resolved.warmth, 0.001f)
-        assertEquals(BuiltInPresets.LEICA_NATURAL.grade.clarity, resolved.clarity, 0.001f)
+        assertEquals(BuiltInPresets.DOCU_NEUTRAL.grade.exposureBias, resolved.exposure, 0.001f)
+        assertEquals(BuiltInPresets.DOCU_NEUTRAL.grade.warmth, resolved.warmth, 0.001f)
+        assertEquals(BuiltInPresets.DOCU_NEUTRAL.grade.clarity, resolved.clarity, 0.001f)
+        assertEquals(0.0f, resolved.grain, 0.001f)
+        assertEquals(0.0f, resolved.halation, 0.001f)
+    }
+
+    @Test
+    fun `decoupled Optical FX toggles override grain and glow cleanly without altering color LUT`() {
+        val fx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = true)
+        val resolved = SliderMapper.resolveGrade(BuiltInPresets.DOCU_NEUTRAL, SimpleTweak.DEFAULT, fx)
+        assertEquals(GrainLevel.COARSE.shaderAmount, resolved.grain, 0.001f)
+        assertEquals(OpticalFx.DEFAULT_GLOW_HALATION, resolved.halation, 0.001f)
+
+        // Turning glow OFF on Cine 800T zeroes halation cleanly
+        val noGlow = SliderMapper.resolveGrade(
+            BuiltInPresets.CINE_800T,
+            SimpleTweak.DEFAULT,
+            OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false)
+        )
+        assertEquals(0.0f, noGlow.grain, 0.001f)
+        assertEquals(0.0f, noGlow.halation, 0.001f)
     }
 
     @Test

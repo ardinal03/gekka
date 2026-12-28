@@ -1,14 +1,76 @@
 package com.aex.noctis.domain.model
 
 enum class PresetCategory {
-    NATURAL,
-    PORTRAIT,
-    FILM,
-    NIGHT,
-    TRAVEL_FOOD,
-    VIDEO,
-    BW,
+    ANALOG,
+    CCD_2000S,
+    MODERN,
     CUSTOM
+}
+
+/**
+ * UI tab taxonomy for the Look Drawer & Gallery Editor:
+ * `DAILY_PICKS` (default landing: 5 curated daily picks + user favorites),
+ * 3 curated character tabs (`ANALOG`, `CCD_2000S`, `MODERN`),
+ * and conditional `CUSTOM` tab (shown when user saves custom presets or imports `.cube` LUTs).
+ */
+enum class PresetTab {
+    DAILY_PICKS,
+    ANALOG,
+    CCD_2000S,
+    MODERN,
+    CUSTOM;
+
+    fun filterPresets(all: List<CameraPreset>): List<CameraPreset> = when (this) {
+        DAILY_PICKS -> all.filter { it.isDailyPick || it.isFavorite }
+        ANALOG -> all.filter { it.category == PresetCategory.ANALOG }
+        CCD_2000S -> all.filter { it.category == PresetCategory.CCD_2000S }
+        MODERN -> all.filter { it.category == PresetCategory.MODERN }
+        CUSTOM -> all.filter { !it.isBuiltIn || it.category == PresetCategory.CUSTOM }
+    }
+
+    companion object {
+        fun visibleTabs(allPresets: List<CameraPreset>): List<PresetTab> {
+            val hasCustom = allPresets.any { !it.isBuiltIn || it.category == PresetCategory.CUSTOM }
+            return if (hasCustom) {
+                listOf(DAILY_PICKS, ANALOG, CCD_2000S, MODERN, CUSTOM)
+            } else {
+                listOf(DAILY_PICKS, ANALOG, CCD_2000S, MODERN)
+            }
+        }
+
+        fun tabForPreset(preset: CameraPreset): PresetTab = when {
+            !preset.isBuiltIn || preset.category == PresetCategory.CUSTOM -> CUSTOM
+            preset.category == PresetCategory.ANALOG -> ANALOG
+            preset.category == PresetCategory.CCD_2000S -> CCD_2000S
+            else -> MODERN
+        }
+    }
+}
+
+enum class GrainLevel(val shaderAmount: Float) {
+    OFF(0.0f),
+    SOFT(NoctisConstants.OpticalFx.GRAIN_SOFT),
+    COARSE(NoctisConstants.OpticalFx.GRAIN_COARSE);
+
+    fun next(): GrainLevel = when (this) {
+        OFF -> SOFT
+        SOFT -> COARSE
+        COARSE -> OFF
+    }
+}
+
+/**
+ * Decoupled 3-toggle Optical FX layer (`Grain`, `Glow`, `Date Stamp`) separated from Color LUT grading.
+ * Each preset supplies curated auto-pairing defaults; users can override per session with 1 tap.
+ */
+data class OpticalFxState(
+    val grain: GrainLevel = GrainLevel.OFF,
+    val glowEnabled: Boolean = false,
+    val dateStampEnabled: Boolean = false
+) {
+    companion object {
+        val OFF = OpticalFxState()
+    }
 }
 
 data class CameraPreset(
@@ -18,8 +80,10 @@ data class CameraPreset(
     val category: PresetCategory,
     val grade: ColorGradeParams,
     val hardware: HardwareRecipe = HardwareRecipe(),
+    val defaultOpticalFx: OpticalFxState = OpticalFxState.OFF,
     val lutAssetPath: String? = null,
     val isBuiltIn: Boolean = true,
+    val isDailyPick: Boolean = false,
     val isFavorite: Boolean = false
 )
 

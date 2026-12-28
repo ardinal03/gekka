@@ -27,6 +27,7 @@ import com.aex.noctis.ui.camera.components.SimpleTweakSheet
 import com.aex.noctis.ui.editor.components.EditorControlDock
 import com.aex.noctis.ui.editor.components.EditorPhotoCanvas
 import com.aex.noctis.ui.editor.components.EditorTopBar
+import com.aex.noctis.ui.resources.NoctisStringMapper
 import com.aex.noctis.ui.theme.NoctisColors
 import kotlinx.coroutines.delay
 
@@ -106,10 +107,17 @@ fun GalleryEditorScreen(
             EditorControlDock(
                 presets = state.presets,
                 activePresetId = state.activePreset.id,
+                activeTab = state.activePresetTab,
+                tagline = NoctisStringMapper.presetTagline(state.activePreset),
                 intensity = state.tweak.intensity,
+                opticalFx = state.opticalFx,
                 signatureFrame = state.signatureFrame,
+                onSelectTab = viewModel::selectPresetTab,
                 onSelectPreset = viewModel::selectPreset,
                 onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+                onCycleGrain = viewModel::cycleGrainLevel,
+                onToggleGlow = viewModel::toggleGlow,
+                onToggleDateStamp = viewModel::toggleDateStamp,
                 onOpenTweakSheet = viewModel::openTweakSheet,
                 onCycleSignatureFrame = viewModel::cycleSignatureFrame,
                 onImportCubeLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }

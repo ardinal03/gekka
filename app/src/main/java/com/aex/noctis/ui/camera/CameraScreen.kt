@@ -78,12 +78,14 @@ import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
 import com.aex.noctis.domain.model.PhotoAspectRatio
 import com.aex.noctis.domain.model.TimerOption
+import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.engine.shader.NoctisViewfinderSurface
 import com.aex.noctis.ui.camera.components.AdaptiveLensPills
 import com.aex.noctis.ui.camera.components.BottomLookAndMenuRow
 import com.aex.noctis.ui.camera.components.BottomModeRow
 import com.aex.noctis.ui.camera.components.BottomThumbBar
 import com.aex.noctis.ui.camera.components.CameraPermissionGate
+import com.aex.noctis.ui.camera.components.DateStampOverlayPreview
 import com.aex.noctis.ui.camera.components.FeedbackBanner
 import com.aex.noctis.ui.camera.components.HiddenProBar
 import com.aex.noctis.ui.camera.components.LookDrawer
@@ -91,6 +93,7 @@ import com.aex.noctis.ui.camera.components.ProControlTab
 import com.aex.noctis.ui.camera.components.QuickControlTray
 import com.aex.noctis.ui.camera.components.RecordingTimerPill
 import com.aex.noctis.ui.camera.components.SaveCustomPresetDialog
+import com.aex.noctis.ui.camera.components.SimpleTweakSheet
 import com.aex.noctis.ui.camera.components.SmartHintChip
 import com.aex.noctis.ui.camera.components.StandardModeBanner
 import com.aex.noctis.ui.camera.components.ViewfinderHudOverlays
@@ -545,6 +548,17 @@ fun CameraScreen(
                     countdownSeconds = state.countdownSeconds
                 )
 
+                // Retro Date Stamp live preview (Photo mode only, upright orientation-aware)
+                if (isPhotoMode && state.opticalFx.dateStampEnabled) {
+                    val liveDateText = remember(state.opticalFx.dateStampEnabled) {
+                        DateStampFormatter.format()
+                    }
+                    DateStampOverlayPreview(
+                        dateStampText = liveDateText,
+                        deviceRotationDegrees = state.deviceRotationDegrees
+                    )
+                }
+
                 // 100% Background-Free Floating Smart Hint at top edge of viewfinder
                 AnimatedVisibility(
                     visible = state.activeHint != null &&
@@ -704,13 +718,30 @@ fun CameraScreen(
                         LookDrawer(
                             presets = state.presets,
                             activePreset = state.activePreset,
+                            activeTab = state.activePresetTab,
                             tagline = NoctisStringMapper.presetTagline(state.activePreset),
                             tweak = state.tweak,
+                            opticalFx = state.opticalFx,
+                            dateStampVisible = isPhotoMode,
+                            onSelectTab = viewModel::selectPresetTab,
                             onSelectPreset = { preset ->
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.selectPreset(preset)
                             },
-                            onUpdateTweak = viewModel::updateTweak,
+                            onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
+                            onCycleGrain = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.cycleGrainLevel()
+                            },
+                            onToggleGlow = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleGlow()
+                            },
+                            onToggleDateStamp = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleDateStamp()
+                            },
+                            onOpenTweakSheet = viewModel::openTweakSheet,
                             onResetTweak = viewModel::resetTweak,
                             onSaveCustomPresetClick = viewModel::openSavePresetDialog
                         )
@@ -821,6 +852,16 @@ fun CameraScreen(
             visible = state.isSettingsSheetOpen,
             viewModel = settingsViewModel,
             onDismiss = viewModel::closeSettingsSheet
+        )
+
+        SimpleTweakSheet(
+            visible = state.isTweakSheetOpen,
+            presetName = state.activePreset.name,
+            tweak = state.tweak,
+            onUpdateTweak = viewModel::updateTweak,
+            onReset = viewModel::resetTweak,
+            onSaveNewPresetClick = viewModel::openSavePresetDialog,
+            onDismiss = viewModel::closeTweakSheet
         )
     }
 

@@ -86,7 +86,8 @@ class DomainUseCasesTest {
             presetName: String,
             frameConfig: SignatureFrameConfig,
             deviceMarketingName: String,
-            aspectRatio: PhotoAspectRatio
+            aspectRatio: PhotoAspectRatio,
+            dateStampText: String?
         ): MediaUri {
             lastExportedGrade = grade
             lastPresetName = presetName
@@ -99,7 +100,8 @@ class DomainUseCasesTest {
             lutData: CubeLutData?,
             presetName: String,
             frameConfig: SignatureFrameConfig,
-            deviceMarketingName: String
+            deviceMarketingName: String,
+            dateStampText: String?
         ): MediaUri {
             lastExportedGrade = grade
             lastPresetName = presetName
@@ -118,12 +120,12 @@ class DomainUseCasesTest {
 
         val saved = useCase(
             name = "Hangat Sore",
-            basePreset = BuiltInPresets.LEICA_NATURAL,
+            basePreset = BuiltInPresets.DOCU_NEUTRAL,
             tweak = SimpleTweak(intensity = 1f, brightness = 0.5f, warmth = 1.0f, clarity = -0.5f)
         )
 
         assertEquals("Hangat Sore", saved.name)
-        assertEquals(BuiltInPresets.LEICA_NATURAL.grade.warmth + 0.45f, saved.grade.warmth, 0.001f)
+        assertEquals(BuiltInPresets.DOCU_NEUTRAL.grade.warmth + 0.45f, saved.grade.warmth, 0.001f)
         assertNotNull(repo.lastSavedPreset)
     }
 
@@ -135,14 +137,14 @@ class DomainUseCasesTest {
 
         val result = exportUseCase(
             sourceUri = MediaUri("content://media/external/images/media/1"),
-            preset = BuiltInPresets.KYOTO_NIGHT,
+            preset = BuiltInPresets.CINE_800T,
             tweak = SimpleTweak(intensity = 0.8f, warmth = 0.5f),
             frameConfig = SignatureFrameConfig(enabled = true),
             deviceMarketingName = "Galaxy S25 Ultra"
         )
 
         assertEquals(MediaUri("content://media/external/images/media/999"), result)
-        assertEquals("Kyoto Night", mediaRepo.lastPresetName)
+        assertEquals("Cine 800T", mediaRepo.lastPresetName)
         assertEquals(0.8f, mediaRepo.lastExportedGrade?.intensity ?: 0f, 0.001f)
     }
 

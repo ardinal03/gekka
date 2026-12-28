@@ -8,6 +8,7 @@ import com.aex.noctis.domain.model.NoctisConstants.Storage
 import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.preset.LegacyPresetIdMigrator
 import com.aex.noctis.domain.repository.PresetRepository
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -135,7 +136,7 @@ class LocalPresetRepository(
         if (deleted) {
             updateSettings { current ->
                 if (current.lastSelectedPresetId == presetId) {
-                    current.copy(lastSelectedPresetId = BuiltInPresets.LEICA_NATURAL.id)
+                    current.copy(lastSelectedPresetId = BuiltInPresets.DEFAULT.id)
                 } else {
                     current
                 }
@@ -201,7 +202,7 @@ class LocalPresetRepository(
             return
         }
         favoriteIds.clear()
-        favoriteIds.addAll(snapshot.favorites)
+        favoriteIds.addAll(LegacyPresetIdMigrator.migrateSet(snapshot.favorites))
         customPresets.clear()
         customPresets.addAll(snapshot.customPresets)
     }

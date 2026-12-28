@@ -247,7 +247,7 @@ class NoctisViewfinderSurface @JvmOverloads constructor(
         private val startMs = SystemClock.elapsedRealtime()
 
         @Volatile
-        var activeGrade: ResolvedShaderGrade = SliderMapper.resolveGrade(BuiltInPresets.LEICA_NATURAL)
+        var activeGrade: ResolvedShaderGrade = SliderMapper.resolveGrade(BuiltInPresets.DEFAULT)
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation

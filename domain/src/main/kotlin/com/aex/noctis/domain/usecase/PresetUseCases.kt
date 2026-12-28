@@ -3,6 +3,7 @@ package com.aex.noctis.domain.usecase
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
 import com.aex.noctis.domain.model.HardwareRecipe
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SimpleTweak
 import com.aex.noctis.domain.preset.SliderMapper
@@ -23,9 +24,10 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
         name: String,
         taglineId: String = "",
         basePreset: CameraPreset,
-        tweak: SimpleTweak
+        tweak: SimpleTweak,
+        opticalFx: OpticalFxState = basePreset.defaultOpticalFx
     ): CameraPreset {
-        val resolved = SliderMapper.resolveGrade(basePreset, tweak)
+        val resolved = SliderMapper.resolveGrade(basePreset, tweak, opticalFx)
         val alpha = resolved.intensity.coerceIn(0f, 1f)
         // Bake user's "Kekuatan" (intensity) slider linearly from neutral identity into ColorGradeParams
         val bakedGrade = ColorGradeParams(
@@ -76,6 +78,9 @@ class ImportCubeLutUseCase(private val repository: PresetRepository) {
 }
 
 class ResolveShaderGradeUseCase {
-    operator fun invoke(preset: CameraPreset, tweak: SimpleTweak): ResolvedShaderGrade =
-        SliderMapper.resolveGrade(preset, tweak)
+    operator fun invoke(
+        preset: CameraPreset,
+        tweak: SimpleTweak,
+        opticalFx: OpticalFxState = preset.defaultOpticalFx
+    ): ResolvedShaderGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
 }

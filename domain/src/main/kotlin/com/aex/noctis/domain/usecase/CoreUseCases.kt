@@ -8,6 +8,7 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.GalleryPhotoItem
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.SceneMetrics
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SimpleTweak
@@ -60,9 +61,11 @@ class ExportGradedPhotoUseCase(
         preset: CameraPreset,
         tweak: SimpleTweak,
         frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String
+        deviceMarketingName: String,
+        opticalFx: OpticalFxState = preset.defaultOpticalFx,
+        dateStampText: String? = null
     ): MediaUri? {
-        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak)
+        val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
             withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
         }
@@ -72,7 +75,8 @@ class ExportGradedPhotoUseCase(
             lutData = lutData,
             presetName = preset.name,
             frameConfig = frameConfig,
-            deviceMarketingName = deviceMarketingName
+            deviceMarketingName = deviceMarketingName,
+            dateStampText = dateStampText
         )
     }
 }

@@ -18,6 +18,7 @@ import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
+import com.aex.noctis.domain.preset.LegacyPresetIdMigrator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -73,8 +74,9 @@ class NoctisSettingsDataStore(
             )
         }.getOrDefault(PhotoAspectRatio.RATIO_3_4)
 
+        val rawPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.DEFAULT.id
         return AppSettings(
-            lastSelectedPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.LEICA_NATURAL.id,
+            lastSelectedPresetId = LegacyPresetIdMigrator.migrateOrKeep(rawPresetId),
             proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
             gridEnabled = prefs[KEY_GRID_ENABLED] ?: false,
             photoAspectRatio = photoAspectRatio,

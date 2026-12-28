@@ -3,8 +3,8 @@ package com.aex.noctis.domain.camera
 import com.aex.noctis.domain.model.DeviceCameraCapabilities
 import com.aex.noctis.domain.model.DeviceTier
 import com.aex.noctis.domain.model.ExtensionMode
+import com.aex.noctis.domain.model.HardwareRecipe
 import com.aex.noctis.domain.model.LensType
-import com.aex.noctis.domain.preset.BuiltInPresets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,11 +56,14 @@ class LensSelectionPolicyTest {
         )
 
         val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
-            recipe = BuiltInPresets.CONCERT_STAGE.hardware,
+            recipe = HardwareRecipe(
+                preferredLens = LensType.PERISCOPE_5X,
+                preferredExtension = ExtensionMode.NIGHT
+            ),
             currentLens = LensType.WIDE,
             capabilities = caps
         )
-        // Concert Stage requests 5x + NIGHT -> Flip falls back gracefully to closest lens & AUTO
+        // Recipe requests 5x + NIGHT -> Flip falls back gracefully to closest lens & AUTO
         assertEquals(flipLenses.last(), resolvedLens)
         assertEquals(ExtensionMode.AUTO, resolvedExt)
     }

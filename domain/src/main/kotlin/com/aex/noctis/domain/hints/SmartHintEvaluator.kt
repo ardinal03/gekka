@@ -3,7 +3,6 @@ package com.aex.noctis.domain.hints
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.NoctisConstants.SmartHint as HintConfig
-import com.aex.noctis.domain.model.PresetCategory
 import com.aex.noctis.domain.model.SceneMetrics
 import com.aex.noctis.domain.model.SmartHint
 import com.aex.noctis.domain.model.SmartHintAction
@@ -88,14 +87,19 @@ class SmartHintEvaluator(
         val isLowLight = metrics.iso >= HintConfig.LOW_LIGHT_ISO ||
             metrics.aeBrightness < HintConfig.LOW_LIGHT_BRIGHTNESS
 
+        val isNightPreset = activePreset.id == BuiltInPresets.CINE_800T.id ||
+            activePreset.id == BuiltInPresets.NEON_NIGHT.id
+        val isPortraitPreset = activePreset.id == BuiltInPresets.DSLR_CLASSIC.id ||
+            activePreset.id == BuiltInPresets.GOLD_200.id
+
         if (isLowLight &&
             metrics.currentZoomRatio >= HintConfig.CONCERT_MIN_ZOOM &&
-            activePreset.id != BuiltInPresets.CONCERT_STAGE.id
+            !isNightPreset
         ) {
             return SmartHint(
                 id = "hint_concert_5x",
                 type = SmartHintType.CONCERT_5X,
-                action = SmartHintAction.ApplyPreset(BuiltInPresets.CONCERT_STAGE.id)
+                action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
             )
         }
 
@@ -113,7 +117,7 @@ class SmartHintEvaluator(
         if (metrics.faceCount >= 1 &&
             metrics.largestFaceAreaRatio >= HintConfig.PORTRAIT_FACE_AREA &&
             metrics.activeLens == LensType.WIDE &&
-            activePreset.category != PresetCategory.PORTRAIT
+            !isPortraitPreset
         ) {
             val has3x = LensType.TELE_3X in availableLenses
             return if (has3x) {
@@ -122,23 +126,23 @@ class SmartHintEvaluator(
                     type = SmartHintType.PORTRAIT_3X,
                     action = SmartHintAction.SwitchLensAndPreset(
                         lens = LensType.TELE_3X,
-                        presetId = BuiltInPresets.SOFT_PORTRAIT.id
+                        presetId = BuiltInPresets.DSLR_CLASSIC.id
                     )
                 )
             } else {
                 SmartHint(
                     id = "hint_portrait_soft",
                     type = SmartHintType.PORTRAIT_SOFT,
-                    action = SmartHintAction.ApplyPreset(BuiltInPresets.SOFT_PORTRAIT.id)
+                    action = SmartHintAction.ApplyPreset(BuiltInPresets.GOLD_200.id)
                 )
             }
         }
 
-        if (isLowLight && activePreset.category != PresetCategory.NIGHT) {
+        if (isLowLight && !isNightPreset) {
             return SmartHint(
                 id = "hint_low_light_night",
                 type = SmartHintType.LOW_LIGHT_NIGHT,
-                action = SmartHintAction.ApplyPreset(BuiltInPresets.KYOTO_NIGHT.id)
+                action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
             )
         }
 

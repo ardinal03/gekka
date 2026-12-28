@@ -8,7 +8,9 @@ import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.CaptureMode
 import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.DeviceTier
+import com.aex.noctis.domain.model.GrainLevel
 import com.aex.noctis.domain.model.PresetCategory
+import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.SmartHintType
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
@@ -37,14 +39,26 @@ object NoctisStringMapper {
 
     @StringRes
     fun categoryRes(category: PresetCategory): Int = when (category) {
-        PresetCategory.NATURAL -> R.string.category_natural
-        PresetCategory.PORTRAIT -> R.string.category_portrait
-        PresetCategory.FILM -> R.string.category_film
-        PresetCategory.NIGHT -> R.string.category_night
-        PresetCategory.TRAVEL_FOOD -> R.string.category_travel_food
-        PresetCategory.VIDEO -> R.string.category_video
-        PresetCategory.BW -> R.string.category_bw
+        PresetCategory.ANALOG -> R.string.category_analog
+        PresetCategory.CCD_2000S -> R.string.category_ccd_2000s
+        PresetCategory.MODERN -> R.string.category_modern
         PresetCategory.CUSTOM -> R.string.category_custom
+    }
+
+    @StringRes
+    fun presetTabRes(tab: PresetTab): Int = when (tab) {
+        PresetTab.DAILY_PICKS -> R.string.tab_daily_picks
+        PresetTab.ANALOG -> R.string.category_analog
+        PresetTab.CCD_2000S -> R.string.category_ccd_2000s
+        PresetTab.MODERN -> R.string.category_modern
+        PresetTab.CUSTOM -> R.string.category_custom
+    }
+
+    @StringRes
+    fun grainLevelRes(level: GrainLevel): Int = when (level) {
+        GrainLevel.OFF -> R.string.fx_grain_off
+        GrainLevel.SOFT -> R.string.fx_grain_soft
+        GrainLevel.COARSE -> R.string.fx_grain_coarse
     }
 
     @StringRes
@@ -76,18 +90,23 @@ object NoctisStringMapper {
 
     @StringRes
     private fun builtInTaglineRes(presetId: String): Int? = when (presetId) {
-        BuiltInPresets.LEICA_NATURAL.id -> R.string.tagline_leica_natural
-        BuiltInPresets.CLEAN_DAYLIGHT.id -> R.string.tagline_clean_daylight
-        BuiltInPresets.SOFT_PORTRAIT.id -> R.string.tagline_soft_portrait
-        BuiltInPresets.GOLDEN_PORTRAIT.id -> R.string.tagline_golden_skin
-        BuiltInPresets.PORTRA_WARM.id -> R.string.tagline_portra_warm
-        BuiltInPresets.FUJI_CLASSIC.id -> R.string.tagline_fuji_classic
-        BuiltInPresets.KYOTO_NIGHT.id -> R.string.tagline_kyoto_night
-        BuiltInPresets.CONCERT_STAGE.id -> R.string.tagline_concert_5x
-        BuiltInPresets.MOODY_CAFE.id -> R.string.tagline_cafe_moody
-        BuiltInPresets.FOOD_POP.id -> R.string.tagline_food_pop
-        BuiltInPresets.CINEMA_TEAL.id -> R.string.tagline_cinema_teal
-        BuiltInPresets.NOIR_BW.id -> R.string.tagline_noir_bw
+        BuiltInPresets.GOLD_200.id -> R.string.tagline_gold_200
+        BuiltInPresets.SUPERIA_400.id -> R.string.tagline_superia_400
+        BuiltInPresets.CINE_800T.id -> R.string.tagline_cine_800t
+        BuiltInPresets.KODA_64.id -> R.string.tagline_koda_64
+        BuiltInPresets.VELVIA_50.id -> R.string.tagline_velvia_50
+        BuiltInPresets.HP5_400_BW.id -> R.string.tagline_hp5_400_bw
+        BuiltInPresets.TRIX_400_BW.id -> R.string.tagline_trix_400_bw
+        BuiltInPresets.CYBER_2004.id -> R.string.tagline_cyber_2004
+        BuiltInPresets.FINEPIX_CHROME.id -> R.string.tagline_finepix_chrome
+        BuiltInPresets.DV_CAM_2001.id -> R.string.tagline_dv_cam_2001
+        BuiltInPresets.DSLR_CLASSIC.id -> R.string.tagline_dslr_classic
+        BuiltInPresets.PARTY_FLASH.id -> R.string.tagline_party_flash
+        BuiltInPresets.CINEMA_2383.id -> R.string.tagline_cinema_2383
+        BuiltInPresets.DOCU_NEUTRAL.id -> R.string.tagline_docu_neutral
+        BuiltInPresets.EDITORIAL_MATTE.id -> R.string.tagline_editorial_matte
+        BuiltInPresets.NEON_NIGHT.id -> R.string.tagline_neon_night
+        BuiltInPresets.LEICA_MONO_BW.id -> R.string.tagline_leica_mono_bw
         else -> null
     }
 }

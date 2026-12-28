@@ -49,7 +49,7 @@ class LocalPresetStoreTest {
                 assertFalse(repo.settings.value.proModeEnabled)
                 assertFalse(repo.settings.value.signatureFrame.enabled)
 
-                repo.toggleFavorite(BuiltInPresets.NOIR_BW.id)
+                repo.toggleFavorite(BuiltInPresets.LEICA_MONO_BW.id)
                 val saved = repo.saveCustomPreset(
                     name = "Senja Jakarta",
                     taglineId = "Hangat sore hari",
@@ -74,7 +74,7 @@ class LocalPresetStoreTest {
                 )
                 reloaded.awaitSettingsSync()
 
-                assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.NOIR_BW.id }.isFavorite)
+                assertTrue(reloaded.presets.value.first { it.id == BuiltInPresets.LEICA_MONO_BW.id }.isFavorite)
                 val reloadedCustom = reloaded.presets.value.firstOrNull { it.id == saved.id }
                 assertNotNull(reloadedCustom)
                 assertEquals("Senja Jakarta", reloadedCustom?.name)
@@ -102,7 +102,7 @@ class LocalPresetStoreTest {
         try {
             val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
             assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
-            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.LEICA_NATURAL.id }.isFavorite)
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
         } finally {
             scope.cancel()
         }
@@ -197,6 +197,8 @@ class LocalPresetStoreTest {
         try {
             val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
             assertTrue(repo.presets.value.any { it.id == "c1" && it.name == "Safe" })
+            // Legacy favorite "leica_natural" migrates automatically to "docu_neutral"
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
         } finally {
             scope.cancel()
         }

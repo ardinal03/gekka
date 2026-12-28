@@ -32,7 +32,8 @@ class VideoRecordingUseCasesTest {
             presetName: String,
             frameConfig: SignatureFrameConfig,
             deviceMarketingName: String,
-            aspectRatio: PhotoAspectRatio
+            aspectRatio: PhotoAspectRatio,
+            dateStampText: String?
         ): MediaUri? = null
 
         override suspend fun exportGradedPhoto(
@@ -41,7 +42,8 @@ class VideoRecordingUseCasesTest {
             lutData: CubeLutData?,
             presetName: String,
             frameConfig: SignatureFrameConfig,
-            deviceMarketingName: String
+            deviceMarketingName: String,
+            dateStampText: String?
         ): MediaUri? = null
 
         override fun createPendingVideoUri(presetSlug: String): MediaUri =

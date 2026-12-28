@@ -2,29 +2,35 @@ package com.aex.noctis.domain.preset
 
 import com.aex.noctis.domain.model.CameraPreset
 import com.aex.noctis.domain.model.ColorGradeParams
+import com.aex.noctis.domain.model.NoctisConstants.OpticalFx
 import com.aex.noctis.domain.model.NoctisConstants.Slider
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.ResolvedShaderGrade
 import com.aex.noctis.domain.model.SimpleTweak
 
 /**
- * Maps jargon-free user sliders (intensity, brightness, warmth, clarity)
- * onto the base preset's ColorGradeParams to produce deterministic GPU shader uniforms.
+ * Maps jargon-free user sliders (`intensity`, `brightness`, `warmth`, `clarity`) and the
+ * decoupled Optical FX toggles (`Grain`, `Glow`) onto the base preset's [ColorGradeParams]
+ * to produce deterministic GPU shader uniforms.
  */
 object SliderMapper {
 
     fun resolveGrade(
         preset: CameraPreset,
-        tweak: SimpleTweak = SimpleTweak.DEFAULT
+        tweak: SimpleTweak = SimpleTweak.DEFAULT,
+        opticalFx: OpticalFxState = preset.defaultOpticalFx
     ): ResolvedShaderGrade = resolveGrade(
         base = preset.grade,
         tweak = tweak,
-        lutAssetPath = preset.lutAssetPath
+        lutAssetPath = preset.lutAssetPath,
+        opticalFx = opticalFx
     )
 
     fun resolveGrade(
         base: ColorGradeParams,
         tweak: SimpleTweak = SimpleTweak.DEFAULT,
-        lutAssetPath: String? = null
+        lutAssetPath: String? = null,
+        opticalFx: OpticalFxState? = null
     ): ResolvedShaderGrade {
         val safeTweak = tweak.clamped()
 
@@ -42,6 +48,22 @@ object SliderMapper {
         val finalClarity = (base.clarity.finiteOr(0f) + safeTweak.clarity * Slider.CLARITY_SCALE)
             .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
 
+        val resolvedGrain = if (opticalFx != null) {
+            opticalFx.grain.shaderAmount
+        } else {
+            base.grainAmount
+        }.safeClamp(0.0f, Slider.GRAIN_MAX, 0f)
+
+        val resolvedHalation = if (opticalFx != null) {
+            if (opticalFx.glowEnabled) {
+                maxOf(base.halationAmount.finiteOr(0f), OpticalFx.DEFAULT_GLOW_HALATION)
+            } else {
+                0.0f
+            }
+        } else {
+            base.halationAmount
+        }.safeClamp(0.0f, Slider.HALATION_MAX, 0f)
+
         return ResolvedShaderGrade(
             intensity = safeTweak.intensity,
             exposure = finalExposure,
@@ -53,8 +75,8 @@ object SliderMapper {
             saturation = base.saturation.safeClamp(Slider.SATURATION_MIN, Slider.SATURATION_MAX, 1.0f),
             vibrance = base.vibrance.safeClamp(Slider.VIBRANCE_MIN, Slider.VIBRANCE_MAX, 0f),
             clarity = finalClarity,
-            grain = base.grainAmount.safeClamp(0.0f, Slider.GRAIN_MAX, 0f),
-            halation = base.halationAmount.safeClamp(0.0f, Slider.HALATION_MAX, 0f),
+            grain = resolvedGrain,
+            halation = resolvedHalation,
             vignette = base.vignetteAmount.safeClamp(0.0f, Slider.VIGNETTE_MAX, 0f),
             fadeBlack = base.fadeBlack.safeClamp(0.0f, Slider.FADE_BLACK_MAX, 0f),
             lutAssetPath = lutAssetPath

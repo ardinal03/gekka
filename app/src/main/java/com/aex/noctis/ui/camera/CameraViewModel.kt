@@ -10,7 +10,9 @@ import com.aex.noctis.domain.model.DeviceIdentity
 import com.aex.noctis.domain.model.FlashMode
 import com.aex.noctis.domain.model.LensType
 import com.aex.noctis.domain.model.MediaUri
+import com.aex.noctis.domain.model.OpticalFxState
 import com.aex.noctis.domain.model.PhotoAspectRatio
+import com.aex.noctis.domain.model.PresetTab
 import com.aex.noctis.domain.model.ProOverrides
 import com.aex.noctis.domain.model.SignatureFrameConfig
 import com.aex.noctis.domain.model.SignatureFrameStyle
@@ -20,6 +22,7 @@ import com.aex.noctis.domain.model.TimerOption
 import com.aex.noctis.domain.model.VideoQualityOption
 import com.aex.noctis.domain.preset.BuiltInPresets
 import com.aex.noctis.domain.preset.CubeLutData
+import com.aex.noctis.domain.preset.DateStampFormatter
 import com.aex.noctis.domain.repository.CameraGateway
 import com.aex.noctis.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.noctis.domain.usecase.CaptureGradedPhotoUseCase
@@ -90,7 +93,11 @@ class CameraViewModel(
     private val _uiState = MutableStateFlow(
         CameraUiState(
             deviceIdentity = deviceIdentity,
-            resolvedGrade = resolveShaderGrade(BuiltInPresets.LEICA_NATURAL, SimpleTweak.DEFAULT),
+            resolvedGrade = resolveShaderGrade(
+                BuiltInPresets.DEFAULT,
+                SimpleTweak.DEFAULT,
+                BuiltInPresets.DEFAULT.defaultOpticalFx
+            ),
             showStandardModeBanner = deviceIdentity.isStandardFallback
         )
     )
@@ -147,7 +154,7 @@ class CameraViewModel(
                 signatureFrameConfig = settings.signatureFrame
                 videoQualityOption = settings.videoQuality
 
-                var resolvedActive: CameraPreset = BuiltInPresets.LEICA_NATURAL
+                var resolvedActive: CameraPreset = BuiltInPresets.DEFAULT
                 var proToApply = ProOverrides(enabled = false)
                 var presetChanged = false
 
@@ -161,10 +168,18 @@ class CameraViewModel(
                     val nextActive = restoredFromSettings
                         ?: currentStillExists
                         ?: presetList.firstOrNull()
-                        ?: BuiltInPresets.LEICA_NATURAL
+                        ?: BuiltInPresets.DEFAULT
 
                     presetChanged = nextActive.id != state.activePreset.id
                     val nextTweak = if (presetChanged) SimpleTweak.DEFAULT else state.tweak
+                    val nextOpticalFx = if (presetChanged) nextActive.defaultOpticalFx else state.opticalFx
+                    val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
+                        PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
+                    ) {
+                        PresetTab.DAILY_PICKS
+                    } else {
+                        state.activePresetTab
+                    }
                     resolvedActive = nextActive
                     proToApply = if (settings.proModeEnabled) {
                         state.proOverrides.copy(enabled = true)
@@ -175,8 +190,10 @@ class CameraViewModel(
                     state.copy(
                         presets = presetList,
                         activePreset = nextActive,
+                        activePresetTab = nextTab,
                         tweak = nextTweak,
-                        resolvedGrade = resolveShaderGrade(nextActive, nextTweak),
+                        opticalFx = nextOpticalFx,
+                        resolvedGrade = resolveShaderGrade(nextActive, nextTweak, nextOpticalFx),
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
@@ -224,10 +241,15 @@ class CameraViewModel(
         }
     }
 
+    fun selectPresetTab(tab: PresetTab) {
+        _uiState.update { it.copy(activePresetTab = tab) }
+    }
+
     fun selectPreset(preset: CameraPreset, respectPreferredLens: Boolean = false) {
         hasUserSelectedPreset = true
         val nextTweak = SimpleTweak.DEFAULT
-        val nextGrade = resolveShaderGrade(preset, nextTweak)
+        val nextOpticalFx = preset.defaultOpticalFx
+        val nextGrade = resolveShaderGrade(preset, nextTweak, nextOpticalFx)
         val nextLens = applyPresetToCamera(
             preset = preset,
             currentLens = _uiState.value.activeLens,
@@ -241,6 +263,7 @@ class CameraViewModel(
             state.copy(
                 activePreset = preset,
                 tweak = nextTweak,
+                opticalFx = nextOpticalFx,
                 resolvedGrade = nextGrade,
                 activeLens = nextLens,
                 currentZoomRatio = if (nextLens == LensType.FRONT) 1.0f else nextLens.nominalZoom,
@@ -251,6 +274,22 @@ class CameraViewModel(
         updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
         syncCameraTargetVideoFps()
         loadActiveLutAsync(preset.lutAssetPath)
+    }
+
+    fun cycleGrainLevel() = updateOpticalFx { it.copy(grain = it.grain.next()) }
+
+    fun toggleGlow() = updateOpticalFx { it.copy(glowEnabled = !it.glowEnabled) }
+
+    fun toggleDateStamp() = updateOpticalFx { it.copy(dateStampEnabled = !it.dateStampEnabled) }
+
+    private fun updateOpticalFx(transform: (OpticalFxState) -> OpticalFxState) {
+        _uiState.update { state ->
+            val updated = transform(state.opticalFx)
+            state.copy(
+                opticalFx = updated,
+                resolvedGrade = resolveShaderGrade(state.activePreset, state.tweak, updated)
+            )
+        }
     }
 
     fun cyclePresetBySwipe(direction: Int) {
@@ -442,7 +481,16 @@ class CameraViewModel(
         }
     }
     fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
-    fun resetTweak() = updateTweak { SimpleTweak.DEFAULT }
+    fun resetTweak() {
+        _uiState.update { state ->
+            val defaultFx = state.activePreset.defaultOpticalFx
+            state.copy(
+                tweak = SimpleTweak.DEFAULT,
+                opticalFx = defaultFx,
+                resolvedGrade = resolveShaderGrade(state.activePreset, SimpleTweak.DEFAULT, defaultFx)
+            )
+        }
+    }
 
     fun updateProOverrides(transform: (ProOverrides) -> ProOverrides) {
         var applied = ProOverrides()
@@ -459,7 +507,7 @@ class CameraViewModel(
             val updated = transform(state.tweak).clamped()
             state.copy(
                 tweak = updated,
-                resolvedGrade = resolveShaderGrade(state.activePreset, updated)
+                resolvedGrade = resolveShaderGrade(state.activePreset, updated, state.opticalFx)
             )
         }
     }
@@ -468,14 +516,21 @@ class CameraViewModel(
         val state = _uiState.value
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                saveCustomPreset(name = name, basePreset = state.activePreset, tweak = state.tweak)
+                saveCustomPreset(
+                    name = name,
+                    basePreset = state.activePreset,
+                    tweak = state.tweak,
+                    opticalFx = state.opticalFx
+                )
             }
             hasUserSelectedPreset = true
             _uiState.update {
                 it.copy(
                     activePreset = saved,
+                    activePresetTab = PresetTab.CUSTOM,
                     tweak = SimpleTweak.DEFAULT,
-                    resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT),
+                    opticalFx = state.opticalFx,
+                    resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT, state.opticalFx),
                     isSavePresetDialogOpen = false,
                     isTweakSheetOpen = false,
                     feedback = CameraFeedback.PresetSaved(saved.name),
@@ -522,6 +577,7 @@ class CameraViewModel(
     fun onDeviceRotationChanged(degrees: Int) {
         deviceRotationDegrees = degrees
         cameraGateway.setDeviceRotationDegrees(degrees)
+        _uiState.update { it.copy(deviceRotationDegrees = degrees) }
     }
 
     fun onPhotoShutterClicked() {
@@ -545,12 +601,20 @@ class CameraViewModel(
                 }
                 _uiState.update { it.copy(countdownSeconds = 0) }
 
+                val current = _uiState.value
+                val dateStampText = if (current.opticalFx.dateStampEnabled) {
+                    DateStampFormatter.format()
+                } else {
+                    null
+                }
                 val savedUri = captureGradedPhoto(
-                    preset = _uiState.value.activePreset,
-                    tweak = _uiState.value.tweak,
+                    preset = current.activePreset,
+                    tweak = current.tweak,
                     frameConfig = signatureFrameConfig,
                     deviceMarketingName = deviceIdentity.marketingName,
-                    aspectRatio = _uiState.value.photoAspectRatio
+                    aspectRatio = current.photoAspectRatio,
+                    opticalFx = current.opticalFx,
+                    dateStampText = dateStampText
                 )
                 _uiState.update {
                     it.copy(
