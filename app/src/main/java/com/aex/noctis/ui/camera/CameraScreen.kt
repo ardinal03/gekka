@@ -579,6 +579,32 @@ fun CameraScreen(
                         deviceRotationDegrees = state.deviceRotationDegrees
                     )
                 }
+
+                // 100% Background-Free Floating Smart Hint at top edge of viewfinder (swipe-to-dismiss)
+                val showSmartHint = state.activeHint != null &&
+                    state.presetSwipeBannerName == null &&
+                    (activeBottomPanel == BottomDeckPanel.IDLE ||
+                        (activeBottomPanel == BottomDeckPanel.FILTER_STUDIO &&
+                            state.activeHint?.action == SmartHintAction.EnableFlash))
+                AnimatedVisibility(
+                    visible = showSmartHint,
+                    enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
+                    exit = fadeOut(tween(130)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (isFramedMatte) 12.dp else statusTopDp + 56.dp)
+                ) {
+                    state.activeHint?.let { hint ->
+                        SmartHintChip(
+                            hint = hint,
+                            onApply = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.applySmartHint()
+                            },
+                            onDismiss = viewModel::dismissSmartHint
+                        )
+                    }
+                }
             }
         }
 
@@ -676,12 +702,6 @@ fun CameraScreen(
         }
 
         // Ultra-Airy Zero-Pill Bottom Deck (0px Shutter shift & zero solid-black snap on 3:4 / 1:1):
-        val showSmartHint = state.activeHint != null &&
-            state.presetSwipeBannerName == null &&
-            (activeBottomPanel == BottomDeckPanel.IDLE ||
-                (activeBottomPanel == BottomDeckPanel.FILTER_STUDIO &&
-                    state.activeHint?.action == SmartHintAction.EnableFlash))
-
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -701,28 +721,6 @@ fun CameraScreen(
                 .padding(top = 18.dp, bottom = NoctisDimens.SpaceSm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Thumb-zone Smart Hint anchored cleanly above bottom controls
-            AnimatedVisibility(
-                visible = showSmartHint,
-                enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { it / 3 },
-                exit = fadeOut(tween(130)),
-                modifier = Modifier.padding(bottom = 8.dp)
-            ) {
-                state.activeHint?.let { hint ->
-                    SmartHintChip(
-                        hint = hint,
-                        onApply = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.applySmartHint()
-                        },
-                        onDismiss = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.dismissSmartHint()
-                        }
-                    )
-                }
-            }
-
             AnimatedContent(
                 targetState = activeBottomPanel,
                 transitionSpec = {
