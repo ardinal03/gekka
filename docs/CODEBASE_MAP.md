@@ -131,9 +131,9 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `ui/settings/SettingsSheet.kt` | `[ACTIVE]` | `SettingsSheet` | Flat grouped editorial Settings sheet (`KAMERA & VIDEO`, `TAMPILAN FOTO`, `KOLEKSI & LANJUTAN`, `Profil Perangkat` + `Noctis — by AEX`) |
 | `ui/settings/components/AdvancedLabSection.kt` | `[ACTIVE]` | `AdvancedLabSection` | Collapsible flat `Settings > Lanjutan & Lab` row (default collapsed) grouping `Mode Pro` & `.cube` filter import |
 | `ui/settings/components/DeviceTierStatusCard.kt` | `[ACTIVE]` | `DeviceTierStatusCard` | Calibration badge card (`Galaxy S25 Ultra` / `Galaxy Flagship Terverifikasi` / `Mode Standar`) |
-| `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `SettingsSectionHeader`, `SettingsHairlineDivider`, `SettingsSegmentedContainer`, `ImportLutActionRow`, `SettingsSwitchRow` | Flat editorial section headers, `0.5dp` hairline dividers, shared `40dp` segmented bar container, `.cube` action row & switch row |
-| `ui/settings/components/VideoQualitySelectorRow.kt` | `[ACTIVE]` | `VideoQualitySelectorRow` | Precision 4-segment `Kualitas Video` bar (`1080·30`..`4K·60`) with animated 1-line dynamic plain-language caption |
-| `ui/settings/components/SignatureFrameSettingsRow.kt` | `[ACTIVE]` | `SignatureFrameSettingsRow` | Flat `Frame Signature` toggle expanding a 2-segment Putih/Hitam swatch bar |
+| `ui/settings/components/SettingsToggleRows.kt` | `[ACTIVE]` | `SettingsSectionHeader`, `SettingsHairlineDivider`, `SettingsSlidingSegmentedBar`, `ImportLutActionRow`, `SettingsSwitchRow` | Flat editorial section headers, `0.5dp` hairline dividers, spring-animated sliding pill segmented bar, `.cube` action row & switch row |
+| `ui/settings/components/VideoQualitySelectorRow.kt` | `[ACTIVE]` | `VideoQualitySelectorRow` | Precision 4-segment sliding-pill `Kualitas Video` bar (`1080·30`..`4K·60`) with haptic detents |
+| `ui/settings/components/SignatureFrameSettingsRow.kt` | `[ACTIVE]` | `SignatureFrameSettingsRow` | Flat `Frame Signature` toggle expanding a 2-segment sliding-pill Putih/Hitam swatch bar |
 | `ui/settings/components/CustomPresetManagerSection.kt` | `[ACTIVE]` | `CustomPresetManagerSection`, `RenamePresetDialog` | Flat editorial list to rename & delete user-created and imported `.cube` presets |
 
 ## Unit Test Map (All 4 Modules)

@@ -2,8 +2,6 @@ package com.aex.noctis.ui.settings.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,7 +10,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +54,9 @@ fun SignatureFrameSettingsRow(
     onToggleEnabled: (Boolean) -> Unit,
     onSelectStyle: (SignatureFrameStyle) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    val selectedIndex = if (config.style == SignatureFrameStyle.CLEAN_WHITE) 0 else 1
+
     Column(modifier = Modifier.fillMaxWidth()) {
         SettingsSwitchRow(
             title = stringResource(R.string.settings_signature_frame_title),
@@ -69,19 +70,32 @@ fun SignatureFrameSettingsRow(
             exit = fadeOut() + shrinkVertically()
         ) {
             Box(modifier = Modifier.padding(bottom = 14.dp)) {
-                SettingsSegmentedContainer {
+                SettingsSlidingSegmentedBar(
+                    count = 2,
+                    selectedIndex = selectedIndex
+                ) {
                     FrameStyleSegment(
                         label = stringResource(R.string.settings_frame_style_white),
                         isWhiteFrame = true,
-                        selected = config.style == SignatureFrameStyle.CLEAN_WHITE,
-                        onClick = { onSelectStyle(SignatureFrameStyle.CLEAN_WHITE) },
+                        selected = selectedIndex == 0,
+                        onClick = {
+                            if (selectedIndex != 0) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectStyle(SignatureFrameStyle.CLEAN_WHITE)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     FrameStyleSegment(
                         label = stringResource(R.string.settings_frame_style_black),
                         isWhiteFrame = false,
-                        selected = config.style == SignatureFrameStyle.MATTE_BLACK,
-                        onClick = { onSelectStyle(SignatureFrameStyle.MATTE_BLACK) },
+                        selected = selectedIndex == 1,
+                        onClick = {
+                            if (selectedIndex != 1) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectStyle(SignatureFrameStyle.MATTE_BLACK)
+                            }
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -98,18 +112,6 @@ private fun FrameStyleSegment(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
-        label = "frame_seg_scale"
-    )
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
-        animationSpec = tween(160),
-        label = "frame_seg_bg"
-    )
     val textColor by animateColorAsState(
         targetValue = if (selected) NoctisColors.AccentAmber else NoctisColors.TextSecondary,
         animationSpec = tween(160),
@@ -119,16 +121,11 @@ private fun FrameStyleSegment(
     Row(
         modifier = modifier
             .fillMaxHeight()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .clip(FRAME_SEGMENT_SHAPE)
-            .background(bgColor)
             .selectable(
                 selected = selected,
-                interactionSource = interaction,
-                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.16f)),
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(bounded = true, color = Color.White.copy(alpha = 0.12f)),
                 role = Role.RadioButton,
                 onClick = onClick
             )
