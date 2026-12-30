@@ -141,10 +141,16 @@ fun PhotoEditorScreen(
             modifier = Modifier.fillMaxSize()
         )
 
+        val canSaveCustomPreset = !state.activePreset.isOriginal ||
+            hasAdjustOverride ||
+            state.opticalFx.grain != GrainLevel.OFF ||
+            state.opticalFx.glowEnabled
+
         EditorTopBar(
             canUndo = state.canUndo,
             canRedo = state.canRedo,
             hasAppliedEdit = state.hasAppliedEdit,
+            canSaveCustomPreset = canSaveCustomPreset,
             canExport = state.originalBitmap != null,
             isExporting = state.isExporting,
             onUndo = viewModel::undo,

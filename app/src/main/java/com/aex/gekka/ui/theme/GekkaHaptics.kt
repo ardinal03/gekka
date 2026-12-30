@@ -82,10 +82,15 @@ class GekkaHaptics(
         val vib = vibrator
         if (vib != null) {
             if (supportsClick) {
-                vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK, scale = 0.56f)
+                vibratePrimitive(
+                    vib = vib,
+                    primitiveId = VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    scale = 0.85f,
+                    usage = HARDWARE_USAGE
+                )
                 return
             }
-            vibrateOneShot(vib, durationMs = 28L, amplitude = 180)
+            vibrateOneShot(vib, durationMs = 45L, amplitude = 255, usage = HARDWARE_USAGE)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -132,7 +137,12 @@ class GekkaHaptics(
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
     }
 
-    private fun vibrateOneShot(vib: Vibrator, durationMs: Long, amplitude: Int) {
+    private fun vibrateOneShot(
+        vib: Vibrator,
+        durationMs: Long,
+        amplitude: Int,
+        usage: Int = TOUCH_USAGE
+    ) {
         try {
             val resolvedAmplitude = if (hasAmplitudeControl) {
                 amplitude.coerceIn(1, 255)
@@ -140,26 +150,35 @@ class GekkaHaptics(
                 VibrationEffect.DEFAULT_AMPLITUDE
             }
             val effect = VibrationEffect.createOneShot(durationMs, resolvedAmplitude)
-            vibrateWithTouchAttributes(vib, effect)
+            vibrateWithUsage(vib, effect, usage)
         } catch (_: Throwable) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
 
-    private fun vibratePrimitive(vib: Vibrator, primitiveId: Int, scale: Float) {
+    private fun vibratePrimitive(
+        vib: Vibrator,
+        primitiveId: Int,
+        scale: Float,
+        usage: Int = TOUCH_USAGE
+    ) {
         try {
             val effect = VibrationEffect.startComposition()
                 .addPrimitive(primitiveId, scale)
                 .compose()
-            vibrateWithTouchAttributes(vib, effect)
+            vibrateWithUsage(vib, effect, usage)
         } catch (_: Throwable) {
-            vibrateOneShot(vib, durationMs = 18L, amplitude = 140)
+            vibrateOneShot(vib, durationMs = 18L, amplitude = 140, usage = usage)
         }
     }
 
     private fun vibrateWithTouchAttributes(vib: Vibrator, effect: VibrationEffect) {
+        vibrateWithUsage(vib, effect, TOUCH_USAGE)
+    }
+
+    private fun vibrateWithUsage(vib: Vibrator, effect: VibrationEffect, usage: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val attrs = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+            val attrs = VibrationAttributes.createForUsage(usage)
             vib.vibrate(effect, attrs)
         } else {
             vib.vibrate(effect)
@@ -173,6 +192,22 @@ class GekkaHaptics(
         } catch (_: Throwable) {
             false
         }
+    }
+
+    companion object {
+        private val TOUCH_USAGE: Int
+            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                VibrationAttributes.USAGE_TOUCH
+            } else {
+                0
+            }
+
+        private val HARDWARE_USAGE: Int
+            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                VibrationAttributes.USAGE_HARDWARE_FEEDBACK
+            } else {
+                0
+            }
     }
 }
 

@@ -59,6 +59,7 @@ fun EditorTopBar(
     canUndo: Boolean,
     canRedo: Boolean,
     hasAppliedEdit: Boolean,
+    canSaveCustomPreset: Boolean,
     canExport: Boolean,
     isExporting: Boolean,
     onUndo: () -> Unit,
@@ -111,6 +112,20 @@ fun EditorTopBar(
 
         Spacer(modifier = Modifier.weight(1f))
 
+        AnimatedVisibility(
+            visible = canSaveCustomPreset && !isExporting,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(120))
+        ) {
+            EditorTopIconAction(
+                icon = Icons.Outlined.BookmarkAdd,
+                contentDescription = stringResource(R.string.editor_save_preset),
+                enabled = canSaveCustomPreset && !isExporting,
+                tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+                onClick = onSaveCustomPreset
+            )
+        }
+
         EditorTopTextAction(
             label = stringResource(R.string.action_revert),
             color = GekkaColors.TextPrimary.copy(alpha = 0.86f),
@@ -118,20 +133,6 @@ fun EditorTopBar(
             bold = false,
             onClick = onRevert
         )
-
-        AnimatedVisibility(
-            visible = hasAppliedEdit && !isExporting,
-            enter = fadeIn(tween(150)),
-            exit = fadeOut(tween(120))
-        ) {
-            EditorTopIconAction(
-                icon = Icons.Outlined.BookmarkAdd,
-                contentDescription = stringResource(R.string.editor_save_preset),
-                enabled = hasAppliedEdit && !isExporting,
-                tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
-                onClick = onSaveCustomPreset
-            )
-        }
 
         Spacer(modifier = Modifier.width(2.dp))
 
