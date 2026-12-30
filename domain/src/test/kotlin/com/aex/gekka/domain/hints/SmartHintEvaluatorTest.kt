@@ -118,4 +118,19 @@ class SmartHintEvaluatorTest {
         val lowLightHint = evaluator.evaluate(dimPortraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 8_000L)
         assertEquals("hint_low_light_night", lowLightHint?.id)
     }
+
+    @Test
+    fun `emits gentle hold-steady whisper in very low light on Cine 800T and respects dismiss`() {
+        val evaluator = SmartHintEvaluator(dwellMs = 1_000L, cooldownMs = 5_000L)
+        val veryDarkScene = SceneMetrics(iso = 3600, aeBrightness = 0.10f)
+
+        assertNull(evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 0L))
+        val steadyHint = evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 1_000L)
+        assertEquals("hint_hold_steady_low_light", steadyHint?.id)
+        assertEquals(SmartHintAction.Acknowledge, steadyHint?.action)
+
+        evaluator.dismiss(steadyHint!!.id, nowMs = 1_500L)
+        evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 8_000L)
+        assertNull(evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 10_000L))
+    }
 }

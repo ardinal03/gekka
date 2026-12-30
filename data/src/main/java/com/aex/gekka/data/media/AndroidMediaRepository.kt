@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
@@ -102,13 +103,23 @@ class AndroidMediaRepository(
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        dateStampText: String?
+        dateStampText: String?,
+        cropTransform: PhotoCropTransform
     ): MediaUri? = withContext(Dispatchers.IO) {
         val uri = sourceUri.value.toUri()
         val exifMetadata = reader.readSafeExifFromUri(uri)
         val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
+        val cropped = try {
+            PhotoCropRenderer.applyIfNeeded(decoded, cropTransform)
+        } catch (_: Throwable) {
+            if (!decoded.isRecycled) decoded.recycle()
+            return@withContext null
+        }
+        if (cropped !== decoded && !decoded.isRecycled) {
+            decoded.recycle()
+        }
         gradeFrameAndSave(
-            decoded = decoded,
+            decoded = cropped,
             grade = grade,
             lutData = lutData,
             presetName = presetName,

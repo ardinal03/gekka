@@ -52,40 +52,54 @@ fun DateStampOverlayPreview(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = alignment
     ) {
-        Text(
-            text = dateStampText,
-            style = TextStyle(
-                fontFamily = GekkaHudFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                letterSpacing = 1.2.sp,
-                fontFeatureSettings = "tnum",
-                color = Color(OpticalFx.DATE_STAMP_COLOR_ARGB),
-                shadow = Shadow(
-                    color = Color(OpticalFx.DATE_STAMP_GLOW_ARGB),
-                    offset = Offset.Zero,
-                    blurRadius = 10f
-                )
-            ),
-            modifier = Modifier
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    if (isLandscape) {
-                        layout(placeable.height, placeable.width) {
-                            placeable.place(
-                                x = (placeable.height - placeable.width) / 2,
-                                y = (placeable.width - placeable.height) / 2
-                            )
-                        }
-                    } else {
-                        layout(placeable.width, placeable.height) {
-                            placeable.place(0, 0)
-                        }
+        val rotationModifier = Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                if (isLandscape) {
+                    layout(placeable.height, placeable.width) {
+                        placeable.place(
+                            x = (placeable.height - placeable.width) / 2,
+                            y = (placeable.width - placeable.height) / 2
+                        )
+                    }
+                } else {
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(0, 0)
                     }
                 }
-                .graphicsLayer {
-                    this.rotationZ = rotationZ
-                }
-        )
+            }
+            .graphicsLayer {
+                this.rotationZ = rotationZ
+            }
+
+        Box(modifier = rotationModifier) {
+            Text(
+                text = dateStampText,
+                style = TextStyle(
+                    fontFamily = GekkaHudFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    letterSpacing = 1.4.sp,
+                    fontFeatureSettings = "tnum",
+                    color = Color(OpticalFx.DATE_STAMP_COLOR_ARGB),
+                    shadow = Shadow(
+                        color = Color(OpticalFx.DATE_STAMP_GLOW_ARGB),
+                        offset = Offset.Zero,
+                        blurRadius = 14f
+                    )
+                )
+            )
+            Text(
+                text = dateStampText,
+                style = TextStyle(
+                    fontFamily = GekkaHudFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    letterSpacing = 1.4.sp,
+                    fontFeatureSettings = "tnum",
+                    color = Color(OpticalFx.DATE_STAMP_CORE_ARGB).copy(alpha = 0.84f)
+                )
+            )
+        }
     }
 }

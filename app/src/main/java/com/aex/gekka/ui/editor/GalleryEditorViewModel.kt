@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity
+import com.aex.gekka.domain.model.EditorCropAspect
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
@@ -74,7 +76,8 @@ class GalleryEditorViewModel(
         SignatureFrameConfig,
         String,
         String,
-        String?
+        String?,
+        PhotoCropTransform
     ) -> Bitmap?,
     private val openContentStream: (String) -> InputStream?,
     private val resolveDisplayName: (String) -> String? = { null },
@@ -102,6 +105,7 @@ class GalleryEditorViewModel(
         val tweak: SimpleTweak,
         val opticalFx: OpticalFxState,
         val signatureFrame: SignatureFrameConfig,
+        val cropTransform: PhotoCropTransform,
         val hasAppliedEdit: Boolean
     )
 
@@ -571,7 +575,8 @@ class GalleryEditorViewModel(
                 preset = CameraPreset.ORIGINAL,
                 tweak = nextTweak,
                 opticalFx = nextFx,
-                signatureFrame = current.signatureFrame
+                signatureFrame = current.signatureFrame,
+                cropTransform = current.cropTransform
             )
             _uiState.update { state ->
                 state.copy(
@@ -610,8 +615,10 @@ class GalleryEditorViewModel(
         preset: CameraPreset,
         tweak: SimpleTweak,
         opticalFx: OpticalFxState,
-        signatureFrame: SignatureFrameConfig
+        signatureFrame: SignatureFrameConfig,
+        cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): Boolean = !preset.isOriginal ||
+        !cropTransform.isIdentity ||
         abs(tweak.brightness) > 0.005f ||
         abs(tweak.warmth) > 0.005f ||
         abs(tweak.clarity) > 0.005f ||
@@ -708,6 +715,64 @@ class GalleryEditorViewModel(
         schedulePreviewRender(debounceMs = 0L)
     }
 
+    fun setCropAspect(aspect: EditorCropAspect) {
+        val current = _uiState.value.cropTransform
+        if (current.aspect == aspect) return
+        pushUndoSnapshot()
+        applyCropUpdate(current.copy(aspect = aspect).normalized(), debounceMs = 0L)
+    }
+
+    fun rotatePhotoClockwise() {
+        val current = _uiState.value.cropTransform
+        pushUndoSnapshot()
+        applyCropUpdate(current.rotatedClockwise().normalized(), debounceMs = 0L)
+    }
+
+    fun setStraightenDegrees(degrees: Float) {
+        val current = _uiState.value.cropTransform
+        val next = current.copy(straightenDegrees = degrees).normalized()
+        if (next == current) return
+        val now = System.currentTimeMillis()
+        if (now - lastTweakSnapshotMs > TWEAK_HISTORY_WINDOW_MS) {
+            pushUndoSnapshot()
+        }
+        lastTweakSnapshotMs = now
+        applyCropUpdate(next, debounceMs = 28L)
+    }
+
+    fun resetCropTransform() {
+        val current = _uiState.value.cropTransform
+        if (current.isIdentity) return
+        pushUndoSnapshot()
+        applyCropUpdate(PhotoCropTransform.IDENTITY, debounceMs = 0L)
+    }
+
+    private fun applyCropUpdate(nextCrop: PhotoCropTransform, debounceMs: Long) {
+        val s = _uiState.value
+        val stillHasEdits = hasNonDefaultEdits(
+            preset = s.activePreset,
+            tweak = s.tweak,
+            opticalFx = s.opticalFx,
+            signatureFrame = s.signatureFrame,
+            cropTransform = nextCrop
+        )
+        _uiState.update { state ->
+            state.copy(
+                cropTransform = nextCrop,
+                hasAppliedEdit = stillHasEdits,
+                isComparingOriginal = if (!nextCrop.isIdentity) false else state.isComparingOriginal,
+                gradedBitmap = if (stillHasEdits) state.gradedBitmap else state.originalBitmap,
+                canUndo = undoStack.isNotEmpty(),
+                canRedo = false
+            )
+        }
+        if (stillHasEdits) {
+            schedulePreviewRender(debounceMs = debounceMs)
+        } else {
+            previewRenderJob?.cancel()
+        }
+    }
+
     fun undo() {
         val previous = undoStack.removeLastOrNull() ?: return
         redoStack.addLast(captureSnapshot(_uiState.value))
@@ -732,6 +797,7 @@ class GalleryEditorViewModel(
                 tweak = SimpleTweak.DEFAULT,
                 opticalFx = OpticalFxState.OFF,
                 signatureFrame = current.signatureFrame.copy(enabled = false),
+                cropTransform = PhotoCropTransform.IDENTITY,
                 gradedBitmap = current.originalBitmap,
                 hasAppliedEdit = false,
                 isComparingOriginal = false,
@@ -747,6 +813,7 @@ class GalleryEditorViewModel(
         tweak = state.tweak,
         opticalFx = state.opticalFx,
         signatureFrame = state.signatureFrame,
+        cropTransform = state.cropTransform,
         hasAppliedEdit = state.hasAppliedEdit
     )
 
@@ -774,6 +841,7 @@ class GalleryEditorViewModel(
                 tweak = snapshot.tweak,
                 opticalFx = snapshot.opticalFx,
                 signatureFrame = snapshot.signatureFrame,
+                cropTransform = snapshot.cropTransform,
                 hasAppliedEdit = snapshot.hasAppliedEdit,
                 gradedBitmap = if (snapshot.hasAppliedEdit) state.gradedBitmap else state.originalBitmap,
                 canUndo = undoStack.isNotEmpty(),
@@ -983,7 +1051,8 @@ class GalleryEditorViewModel(
                         frameConfig = state.signatureFrame,
                         deviceMarketingName = deviceIdentity.marketingName,
                         opticalFx = state.opticalFx,
-                        dateStampText = dateStampText
+                        dateStampText = dateStampText,
+                        cropTransform = state.cropTransform
                     )
                 }
                 _uiState.update {
@@ -1058,7 +1127,8 @@ class GalleryEditorViewModel(
                 state.signatureFrame,
                 deviceIdentity.marketingName,
                 state.activePreset.name,
-                dateStampText
+                dateStampText,
+                state.cropTransform
             ) ?: return@launch
 
             _uiState.update { it.copy(gradedBitmap = nextGraded) }

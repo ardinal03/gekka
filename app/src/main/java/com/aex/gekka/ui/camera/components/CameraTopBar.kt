@@ -580,6 +580,7 @@ private fun InlineFormatSelectorRow(
             PhotoAspectRatio.entries.forEach { ratio ->
                 InlineTopOption(
                     label = stringResource(GekkaStringMapper.photoAspectRatioRes(ratio)),
+                    subtitle = stringResource(GekkaStringMapper.photoAspectRatioSubtitleRes(ratio)),
                     icon = null,
                     selected = ratio == selectedRatio,
                     shadow = shadow,
@@ -612,6 +613,7 @@ private fun InlineTopOption(
     icon: ImageVector?,
     selected: Boolean,
     shadow: Shadow,
+    subtitle: String? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -668,6 +670,18 @@ private fun InlineTopOption(
                     shadow = shadow
                 ),
                 color = contentColor,
+                maxLines = 1
+            )
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    shadow = shadow
+                ),
+                color = if (selected) GekkaColors.AccentAmber.copy(alpha = 0.85f) else GekkaColors.TextSecondary,
                 maxLines = 1
             )
         }

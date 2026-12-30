@@ -184,6 +184,21 @@ class SmartHintEvaluator(
             }
         }
 
+        val isVeryLowLight = metrics.iso >= HintConfig.VERY_LOW_LIGHT_ISO ||
+            metrics.aeBrightness < HintConfig.VERY_LOW_LIGHT_BRIGHTNESS
+        val isSlowShutterNightPreset = activePreset.id == BuiltInPresets.CINE_800T.id ||
+            activePreset.id == BuiltInPresets.NEON_NIGHT.id
+        if (isVeryLowLight && isSlowShutterNightPreset) {
+            val action = SmartHintAction.Acknowledge
+            if (!isDismissed("hint_hold_steady_low_light", action)) {
+                return SmartHint(
+                    id = "hint_hold_steady_low_light",
+                    type = SmartHintType.HOLD_STEADY_LOW_LIGHT,
+                    action = action
+                )
+            }
+        }
+
         return null
     }
 }

@@ -35,6 +35,17 @@
     <string name="ratio_9_16">16:9</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
+    <string name="ratio_sub_3_4">Standar</string>
+    <string name="ratio_sub_2_3">Film</string>
+    <string name="ratio_sub_1_1">Kotak</string>
+    <string name="ratio_sub_9_16">Story</string>
+    <string name="ratio_sub_full">Penuh</string>
+    <string name="lens_role_wide">Lebar</string>
+    <string name="lens_role_normal">Normal</string>
+    <string name="lens_role_street">Jalanan</string>
+    <string name="lens_role_portrait">Potret</string>
+    <string name="lens_role_zoom">Zoom</string>
+    <string name="lens_role_super_zoom">Super Zoom</string>
     <string name="telemetry_video_4k_30">4K 30</string>
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
@@ -42,8 +53,8 @@
     <string name="tray_ev">Terang</string>
     <string name="tray_grid">Garis &amp; Level</string>
     <string name="tray_frame">Frame</string>
-    <string name="tray_grain">Grain</string>
-    <string name="tray_glow">Glow</string>
+    <string name="tray_grain">Tekstur</string>
+    <string name="tray_glow">Pendar</string>
     <string name="tray_pro">Mode Pro</string>
     <string name="tray_settings">Setelan</string>
     <string name="flash_off">Mati</string>
@@ -197,19 +208,23 @@
     <string name="editor_tab_preset">Preset</string>
     <string name="editor_tab_adjust">Atur</string>
     <string name="editor_tab_effects">Efek</string>
+    <string name="editor_tab_crop">Potong</string>
+    <string name="editor_crop_free">Asli</string>
+    <string name="editor_crop_rotate">Putar 90°</string>
+    <string name="editor_crop_straighten">Luruskan</string>
+    <string name="editor_crop_reset">Reset</string>
     <string name="editor_adj_brightness">Terang</string>
     <string name="editor_adj_warmth">Hangat</string>
     <string name="editor_adj_clarity">Tajam</string>
     <string name="editor_save_preset">Simpan Preset</string>
-    <string name="editor_fx_grain_label">Grain</string>
-    <string name="editor_fx_glow_label">Glow</string>
+    <string name="editor_fx_grain_label">Tekstur</string>
+    <string name="editor_fx_glow_label">Pendar</string>
     <string name="editor_fx_date_label">Tanggal</string>
     <string name="editor_fx_on">Nyala</string>
     <string name="editor_fx_off">Mati</string>
     <string name="editor_frame_seg_off">Mati</string>
     <string name="editor_frame_seg_white">Putih</string>
     <string name="editor_frame_seg_black">Hitam</string>
-    <string name="editor_import_cube_row">Impor Filter (.cube)</string>
     <string name="editor_loading_photo">Memuat foto…</string>
     <string name="editor_load_failed">Foto tidak dapat dibuka</string>
     <string name="editor_export_saved">Hasil edit tersimpan</string>
@@ -227,13 +242,13 @@
     <string name="cd_video_quality_format">Kualitas video %1$s</string>
     <string name="cd_dismiss">Tutup</string>
 
-    <!-- Optical FX Toggles -->
-    <string name="fx_grain_format">Grain: %1$s</string>
+    <!-- Optical FX Toggles (Newbie-Friendly Indonesian) -->
+    <string name="fx_grain_format">Tekstur: %1$s</string>
     <string name="fx_grain_off">Mati</string>
     <string name="fx_grain_soft">Halus</string>
     <string name="fx_grain_coarse">Kasar</string>
-    <string name="fx_glow_off">Glow: Mati</string>
-    <string name="fx_glow_on">Glow: Nyala</string>
+    <string name="fx_glow_off">Pendar: Mati</string>
+    <string name="fx_glow_on">Pendar: Nyala</string>
     <string name="fx_date_off">Tanggal: Mati</string>
     <string name="fx_date_on">Tanggal: Nyala</string>
 
@@ -250,7 +265,9 @@
     <string name="video_quality_1080_30">1080p 30fps</string>
     <string name="video_quality_1080_60">1080p 60fps</string>
 
-    <!-- Smart Hints (Jargon-Free Indonesian) -->
+    <!-- Smart Hints & Beginner Whispers (Jargon-Free Indonesian) -->
+    <string name="whisper_swipe_presets">Geser layar kiri/kanan untuk ganti gaya</string>
+    <string name="hint_hold_steady_low_light">Cahaya redup — tahan sebentar agar tidak blur</string>
     <string name="hint_party_flash">Nyalakan Flash untuk Party Flash?</string>
     <string name="hint_concert_5x">Zoom malam — coba Cine 800T</string>
     <string name="hint_macro_ultrawide">Objek dekat — pakai lensa Lebar</string>
@@ -278,4 +295,25 @@
     <string name="tagline_editorial_matte">Lembut ala majalah modern; pas untuk outfit &amp; interior</string>
     <string name="tagline_neon_night">Biru-ungu modern; cocok untuk suasana kota malam hari</string>
     <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis</string>
+
+    <!-- 2-Word Beginner Situation Tags Under Each Preset Card -->
+    <string name="sit_original">Tanpa Filter</string>
+    <string name="sit_custom">Pribadi</string>
+    <string name="sit_gold_200">Sore &amp; Orang</string>
+    <string name="sit_superia_400">Jalanan</string>
+    <string name="sit_cine_800t">Lampu Malam</string>
+    <string name="sit_koda_64">Terik &amp; Gedung</string>
+    <string name="sit_velvia_50">Alam &amp; Langit</string>
+    <string name="sit_hp5_400_bw">B&amp;W Lembut</string>
+    <string name="sit_trix_400_bw">B&amp;W Tegas</string>
+    <string name="sit_cyber_2004">Hangout 2000s</string>
+    <string name="sit_finepix_chrome">Kafe &amp; Warna</string>
+    <string name="sit_dv_cam_2001">Retro Video</string>
+    <string name="sit_dslr_classic">Potret Natural</string>
+    <string name="sit_party_flash">Pesta Flash</string>
+    <string name="sit_cinema_2383">Ala Bioskop</string>
+    <string name="sit_docu_neutral">Makanan &amp; Travel</string>
+    <string name="sit_editorial_matte">Outfit &amp; Kafe</string>
+    <string name="sit_neon_night">Kota Malam</string>
+    <string name="sit_leica_mono_bw">B&amp;W Tajam</string>
 </resources>

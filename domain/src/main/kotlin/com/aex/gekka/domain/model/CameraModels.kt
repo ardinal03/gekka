@@ -55,7 +55,8 @@ enum class SmartHintType {
     MACRO_ULTRAWIDE,
     PORTRAIT_3X,
     PORTRAIT_SOFT,
-    LOW_LIGHT_NIGHT
+    LOW_LIGHT_NIGHT,
+    HOLD_STEADY_LOW_LIGHT
 }
 
 sealed interface SmartHintAction {
@@ -63,6 +64,7 @@ sealed interface SmartHintAction {
     data class ApplyPreset(val presetId: String) : SmartHintAction
     data class SwitchLens(val lens: LensType) : SmartHintAction
     data class SwitchLensAndPreset(val lens: LensType, val presetId: String) : SmartHintAction
+    data object Acknowledge : SmartHintAction
 }
 
 data class SmartHint(

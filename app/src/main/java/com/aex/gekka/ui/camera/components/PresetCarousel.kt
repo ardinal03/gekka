@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 
@@ -184,6 +185,7 @@ private fun PresetSwatchCard(
         } else {
             preset.name
         }
+        val situationTag = stringResource(GekkaStringMapper.presetSituationRes(preset))
         Text(
             text = labelText,
             style = MaterialTheme.typography.labelMedium.copy(
@@ -196,7 +198,26 @@ private fun PresetSwatchCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 7.dp)
+                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 1.dp)
+        )
+        Text(
+            text = situationTag,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = 0.1.sp
+            ),
+            color = if (isSelected) {
+                GekkaColors.AccentAmber.copy(alpha = 0.80f)
+            } else {
+                GekkaColors.TextSecondary.copy(alpha = 0.82f)
+            },
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 5.dp, end = 5.dp, bottom = 6.dp)
         )
     }
 }

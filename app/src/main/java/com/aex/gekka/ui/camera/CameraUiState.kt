@@ -64,6 +64,7 @@ data class CameraUiState(
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
+    val showSwipeWhisper: Boolean = false,
     val proModeEnabled: Boolean = false,
     val proOverrides: ProOverrides = ProOverrides(),
     val isoRange: IntRange = 50..3200,

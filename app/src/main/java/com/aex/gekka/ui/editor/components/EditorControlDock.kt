@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +65,8 @@ import kotlin.math.abs
 enum class EditorToolTab {
     PRESET,
     ADJUST,
-    EFFECTS
+    EFFECTS,
+    CROP
 }
 
 /**
@@ -145,6 +147,8 @@ fun EditorControlDock(
                         onToggleDateStamp = onToggleDateStamp,
                         onSelectSignatureFrame = onSelectSignatureFrame
                     )
+
+                    EditorToolTab.CROP -> Unit
                 }
             }
         }
@@ -203,7 +207,8 @@ fun EditorBottomTabBar(
     hasAdjustOverride: Boolean,
     hasEffectsOverride: Boolean,
     onSelectToolTab: (EditorToolTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasCropOverride: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
@@ -217,7 +222,7 @@ fun EditorBottomTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             EditorBottomTabItem(
@@ -242,6 +247,14 @@ fun EditorBottomTabBar(
                 selected = activeToolTab == EditorToolTab.EFFECTS,
                 hasIndicatorDot = hasEffectsOverride && activeToolTab != EditorToolTab.EFFECTS,
                 onClick = { onSelectToolTab(EditorToolTab.EFFECTS) },
+                modifier = Modifier.weight(1f)
+            )
+            EditorBottomTabItem(
+                icon = Icons.Outlined.Crop,
+                label = stringResource(R.string.editor_tab_crop),
+                selected = activeToolTab == EditorToolTab.CROP,
+                hasIndicatorDot = hasCropOverride && activeToolTab != EditorToolTab.CROP,
+                onClick = { onSelectToolTab(EditorToolTab.CROP) },
                 modifier = Modifier.weight(1f)
             )
         }

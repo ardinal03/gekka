@@ -93,7 +93,8 @@ class GekkaSettingsDataStore(
                 showPresetName = prefs[KEY_FRAME_SHOW_PRESET] ?: true
             ),
             videoQuality = videoQuality,
-            standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false
+            standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false,
+            hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false
         )
     }
 
@@ -112,6 +113,7 @@ class GekkaSettingsDataStore(
         prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
         prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
         prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
+        prefs[KEY_HAS_SEEN_SWIPE_HINT] = settings.hasSeenSwipeHint
     }
 
     companion object {
@@ -130,6 +132,7 @@ class GekkaSettingsDataStore(
         private val KEY_FRAME_SHOW_PRESET = booleanPreferencesKey("signature_frame_show_preset")
         private val KEY_VIDEO_QUALITY = stringPreferencesKey("video_quality")
         private val KEY_STANDARD_BANNER_DISMISSED = booleanPreferencesKey("standard_mode_banner_dismissed")
+        private val KEY_HAS_SEEN_SWIPE_HINT = booleanPreferencesKey("has_seen_swipe_hint")
 
         private val corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 

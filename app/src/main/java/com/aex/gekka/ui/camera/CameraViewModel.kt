@@ -332,7 +332,8 @@ class CameraViewModel(
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
-                            !settings.standardModeBannerDismissed
+                            !settings.standardModeBannerDismissed,
+                        showSwipeWhisper = !settings.hasSeenSwipeHint
                     )
                 }
 
@@ -488,6 +489,9 @@ class CameraViewModel(
         val step = if (direction >= 0) 1 else -1
         val nextIdx = (currentIdx + step + state.presets.size) % state.presets.size
         val nextPreset = state.presets[nextIdx]
+        if (state.showSwipeWhisper) {
+            dismissSwipeWhisper()
+        }
         selectPreset(nextPreset, respectPreferredLens = false)
         _uiState.update {
             it.copy(
@@ -773,6 +777,9 @@ class CameraViewModel(
                     selectPreset(it, respectPreferredLens = false)
                 }
             }
+            SmartHintAction.Acknowledge -> {
+                evaluateSmartHint.dismiss(hint.id, clockMs())
+            }
         }
         _uiState.update { it.copy(activeHint = null) }
     }
@@ -803,6 +810,12 @@ class CameraViewModel(
     fun dismissStandardModeBanner() {
         updateAppSettings { it.copy(standardModeBannerDismissed = true) }
         _uiState.update { it.copy(showStandardModeBanner = false) }
+    }
+
+    fun dismissSwipeWhisper() {
+        if (!_uiState.value.showSwipeWhisper) return
+        updateAppSettings { it.copy(hasSeenSwipeHint = true) }
+        _uiState.update { it.copy(showSwipeWhisper = false) }
     }
 
     fun onTapToFocus(
@@ -1079,9 +1092,9 @@ class CameraViewModel(
             _uiState.update { it.copy(activeLutData = null) }
             return
         }
-        lutLoadJob = viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) { loadLut(lutPath) }
-            if (loadedLutPath == lutPath) {
+        lutLoadJob = viewModelScope.launch(Dispatchers.IO) {
+            val loaded = loadLut(lutPath)
+            if (isActive && loadedLutPath == lutPath) {
                 _uiState.update { it.copy(activeLutData = loaded) }
             }
         }

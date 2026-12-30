@@ -1,8 +1,6 @@
 package com.aex.gekka.ui.editor
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -43,6 +41,7 @@ import com.aex.gekka.ui.camera.components.SaveCustomPresetDialog
 import com.aex.gekka.ui.camera.components.suggestLocalizedPresetName
 import com.aex.gekka.ui.editor.components.EditorAdjustPane
 import com.aex.gekka.ui.editor.components.EditorBottomTabBar
+import com.aex.gekka.ui.editor.components.EditorCropPane
 import com.aex.gekka.ui.editor.components.EditorEffectsPane
 import com.aex.gekka.ui.editor.components.EditorPhotoCanvas
 import com.aex.gekka.ui.editor.components.EditorPresetPane
@@ -67,7 +66,7 @@ fun PhotoEditorScreen(
     onCloseEditor: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    var activeToolTab by rememberSaveable { mutableStateOf<EditorToolTab?>(null) }
+    var activeToolTab by rememberSaveable { mutableStateOf<EditorToolTab?>(EditorToolTab.PRESET) }
     var isCanvasZoomed by remember { mutableStateOf(false) }
     var zoomResetTrigger by remember { mutableIntStateOf(0) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
@@ -90,12 +89,6 @@ fun PhotoEditorScreen(
             activeToolTab != null -> activeToolTab = null
             state.hasAppliedEdit -> showDiscardConfirm = true
         }
-    }
-
-    val cubePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let { viewModel.importCubeLutFromUri(it.toString()) }
     }
 
     LaunchedEffect(state.lastExportedUri) {
@@ -138,6 +131,7 @@ fun PhotoEditorScreen(
             originalBitmap = state.originalBitmap,
             gradedBitmap = state.gradedBitmap,
             signatureFrame = state.signatureFrame,
+            allowSplitCompare = state.cropTransform.isIdentity,
             isLoading = state.isLoadingPhoto,
             loadFailed = state.loadFailed,
             isComparingOriginal = state.isComparingOriginal,
@@ -158,7 +152,6 @@ fun PhotoEditorScreen(
             onRevert = viewModel::revertAllEdits,
             onSave = viewModel::exportToGallery,
             onSaveCustomPreset = viewModel::openSavePresetDialog,
-            onImportCubeLut = { cubePickerLauncher.launch(arrayOf("*/*")) },
             onExitEditor = requestExitEditor,
             modifier = Modifier.align(Alignment.TopCenter)
         )
@@ -202,6 +195,14 @@ fun PhotoEditorScreen(
                         onSelectSignatureFrame = viewModel::setSignatureFrame
                     )
 
+                    EditorToolTab.CROP -> EditorCropPane(
+                        cropTransform = state.cropTransform,
+                        onSelectAspect = viewModel::setCropAspect,
+                        onRotateClockwise = viewModel::rotatePhotoClockwise,
+                        onStraightenChange = viewModel::setStraightenDegrees,
+                        onResetCrop = viewModel::resetCropTransform
+                    )
+
                     null -> Unit
                 }
             }
@@ -210,6 +211,7 @@ fun PhotoEditorScreen(
                 activeToolTab = activeToolTab,
                 hasAdjustOverride = hasAdjustOverride,
                 hasEffectsOverride = hasEffectsOverride,
+                hasCropOverride = !state.cropTransform.isIdentity,
                 onSelectToolTab = { tapped ->
                     activeToolTab = if (activeToolTab == tapped) null else tapped
                 }

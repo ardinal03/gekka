@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
+import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDialogTextField
@@ -286,7 +287,7 @@ private fun FlatPresetIconAction(
 }
 
 private fun derivePresetSwatch(preset: CameraPreset): List<Color> {
-    if (preset.lutAssetPath != null) {
+    if (preset.lutAssetPath != null && !Storage.isBundledLutPath(preset.lutAssetPath)) {
         return listOf(Color(0xFFE5A93B), Color(0xFF9C7638), Color(0xFF282522))
     }
     val g = preset.grade

@@ -35,6 +35,17 @@
     <string name="ratio_9_16">16:9</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
+    <string name="ratio_sub_3_4">Standard</string>
+    <string name="ratio_sub_2_3">Film</string>
+    <string name="ratio_sub_1_1">Square</string>
+    <string name="ratio_sub_9_16">Story</string>
+    <string name="ratio_sub_full">Screen</string>
+    <string name="lens_role_wide">Wide</string>
+    <string name="lens_role_normal">Normal</string>
+    <string name="lens_role_street">Street</string>
+    <string name="lens_role_portrait">Portrait</string>
+    <string name="lens_role_zoom">Zoom</string>
+    <string name="lens_role_super_zoom">Super Zoom</string>
     <string name="telemetry_video_4k_30">4K 30</string>
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
@@ -198,6 +209,11 @@
     <string name="editor_tab_preset">Preset</string>
     <string name="editor_tab_adjust">Adjust</string>
     <string name="editor_tab_effects">Effects</string>
+    <string name="editor_tab_crop">Crop</string>
+    <string name="editor_crop_free">Original</string>
+    <string name="editor_crop_rotate">Rotate 90°</string>
+    <string name="editor_crop_straighten">Straighten</string>
+    <string name="editor_crop_reset">Reset</string>
     <string name="editor_adj_brightness">Light</string>
     <string name="editor_adj_warmth">Warmth</string>
     <string name="editor_adj_clarity">Clarity</string>
@@ -210,7 +226,6 @@
     <string name="editor_frame_seg_off">Off</string>
     <string name="editor_frame_seg_white">White</string>
     <string name="editor_frame_seg_black">Black</string>
-    <string name="editor_import_cube_row">Import Filter (.cube)</string>
     <string name="editor_loading_photo">Loading photo…</string>
     <string name="editor_load_failed">Couldn\'t open photo</string>
     <string name="editor_export_saved">Edited photo saved</string>
@@ -251,7 +266,9 @@
     <string name="video_quality_1080_30">1080p 30fps</string>
     <string name="video_quality_1080_60">1080p 60fps</string>
 
-    <!-- Smart Hints -->
+    <!-- Smart Hints & Beginner Whispers -->
+    <string name="whisper_swipe_presets">Swipe screen left or right to switch looks</string>
+    <string name="hint_hold_steady_low_light">Low light — hold steady for a sharp shot</string>
     <string name="hint_party_flash">Turn on Flash for Party Flash?</string>
     <string name="hint_concert_5x">Night zoom — try Cine 800T</string>
     <string name="hint_macro_ultrawide">Close subject — use Wide lens</string>
@@ -279,4 +296,25 @@
     <string name="tagline_editorial_matte">Soft magazine matte; tailored for outfits &amp; interiors</string>
     <string name="tagline_neon_night">Modern blue-violet; crafted for night cityscapes</string>
     <string name="tagline_leica_mono_bw">Crisp, clean B&amp;W; built for architecture &amp; minimalism</string>
+
+    <!-- 2-Word Beginner Situation Tags Under Each Preset Card -->
+    <string name="sit_original">No Filter</string>
+    <string name="sit_custom">Personal</string>
+    <string name="sit_gold_200">Golden &amp; People</string>
+    <string name="sit_superia_400">Street &amp; Cloudy</string>
+    <string name="sit_cine_800t">Night Lights</string>
+    <string name="sit_koda_64">Sunny &amp; Classic</string>
+    <string name="sit_velvia_50">Nature &amp; Sky</string>
+    <string name="sit_hp5_400_bw">Soft B&amp;W</string>
+    <string name="sit_trix_400_bw">Bold B&amp;W</string>
+    <string name="sit_cyber_2004">2000s Hangout</string>
+    <string name="sit_finepix_chrome">Cafe &amp; Pop</string>
+    <string name="sit_dv_cam_2001">Retro Cam</string>
+    <string name="sit_dslr_classic">Portrait</string>
+    <string name="sit_party_flash">Night Flash</string>
+    <string name="sit_cinema_2383">Cinema Film</string>
+    <string name="sit_docu_neutral">Food &amp; Travel</string>
+    <string name="sit_editorial_matte">Outfit &amp; Indoor</string>
+    <string name="sit_neon_night">Neon City</string>
+    <string name="sit_leica_mono_bw">Crisp B&amp;W</string>
 </resources>

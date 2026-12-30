@@ -82,7 +82,8 @@ object SliderMapper {
             halation = resolvedHalation,
             vignette = base.vignetteAmount.safeClamp(0.0f, Slider.VIGNETTE_MAX, 0f),
             fadeBlack = base.fadeBlack.safeClamp(0.0f, Slider.FADE_BLACK_MAX, 0f),
-            lutAssetPath = lutAssetPath
+            lutAssetPath = lutAssetPath,
+            glowStyle = base.glowStyle
         )
     }
 

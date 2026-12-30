@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.SmartHint
+import com.aex.gekka.domain.model.SmartHintAction
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
@@ -170,14 +171,16 @@ fun SmartHintChip(
             style = MaterialTheme.typography.labelMedium.copy(shadow = textShadow),
             color = GekkaColors.TextPrimary
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.action_apply),
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.Bold,
-                shadow = textShadow
-            ),
-            color = GekkaColors.AccentAmber
-        )
+        if (hint.action != SmartHintAction.Acknowledge) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.action_apply),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    shadow = textShadow
+                ),
+                color = GekkaColors.AccentAmber
+            )
+        }
     }
 }

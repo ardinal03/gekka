@@ -6,6 +6,7 @@ import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SimpleTweak
@@ -43,6 +44,7 @@ data class GalleryEditorUiState(
     val tweak: SimpleTweak = SimpleTweak.DEFAULT,
     val opticalFx: OpticalFxState = OpticalFxState.OFF,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
+    val cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY,
     val originalBitmap: Bitmap? = null,
     val gradedBitmap: Bitmap? = null,
     val isLoadingPhoto: Boolean = true,

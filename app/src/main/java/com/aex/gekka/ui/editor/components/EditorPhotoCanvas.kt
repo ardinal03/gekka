@@ -81,6 +81,7 @@ fun EditorPhotoCanvas(
     onCompareChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
+    allowSplitCompare: Boolean = true,
     zoomResetTrigger: Int = 0,
     onZoomStateChanged: (Boolean) -> Unit = {}
 ) {
@@ -98,6 +99,7 @@ fun EditorPhotoCanvas(
 
     val latestOnCompareChange by rememberUpdatedState(onCompareChange)
     val latestOnZoomStateChanged by rememberUpdatedState(onZoomStateChanged)
+    val latestAllowSplitCompare by rememberUpdatedState(allowSplitCompare)
 
     val badgeShadow = remember {
         Shadow(color = Color.Black.copy(alpha = 0.92f), offset = Offset(0f, 1.5f), blurRadius = 8f)
@@ -186,10 +188,10 @@ fun EditorPhotoCanvas(
                     val downPos = down.position
                     var holdJob: Job? = null
 
-                    if (!zoomOrPanActive) {
+                    if (!zoomOrPanActive && latestAllowSplitCompare) {
                         holdJob = scope.launch {
                             delay(SPLIT_HOLD_DELAY_MS)
-                            if (!zoomOrPanActive && !splitActive) {
+                            if (!zoomOrPanActive && !splitActive && latestAllowSplitCompare) {
                                 val bounds = latestPhotoRect
                                 val lo = bounds?.left ?: 0f
                                 val hi = bounds?.right ?: size.width.toFloat().coerceAtLeast(1f)

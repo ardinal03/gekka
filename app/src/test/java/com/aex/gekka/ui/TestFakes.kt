@@ -14,6 +14,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.ResolvedShaderGrade
@@ -289,7 +290,8 @@ class FakeMediaRepository(
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        dateStampText: String?
+        dateStampText: String?,
+        cropTransform: PhotoCropTransform
     ): MediaUri? = nextExportUri
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? = nextVideoUri

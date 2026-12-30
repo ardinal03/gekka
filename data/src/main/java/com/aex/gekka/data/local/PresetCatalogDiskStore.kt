@@ -8,6 +8,7 @@ import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.GekkaConstants.Lut
 import com.aex.gekka.domain.model.GekkaConstants.Storage
+import com.aex.gekka.domain.model.GlowStyle
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.preset.BuiltInPresets
@@ -59,7 +60,8 @@ internal data class ColorGradeParamsDto(
     val halationAmount: Float? = null,
     val vignetteAmount: Float? = null,
     val fadeBlack: Float? = null,
-    val defaultLutIntensity: Float? = null
+    val defaultLutIntensity: Float? = null,
+    val glowStyle: String? = null
 )
 
 internal data class HardwareRecipeDto(
@@ -79,7 +81,10 @@ internal data class PresetCatalogSnapshot(
  * Focused disk persistence helper responsible solely for crash-safe (`fsync` + atomic rename)
  * Gson catalog serialization and bounded, canonicalized internal `.cube` 3D LUT file storage.
  */
-internal class PresetCatalogDiskStore(private val rootDir: File) {
+internal class PresetCatalogDiskStore(
+    private val rootDir: File,
+    private val bundledLutOpener: ((String) -> InputStream?)? = null
+) {
 
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
     private val storeFile = File(rootDir, Storage.PRESET_CATALOG_FILE)
@@ -134,6 +139,14 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
     }
 
     fun loadCubeLut(lutAssetPath: String): CubeLutData? {
+        if (Storage.isBundledLutPath(lutAssetPath)) {
+            val bundledAssetRelative = resolveBundledAssetRelativePath(lutAssetPath) ?: return null
+            val stream = bundledLutOpener?.invoke(bundledAssetRelative) ?: return null
+            return runCatching {
+                val rawText = readBoundedUtf8(stream, Lut.MAX_FILE_BYTES)
+                CubeLutParser.parse(rawText)
+            }.getOrNull()
+        }
         val canonical = resolveOwnedLutFile(lutAssetPath) ?: return null
         if (!canonical.isFile || canonical.length() > Lut.MAX_FILE_BYTES) return null
         return runCatching {
@@ -143,7 +156,7 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
     }
 
     fun deleteOwnedLutIfPresent(lutAssetPath: String?) {
-        if (lutAssetPath == null) return
+        if (lutAssetPath == null || Storage.isBundledLutPath(lutAssetPath)) return
         try {
             val canonical = resolveOwnedLutFile(lutAssetPath) ?: return
             if (canonical.isFile) {
@@ -152,6 +165,12 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
         } catch (_: Exception) {
             // Best-effort cleanup of internal LUT file
         }
+    }
+
+    private fun resolveBundledAssetRelativePath(lutAssetPath: String): String? {
+        val fileName = lutAssetPath.removePrefix(Storage.BUNDLED_LUT_PREFIX).trim()
+        if (!BUNDLED_LUT_FILENAME_REGEX.matches(fileName)) return null
+        return "${Storage.LUTS_SUBDIR}/$fileName"
     }
 
     /**
@@ -227,7 +246,10 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             halationAmount = g?.halationAmount.finiteOr(0f),
             vignetteAmount = g?.vignetteAmount.finiteOr(0f),
             fadeBlack = g?.fadeBlack.finiteOr(0f),
-            defaultLutIntensity = g?.defaultLutIntensity.finiteOr(1.0f).coerceIn(0f, 1f)
+            defaultLutIntensity = g?.defaultLutIntensity.finiteOr(1.0f).coerceIn(0f, 1f),
+            glowStyle = g?.glowStyle?.let { raw ->
+                runCatching { GlowStyle.valueOf(raw) }.getOrNull()
+            } ?: GlowStyle.PRO_MIST
         )
         val h = dto.hardware
         val hardware = HardwareRecipe(
@@ -242,7 +264,13 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             preferredVideoFps = h?.preferredVideoFps?.takeIf { it > 0 }
         )
         val normalizedLut = dto.lutAssetPath?.let { path ->
-            resolveOwnedLutFile(path)?.name
+            if (Storage.isBundledLutPath(path)) {
+                resolveBundledAssetRelativePath(path)?.let {
+                    "${Storage.BUNDLED_LUT_PREFIX}${it.removePrefix("${Storage.LUTS_SUBDIR}/")}"
+                }
+            } else {
+                resolveOwnedLutFile(path)?.name
+            }
         }
         val parsedGrain = dto.defaultGrain?.let { raw ->
             runCatching { GrainLevel.valueOf(raw) }.getOrNull()
@@ -289,7 +317,8 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             halationAmount = preset.grade.halationAmount,
             vignetteAmount = preset.grade.vignetteAmount,
             fadeBlack = preset.grade.fadeBlack,
-            defaultLutIntensity = preset.grade.defaultLutIntensity
+            defaultLutIntensity = preset.grade.defaultLutIntensity,
+            glowStyle = preset.grade.glowStyle.name
         ),
         hardware = HardwareRecipeDto(
             preferredLens = preset.hardware.preferredLens?.name,
@@ -330,5 +359,6 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
 
     private companion object {
         private const val MAX_CATALOG_BYTES = 2L * 1024L * 1024L
+        private val BUNDLED_LUT_FILENAME_REGEX = Regex("^[a-z0-9_]+\\.cube$")
     }
 }

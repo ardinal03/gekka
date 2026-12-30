@@ -80,6 +80,48 @@ object GekkaStringMapper {
     }
 
     @StringRes
+    fun photoAspectRatioSubtitleRes(ratio: PhotoAspectRatio): Int = when (ratio) {
+        PhotoAspectRatio.RATIO_3_4 -> R.string.ratio_sub_3_4
+        PhotoAspectRatio.RATIO_2_3 -> R.string.ratio_sub_2_3
+        PhotoAspectRatio.RATIO_1_1 -> R.string.ratio_sub_1_1
+        PhotoAspectRatio.RATIO_9_16 -> R.string.ratio_sub_9_16
+        PhotoAspectRatio.FULL -> R.string.ratio_sub_full
+    }
+
+    @StringRes
+    fun zoomRoleRes(zoomRatio: Float): Int = when {
+        zoomRatio < 0.85f -> R.string.lens_role_wide
+        zoomRatio < 1.35f -> R.string.lens_role_normal
+        zoomRatio < 2.4f -> R.string.lens_role_street
+        zoomRatio < 4.3f -> R.string.lens_role_portrait
+        zoomRatio < 8.5f -> R.string.lens_role_zoom
+        else -> R.string.lens_role_super_zoom
+    }
+
+    @StringRes
+    fun presetSituationRes(preset: CameraPreset): Int = when (preset.id) {
+        CameraPreset.ORIGINAL_ID -> R.string.sit_original
+        BuiltInPresets.GOLD_200.id -> R.string.sit_gold_200
+        BuiltInPresets.SUPERIA_400.id -> R.string.sit_superia_400
+        BuiltInPresets.CINE_800T.id -> R.string.sit_cine_800t
+        BuiltInPresets.KODA_64.id -> R.string.sit_koda_64
+        BuiltInPresets.VELVIA_50.id -> R.string.sit_velvia_50
+        BuiltInPresets.HP5_400_BW.id -> R.string.sit_hp5_400_bw
+        BuiltInPresets.TRIX_400_BW.id -> R.string.sit_trix_400_bw
+        BuiltInPresets.CYBER_2004.id -> R.string.sit_cyber_2004
+        BuiltInPresets.FINEPIX_CHROME.id -> R.string.sit_finepix_chrome
+        BuiltInPresets.DV_CAM_2001.id -> R.string.sit_dv_cam_2001
+        BuiltInPresets.DSLR_CLASSIC.id -> R.string.sit_dslr_classic
+        BuiltInPresets.PARTY_FLASH.id -> R.string.sit_party_flash
+        BuiltInPresets.CINEMA_2383.id -> R.string.sit_cinema_2383
+        BuiltInPresets.DOCU_NEUTRAL.id -> R.string.sit_docu_neutral
+        BuiltInPresets.EDITORIAL_MATTE.id -> R.string.sit_editorial_matte
+        BuiltInPresets.NEON_NIGHT.id -> R.string.sit_neon_night
+        BuiltInPresets.LEICA_MONO_BW.id -> R.string.sit_leica_mono_bw
+        else -> R.string.sit_custom
+    }
+
+    @StringRes
     fun smartHintRes(type: SmartHintType): Int = when (type) {
         SmartHintType.ENABLE_FLASH_PARTY -> R.string.hint_party_flash
         SmartHintType.CONCERT_5X -> R.string.hint_concert_5x
@@ -87,6 +129,7 @@ object GekkaStringMapper {
         SmartHintType.PORTRAIT_3X -> R.string.hint_portrait_3x
         SmartHintType.PORTRAIT_SOFT -> R.string.hint_portrait_soft
         SmartHintType.LOW_LIGHT_NIGHT -> R.string.hint_low_light_night
+        SmartHintType.HOLD_STEADY_LOW_LIGHT -> R.string.hint_hold_steady_low_light
     }
 
     @Composable

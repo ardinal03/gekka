@@ -93,7 +93,10 @@ class GekkaAppContainer(private val appContext: Context) {
     val presetRepository: PresetRepository by lazy {
         LocalPresetRepository(
             rootDir = File(appContext.filesDir, Storage.PRESET_STORE_DIR),
-            settingsDataStore = settingsDataStore
+            settingsDataStore = settingsDataStore,
+            bundledLutOpener = { assetPath ->
+                runCatching { appContext.assets.open(assetPath) }.getOrNull()
+            }
         )
     }
 
@@ -313,8 +316,17 @@ class GekkaAppContainer(private val appContext: Context) {
             loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri) },
             loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
             loadPhotoDateTakenMs = { uri -> galleryPreviewLoader.loadPhotoDateTakenMs(uri) },
-            renderPreview = { bmp, grade, lut, frame, device, preset, dateStamp ->
-                galleryPreviewLoader.renderGradedPreview(bmp, grade, lut, frame, device, preset, dateStamp)
+            renderPreview = { bmp, grade, lut, frame, device, preset, dateStamp, cropTransform ->
+                galleryPreviewLoader.renderGradedPreview(
+                    bmp,
+                    grade,
+                    lut,
+                    frame,
+                    device,
+                    preset,
+                    dateStamp,
+                    cropTransform
+                )
             },
             openContentStream = { uriString ->
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()

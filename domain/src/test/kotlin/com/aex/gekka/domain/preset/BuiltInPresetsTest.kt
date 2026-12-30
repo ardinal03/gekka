@@ -30,6 +30,10 @@ class BuiltInPresetsTest {
             assertTrue(preset.isBuiltIn)
             assertEquals(ExtensionMode.AUTO, preset.hardware.preferredExtension)
             assertEquals(false, preset.defaultOpticalFx.dateStampEnabled)
+            val lutPath = preset.lutAssetPath
+            assertNotNull("Built-in preset ${preset.id} must bind a bundled 3D LUT", lutPath)
+            assertTrue(lutPath!!.startsWith("asset://luts/"))
+            assertTrue(lutPath.endsWith("${preset.id}.cube"))
         }
     }
 

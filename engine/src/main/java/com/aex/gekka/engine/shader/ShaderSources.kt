@@ -3,7 +3,8 @@ package com.aex.gekka.engine.shader
 /**
  * Single source of truth for Gekka OpenGL ES 3.00 / 3.2 color grading shaders.
  * Both live Camera2/Video (samplerExternalOES) and Photo/Gallery Editor (sampler2D)
- * compile against the exact same [GRADE_COMMON_GLSL] math for 100% WYSIWYG parity.
+ * compile against the exact same [GRADE_COMMON_GLSL] and multi-pass Halation math
+ * for 100% WYSIWYG parity.
  */
 object ShaderSources {
 
@@ -21,6 +22,54 @@ void main() {
 }
 """
 
+    fun buildHalationExtractShader(isExternalOes: Boolean): String {
+        val header = if (isExternalOes) {
+            """#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+uniform samplerExternalOES uInputTex;
+"""
+        } else {
+            """#version 300 es
+precision highp float;
+uniform sampler2D uInputTex;
+"""
+        }
+        return """$header
+in vec2 vTexCoord;
+out vec4 fragColor;
+
+void main() {
+    vec3 c = texture(uInputTex, vTexCoord).rgb;
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float hi = smoothstep(0.66, 1.0, lum);
+    // Soft-knee highlight energy preserving bright specular & lamp hues
+    vec3 energy = c * (hi * hi);
+    fragColor = vec4(energy, 1.0);
+}
+"""
+    }
+
+    const val HALATION_BLUR_FRAGMENT_SHADER = """#version 300 es
+precision highp float;
+uniform sampler2D uInputTex;
+uniform vec2 uBlurDirection;
+in vec2 vScreenUv;
+out vec4 fragColor;
+
+void main() {
+    // 9-tap separable Gaussian using 5 hardware-bilinear fetches
+    vec3 acc = texture(uInputTex, vScreenUv).rgb * 0.227027;
+    vec2 o1 = uBlurDirection * 1.384615;
+    vec2 o2 = uBlurDirection * 3.230769;
+    acc += texture(uInputTex, clamp(vScreenUv + o1, 0.002, 0.998)).rgb * 0.316216;
+    acc += texture(uInputTex, clamp(vScreenUv - o1, 0.002, 0.998)).rgb * 0.316216;
+    acc += texture(uInputTex, clamp(vScreenUv + o2, 0.002, 0.998)).rgb * 0.070270;
+    acc += texture(uInputTex, clamp(vScreenUv - o2, 0.002, 0.998)).rgb * 0.070270;
+    fragColor = vec4(acc, 1.0);
+}
+"""
+
     const val GRADE_COMMON_GLSL = """
 uniform float uIntensity;
 uniform float uExposure;
@@ -33,7 +82,11 @@ uniform float uSaturation;
 uniform float uVibrance;
 uniform float uClarity;
 uniform float uGrain;
+uniform float uGrainChroma;
 uniform float uHalation;
+uniform vec3 uHalationTint;
+uniform int uHasHalationTex;
+uniform sampler2D uHalationTex;
 uniform float uVignette;
 uniform float uFadeBlack;
 uniform float uTimeSec;
@@ -57,10 +110,21 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+float valueNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
 vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
     vec3 c = originalRgb;
 
-    // 1. Clarity / Softness (negative softens Samsung over-sharpening; positive adds micro-contrast)
+    // 1. Clarity / Softness (negative softens ISP over-sharpening; positive adds micro-contrast)
     if (abs(uClarity) > 0.001) {
         vec3 detail = c - neighborAvg;
         c = clamp(c + detail * (uClarity * 0.65), 0.0, 1.0);
@@ -100,22 +164,19 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
     }
 
-    // 6. Skin-protecting Vibrance + Saturation
-    float lumSat = luma(c);
+    // 6. Skin-protecting Vibrance (applied before 3D LUT)
     if (abs(uVibrance) > 0.001) {
+        float lumSat = luma(c);
         float maxC = max(c.r, max(c.g, c.b));
         float minC = min(c.r, min(c.g, c.b));
         float satEst = maxC - minC;
         float skinMask = clamp((c.r - c.g) * 2.0, 0.0, 1.0) * clamp((c.g - c.b) * 2.0, 0.0, 1.0);
         float vibScale = uVibrance * (1.0 - satEst) * (1.0 - 0.55 * skinMask);
-        c = mix(vec3(lumSat), c, 1.0 + vibScale);
+        c = clamp(mix(vec3(lumSat), c, 1.0 + vibScale), 0.0, 1.0);
     }
-    if (abs(uSaturation - 1.0) > 0.001) {
-        c = mix(vec3(luma(c)), c, uSaturation);
-    }
-    c = clamp(c, 0.0, 1.0);
 
-    // 7. Optional 3D .cube LUT lookup with exact OpenGL half-texel center alignment
+    // 7. 3D .cube LUT lookup with exact OpenGL half-texel center alignment
+    // Runs before uSaturation so monochrome LUTs receive full RGB for channel-filtered B&W stocks
     if (uHasLut == 1 && uLutSize >= 2.0) {
         vec3 denom = max(uLutDomainMax - uLutDomainMin, vec3(0.0001));
         vec3 normalized = clamp((c - uLutDomainMin) / denom, 0.0, 1.0);
@@ -125,10 +186,22 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = texture(uLutTex, lutCoord).rgb;
     }
 
-    // 8. Warm highlight halation bloom
+    // 7b. Post-LUT Saturation (preserves pure monochrome on B&W stocks)
+    if (abs(uSaturation - 1.0) > 0.001) {
+        c = clamp(mix(vec3(luma(c)), c, uSaturation), 0.0, 1.0);
+    }
+
+    // 8. Multi-pass Optical Halation & Pro-Mist Glow (with fast single-pass thermal fallback)
     if (uHalation > 0.001) {
-        float bright = smoothstep(0.72, 1.0, luma(neighborAvg));
-        c += vec3(1.0, 0.42, 0.18) * bright * (uHalation * 0.35);
+        if (uHasHalationTex == 1) {
+            vec3 bloom = texture(uHalationTex, screenUv).rgb;
+            vec3 tintedBloom = mix(bloom, vec3(luma(bloom)) * uHalationTint, 0.68);
+            // Soft screen-like roll-off prevents harsh clipping while bleeding visibly around lamps
+            c += tintedBloom * (uHalation * 1.15) * (1.0 - c * 0.42);
+        } else {
+            float bright = smoothstep(0.72, 1.0, luma(neighborAvg));
+            c += uHalationTint * bright * (uHalation * 0.35);
+        }
     }
 
     // 9. Matte film black fade
@@ -136,17 +209,34 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = mix(vec3(uFadeBlack), vec3(1.0), c);
     }
 
-    // 10. Aspect- & crop-aware film grain (square particles across 4:3, 3:2, 1:1, 16:9, Full & Editor)
+    // 10. Organic 2-octave Silver-Halide Film Grain (clumped emulsion + chroma-aware for color vs B&W)
     if (uGrain > 0.001) {
         float safeAspect = max(uViewportAspect, 0.25);
         vec2 grainRes = (safeAspect >= 1.0)
             ? vec2(1080.0 * safeAspect, 1080.0)
             : vec2(1080.0, 1080.0 / safeAspect);
-        vec2 grainCell = floor(screenUv * grainRes);
         float frameSeed = floor(uTimeSec * 24.0);
-        float n = hash12(grainCell + vec2(frameSeed * 17.3, frameSeed * 31.7)) - 0.5;
-        float midWeight = 1.0 - abs(luma(c) - 0.5) * 1.4;
-        c += n * uGrain * 0.22 * clamp(midWeight, 0.25, 1.0);
+        vec2 seedOffset = vec2(frameSeed * 17.3, frameSeed * 31.7);
+
+        // Octave 1: fine silver halide crystal; Octave 2: softly clumped organic grain
+        vec2 fineCoord = floor(screenUv * grainRes) + seedOffset;
+        vec2 clumpCoord = screenUv * (grainRes * 0.46) + seedOffset * 0.37;
+        float fineN = hash12(fineCoord) - 0.5;
+        float clumpN = valueNoise(clumpCoord) - 0.5;
+        float lumaGrain = fineN * 0.58 + clumpN * 0.42;
+
+        // Filmic bell response: rich in midtones, gentle in deep shadows & specular highlights
+        float y = luma(c);
+        float toneEnv = smoothstep(0.02, 0.24, y) * (1.0 - smoothstep(0.72, 0.99, y) * 0.68);
+        float amp = uGrain * 0.24 * clamp(toneEnv, 0.22, 1.0);
+
+        if (uGrainChroma > 0.001) {
+            float chromaR = (valueNoise(clumpCoord + vec2(41.7, 13.1)) - 0.5) * uGrainChroma;
+            float chromaB = (valueNoise(clumpCoord + vec2(19.3, 67.9)) - 0.5) * uGrainChroma;
+            c += vec3(lumaGrain + chromaR, lumaGrain, lumaGrain + chromaB) * amp;
+        } else {
+            c += vec3(lumaGrain) * amp;
+        }
     }
 
     // 11. Smooth aspect-balanced radial vignette (stays circular across 19.5:9 viewfinder & 4:3 photos)
@@ -205,8 +295,8 @@ void main() {
         }
         baseRgb = acc / weightSum;
         neighborAvg = baseRgb;
-    } else if (abs(uClarity) > 0.001 || uHalation > 0.001) {
-        // Skip 4 extra texture fetches when neither clarity nor halation is active (saves GPU bandwidth at 4K60)
+    } else if (abs(uClarity) > 0.001 || (uHalation > 0.001 && uHasHalationTex == 0)) {
+        // Skip 4 extra texture fetches when neither clarity nor fallback halation needs them
         vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
         vec3 n1 = texture(uInputTex, clamp(vTexCoord + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
         vec3 n2 = texture(uInputTex, clamp(vTexCoord - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;

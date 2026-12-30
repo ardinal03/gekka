@@ -53,6 +53,7 @@ class OffscreenBitmapProcessor {
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
         var madeCurrent = false
         val program = GekkaShaderProgram(isExternalOes = false)
+        val halationPass = HalationBloomPass(isExternalOes = false)
         var srcTexId = 0
         var fboTexId = 0
         var fboId = 0
@@ -93,6 +94,9 @@ class OffscreenBitmapProcessor {
 
             GLES30.glGetError()
             program.compile()
+            if (grade.halation > 0.001f) {
+                halationPass.compile()
+            }
 
             val textures = IntArray(2)
             GLES30.glGenTextures(2, textures, 0)
@@ -149,6 +153,17 @@ class OffscreenBitmapProcessor {
             }
 
             val identity = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+            val halationTexId = if (grade.halation > 0.001f) {
+                halationPass.render(
+                    inputTextureId = srcTexId,
+                    texMatrix = identity,
+                    viewportWidth = width,
+                    viewportHeight = height,
+                    restoreFboId = fboId
+                )
+            } else {
+                0
+            }
             program.draw(
                 inputTextureId = srcTexId,
                 texMatrix = identity,
@@ -159,7 +174,8 @@ class OffscreenBitmapProcessor {
                 lutSize = if (lutTexId != 0) lutData?.size ?: 0 else 0,
                 lutDomainMin = lutData?.domainMin ?: floatArrayOf(0f, 0f, 0f),
                 lutDomainMax = lutData?.domainMax ?: floatArrayOf(1f, 1f, 1f),
-                timeSec = 0.42f
+                timeSec = 0.42f,
+                halationTextureId = halationTexId
             )
             GLES30.glFinish()
 
@@ -187,6 +203,7 @@ class OffscreenBitmapProcessor {
                 LutTextureLoader.deleteTexture(lutTexId)
                 if (srcTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(srcTexId), 0)
                 if (fboTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(fboTexId), 0)
+                halationPass.release()
                 program.release()
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
             }

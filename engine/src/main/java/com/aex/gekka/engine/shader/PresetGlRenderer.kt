@@ -10,6 +10,7 @@ import com.aex.gekka.domain.preset.CubeLutData
  */
 class PresetGlRenderer {
     private val oesProgram = GekkaShaderProgram(isExternalOes = true)
+    private val halationPass = HalationBloomPass(isExternalOes = true)
     private var oesTextureId: Int = 0
     private var lutTextureId: Int = 0
     private var lutSize: Int = 0
@@ -19,10 +20,12 @@ class PresetGlRenderer {
     fun onGlContextCreated(): Int {
         // Previous EGL context (if any) is already destroyed; zero stale handles without glDelete*
         oesProgram.onContextLost()
+        halationPass.onContextLost()
         oesTextureId = 0
         lutTextureId = 0
         lutSize = 0
         oesProgram.compile()
+        halationPass.compile()
         val textures = IntArray(1)
         GLES30.glGenTextures(1, textures, 0)
         oesTextureId = textures[0]
@@ -61,6 +64,17 @@ class PresetGlRenderer {
         blurAmount: Float = 0f
     ) {
         if (oesTextureId == 0) return
+        val halationTexId = if (grade.halation > 0.001f && blurAmount <= 0.001f) {
+            halationPass.render(
+                inputTextureId = oesTextureId,
+                texMatrix = texMatrix,
+                viewportWidth = viewportWidth,
+                viewportHeight = viewportHeight,
+                restoreFboId = 0
+            )
+        } else {
+            0
+        }
         oesProgram.draw(
             inputTextureId = oesTextureId,
             texMatrix = texMatrix,
@@ -74,7 +88,8 @@ class PresetGlRenderer {
             timeSec = timeSec,
             viewportX = viewportX,
             viewportY = viewportY,
-            blurAmount = blurAmount
+            blurAmount = blurAmount,
+            halationTextureId = halationTexId
         )
     }
 
@@ -86,6 +101,7 @@ class PresetGlRenderer {
             GLES30.glDeleteTextures(1, intArrayOf(oesTextureId), 0)
             oesTextureId = 0
         }
+        halationPass.release()
         oesProgram.release()
     }
 }

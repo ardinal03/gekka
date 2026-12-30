@@ -10,6 +10,7 @@ import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
@@ -121,7 +122,8 @@ class DomainUseCasesTest {
             presetName: String,
             frameConfig: SignatureFrameConfig,
             deviceMarketingName: String,
-            dateStampText: String?
+            dateStampText: String?,
+            cropTransform: PhotoCropTransform
         ): MediaUri {
             lastExportedGrade = grade
             lastPresetName = presetName

@@ -31,7 +31,8 @@ data class AppSettings(
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
-    val standardModeBannerDismissed: Boolean = false
+    val standardModeBannerDismissed: Boolean = false,
+    val hasSeenSwipeHint: Boolean = false
 )
 
 /**

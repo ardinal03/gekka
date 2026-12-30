@@ -255,4 +255,64 @@ class LocalPresetStoreTest {
                 scope.cancel()
             }
         }
+
+    @Test
+    fun `loads and caches all 17 bundled 3D film LUT assets and protects bundled paths on custom delete`() {
+        val dir = tempFolder.newFolder("gekka_bundled_luts")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "bundled_ds.preferences_pb"), scope)
+        val assetsRoot = File("src/main/assets")
+        var openCount = 0
+        try {
+            val repo = LocalPresetRepository(
+                rootDir = dir,
+                settingsDataStore = dataStore,
+                ioScope = scope,
+                bundledLutOpener = { relPath ->
+                    openCount++
+                    File(assetsRoot, relPath).takeIf { it.isFile }?.inputStream()
+                }
+            )
+            BuiltInPresets.ALL.forEach { preset ->
+                val lutPath = preset.lutAssetPath!!
+                val lut = repo.loadLut(lutPath)
+                assertNotNull("Failed to load bundled LUT $lutPath", lut)
+                assertEquals(17, lut!!.size)
+                assertEquals(17 * 17 * 17 * 3, lut.rgbData.size)
+                if (preset.grade.saturation <= 0.001f) {
+                    // Verify monochrome LUT outputs pure neutral R==G==B across every sample
+                    for (i in lut.rgbData.indices step 3) {
+                        assertEquals(lut.rgbData[i], lut.rgbData[i + 1], 0.0002f)
+                        assertEquals(lut.rgbData[i + 1], lut.rgbData[i + 2], 0.0002f)
+                    }
+                }
+            }
+            assertEquals(17, openCount)
+
+            // Second lookup hits in-memory cache with zero extra disk opens
+            assertNotNull(repo.loadLut(BuiltInPresets.GOLD_200.lutAssetPath!!))
+            assertEquals(17, openCount)
+
+            // Custom preset derived from a bundled LUT persists its asset:// path and never deletes the asset
+            val derived = repo.saveCustomPreset(
+                name = "Gold Custom",
+                taglineId = "",
+                grade = ColorGradeParams(warmth = 0.15f, glowStyle = BuiltInPresets.GOLD_200.grade.glowStyle),
+                lutAssetPath = BuiltInPresets.GOLD_200.lutAssetPath
+            )
+            val reloaded = LocalPresetRepository(
+                rootDir = dir,
+                settingsDataStore = dataStore,
+                ioScope = scope,
+                bundledLutOpener = { relPath -> File(assetsRoot, relPath).takeIf { it.isFile }?.inputStream() }
+            )
+            val reloadedDerived = reloaded.presets.value.first { it.id == derived.id }
+            assertEquals(BuiltInPresets.GOLD_200.lutAssetPath, reloadedDerived.lutAssetPath)
+            assertEquals(BuiltInPresets.GOLD_200.grade.glowStyle, reloadedDerived.grade.glowStyle)
+            assertTrue(reloaded.deleteCustomPreset(derived.id))
+            assertTrue(File(assetsRoot, "luts/gold_200.cube").exists())
+        } finally {
+            scope.cancel()
+        }
+    }
 }

@@ -113,6 +113,20 @@ data class CameraPreset(
     }
 }
 
+/**
+ * Optical glow character paired automatically per preset behind the 1-tap Glow toggle:
+ * - [EMULSION_RED]: Authentic CineStill / remjet-removed red-orange film halation around bright lights.
+ * - [GOLDEN_BLOOM]: Warm sunlit highlight bloom for golden daylight film stocks.
+ * - [PRO_MIST]: Neutral dreamy Black Pro-Mist optical diffusion for soft editorial & classic looks.
+ * - [NEON_MIST]: Soft violet-cool glow for urban neon night looks.
+ */
+enum class GlowStyle(val tintR: Float, val tintG: Float, val tintB: Float) {
+    EMULSION_RED(1.0f, 0.34f, 0.14f),
+    GOLDEN_BLOOM(1.0f, 0.78f, 0.48f),
+    PRO_MIST(0.98f, 0.94f, 0.90f),
+    NEON_MIST(0.76f, 0.62f, 1.0f)
+}
+
 data class ColorGradeParams(
     val exposureBias: Float = 0f,
     val contrast: Float = 1.0f,
@@ -127,7 +141,8 @@ data class ColorGradeParams(
     val halationAmount: Float = 0f,
     val vignetteAmount: Float = 0f,
     val fadeBlack: Float = 0f,
-    val defaultLutIntensity: Float = 1.0f
+    val defaultLutIntensity: Float = 1.0f,
+    val glowStyle: GlowStyle = GlowStyle.PRO_MIST
 )
 
 data class SimpleTweak(
@@ -167,8 +182,12 @@ data class ResolvedShaderGrade(
     val halation: Float,
     val vignette: Float,
     val fadeBlack: Float,
-    val lutAssetPath: String? = null
-)
+    val lutAssetPath: String? = null,
+    val glowStyle: GlowStyle = GlowStyle.PRO_MIST
+) {
+    val isMonochrome: Boolean
+        get() = saturation <= 0.05f
+}
 
 data class HardwareRecipe(
     val preferredLens: LensType? = null,

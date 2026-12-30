@@ -51,7 +51,8 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
                 halationAmount = resolved.halation,
                 vignetteAmount = resolved.vignette,
                 fadeBlack = resolved.fadeBlack,
-                defaultLutIntensity = effectiveIntensity
+                defaultLutIntensity = effectiveIntensity,
+                glowStyle = resolved.glowStyle
             )
         }
         val savedOpticalFx = if (isZeroStrength) {

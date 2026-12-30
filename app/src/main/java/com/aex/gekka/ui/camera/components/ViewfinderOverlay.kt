@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -311,17 +312,29 @@ fun ViewfinderHudOverlays(
                 .padding(bottom = 32.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Text(
-                text = String.format(Locale.US, "%.1f×", currentZoomRatio),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = GekkaHudFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum",
-                    shadow = hudShadow
-                ),
-                color = GekkaColors.AccentAmber,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = String.format(Locale.US, "%.1f×", currentZoomRatio),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = GekkaHudFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                        shadow = hudShadow
+                    ),
+                    color = GekkaColors.AccentAmber,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                )
+                Text(
+                    text = stringResource(GekkaStringMapper.zoomRoleRes(currentZoomRatio)),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        shadow = hudShadow
+                    ),
+                    color = GekkaColors.TextPrimary.copy(alpha = 0.88f),
+                    maxLines = 1
+                )
+            }
         }
     }
 

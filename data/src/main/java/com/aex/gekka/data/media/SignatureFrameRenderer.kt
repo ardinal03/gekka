@@ -58,6 +58,23 @@ object SignatureFrameRenderer {
             canvas.drawColor(bgColor)
             canvas.drawBitmap(source, layout.photoOffsetX.toFloat(), layout.photoOffsetY.toFloat(), null)
 
+            // Crisp hairline edge framing the photograph so bright skies stay defined on Clean White
+            // and dark night edges stay cleanly separated on Matte Black.
+            val photoRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = max(1f, layout.photoOffsetX * 0.03f)
+                color = if (isWhite) 0x18000000 else 0x22FFFFFF
+            }
+            val leftEdge = layout.photoOffsetX.toFloat()
+            val topEdge = layout.photoOffsetY.toFloat()
+            canvas.drawRect(
+                leftEdge,
+                topEdge,
+                leftEdge + source.width.toFloat(),
+                topEdge + source.height.toFloat(),
+                photoRimPaint
+            )
+
             val barTop = (layout.photoOffsetY + source.height).toFloat()
             val barCenterY = barTop + layout.bottomBarHeight * SignatureFrame.BAR_TEXT_BASELINE_RATIO
             var textSizePx = max(SignatureFrame.MIN_TEXT_SIZE_PX, layout.bottomBarHeight * SignatureFrame.TEXT_SIZE_RATIO)

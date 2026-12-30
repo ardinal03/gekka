@@ -3,6 +3,7 @@ package com.aex.gekka.data.media
 import android.graphics.Bitmap
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
@@ -35,14 +36,25 @@ class GalleryPreviewLoader(
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
         presetName: String,
-        dateStampText: String? = null
+        dateStampText: String? = null,
+        cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): Bitmap? = withContext(Dispatchers.Default) {
         if (original.isRecycled) return@withContext null
+        var cropped: Bitmap? = null
         var graded: Bitmap? = null
         var stamped: Bitmap? = null
         runCatching {
-            val safeGraded = bitmapGrader.grade(original, grade, lutData)
+            val safeCropped = PhotoCropRenderer.applyIfNeeded(original, cropTransform)
+            cropped = safeCropped
+            if (!isActive) {
+                if (safeCropped !== original && !safeCropped.isRecycled) safeCropped.recycle()
+                return@runCatching null
+            }
+            val safeGraded = bitmapGrader.grade(safeCropped, grade, lutData)
             graded = safeGraded
+            if (safeCropped !== original && safeGraded !== safeCropped && !safeCropped.isRecycled) {
+                safeCropped.recycle()
+            }
             if (!isActive) {
                 if (safeGraded !== original && !safeGraded.isRecycled) safeGraded.recycle()
                 return@runCatching null
@@ -72,9 +84,11 @@ class GalleryPreviewLoader(
             framed
         }.onFailure {
             val s = stamped
-            if (s != null && s !== graded && s !== original && !s.isRecycled) s.recycle()
+            if (s != null && s !== graded && s !== cropped && s !== original && !s.isRecycled) s.recycle()
             val g = graded
-            if (g != null && g !== original && !g.isRecycled) g.recycle()
+            if (g != null && g !== cropped && g !== original && !g.isRecycled) g.recycle()
+            val c = cropped
+            if (c != null && c !== original && !c.isRecycled) c.recycle()
         }.getOrNull()
     }
 

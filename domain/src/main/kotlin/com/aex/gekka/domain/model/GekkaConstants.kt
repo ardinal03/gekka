@@ -35,8 +35,14 @@ object GekkaConstants {
         const val CUSTOM_PRESET_ID_PREFIX = "custom_"
         const val LUT_FILE_PREFIX = "lut_"
         const val LUT_FILE_EXT = ".cube"
+        const val BUNDLED_LUT_PREFIX = "asset://luts/"
         const val DEFAULT_CUSTOM_PRESET_NAME = "Preset Saya"
         const val DEFAULT_CUSTOM_LUT_NAME = "Custom LUT"
+
+        fun bundledLutPath(presetId: String): String = "$BUNDLED_LUT_PREFIX$presetId$LUT_FILE_EXT"
+
+        fun isBundledLutPath(path: String?): Boolean =
+            path != null && path.startsWith(BUNDLED_LUT_PREFIX)
     }
 
     object Device {
@@ -78,7 +84,9 @@ object GekkaConstants {
         const val GRAIN_COARSE = 0.18f
         const val DEFAULT_GLOW_HALATION = 0.22f
         const val DATE_STAMP_COLOR_ARGB = 0xFFFF6E24.toInt()
+        const val DATE_STAMP_CORE_ARGB = 0xFFFFB057.toInt()
         const val DATE_STAMP_GLOW_ARGB = 0xCCFF3D00.toInt()
+        const val DATE_STAMP_OUTER_GLOW_ARGB = 0x77FF2A00.toInt()
         const val DATE_STAMP_TEXT_SIZE_RATIO = 0.036f
         const val DATE_STAMP_MIN_TEXT_SIZE_PX = 18f
         const val DATE_STAMP_MARGIN_RATIO = 0.048f
@@ -90,6 +98,8 @@ object GekkaConstants {
         const val DEFAULT_COOLDOWN_MS = 8_000L
         const val LOW_LIGHT_ISO = 1600
         const val LOW_LIGHT_BRIGHTNESS = 0.22f
+        const val VERY_LOW_LIGHT_ISO = 3200
+        const val VERY_LOW_LIGHT_BRIGHTNESS = 0.14f
         const val MACRO_DIOPTERS = 7.0f
         const val PORTRAIT_FACE_AREA = 0.08f
         const val CONCERT_MIN_ZOOM = 4.5f
@@ -141,5 +151,10 @@ object GekkaConstants {
         const val TEXEL_SIZE = "uTexelSize"
         const val VIEWPORT_ASPECT = "uViewportAspect"
         const val BLUR_AMOUNT = "uBlurAmount"
+        const val HALATION_TEX = "uHalationTex"
+        const val HAS_HALATION_TEX = "uHasHalationTex"
+        const val HALATION_TINT = "uHalationTint"
+        const val GRAIN_CHROMA = "uGrainChroma"
+        const val BLUR_DIRECTION = "uBlurDirection"
     }
 }

@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -640,6 +643,41 @@ fun CameraScreen(
                             onDismiss = viewModel::dismissSmartHint
                         )
                     }
+                }
+
+                // 1-Time Gentle Beginner Whisper ("Swipe left/right to switch looks") — zero modal popup
+                val showSwipeWhisper = state.showSwipeWhisper &&
+                    !showSmartHint &&
+                    state.presetSwipeBannerName == null &&
+                    !state.isRecordingVideo &&
+                    activeBottomPanel == BottomDeckPanel.IDLE &&
+                    !state.isTweakSheetOpen &&
+                    !state.isSettingsSheetOpen
+                LaunchedEffect(showSwipeWhisper) {
+                    if (showSwipeWhisper) {
+                        delay(5_500L)
+                        viewModel.dismissSwipeWhisper()
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showSwipeWhisper,
+                    enter = fadeIn(tween(260)),
+                    exit = fadeOut(tween(220)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.whisper_swipe_presets),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            shadow = Shadow(
+                                color = Color.Black.copy(alpha = 0.92f),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 10f
+                            )
+                        ),
+                        color = GekkaColors.TextPrimary.copy(alpha = 0.88f)
+                    )
                 }
             }
         }

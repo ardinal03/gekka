@@ -68,7 +68,6 @@ fun EditorTopBar(
     onRevert: () -> Unit,
     onSave: () -> Unit,
     onSaveCustomPreset: () -> Unit,
-    onImportCubeLut: () -> Unit,
     onExitEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -165,15 +164,6 @@ fun EditorTopBar(
                     onClick = {
                         menuExpanded = false
                         onSaveCustomPreset()
-                    }
-                )
-                EditorMenuActionRow(
-                    label = stringResource(R.string.editor_import_cube_row),
-                    enabled = true,
-                    accent = false,
-                    onClick = {
-                        menuExpanded = false
-                        onImportCubeLut()
                     }
                 )
                 EditorMenuActionRow(

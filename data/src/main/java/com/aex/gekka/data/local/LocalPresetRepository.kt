@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -40,7 +41,8 @@ class LocalPresetRepository(
     ),
     private val ioScope: CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
-    )
+    ),
+    bundledLutOpener: ((String) -> InputStream?)? = null
 ) : PresetRepository {
 
     private sealed interface SettingsQueueOp {
@@ -48,7 +50,8 @@ class LocalPresetRepository(
         data class Sync(val ack: CompletableDeferred<Unit>) : SettingsQueueOp
     }
 
-    private val diskStore = PresetCatalogDiskStore(rootDir)
+    private val diskStore = PresetCatalogDiskStore(rootDir, bundledLutOpener)
+    private val lutCache = ConcurrentHashMap<String, CubeLutData>()
     private val catalogLock = Any()
     private val settingsLock = Any()
     private val pendingSettingsWrites = AtomicInteger(0)
@@ -161,10 +164,14 @@ class LocalPresetRepository(
             if (index < 0) return@synchronized false
             val removed = customPresets.removeAt(index)
             favoriteIds.remove(presetId)
-            // Only delete internal .cube LUT if no surviving derived custom preset still references it
+            // Only delete internal .cube LUT if it is user-owned and no surviving custom preset references it
             val lutPath = removed.lutAssetPath
-            if (lutPath != null && customPresets.none { it.lutAssetPath == lutPath }) {
+            if (lutPath != null &&
+                !Storage.isBundledLutPath(lutPath) &&
+                customPresets.none { it.lutAssetPath == lutPath }
+            ) {
                 diskStore.deleteOwnedLutIfPresent(lutPath)
+                lutCache.remove(lutPath)
             }
             persistAndEmitLocked()
             true
@@ -196,7 +203,19 @@ class LocalPresetRepository(
         )
     }
 
-    override fun loadLut(lutAssetPath: String): CubeLutData? = diskStore.loadCubeLut(lutAssetPath)
+    override fun loadLut(lutAssetPath: String): CubeLutData? {
+        lutCache[lutAssetPath]?.let { return it }
+        val loaded = diskStore.loadCubeLut(lutAssetPath) ?: return null
+        if (lutCache.size >= MAX_CACHED_LUTS) {
+            val evictKey = lutCache.keys.firstOrNull { !Storage.isBundledLutPath(it) }
+                ?: lutCache.keys.firstOrNull()
+            if (evictKey != null) {
+                lutCache.remove(evictKey)
+            }
+        }
+        lutCache[lutAssetPath] = loaded
+        return loaded
+    }
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
         synchronized(settingsLock) {
@@ -245,5 +264,9 @@ class LocalPresetRepository(
         val builtIns = BuiltInPresets.ALL.map { it.copy(isFavorite = it.id in favoriteIds) }
         val customs = customPresets.map { it.copy(isFavorite = it.id in favoriteIds) }
         _presets.value = customs + builtIns
+    }
+
+    private companion object {
+        private const val MAX_CACHED_LUTS = 24
     }
 }

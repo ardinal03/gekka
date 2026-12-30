@@ -15,6 +15,7 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
 
     private var programId: Int = 0
     private var dummyLutTexId: Int = 0
+    private var dummyHalationTexId: Int = 0
     private val quadBuffer: FloatBuffer = createQuadBuffer()
 
     private var uTexMatrixLoc = -1
@@ -35,7 +36,11 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
     private var uVibranceLoc = -1
     private var uClarityLoc = -1
     private var uGrainLoc = -1
+    private var uGrainChromaLoc = -1
     private var uHalationLoc = -1
+    private var uHalationTintLoc = -1
+    private var uHasHalationTexLoc = -1
+    private var uHalationTexLoc = -1
     private var uVignetteLoc = -1
     private var uFadeBlackLoc = -1
     private var uTimeSecLoc = -1
@@ -46,10 +51,11 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
     fun onContextLost() {
         programId = 0
         dummyLutTexId = 0
+        dummyHalationTexId = 0
     }
 
     fun compile() {
-        if (programId != 0 || dummyLutTexId != 0) {
+        if (programId != 0 || dummyLutTexId != 0 || dummyHalationTexId != 0) {
             release()
         }
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, ShaderSources.VERTEX_SHADER_QUAD)
@@ -97,7 +103,11 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         uVibranceLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIBRANCE)
         uClarityLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.CLARITY)
         uGrainLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.GRAIN)
+        uGrainChromaLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.GRAIN_CHROMA)
         uHalationLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HALATION)
+        uHalationTintLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HALATION_TINT)
+        uHasHalationTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HAS_HALATION_TEX)
+        uHalationTexLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HALATION_TEX)
         uVignetteLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIGNETTE)
         uFadeBlackLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.FADE_BLACK)
         uTimeSecLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TIME_SEC)
@@ -105,12 +115,16 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         uViewportAspectLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIEWPORT_ASPECT)
         uBlurAmountLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.BLUR_AMOUNT)
         dummyLutTexId = createDummy3dTexture()
+        dummyHalationTexId = createDummy2dTexture()
 
-        // Bind distinct texture units immediately so samplerExternalOES/sampler2D (unit 0)
-        // and sampler3D (unit 1) can NEVER collide and trigger GL_INVALID_OPERATION (0x502).
+        // Bind distinct texture units immediately so samplerExternalOES/sampler2D (unit 0),
+        // sampler3D (unit 1), and halation sampler2D (unit 2) can NEVER collide (0x502).
         GLES30.glUseProgram(programId)
         GLES30.glUniform1i(uInputTexLoc, 0)
         GLES30.glUniform1i(uLutTexLoc, 1)
+        if (uHalationTexLoc >= 0) {
+            GLES30.glUniform1i(uHalationTexLoc, 2)
+        }
         GLES30.glUseProgram(0)
     }
 
@@ -127,7 +141,8 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         timeSec: Float = 0f,
         viewportX: Int = 0,
         viewportY: Int = 0,
-        blurAmount: Float = 0f
+        blurAmount: Float = 0f,
+        halationTextureId: Int = 0
     ) {
         if (programId == 0) return
 
@@ -146,7 +161,18 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         GLES30.glUniform1f(uVibranceLoc, grade.vibrance)
         GLES30.glUniform1f(uClarityLoc, grade.clarity)
         GLES30.glUniform1f(uGrainLoc, grade.grain)
+        if (uGrainChromaLoc >= 0) {
+            GLES30.glUniform1f(uGrainChromaLoc, if (grade.isMonochrome) 0f else COLOR_GRAIN_CHROMA)
+        }
         GLES30.glUniform1f(uHalationLoc, grade.halation)
+        if (uHalationTintLoc >= 0) {
+            GLES30.glUniform3f(
+                uHalationTintLoc,
+                grade.glowStyle.tintR,
+                grade.glowStyle.tintG,
+                grade.glowStyle.tintB
+            )
+        }
         GLES30.glUniform1f(uVignetteLoc, grade.vignette)
         GLES30.glUniform1f(uFadeBlackLoc, grade.fadeBlack)
         GLES30.glUniform1f(uTimeSecLoc, timeSec)
@@ -185,6 +211,17 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
             GLES30.glUniform1i(uHasLutLoc, 0)
             GLES30.glUniform1f(uLutSizeLoc, 0f)
         }
+        if (uHalationTexLoc >= 0) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+            GLES30.glUniform1i(uHalationTexLoc, 2)
+            if (halationTextureId != 0 && grade.halation > 0.001f) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, halationTextureId)
+                GLES30.glUniform1i(uHasHalationTexLoc, 1)
+            } else {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dummyHalationTexId)
+                GLES30.glUniform1i(uHasHalationTexLoc, 0)
+            }
+        }
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 
         val strideBytes = 4 * 4
@@ -200,6 +237,8 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
 
         GLES30.glDisableVertexAttribArray(0)
         GLES30.glDisableVertexAttribArray(1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -207,6 +246,10 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
     }
 
     fun release() {
+        if (dummyHalationTexId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(dummyHalationTexId), 0)
+            dummyHalationTexId = 0
+        }
         if (dummyLutTexId != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(dummyLutTexId), 0)
             dummyLutTexId = 0
@@ -215,6 +258,35 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
             GLES30.glDeleteProgram(programId)
             programId = 0
         }
+    }
+
+    private fun createDummy2dTexture(): Int {
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        val texId = ids[0]
+        if (texId == 0) return 0
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        val pixel = ByteBuffer.allocateDirect(4).apply {
+            put(0); put(0); put(0); put(-1)
+            position(0)
+        }
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D,
+            0,
+            GLES30.GL_RGBA8,
+            1,
+            1,
+            0,
+            GLES30.GL_RGBA,
+            GLES30.GL_UNSIGNED_BYTE,
+            pixel
+        )
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        return texId
     }
 
     private fun createDummy3dTexture(): Int {
@@ -266,6 +338,7 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
     }
 
     companion object {
+        private const val COLOR_GRAIN_CHROMA = 0.28f
         private val DEFAULT_MIN = floatArrayOf(0f, 0f, 0f)
         private val DEFAULT_MAX = floatArrayOf(1f, 1f, 1f)
 

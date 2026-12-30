@@ -1,0 +1,46 @@
+package com.aex.gekka.domain.preset
+
+import com.aex.gekka.domain.model.EditorCropAspect
+import com.aex.gekka.domain.model.PhotoCropTransform
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PhotoCropTransformTest {
+
+    @Test
+    fun `identity transform detects no-op and rotation wraps modulo 4`() {
+        assertTrue(PhotoCropTransform.IDENTITY.isIdentity)
+        val r1 = PhotoCropTransform.IDENTITY.rotatedClockwise()
+        assertFalse(r1.isIdentity)
+        assertEquals(1, r1.normalizedQuarterTurns)
+        val r4 = r1.rotatedClockwise().rotatedClockwise().rotatedClockwise()
+        assertTrue(r4.isIdentity)
+        assertEquals(0, r4.normalizedQuarterTurns)
+    }
+
+    @Test
+    fun `straighten scale grows monotonically to prevent black corners and clamps safely`() {
+        assertEquals(1f, PhotoCropTransform.computeInscribedScale(4000, 3000, 0f), 0.0001f)
+        val scale5 = PhotoCropTransform.computeInscribedScale(4000, 3000, 5f)
+        val scale15 = PhotoCropTransform.computeInscribedScale(4000, 3000, 15f)
+        assertTrue(scale5 > 1.05f)
+        assertTrue(scale15 > scale5)
+
+        val clamped = PhotoCropTransform(straightenDegrees = 99f).normalized()
+        assertEquals(45f, clamped.straightenDegrees, 0.001f)
+    }
+
+    @Test
+    fun `center crop respects source orientation for landscape and portrait photos`() {
+        // Landscape 4000x3000 cropped to 1:1 -> 3000x3000
+        assertEquals(3000 to 3000, PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_1_1))
+        // Landscape 4000x3000 cropped to 16:9 -> 4000x2250
+        assertEquals(4000 to 2250, PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_16_9))
+        // Portrait 3000x4000 cropped to 16:9 -> 2250x4000
+        assertEquals(2250 to 4000, PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.RATIO_16_9))
+        // Original keeps exact dimensions
+        assertEquals(3000 to 4000, PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.ORIGINAL))
+    }
+}

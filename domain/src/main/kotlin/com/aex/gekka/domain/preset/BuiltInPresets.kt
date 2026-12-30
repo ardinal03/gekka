@@ -3,15 +3,18 @@ package com.aex.gekka.domain.preset
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.ColorGradeParams
 import com.aex.gekka.domain.model.ExtensionMode
+import com.aex.gekka.domain.model.GekkaConstants.Storage
+import com.aex.gekka.domain.model.GlowStyle
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PresetCategory
 
 /**
- * Curated 17-preset v3 catalog ("Pro Engine, Point-and-Shoot Simplicity") organized across
- * 3 character tabs (`ANALOG`, `CCD_2000S`, `MODERN`) with 5 starred Daily Picks, 1-line Indonesian
- * situation hints, and decoupled curated Optical FX auto-pairing defaults.
+ * Curated 17-preset catalog ("Pro Engine, Point-and-Shoot Simplicity") backed by precision
+ * bundled 17³ `.cube` 3D Film LUTs (`asset://luts/<id>.cube`) across 3 character tabs
+ * (`ANALOG`, `CCD_2000S`, `MODERN`) with 5 starred Daily Picks, tailored [GlowStyle] profiles,
+ * and decoupled curated Optical FX auto-pairing defaults.
  */
 object BuiltInPresets {
 
@@ -23,21 +26,14 @@ object BuiltInPresets {
         taglineId = "Hangat keemasan; paling aman untuk sore hari & foto orang.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = 0.04f,
-            contrast = 0.98f,
-            highlights = -0.22f,
-            shadows = 0.14f,
-            warmth = 0.24f,
-            tint = 0.05f,
-            saturation = 0.98f,
-            vibrance = 0.10f,
             clarity = -0.10f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.12f,
-            fadeBlack = 0.04f
+            glowStyle = GlowStyle.GOLDEN_BLOOM
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("gold_200"),
         isDailyPick = true,
         isFavorite = true
     )
@@ -48,21 +44,14 @@ object BuiltInPresets {
         taglineId = "Warna segar & kontras; cocok untuk jalanan & cuaca mendung.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = -0.02f,
-            contrast = 1.12f,
-            highlights = -0.18f,
-            shadows = -0.04f,
-            warmth = -0.08f,
-            tint = -0.07f,
-            saturation = 0.96f,
-            vibrance = 0.15f,
             clarity = 0.06f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.15f,
-            fadeBlack = 0.03f
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("superia_400")
     )
 
     val CINE_800T = CameraPreset(
@@ -71,21 +60,15 @@ object BuiltInPresets {
         taglineId = "Nuansa film malam; memunculkan pendar merah pada lampu kota.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = -0.08f,
-            contrast = 1.14f,
-            highlights = -0.52f,
-            shadows = 0.18f,
-            warmth = -0.16f,
-            tint = 0.05f,
-            saturation = 1.04f,
-            vibrance = 0.12f,
             clarity = 0.02f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
-            halationAmount = 0.28f,
-            vignetteAmount = 0.22f
+            halationAmount = 0.30f,
+            vignetteAmount = 0.22f,
+            glowStyle = GlowStyle.EMULSION_RED
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("cine_800t"),
         isDailyPick = true,
         isFavorite = true
     )
@@ -96,19 +79,13 @@ object BuiltInPresets {
         taglineId = "Warna klasik & tegas; pas untuk bangunan & cahaya matahari terik.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = -0.04f,
-            contrast = 1.18f,
-            highlights = -0.24f,
-            shadows = -0.10f,
-            warmth = 0.10f,
-            tint = 0.02f,
-            saturation = 1.06f,
-            vibrance = 0.10f,
             clarity = 0.12f,
-            vignetteAmount = 0.18f
+            vignetteAmount = 0.18f,
+            glowStyle = GlowStyle.GOLDEN_BLOOM
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("koda_64")
     )
 
     val VELVIA_50 = CameraPreset(
@@ -117,19 +94,13 @@ object BuiltInPresets {
         taglineId = "Warna sangat hidup & dramatis; ideal untuk pemandangan alam & langit.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = -0.02f,
-            contrast = 1.20f,
-            highlights = -0.20f,
-            shadows = -0.06f,
-            warmth = 0.04f,
-            tint = 0.06f,
-            saturation = 1.24f,
-            vibrance = 0.22f,
             clarity = 0.10f,
-            vignetteAmount = 0.14f
+            vignetteAmount = 0.14f,
+            glowStyle = GlowStyle.GOLDEN_BLOOM
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("velvia_50")
     )
 
     val HP5_400_BW = CameraPreset(
@@ -138,19 +109,15 @@ object BuiltInPresets {
         taglineId = "Hitam putih klasik yang lembut; bagus untuk ekspresi & candid.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = 0.02f,
-            contrast = 1.08f,
-            highlights = -0.18f,
-            shadows = 0.14f,
             saturation = 0.0f,
-            vibrance = 0.0f,
             clarity = -0.04f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.18f,
-            fadeBlack = 0.05f
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("hp5_400_bw")
     )
 
     val TRIX_400_BW = CameraPreset(
@@ -159,18 +126,15 @@ object BuiltInPresets {
         taglineId = "Hitam putih tegas & dramatis; cocok untuk permainan bayangan.",
         category = PresetCategory.ANALOG,
         grade = ColorGradeParams(
-            exposureBias = -0.05f,
-            contrast = 1.30f,
-            highlights = -0.14f,
-            shadows = -0.16f,
             saturation = 0.0f,
-            vibrance = 0.0f,
             clarity = 0.18f,
             grainAmount = GrainLevel.COARSE.shaderAmount,
-            vignetteAmount = 0.26f
+            vignetteAmount = 0.26f,
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("trix_400_bw")
     )
 
     // --- Tab 2: 2000s CCD (5 Digicam & Classic Digital Looks) ---
@@ -181,20 +145,14 @@ object BuiltInPresets {
         taglineId = "Vibe kamera digital awal 2000-an; pas untuk hangout bareng teman.",
         category = PresetCategory.CCD_2000S,
         grade = ColorGradeParams(
-            exposureBias = 0.04f,
-            contrast = 1.08f,
-            highlights = -0.08f,
-            shadows = 0.12f,
-            warmth = -0.10f,
-            tint = -0.04f,
-            saturation = 1.08f,
-            vibrance = 0.10f,
             clarity = 0.04f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
-            vignetteAmount = 0.14f
+            vignetteAmount = 0.14f,
+            glowStyle = GlowStyle.NEON_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("cyber_2004"),
         isDailyPick = true,
         isFavorite = true
     )
@@ -205,19 +163,13 @@ object BuiltInPresets {
         taglineId = "Warna retro cerah & unik; cocok untuk kafe & objek warna-warni.",
         category = PresetCategory.CCD_2000S,
         grade = ColorGradeParams(
-            exposureBias = 0.06f,
-            contrast = 1.12f,
-            highlights = -0.12f,
-            shadows = 0.14f,
-            warmth = 0.16f,
-            tint = 0.04f,
-            saturation = 1.16f,
-            vibrance = 0.18f,
             clarity = 0.10f,
-            vignetteAmount = 0.10f
+            vignetteAmount = 0.10f,
+            glowStyle = GlowStyle.GOLDEN_BLOOM
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("finepix_chrome")
     )
 
     val DV_CAM_2001 = CameraPreset(
@@ -226,26 +178,19 @@ object BuiltInPresets {
         taglineId = "Nuansa rekaman camcorder lama; santai & nostalgik.",
         category = PresetCategory.CCD_2000S,
         grade = ColorGradeParams(
-            exposureBias = 0.02f,
-            contrast = 1.04f,
-            highlights = 0.06f,
-            shadows = 0.16f,
-            warmth = 0.12f,
-            tint = -0.06f,
-            saturation = 0.90f,
-            vibrance = 0.04f,
             clarity = -0.25f,
             grainAmount = GrainLevel.COARSE.shaderAmount,
             halationAmount = 0.24f,
             vignetteAmount = 0.20f,
-            fadeBlack = 0.06f
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(
             preferredExtension = ExtensionMode.AUTO,
             preferredVideoFps = 30,
             reduceEdgeSharpening = true
         ),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("dv_cam_2001")
     )
 
     val DSLR_CLASSIC = CameraPreset(
@@ -254,19 +199,13 @@ object BuiltInPresets {
         taglineId = "Warna natural kamera profesional era 2000-an; pas untuk foto portrait.",
         category = PresetCategory.CCD_2000S,
         grade = ColorGradeParams(
-            exposureBias = 0.03f,
-            contrast = 1.05f,
-            highlights = -0.20f,
-            shadows = 0.12f,
-            warmth = 0.08f,
-            tint = 0.04f,
-            saturation = 0.98f,
-            vibrance = 0.10f,
             clarity = -0.08f,
-            vignetteAmount = 0.12f
+            vignetteAmount = 0.12f,
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("dslr_classic")
     )
 
     val PARTY_FLASH = CameraPreset(
@@ -275,21 +214,15 @@ object BuiltInPresets {
         taglineId = "Efek kamera saku dengan flash malam hari (nyalakan flash).",
         category = PresetCategory.CCD_2000S,
         grade = ColorGradeParams(
-            exposureBias = 0.06f,
-            contrast = 1.16f,
-            highlights = -0.10f,
-            shadows = -0.08f,
-            warmth = -0.04f,
-            tint = 0.03f,
-            saturation = 1.06f,
-            vibrance = 0.08f,
             clarity = 0.08f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
-            halationAmount = 0.22f,
-            vignetteAmount = 0.24f
+            halationAmount = 0.24f,
+            vignetteAmount = 0.24f,
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("party_flash")
     )
 
     // --- Tab 3: MODERN (5 Clean & Cinematic Looks) ---
@@ -300,18 +233,10 @@ object BuiltInPresets {
         taglineId = "Tampilan ala film layar lebar; warna kulit tetap bersih & natural.",
         category = PresetCategory.MODERN,
         grade = ColorGradeParams(
-            exposureBias = -0.05f,
-            contrast = 1.14f,
-            highlights = -0.28f,
-            shadows = 0.10f,
-            warmth = -0.08f,
-            tint = -0.04f,
-            saturation = 0.96f,
-            vibrance = 0.12f,
             clarity = 0.02f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.18f,
-            fadeBlack = 0.04f
+            glowStyle = GlowStyle.EMULSION_RED
         ),
         hardware = HardwareRecipe(
             preferredExtension = ExtensionMode.AUTO,
@@ -319,6 +244,7 @@ object BuiltInPresets {
             reduceEdgeSharpening = true
         ),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("cinema_2383"),
         isDailyPick = true,
         isFavorite = true
     )
@@ -329,18 +255,13 @@ object BuiltInPresets {
         taglineId = "Warna jujur & rapi tanpa berlebihan; cocok untuk travel & makanan.",
         category = PresetCategory.MODERN,
         grade = ColorGradeParams(
-            exposureBias = 0.0f,
-            contrast = 1.06f,
-            highlights = -0.18f,
-            shadows = 0.10f,
-            warmth = 0.02f,
-            saturation = 0.98f,
-            vibrance = 0.08f,
             clarity = -0.04f,
-            vignetteAmount = 0.08f
+            vignetteAmount = 0.08f,
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("docu_neutral"),
         isDailyPick = true,
         isFavorite = true
     )
@@ -351,21 +272,14 @@ object BuiltInPresets {
         taglineId = "Lembut ala majalah modern; pas untuk outfit & interior.",
         category = PresetCategory.MODERN,
         grade = ColorGradeParams(
-            exposureBias = 0.03f,
-            contrast = 0.96f,
-            highlights = -0.24f,
-            shadows = 0.14f,
-            warmth = 0.10f,
-            tint = 0.03f,
-            saturation = 0.90f,
-            vibrance = 0.06f,
             clarity = -0.14f,
-            halationAmount = 0.20f,
+            halationAmount = 0.22f,
             vignetteAmount = 0.14f,
-            fadeBlack = 0.08f
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("editorial_matte")
     )
 
     val NEON_NIGHT = CameraPreset(
@@ -374,20 +288,14 @@ object BuiltInPresets {
         taglineId = "Sentuhan biru-ungu modern untuk suasana kota di malam hari.",
         category = PresetCategory.MODERN,
         grade = ColorGradeParams(
-            exposureBias = -0.10f,
-            contrast = 1.18f,
-            highlights = -0.58f,
-            shadows = 0.18f,
-            warmth = -0.22f,
-            tint = 0.14f,
-            saturation = 1.12f,
-            vibrance = 0.16f,
             clarity = 0.08f,
-            halationAmount = 0.24f,
-            vignetteAmount = 0.22f
+            halationAmount = 0.26f,
+            vignetteAmount = 0.22f,
+            glowStyle = GlowStyle.NEON_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("neon_night")
     )
 
     val LEICA_MONO_BW = CameraPreset(
@@ -396,17 +304,14 @@ object BuiltInPresets {
         taglineId = "Hitam putih bersih & tajam; cocok untuk arsitektur & minimalis.",
         category = PresetCategory.MODERN,
         grade = ColorGradeParams(
-            exposureBias = -0.02f,
-            contrast = 1.24f,
-            highlights = -0.20f,
-            shadows = -0.08f,
             saturation = 0.0f,
-            vibrance = 0.0f,
             clarity = 0.25f,
-            vignetteAmount = 0.16f
+            vignetteAmount = 0.16f,
+            glowStyle = GlowStyle.PRO_MIST
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
-        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false)
+        defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
+        lutAssetPath = Storage.bundledLutPath("leica_mono_bw")
     )
 
     val DEFAULT: CameraPreset = DOCU_NEUTRAL

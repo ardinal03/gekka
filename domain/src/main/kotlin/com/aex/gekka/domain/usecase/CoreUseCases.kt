@@ -10,6 +10,7 @@ import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SimpleTweak
@@ -72,7 +73,8 @@ class ExportGradedPhotoUseCase(
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
         opticalFx: OpticalFxState = preset.defaultOpticalFx,
-        dateStampText: String? = null
+        dateStampText: String? = null,
+        cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
@@ -85,7 +87,8 @@ class ExportGradedPhotoUseCase(
             presetName = preset.name,
             frameConfig = frameConfig,
             deviceMarketingName = deviceMarketingName,
-            dateStampText = dateStampText
+            dateStampText = dateStampText,
+            cropTransform = cropTransform
         )
     }
 }

@@ -3,6 +3,7 @@ package com.aex.gekka.domain.repository
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
@@ -59,7 +60,8 @@ interface MediaRepository {
         presetName: String,
         frameConfig: SignatureFrameConfig,
         deviceMarketingName: String,
-        dateStampText: String? = null
+        dateStampText: String? = null,
+        cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): MediaUri?
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?

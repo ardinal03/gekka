@@ -3,6 +3,7 @@ package com.aex.gekka.domain.usecase
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoQualityOption
@@ -43,7 +44,8 @@ class VideoRecordingUseCasesTest {
             presetName: String,
             frameConfig: SignatureFrameConfig,
             deviceMarketingName: String,
-            dateStampText: String?
+            dateStampText: String?,
+            cropTransform: PhotoCropTransform
         ): MediaUri? = null
 
         override fun createPendingVideoUri(presetSlug: String): MediaUri =

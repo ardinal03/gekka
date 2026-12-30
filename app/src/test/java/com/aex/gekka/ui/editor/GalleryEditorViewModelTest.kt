@@ -2,9 +2,11 @@ package com.aex.gekka.ui.editor
 
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.EditorCropAspect
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.preset.BuiltInPresets
 import java.io.ByteArrayInputStream
@@ -61,7 +63,7 @@ class GalleryEditorViewModelTest {
             null
         },
         loadThumbnail = { null },
-        renderPreview = { _, _, _, _, _, _, _ -> null },
+        renderPreview = { _, _, _, _, _, _, _, _ -> null },
         openContentStream = openContentStream
     )
 
@@ -233,6 +235,33 @@ class GalleryEditorViewModelTest {
         awaitCondition { vm.uiState.value.galleryPhotos.size == 2 }
         assertEquals(0, vm.uiState.value.currentPhotoIndex)
         assertTrue(vm.uiState.value.galleryFocusEpoch > epochAfterInit)
+    }
+
+    @Test
+    fun `crop, rotate, and straighten edits integrate cleanly with Undo, Redo, and Revert`() = runBlocking {
+        val uri = MediaUri("content://media/external/images/media/70")
+        val vm = createViewModel(sourceUri = uri, startInEditMode = true)
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+        assertEquals(PhotoCropTransform.IDENTITY, vm.uiState.value.cropTransform)
+
+        vm.setCropAspect(EditorCropAspect.RATIO_1_1)
+        assertTrue(vm.uiState.value.hasAppliedEdit)
+        assertEquals(EditorCropAspect.RATIO_1_1, vm.uiState.value.cropTransform.aspect)
+        assertTrue(vm.uiState.value.canUndo)
+
+        vm.rotatePhotoClockwise()
+        assertEquals(1, vm.uiState.value.cropTransform.normalizedQuarterTurns)
+
+        vm.setStraightenDegrees(6.5f)
+        assertEquals(6.5f, vm.uiState.value.cropTransform.straightenDegrees, 0.01f)
+
+        vm.undo()
+        assertEquals(0f, vm.uiState.value.cropTransform.straightenDegrees, 0.01f)
+        assertEquals(1, vm.uiState.value.cropTransform.normalizedQuarterTurns)
+
+        vm.revertAllEdits()
+        assertEquals(PhotoCropTransform.IDENTITY, vm.uiState.value.cropTransform)
+        assertFalse(vm.uiState.value.hasAppliedEdit)
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
