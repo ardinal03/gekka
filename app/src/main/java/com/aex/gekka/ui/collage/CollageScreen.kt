@@ -26,7 +26,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +61,7 @@ fun CollageScreen(
     val state by viewModel.uiState.collectAsState()
     val haptics = rememberGekkaHaptics()
     var pendingSystemPickerSlot by remember { mutableIntStateOf(0) }
+    var isDockExpanded by rememberSaveable { mutableStateOf(true) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -126,9 +129,15 @@ fun CollageScreen(
                 spec = state.spec,
                 presets = state.presets,
                 selectedTab = state.selectedTab,
+                isExpanded = isDockExpanded,
                 onSelectTab = { tab ->
                     haptics.dialTick()
-                    viewModel.selectTab(tab)
+                    if (isDockExpanded && state.selectedTab == tab) {
+                        isDockExpanded = false
+                    } else {
+                        viewModel.selectTab(tab)
+                        isDockExpanded = true
+                    }
                 },
                 onSelectLayout = { layout ->
                     haptics.presetDetent()

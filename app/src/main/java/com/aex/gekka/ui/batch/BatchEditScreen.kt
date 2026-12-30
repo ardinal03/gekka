@@ -5,13 +5,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +45,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +96,7 @@ fun BatchEditScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val haptics = rememberGekkaHaptics()
+    var isDockExpanded by rememberSaveable { mutableStateOf(true) }
 
     val multiPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(GekkaConstants.Storage.MAX_BATCH_PHOTOS)
@@ -188,7 +196,14 @@ fun BatchEditScreen(
                     bitmap = preview.asImageBitmap(),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            isDockExpanded = !isDockExpanded
+                        }
                 )
             }
         }
@@ -260,115 +275,125 @@ fun BatchEditScreen(
             )
         }
 
-        // 3. Floating Bottom Dock over smooth AMOLED gradient veil (fixed pane height = 0px jump)
+        // 3. Floating Bottom Dock over smooth AMOLED gradient veil (fixed pane height = 0px jump;
+        //    tap active tab or photo canvas to hide/reveal menu just like PhotoEditorScreen)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(bottomVeil)
                 .navigationBarsPadding()
-                .padding(top = 12.dp, bottom = 6.dp)
+                .padding(top = if (isDockExpanded) 12.dp else 4.dp, bottom = 6.dp)
         ) {
-            if (state.photoUris.isNotEmpty()) {
-                BatchPhotoStrip(
-                    photoUris = state.photoUris,
-                    selectedIndex = state.selectedIndex,
-                    thumbnails = state.thumbnails,
-                    onSelectPhoto = { idx ->
-                        haptics.dialTick()
-                        viewModel.selectPhoto(idx)
-                    },
-                    onRemovePhoto = viewModel::removePhotoAt,
-                    onOpenAddPicker = { viewModel.setAddPickerOpen(true) }
-                )
-            }
-
-            // Fixed-height 172dp container prevents any vertical jump between Preset & Effects
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(172.dp),
-                contentAlignment = Alignment.BottomCenter
+            AnimatedVisibility(
+                visible = isDockExpanded,
+                enter = expandVertically(tween(180)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
             ) {
-                AnimatedContent(
-                    targetState = state.activeToolTab,
-                    transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
-                    label = "batch_tool_pane"
-                ) { tab ->
-                    when (tab) {
-                        BatchToolTab.PRESET -> {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                PresetTabRow(
-                                    tabs = state.availableTabs,
-                                    activeTab = state.selectedTab,
-                                    onSelectTab = viewModel::selectPresetTab
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                PresetCarousel(
-                                    presets = state.visiblePresets,
-                                    activePresetId = state.activePreset.id,
-                                    onSelectPreset = { preset ->
-                                        haptics.presetDetent()
-                                        viewModel.selectPreset(preset)
-                                    },
-                                    previewThumbnails = state.presetThumbnails
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                val isOriginal = state.activePreset.isOriginal
-                                val activeSituation = stringResource(
-                                    GekkaStringMapper.presetSituationRes(state.activePreset)
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = GekkaDimens.SpaceMd),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AnimatedContent(
-                                        targetState = activeSituation,
-                                        transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
-                                        label = "batch_preset_situation"
-                                    ) { hint ->
-                                        Text(
-                                            text = hint,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            color = if (isOriginal) {
-                                                GekkaColors.TextSecondary.copy(alpha = 0.48f)
-                                            } else {
-                                                GekkaColors.TextSecondary.copy(alpha = 0.80f)
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 104.dp)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (state.photoUris.isNotEmpty()) {
+                        BatchPhotoStrip(
+                            photoUris = state.photoUris,
+                            selectedIndex = state.selectedIndex,
+                            thumbnails = state.thumbnails,
+                            onSelectPhoto = { idx ->
+                                haptics.dialTick()
+                                viewModel.selectPhoto(idx)
+                            },
+                            onRemovePhoto = viewModel::removePhotoAt,
+                            onOpenAddPicker = { viewModel.setAddPickerOpen(true) }
+                        )
+                    }
+
+                    // Fixed-height 172dp container prevents any vertical jump between Preset & Effects
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(172.dp),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        AnimatedContent(
+                            targetState = state.activeToolTab,
+                            transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
+                            label = "batch_tool_pane"
+                        ) { tab ->
+                            when (tab) {
+                                BatchToolTab.PRESET -> {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        PresetTabRow(
+                                            tabs = state.availableTabs,
+                                            activeTab = state.selectedTab,
+                                            onSelectTab = viewModel::selectPresetTab
                                         )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        PresetCarousel(
+                                            presets = state.visiblePresets,
+                                            activePresetId = state.activePreset.id,
+                                            onSelectPreset = { preset ->
+                                                haptics.presetDetent()
+                                                viewModel.selectPreset(preset)
+                                            },
+                                            previewThumbnails = state.presetThumbnails
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val isOriginal = state.activePreset.isOriginal
+                                        val activeSituation = stringResource(
+                                            GekkaStringMapper.presetSituationRes(state.activePreset)
+                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = GekkaDimens.SpaceMd),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            AnimatedContent(
+                                                targetState = activeSituation,
+                                                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                                                label = "batch_preset_situation"
+                                            ) { hint ->
+                                                Text(
+                                                    text = hint,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                                    color = if (isOriginal) {
+                                                        GekkaColors.TextSecondary.copy(alpha = 0.48f)
+                                                    } else {
+                                                        GekkaColors.TextSecondary.copy(alpha = 0.80f)
+                                                    },
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.widthIn(max = 104.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            GekkaExpressiveSlider(
+                                                value = if (isOriginal) 0f else state.intensity,
+                                                onValueChange = viewModel::updateIntensity,
+                                                valueRange = 0f..1f,
+                                                enabled = !isOriginal,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    GekkaExpressiveSlider(
-                                        value = if (isOriginal) 0f else state.intensity,
-                                        onValueChange = viewModel::updateIntensity,
-                                        valueRange = 0f..1f,
-                                        enabled = !isOriginal,
-                                        modifier = Modifier.weight(1f)
+                                }
+
+                                BatchToolTab.EFFECTS -> {
+                                    EditorEffectsPane(
+                                        opticalFx = state.opticalFx,
+                                        signatureFrame = state.signatureFrame,
+                                        onCycleGrain = viewModel::cycleGrain,
+                                        onToggleGlow = viewModel::toggleGlow,
+                                        onToggleDateStamp = viewModel::toggleDateStamp,
+                                        onSelectSignatureFrame = viewModel::updateSignatureFrame
                                     )
                                 }
                             }
                         }
-
-                        BatchToolTab.EFFECTS -> {
-                            EditorEffectsPane(
-                                opticalFx = state.opticalFx,
-                                signatureFrame = state.signatureFrame,
-                                onCycleGrain = viewModel::cycleGrain,
-                                onToggleGlow = viewModel::toggleGlow,
-                                onToggleDateStamp = viewModel::toggleDateStamp,
-                                onSelectSignatureFrame = viewModel::updateSignatureFrame
-                            )
-                        }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -379,15 +404,29 @@ fun BatchEditScreen(
             ) {
                 BatchTabButton(
                     label = stringResource(R.string.editor_tab_preset),
-                    selected = state.activeToolTab == BatchToolTab.PRESET,
-                    hasIndicator = false,
-                    onClick = { viewModel.selectToolTab(BatchToolTab.PRESET) }
+                    selected = isDockExpanded && state.activeToolTab == BatchToolTab.PRESET,
+                    hasIndicator = !state.activePreset.isOriginal && (!isDockExpanded || state.activeToolTab != BatchToolTab.PRESET),
+                    onClick = {
+                        if (isDockExpanded && state.activeToolTab == BatchToolTab.PRESET) {
+                            isDockExpanded = false
+                        } else {
+                            viewModel.selectToolTab(BatchToolTab.PRESET)
+                            isDockExpanded = true
+                        }
+                    }
                 )
                 BatchTabButton(
                     label = stringResource(R.string.editor_tab_effects),
-                    selected = state.activeToolTab == BatchToolTab.EFFECTS,
-                    hasIndicator = state.hasEffectsOverride && state.activeToolTab != BatchToolTab.EFFECTS,
-                    onClick = { viewModel.selectToolTab(BatchToolTab.EFFECTS) }
+                    selected = isDockExpanded && state.activeToolTab == BatchToolTab.EFFECTS,
+                    hasIndicator = state.hasEffectsOverride && (!isDockExpanded || state.activeToolTab != BatchToolTab.EFFECTS),
+                    onClick = {
+                        if (isDockExpanded && state.activeToolTab == BatchToolTab.EFFECTS) {
+                            isDockExpanded = false
+                        } else {
+                            viewModel.selectToolTab(BatchToolTab.EFFECTS)
+                            isDockExpanded = true
+                        }
+                    }
                 )
             }
         }
