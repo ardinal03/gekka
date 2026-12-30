@@ -47,6 +47,9 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
     private var uTexelSizeLoc = -1
     private var uViewportAspectLoc = -1
     private var uBlurAmountLoc = -1
+    private var uHighlightRollOffLoc = -1
+    private var uSkinProtectionLoc = -1
+    private var uChromaticAberrationLoc = -1
 
     fun onContextLost() {
         programId = 0
@@ -114,6 +117,9 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         uTexelSizeLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.TEXEL_SIZE)
         uViewportAspectLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.VIEWPORT_ASPECT)
         uBlurAmountLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.BLUR_AMOUNT)
+        uHighlightRollOffLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.HIGHLIGHT_ROLLOFF)
+        uSkinProtectionLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.SKIN_PROTECTION)
+        uChromaticAberrationLoc = GLES30.glGetUniformLocation(programId, ShaderUniforms.CHROMATIC_ABERRATION)
         dummyLutTexId = createDummy3dTexture()
         dummyHalationTexId = createDummy2dTexture()
 
@@ -189,6 +195,15 @@ class GekkaShaderProgram(private val isExternalOes: Boolean) {
         }
         if (uBlurAmountLoc >= 0) {
             GLES30.glUniform1f(uBlurAmountLoc, blurAmount.coerceIn(0f, 1f))
+        }
+        if (uHighlightRollOffLoc >= 0) {
+            GLES30.glUniform1f(uHighlightRollOffLoc, grade.highlightRollOff)
+        }
+        if (uSkinProtectionLoc >= 0) {
+            GLES30.glUniform1f(uSkinProtectionLoc, grade.skinProtection)
+        }
+        if (uChromaticAberrationLoc >= 0) {
+            GLES30.glUniform1f(uChromaticAberrationLoc, grade.chromaticAberration)
         }
 
         val texTarget = if (isExternalOes) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D

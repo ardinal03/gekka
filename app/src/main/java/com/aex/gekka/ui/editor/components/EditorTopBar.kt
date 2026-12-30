@@ -1,9 +1,11 @@
 package com.aex.gekka.ui.editor.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,21 +20,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -51,10 +50,9 @@ import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 
 /**
- * Dark Leica/Hasselblad Floating Editor Top Bar:
- * - Left: ONLY `Undo` (`↶`) & `Redo` (`↷`).
- * - Right: `Kembalikan` (Revert) · `Simpan` (Save) · `⋮` (Other menu dropdown).
- * - Floats over a subtle top veil so the editor photo stays full natural size underneath.
+ * Clean Dark Leica Floating Editor Top Bar (zero hidden dropdowns):
+ * - Left: Direct `←` Close/Back + `Undo` (`↶`) & `Redo` (`↷`).
+ * - Right: `Kembalikan` (Revert) · direct `Simpan Preset` bookmark (only when edited) · `Simpan` (Amber).
  */
 @Composable
 fun EditorTopBar(
@@ -71,7 +69,6 @@ fun EditorTopBar(
     onExitEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val topVeil = remember {
         Brush.verticalGradient(
             colorStops = arrayOf(
@@ -90,10 +87,15 @@ fun EditorTopBar(
             .background(topVeil)
             .statusBarsPadding()
             .displayCutoutPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left: ONLY Undo & Redo
+        EditorTopIconAction(
+            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = stringResource(R.string.cd_close_editor),
+            enabled = !isExporting,
+            onClick = onExitEditor
+        )
         EditorTopIconAction(
             icon = Icons.AutoMirrored.Outlined.Undo,
             contentDescription = stringResource(R.string.cd_undo),
@@ -109,7 +111,6 @@ fun EditorTopBar(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Right: Revert · Save · Other menu dropdown
         EditorTopTextAction(
             label = stringResource(R.string.action_revert),
             color = GekkaColors.TextPrimary.copy(alpha = 0.86f),
@@ -118,7 +119,21 @@ fun EditorTopBar(
             onClick = onRevert
         )
 
-        Spacer(modifier = Modifier.width(6.dp))
+        AnimatedVisibility(
+            visible = hasAppliedEdit && !isExporting,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(120))
+        ) {
+            EditorTopIconAction(
+                icon = Icons.Outlined.BookmarkAdd,
+                contentDescription = stringResource(R.string.editor_save_preset),
+                enabled = hasAppliedEdit && !isExporting,
+                tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+                onClick = onSaveCustomPreset
+            )
+        }
+
+        Spacer(modifier = Modifier.width(2.dp))
 
         if (isExporting) {
             Box(
@@ -141,42 +156,6 @@ fun EditorTopBar(
                 onClick = onSave
             )
         }
-
-        Box {
-            EditorTopIconAction(
-                icon = Icons.Outlined.MoreVert,
-                contentDescription = stringResource(R.string.cd_more_options),
-                enabled = !isExporting,
-                onClick = { menuExpanded = true }
-            )
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                shape = RoundedCornerShape(10.dp),
-                containerColor = Color(0xFF141416),
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.10f))
-            ) {
-                EditorMenuActionRow(
-                    label = stringResource(R.string.editor_save_preset),
-                    enabled = hasAppliedEdit,
-                    accent = hasAppliedEdit,
-                    onClick = {
-                        menuExpanded = false
-                        onSaveCustomPreset()
-                    }
-                )
-                EditorMenuActionRow(
-                    label = stringResource(R.string.editor_menu_exit),
-                    enabled = true,
-                    accent = false,
-                    onClick = {
-                        menuExpanded = false
-                        onExitEditor()
-                    }
-                )
-            }
-        }
     }
 }
 
@@ -185,6 +164,7 @@ private fun EditorTopIconAction(
     icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,
+    tint: Color = GekkaColors.TextPrimary.copy(alpha = 0.90f),
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -219,7 +199,7 @@ private fun EditorTopIconAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = GekkaColors.TextPrimary.copy(alpha = 0.90f),
+            tint = tint,
             modifier = Modifier.size(22.dp)
         )
     }
@@ -275,55 +255,6 @@ private fun EditorTopTextAction(
             ),
             color = color,
             maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun EditorMenuActionRow(
-    label: String,
-    enabled: Boolean,
-    accent: Boolean,
-    onClick: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressAlpha by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 0.34f
-            pressed -> 0.60f
-            else -> 1f
-        },
-        animationSpec = tween(90),
-        label = "editor_menu_row_alpha"
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minWidth = 176.dp, minHeight = GekkaDimens.MinTouchTarget)
-            .graphicsLayer { alpha = pressAlpha }
-            .clickable(
-                enabled = enabled,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 13.5.sp,
-                fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = if (accent) GekkaColors.AccentAmber else GekkaColors.TextPrimary
         )
     }
 }

@@ -29,6 +29,8 @@ interface CameraGateway {
     fun setProOverrides(overrides: ProOverrides)
     fun setDeviceRotationDegrees(degrees: Int)
     fun setTargetVideoFps(fps: Int?)
+    fun setVideoMode(enabled: Boolean) {}
+    fun setVideoStabilizationEnabled(enabled: Boolean) {}
     fun triggerTapToFocus(normalizedX: Float, normalizedY: Float)
     fun triggerTapToFocus(
         normalizedX: Float,

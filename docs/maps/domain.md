@@ -17,7 +17,7 @@ max_lines: 120
 | :--- | :--- | :--- |
 | `model/GekkaConstants.kt` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized cross-module constants registry |
 | `model/GekkaPalette.kt` | `GekkaPalette` | Shared ARGB hex color registry for `:app` theme & `:data` frame renderer |
-| `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, per-preset `GlowStyle`, Optical FX & Signature Frame models |
+| `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, optical roll-off/skin/CA, `GlowStyle`, Optical FX & Frame models |
 | `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, zero-black-corner straighten scale math & orientation-aware center crop |
 | `model/CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `PhotoSceneBoost`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device, lens, S25U scene boost, Smart Hint & hidden Pro Mode models |
 | `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Runtime camera capability profile & live session state |
@@ -30,6 +30,7 @@ max_lines: 120
 | `repository/VideoRecorderGateway.kt` | `VideoRecorderGateway` | Domain port for GPU live-LUT video recording |
 | `camera/BackgroundDevelopQueue.kt` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3`) non-blocking photo develop queue with `countLock` & `NonCancellable` flush |
 | `camera/ExposureBiasPolicy.kt` | `ExposureBiasPolicy` | Computes daylight `-0.3 EV` baseline steps from `evStepSize` (skipped on `NIGHT` Extension) |
+| `camera/FaceMeteringTracker.kt` | `FaceMeteringTracker`, `SensorRegion`, `FaceMeteringUpdate` | Invisible Auto Face-Priority AE/AF metering tracker (`400ms` dwell, `800ms` grace, deadband, `<=1.5Hz`) |
 | `camera/PhotoSceneBoostPolicy.kt` | `PhotoSceneBoostPolicy` | Resolves hardware-supported `Standar/Malam/Potret` Camera2 Extension boosts & Selfie Screen Flash triggers |
 | `camera/LensSelectionPolicy.kt` | `LensSelectionPolicy` | 3-Tier adaptive multi-lens discovery (`0.6x–10x`, incl. `1.5x Street 35mm`) & Extension fallback |
 | `camera/AspectRatioCropMath.kt` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure GL center-crop scaling, orientation-aware JPEG crop & Camera2 orientation math |
@@ -53,6 +54,7 @@ max_lines: 120
 | `camera/AspectRatioCropMathTest.kt` | Center-crop math across ratios, invalid-dimension guard & Camera2 JPEG orientation |
 | `camera/BackgroundDevelopQueueTest.kt` | Bounded capacity (`maxPendingJobs`), serial FIFO order, `ATOMIC` & `NonCancellable` flush |
 | `camera/ExposureBiasPolicyTest.kt` | Daylight `-0.3 EV` step scaling (`0.1`/`1/6`/`1/3 EV`), `NIGHT` skip & clamping |
+| `camera/FaceMeteringTrackerTest.kt` | Area bounds (`1.5%..65%`), `400ms` dwell, `800ms` grace hold, deadband & throttle |
 | `camera/PhotoSceneBoostPolicyTest.kt` | `Standar/Malam/Potret` availability/bypass cycling & warm Selfie Screen Flash auto/manual triggers |
 | `camera/LensSelectionPolicyTest.kt` | S25U 6-lens discovery (`0.6x–10x`), Z Flip 2-lens adaptation & Extension fallback |
 | `camera/ThermalPolicyResolverTest.kt` | `drawEveryNthFrame = 1` always + `MODERATE`/`SEVERE` preview FX relief |

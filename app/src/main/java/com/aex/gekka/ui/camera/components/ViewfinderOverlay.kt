@@ -68,6 +68,7 @@ import com.aex.gekka.ui.camera.DeviceTiltTracker
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
+import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -380,7 +381,7 @@ private fun HorizonLevelHost(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val gekkaHaptics = rememberGekkaHaptics()
     var horizonTiltDegrees by remember { mutableStateOf<Float?>(null) }
     var wasHorizonLevel by remember { mutableStateOf(false) }
 
@@ -399,7 +400,7 @@ private fun HorizonLevelHost(
                 else -> absDeg <= 1.0f
             }
             if (nowLevel && !wasHorizonLevel) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                gekkaHaptics.horizonSnap()
             }
             wasHorizonLevel = nowLevel
         }

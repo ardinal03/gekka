@@ -5,6 +5,7 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.RggbChannelVector
+import android.os.Build
 import android.util.Range
 import com.aex.gekka.domain.camera.WhiteBalanceKelvinMapper
 import com.aex.gekka.domain.model.FlashMode
@@ -14,6 +15,11 @@ internal data class RequestConfigSnapshot(
     val zoomRatio: Float,
     val exposureOffset: Int,
     val supportsOis: Boolean,
+    val supportsVideoStabilization: Boolean = false,
+    val supportsPreviewStabilization: Boolean = false,
+    val isVideoMode: Boolean = false,
+    val videoStabilizationEnabled: Boolean = true,
+    val hasFlashUnit: Boolean = false,
     val supportsEdgeOff: Boolean,
     val supportsContinuousVideoAf: Boolean = true,
     val supportsAutoAf: Boolean = true,
@@ -27,6 +33,7 @@ internal data class RequestConfigSnapshot(
     val flashMode: FlashMode,
     val proOverrides: ProOverrides,
     val afRegion: MeteringRectangle?,
+    val faceMeteringRegion: MeteringRectangle? = null,
     val jpegOrientationDegrees: Int,
     val targetFpsRange: Range<Int>? = null,
     val supportedKeys: Set<CaptureRequest.Key<*>>? = null
@@ -62,26 +69,70 @@ internal object CaptureRequestConfigurator {
         setIfSupported(CaptureRequest.CONTROL_AF_MODE, afMode)
         setIfSupported(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)
 
+        // Video Stabilization (S25U fused OIS+EIS PREVIEW_STABILIZATION on API 33+, fallback MODE_ON).
+        // Per Camera2 HAL contract, disable discrete LENS_OPTICAL_STABILIZATION while video
+        // stabilization is active so HAL fuses OIS+EIS cleanly without double-compensation warble.
+        val allowVideoStab = config.isVideoMode && config.videoStabilizationEnabled && allowed == null
+        val videoStabActive = if (
+            allowVideoStab &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            config.supportsPreviewStabilization
+        ) {
+            setIfSupported(
+                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+            )
+            true
+        } else if (allowVideoStab && config.supportsVideoStabilization) {
+            setIfSupported(
+                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON
+            )
+            true
+        } else {
+            if (config.supportsVideoStabilization || config.supportsPreviewStabilization) {
+                setIfSupported(
+                    CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                    CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF
+                )
+            }
+            false
+        }
+
         if (config.supportsOis) {
             setIfSupported(
                 CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
-                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
+                if (videoStabActive) {
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF
+                } else {
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
+                }
             )
         }
         if (config.reduceEdgeSharpening && config.supportsEdgeOff) {
             setIfSupported(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
         }
 
-        when (config.flashMode) {
-            FlashMode.OFF -> {
-                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                setIfSupported(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+        if (config.isVideoMode) {
+            setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+            val torchMode = if (config.flashMode == FlashMode.ON && config.hasFlashUnit) {
+                CaptureRequest.FLASH_MODE_TORCH
+            } else {
+                CaptureRequest.FLASH_MODE_OFF
             }
-            FlashMode.AUTO -> {
-                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH)
-            }
-            FlashMode.ON -> {
-                setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+            setIfSupported(CaptureRequest.FLASH_MODE, torchMode)
+        } else {
+            when (config.flashMode) {
+                FlashMode.OFF -> {
+                    setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                    setIfSupported(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
+                }
+                FlashMode.AUTO -> {
+                    setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH)
+                }
+                FlashMode.ON -> {
+                    setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+                }
             }
         }
 
@@ -97,12 +148,19 @@ internal object CaptureRequestConfigurator {
         }
 
         if (!manualFocusActive) {
-            config.afRegion?.let { region ->
+            val tapRegion = config.afRegion
+            val faceRegion = if (tapRegion == null && !manualExposureActive) {
+                config.faceMeteringRegion
+            } else {
+                null
+            }
+            val activeRegion = tapRegion ?: faceRegion
+            if (activeRegion != null) {
                 if (config.maxAfRegions > 0) {
-                    setIfSupported(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+                    setIfSupported(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(activeRegion))
                 }
-                if (config.maxAeRegions > 0) {
-                    setIfSupported(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+                if (config.maxAeRegions > 0 && !manualExposureActive) {
+                    setIfSupported(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(activeRegion))
                 }
             }
         }

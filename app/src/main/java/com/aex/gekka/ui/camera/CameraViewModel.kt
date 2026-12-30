@@ -342,12 +342,11 @@ class CameraViewModel(
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
-                        volumeShutterEnabled = settings.volumeShutterEnabled,
-                        photoShutterSoundEnabled = settings.photoShutterSoundEnabled,
-                        videoShutterSoundEnabled = settings.videoShutterSoundEnabled,
+                        cameraSoundEnabled = settings.cameraSoundEnabled,
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
+                        videoStabilizationEnabled = settings.videoStabilizationEnabled,
                         mirrorFrontCamera = settings.mirrorFrontCamera,
                         keepOriginalPhoto = settings.keepOriginalPhoto,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
@@ -357,6 +356,7 @@ class CameraViewModel(
                 }
 
                 cameraGateway.setProOverrides(proToApply)
+                cameraGateway.setVideoStabilizationEnabled(settings.videoStabilizationEnabled)
                 val postSettingsState = _uiState.value
                 val availableBoosts = PhotoSceneBoostPolicy.availableBoosts(
                     supportedExtensions = cameraGateway.capabilities.value.supportedExtensions,
@@ -670,12 +670,19 @@ class CameraViewModel(
 
     fun selectLens(lens: LensType) {
         if (lens != LensType.FRONT) lastBackLens = lens
+        val shouldClearVideoTorch = lens == LensType.FRONT &&
+            _uiState.value.captureMode == CaptureMode.VIDEO &&
+            _uiState.value.flashMode != FlashMode.OFF
+        if (shouldClearVideoTorch) {
+            cameraGateway.setFlashMode(FlashMode.OFF)
+        }
         cameraGateway.setLens(lens)
         val snapZoom = if (lens == LensType.FRONT) 1.0f else lens.nominalZoom
         _uiState.update {
             it.copy(
                 activeLens = lens,
                 currentZoomRatio = snapZoom.coerceIn(it.minZoomRatio, it.maxZoomRatio),
+                flashMode = if (shouldClearVideoTorch) FlashMode.OFF else it.flashMode,
                 activeHint = null
             )
         }
@@ -735,7 +742,24 @@ class CameraViewModel(
     fun setCaptureMode(mode: CaptureMode) {
         if (_uiState.value.isRecordingVideo || _uiState.value.isCapturing) return
         if (_uiState.value.captureMode == mode) return
-        _uiState.update { it.copy(captureMode = mode, isQuickTrayOpen = false) }
+        val enteringVideo = mode == CaptureMode.VIDEO
+        val prevFlash = _uiState.value.flashMode
+        val nextFlash = when {
+            enteringVideo && (_uiState.value.activeLens == LensType.FRONT || prevFlash != FlashMode.ON) -> FlashMode.OFF
+            !enteringVideo && prevFlash == FlashMode.ON -> FlashMode.OFF
+            else -> prevFlash
+        }
+        cameraGateway.setVideoMode(enteringVideo)
+        if (nextFlash != prevFlash) {
+            cameraGateway.setFlashMode(nextFlash)
+        }
+        _uiState.update {
+            it.copy(
+                captureMode = mode,
+                flashMode = nextFlash,
+                isQuickTrayOpen = false
+            )
+        }
         val current = _uiState.value
         val applied = applyPresetToCamera.applyWithResult(
             preset = current.activePreset,
@@ -820,6 +844,18 @@ class CameraViewModel(
             state.copy(flashMode = mode, activeHint = clearedHint)
         }
         syncSceneBoostAvailability(notifyOnReset = mode != FlashMode.OFF)
+    }
+
+    fun toggleVideoTorch() {
+        val state = _uiState.value
+        if (state.captureMode != CaptureMode.VIDEO || state.activeLens == LensType.FRONT) return
+        val next = if (state.flashMode == FlashMode.ON) FlashMode.OFF else FlashMode.ON
+        cameraGateway.setFlashMode(next)
+        _uiState.update { it.copy(flashMode = next) }
+    }
+
+    fun toggleDateStampQuick() {
+        updateAppSettings { it.copy(dateStampEnabled = !it.dateStampEnabled) }
     }
 
     fun setTimerOption(option: TimerOption) {
@@ -968,8 +1004,7 @@ class CameraViewModel(
 
     fun canHandleVolumeShutter(): Boolean {
         val s = _uiState.value
-        return s.volumeShutterEnabled &&
-            !s.isSettingsSheetOpen &&
+        return !s.isSettingsSheetOpen &&
             !s.isSavePresetDialogOpen &&
             !s.isTweakSheetOpen
     }
@@ -1075,7 +1110,7 @@ class CameraViewModel(
                     _uiState.update { it.copy(isSelfieScreenFlashActive = true) }
                     delay(SELFIE_FLASH_PRE_CAPTURE_MS)
                 }
-                if (current.photoShutterSoundEnabled || isShutterSoundMandatory()) {
+                if (current.cameraSoundEnabled || isShutterSoundMandatory()) {
                     onPlayShutterSound()
                 }
                 val rawJpeg = cameraGateway.captureJpegBytes()
@@ -1158,6 +1193,10 @@ class CameraViewModel(
         if (_uiState.value.isSelfieScreenFlashActive) {
             _uiState.update { it.copy(isSelfieScreenFlashActive = false) }
         }
+        if (_uiState.value.captureMode == CaptureMode.VIDEO && _uiState.value.flashMode == FlashMode.ON) {
+            cameraGateway.setFlashMode(FlashMode.OFF)
+            _uiState.update { it.copy(flashMode = FlashMode.OFF) }
+        }
         // Cancel any pending photo countdown timer so it never fires against a detached camera
         if (_uiState.value.countdownSeconds > 0) {
             captureJob?.cancel()
@@ -1231,7 +1270,7 @@ class CameraViewModel(
                         isQuickTrayOpen = false
                     )
                 }
-                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
+                if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
                     onPlayVideoStartSound()
                 }
                 recomputePowerPolicy()
@@ -1256,7 +1295,7 @@ class CameraViewModel(
             _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
-                if (_uiState.value.videoShutterSoundEnabled || isShutterSoundMandatory()) {
+                if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
                     onPlayVideoStopSound()
                 }
                 _uiState.update {

@@ -72,4 +72,28 @@ class BuiltInPresetsTest {
         val cal = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 28, 12, 0, 0) }
         assertEquals("'26 12 28", DateStampFormatter.format(cal.timeInMillis))
     }
+
+    @Test
+    fun `v3_4 optical calibration enforces filmic roll-off, B&W neutrality, and vintage-only corner CA`() {
+        val original = SliderMapper.resolveGrade(com.aex.gekka.domain.model.CameraPreset.ORIGINAL)
+        assertEquals(0f, original.highlightRollOff, 0.0001f)
+        assertEquals(0f, original.skinProtection, 0.0001f)
+        assertEquals(0f, original.chromaticAberration, 0.0001f)
+
+        BuiltInPresets.ALL.forEach { preset ->
+            val resolved = SliderMapper.resolveGrade(preset)
+            assertTrue("${preset.id} should have filmic highlight roll-off", resolved.highlightRollOff > 0.25f)
+            if (resolved.isMonochrome) {
+                assertEquals("${preset.id} B&W must have 0 skinProtection", 0f, resolved.skinProtection, 0.0001f)
+                assertEquals("${preset.id} B&W must have 0 chromaticAberration", 0f, resolved.chromaticAberration, 0.0001f)
+            } else {
+                assertTrue("${preset.id} color stock should protect skin tones", resolved.skinProtection > 0.15f)
+                if (preset.category == PresetCategory.MODERN) {
+                    assertEquals("${preset.id} MODERN must stay zero-CA", 0f, resolved.chromaticAberration, 0.0001f)
+                } else {
+                    assertTrue("${preset.id} vintage stock should apply subtle corner CA", resolved.chromaticAberration in 0.0008f..0.0025f)
+                }
+            }
+        }
+    }
 }

@@ -50,15 +50,17 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
 - `GekkaViewfinderSurface.updateFramingRect()` adjusts GPU sub-viewport cleanly with `0dp` edge-to-edge letterboxing and zero shutter shift.
 
 ## 4. Camera Screen Layout & Gestures (`CameraScreen`)
-- **Top Bar (`CameraTopBar`)**: Clean 48dp beginner controls (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`) + `StandardModeBanner` (Tier 3) + `FeedbackBanner`. Tapping anywhere on the bottom deck or root letterbox dismisses `expandedTopMenu`, `QuickControlTray`, `LookDrawer`, or `HiddenProBar`.
+- **Top Bar (`CameraTopBar`)**: Clean 48dp beginner controls (Photo: `Flash · Timer · Rasio · Setelan`; Video: **1-tap rear `Lampu` Torch toggle** auto-dimmed on Front · `Kualitas` · `Setelan`) + `StandardModeBanner` (Tier 3) + `FeedbackBanner`. Tapping anywhere on the bottom deck or root letterbox dismisses open menus.
 - **Viewfinder HUD (`ViewfinderOverlay`)**:
-  - 4 gestures: Pinch zoom (showing zoom readout + beginner role subtitle `Lebar/Normal/Jalanan/Potret/Zoom`), Tap-to-Focus + 1:1 vertical Sun EV drag (with smart edge-flip), horizontal preset swipe, vertical camera flip.
+  - 4 gestures: Pinch zoom (showing zoom readout + beginner role subtitle `Lebar/Normal/Jalanan/Potret/Zoom`), Tap-to-Focus + 1:1 vertical Sun EV drag (sole natural exposure control — zero duplicate EV ruler in tray), horizontal preset swipe, vertical camera flip.
+  - **Invisible Auto Face-Priority Metering (`FaceMeteringTracker`)**: Silently meters AE/AF on detected faces (`400ms` dwell, `800ms` grace, deadband, `<= 1.5Hz`) to rescue backlit portraits/selfies with zero viewfinder boxes, auto-yielding to manual Tap-AF or Mode Pro.
   - 1-Time Gentle Beginner Whisper (`hasSeenSwipeHint`): on first launch only (no popup modal), shows quiet bottom-viewfinder whisper *"Geser layar kiri/kanan untuk ganti gaya"* and auto-dismisses on first swipe or after `5.5s`.
   - Tap-to-Focus temporarily engages `CONTROL_AF_MODE_AUTO` active scan (`CaptureRequestConfigurator`) and resets to continuous AF after `4s`.
-  - 3×3 Grid + low-power gravity Horizon Level (`DeviceTiltTracker`, active only when `Grid + Level` is ON & resumed).
+  - 3×3 Grid + low-power gravity Horizon Level (`DeviceTiltTracker`, `0°` tactile snap via `GekkaHaptics`, active only when `Grid + Level` is ON & resumed).
   - `DateStampOverlayPreview` renders layered retro quartz-LED amber `'YY MM DD` in Photo mode only and auto-hides while panels/sheets are open.
 - **Bottom Thumb Deck (`CameraBottomDock`, `QuickControlTray`)**:
-  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only **`Mode Foto`** (`Standar/Malam/Potret` cycling hardware-supported S25U `NIGHT`/`BOKEH` Extensions), Photo-only `Frame`, contextual preset `Tekstur`/`Pendar` (EN: `Grain`/`Glow`) — **zero `Mode Pro` tile** (hidden in `Settings > Lanjutan & Lab`).
+  - `QuickControlTray` (rock-solid zero-jump grid): Photo mode `3×2` (`Garis & Level`, `Mode Foto` [`Standar/Malam/Potret`], `Frame`, `Tanggal`, `Tekstur`, `Pendar`); Video mode `3×1` (`Garis & Level`, `Tekstur`, `Pendar`) — **zero duplicate `Terang` EV tile & zero `Mode Pro` tile**.
+  - **Flagship Tactile Haptics (`GekkaHaptics`)**: Linear X-axis motor micro-detents (`USAGE_TOUCH`, strictly obeying Android system haptics) on Zoom Ruler, `0°` Horizon snap, preset switches & Shutter/Video Start-Stop.
   - **Selfie Anti-Fail (`SelfieScreenFlashOverlay` & `mirrorFrontCamera`)**: Front camera photos mirror horizontally by default (before Date Stamp & Signature Frame so text stays readable). When `Flash = ON` (or `AUTO` in dark scenes) on Front Photo, a warm softbox screen flash (`#FFF4E4`) illuminates briefly with guaranteed window-brightness restoration.
   - **Anti-Rugi Original Backup (`keepOriginalPhoto`)**: Opt-in background save of a clean ungraded copy into `DCIM/Gekka/Originals` (0ms added shutter lag; keeps Gekka Gallery free of duplicates).
   - `BottomThumbBar`: Pop-in preview thumbnail (with Background Develop progress ring) | immovable `78dp` Shutter | `180°` Flip.
@@ -69,5 +71,5 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
 - **Zero-Blink Return**: `ViewfinderFreezeBuffer` holds last GPU frame across translucent `GalleryActivity` return and Camera2 cold-open warmup.
 - **Daylight `-0.3 EV` Baseline**: Applied automatically on `AUTO`/`HDR` via `ExposureBiasPolicy` using real `CONTROL_AE_COMPENSATION_STEP`; skipped on `NIGHT` Extension; user EV Sun rail overrides freely.
 - **Thermal Policy**: `drawEveryNthFrame = 1` always (never drops viewfinder FPS); `MODERATE`/`SEVERE` thermal status relaxes heavy preview FX while full JPEG capture still grades 100%.
-- **Volume Shutter & Sound**: Physical Volume Up/Down triggers shutter when `volumeShutterEnabled == true` (default ON). Photo shutter plays bespoke soft mechanical PCM only when `photoShutterSoundEnabled == true` (default OFF) OR API 33+ mandatory shutter region requires it.
+- **Volume Shutter & Unified Sound**: Physical Volume Up/Down always triggers shutter when camera is unobstructed (no boilerplate toggle needed). Unified `cameraSoundEnabled` (default OFF) plays bespoke soft mechanical shutter PCM & video chimes while respecting Silent/Vibrate and API 33+ mandatory shutter regions.
 - **Overlay Gating**: `LookDrawer`, `SmartHintChip`, `AdaptiveLensPills`, and `BackHandler` are strictly gated behind `!isTweakSheetOpen && !isSettingsSheetOpen`.

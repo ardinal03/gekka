@@ -38,7 +38,7 @@ BottomModeRow ("VIDEO") -> CameraViewModel
 ```
 
 ## 2. Quality & Frame Rate Options (`VideoQualityOption`)
-Configurable via `CameraTopBar` (`Kualitas` in Video mode) or `SettingsSheet` (`VideoQualitySelectorRow`):
+Configurable directly 1-tap from `CameraTopBar` (`Kualitas` in Video mode — zero duplicate row in Settings):
 - `FHD_30` (`1920×1080 @ 30fps`)
 - `FHD_60` (`1920×1080 @ 60fps`)
 - `UHD_30` (`3840×2160 @ 30fps`, default)
@@ -55,5 +55,5 @@ Configurable via `CameraTopBar` (`Kualitas` in Video mode) or `SettingsSheet` (`
 - **Audio & Mic Fallback**: Requests `RECORD_AUDIO` gracefully; if denied or unavailable, records clean silent video without blocking capture.
 - **Error / Audio-Focus Self-Teardown**: On `MediaRecorder.OnErrorListener` or permanent audio-focus loss, `LiveLutVideoRecorder` triggers `abortActiveRecorderAsync()`, explicitly releases `activeInputSurface`, retains `abortedUriPendingDiscard` for `stopRecording()` cleanup, and emits `VideoRecordingState.Error` — which `CameraViewModel` handles even while `isTransitioningVideo == true`.
 - **EGL Surface Safety**: `GekkaViewfinderSurface` cancels attach timeouts cleanly and flushes `pendingRecordingDetach` across pause/resume so no `Surface.release` leaks occur.
-- **Clean Video Overlays**: `Date Stamp` and `Signature Frame` are OFF by default during video recording (photo-only editorial framing).
-- **Separate Video Sound Toggle**: `AppSettings.videoShutterSoundEnabled` (default `false`) independently controls `MediaActionSound` start/stop chimes without affecting photo shutter sound.
+- **Hardware Video Stabilization & 1-Tap Torch LED (`ADR-025`)**: In Video mode, automatically engages API 33+ `CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION` (S25U fused OIS+EIS, fallback `MODE_ON`, setting discrete OIS `OFF` per HAL contract to avoid warble) controlled by `AppSettings.videoStabilizationEnabled` (default **ON**, toggleable in Settings for tripod use). Tapping the top-bar Flash icon in Video mode toggles the rear continuous **`FLASH_MODE_TORCH`** directly (`Mati ↔ Nyala`, disabled on Front, auto-cleared on mode switch or host pause).
+- **Clean Video Overlays & Unified Sound**: `Date Stamp` and `Signature Frame` stay OFF in video mode; `AppSettings.cameraSoundEnabled` (default `false`) unifies photo shutter click & video start/stop chimes.

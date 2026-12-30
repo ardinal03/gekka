@@ -50,9 +50,9 @@
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
     <string name="telemetry_video_1080_60">1080p 60</string>
-    <string name="tray_ev">Exposure</string>
     <string name="tray_grid">Grid &amp; Level</string>
     <string name="tray_frame">Frame</string>
+    <string name="tray_date">Date</string>
     <string name="tray_grain">Grain</string>
     <string name="tray_glow">Glow</string>
     <string name="tray_settings">Settings</string>
@@ -66,6 +66,7 @@
     <string name="cd_flying_menu">Quick controls menu</string>
     <string name="cd_look_drawer">Choose color preset</string>
     <string name="cd_flash_state">Flash: %1$s</string>
+    <string name="cd_torch_state">Video light: %1$s</string>
     <string name="cd_timer_state">Timer: %1$s</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
@@ -106,27 +107,17 @@
     <!-- Settings Sheet -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_camera">CAMERA &amp; VIDEO</string>
-    <string name="settings_section_photo_look">PHOTO LOOK</string>
     <string name="settings_section_collection">COLLECTION &amp; LAB</string>
     <string name="settings_import_lut_title">Import Filter (.cube)</string>
     <string name="settings_import_lut_subtitle">Load a .cube color file from device storage</string>
-    <string name="settings_video_quality_title">Video Quality</string>
     <string name="video_quality_seg_1080_30">1080·30</string>
     <string name="video_quality_seg_1080_60">1080·60</string>
     <string name="video_quality_seg_4k_30">4K·30</string>
     <string name="video_quality_seg_4k_60">4K·60</string>
-    <string name="settings_signature_frame_title">Signature Frame</string>
-    <string name="settings_signature_frame_subtitle">Add device &amp; preset frame automatically on capture</string>
-    <string name="settings_frame_style_white">Clean White</string>
-    <string name="settings_frame_style_black">Matte Black</string>
-    <string name="settings_volume_shutter_title">Volume Button Shutter</string>
-    <string name="settings_volume_shutter_subtitle">Press volume buttons for one-handed capture</string>
-    <string name="settings_photo_shutter_sound_title">Photo Shutter Sound</string>
-    <string name="settings_photo_shutter_sound_subtitle">Play click sound when taking a photo</string>
-    <string name="settings_video_shutter_sound_title">Video Recording Sound</string>
-    <string name="settings_video_shutter_sound_subtitle">Play tone when starting &amp; stopping video</string>
-    <string name="settings_date_stamp_title">Photo Date Stamp</string>
-    <string name="settings_date_stamp_subtitle">Print a retro date stamp in the bottom-right corner</string>
+    <string name="settings_camera_sound_title">Camera Sounds</string>
+    <string name="settings_camera_sound_subtitle">Play soft shutter click &amp; video recording tones</string>
+    <string name="settings_video_stabilization_title">Video Stabilization</string>
+    <string name="settings_video_stabilization_subtitle">Keep handheld videos steady (turn off on a tripod)</string>
     <string name="settings_advanced_lab_title">Advanced &amp; Lab</string>
     <string name="settings_advanced_lab_subtitle">Pro Mode &amp; custom filter import (.cube)</string>
     <string name="settings_pro_mode_title">Pro Mode (Manual Controls)</string>
@@ -150,11 +141,10 @@
     <!-- Gallery Re-Preset Editor -->
     <string name="action_edit">Edit</string>
     <string name="cd_back">Back</string>
+    <string name="cd_close_editor">Close Editor</string>
     <string name="cd_undo">Undo</string>
     <string name="cd_redo">Redo</string>
-    <string name="cd_more_options">More options</string>
     <string name="action_revert">Revert</string>
-    <string name="editor_menu_exit">Exit Editor</string>
     <string name="editor_discard_title">Discard Changes?</string>
     <string name="editor_discard_body">Unsaved edits will be lost.</string>
     <string name="action_discard">Discard</string>
@@ -242,15 +232,10 @@
     <string name="cd_video_quality_format">Video quality %1$s</string>
     <string name="cd_dismiss">Close</string>
 
-    <!-- Optical FX Toggles -->
-    <string name="fx_grain_format">Grain: %1$s</string>
+    <!-- Optical FX Levels -->
     <string name="fx_grain_off">Off</string>
     <string name="fx_grain_soft">Soft</string>
     <string name="fx_grain_coarse">Coarse</string>
-    <string name="fx_glow_off">Glow: Off</string>
-    <string name="fx_glow_on">Glow: On</string>
-    <string name="fx_date_off">Date: Off</string>
-    <string name="fx_date_on">Date: On</string>
 
     <!-- Preset Tabs & Categories -->
     <string name="tab_daily_picks">★ Picks</string>

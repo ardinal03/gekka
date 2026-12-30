@@ -73,6 +73,9 @@ object GekkaConstants {
         const val HALATION_MAX = 0.45f
         const val VIGNETTE_MAX = 0.60f
         const val FADE_BLACK_MAX = 0.20f
+        const val HIGHLIGHT_ROLLOFF_MAX = 1.0f
+        const val SKIN_PROTECTION_MAX = 1.0f
+        const val CHROMATIC_ABERRATION_MAX = 0.004f
     }
 
     object Lut {
@@ -163,5 +166,8 @@ object GekkaConstants {
         const val HALATION_TINT = "uHalationTint"
         const val GRAIN_CHROMA = "uGrainChroma"
         const val BLUR_DIRECTION = "uBlurDirection"
+        const val HIGHLIGHT_ROLLOFF = "uHighlightRollOff"
+        const val SKIN_PROTECTION = "uSkinProtection"
+        const val CHROMATIC_ABERRATION = "uChromaticAberration"
     }
 }

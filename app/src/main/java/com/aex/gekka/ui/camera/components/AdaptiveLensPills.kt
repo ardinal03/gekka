@@ -65,6 +65,7 @@ import com.aex.gekka.R
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
+import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -92,6 +93,7 @@ fun AdaptiveLensPills(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val gekkaHaptics = rememberGekkaHaptics()
     var isRulerExpanded by remember { mutableStateOf(false) }
     var isDraggingRuler by remember { mutableStateOf(false) }
     var rulerActivitySeq by remember { mutableIntStateOf(0) }
@@ -154,7 +156,7 @@ fun AdaptiveLensPills(
                             val bucket = (nextZoom * 2f).roundToInt()
                             if (bucket != lastDetentBucket) {
                                 lastDetentBucket = bucket
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                gekkaHaptics.dialTick()
                             }
                             rulerActivitySeq++
                             onZoomRatioChange(nextZoom)
@@ -249,6 +251,7 @@ fun AdaptiveLensPills(
                                     ),
                                     role = Role.Tab,
                                     onClick = {
+                                        gekkaHaptics.presetDetent()
                                         onSelectLens(lens)
                                     },
                                     onLongClick = {

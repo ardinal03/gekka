@@ -67,6 +67,20 @@ object SliderMapper {
         val baseIntensity = base.defaultLutIntensity.safeClamp(0.0f, 1.0f, 1.0f)
         val resolvedIntensity = (safeTweak.intensity * baseIntensity).safeClamp(0.0f, 1.0f, 1.0f)
 
+        val resolvedSaturation = base.saturation.safeClamp(Slider.SATURATION_MIN, Slider.SATURATION_MAX, 1.0f)
+        val isMonochrome = resolvedSaturation <= 0.05f
+        val resolvedRollOff = base.highlightRollOff.safeClamp(0.0f, Slider.HIGHLIGHT_ROLLOFF_MAX, 0f)
+        val resolvedSkinProtection = if (isMonochrome) {
+            0.0f
+        } else {
+            base.skinProtection.safeClamp(0.0f, Slider.SKIN_PROTECTION_MAX, 0f)
+        }
+        val resolvedCa = if (isMonochrome) {
+            0.0f
+        } else {
+            base.chromaticAberration.safeClamp(0.0f, Slider.CHROMATIC_ABERRATION_MAX, 0f)
+        }
+
         return ResolvedShaderGrade(
             intensity = resolvedIntensity,
             exposure = finalExposure,
@@ -75,7 +89,7 @@ object SliderMapper {
             shadows = finalShadows,
             warmth = finalWarmth,
             tint = base.tint.safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f),
-            saturation = base.saturation.safeClamp(Slider.SATURATION_MIN, Slider.SATURATION_MAX, 1.0f),
+            saturation = resolvedSaturation,
             vibrance = base.vibrance.safeClamp(Slider.VIBRANCE_MIN, Slider.VIBRANCE_MAX, 0f),
             clarity = finalClarity,
             grain = resolvedGrain,
@@ -83,7 +97,10 @@ object SliderMapper {
             vignette = base.vignetteAmount.safeClamp(0.0f, Slider.VIGNETTE_MAX, 0f),
             fadeBlack = base.fadeBlack.safeClamp(0.0f, Slider.FADE_BLACK_MAX, 0f),
             lutAssetPath = lutAssetPath,
-            glowStyle = base.glowStyle
+            glowStyle = base.glowStyle,
+            highlightRollOff = resolvedRollOff,
+            skinProtection = resolvedSkinProtection,
+            chromaticAberration = resolvedCa
         )
     }
 

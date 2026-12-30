@@ -2,8 +2,6 @@ package com.aex.gekka.ui.settings
 
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.ColorGradeParams
-import com.aex.gekka.domain.model.SignatureFrameStyle
-import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
@@ -26,7 +24,7 @@ class SettingsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `updates shutter sound and all settings toggles cleanly`() {
+    fun `updates unified camera sound, video stabilization and settings toggles cleanly`() {
         val repo = FakePresetRepository()
         val vm = SettingsViewModel(
             deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
@@ -39,34 +37,20 @@ class SettingsViewModelTest {
             openContentStream = { null }
         )
 
-        assertFalse(vm.uiState.value.settings.photoShutterSoundEnabled)
-        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
-        vm.setPhotoShutterSoundEnabled(true)
-        assertTrue(vm.uiState.value.settings.photoShutterSoundEnabled)
-        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
-        vm.setVideoShutterSoundEnabled(true)
-        assertTrue(vm.uiState.value.settings.videoShutterSoundEnabled)
-        vm.setPhotoShutterSoundEnabled(false)
-        assertFalse(vm.uiState.value.settings.photoShutterSoundEnabled)
-        assertTrue(vm.uiState.value.settings.videoShutterSoundEnabled)
-        vm.setVideoShutterSoundEnabled(false)
-        assertFalse(vm.uiState.value.settings.videoShutterSoundEnabled)
+        assertFalse(vm.uiState.value.settings.cameraSoundEnabled)
+        assertTrue(vm.uiState.value.settings.videoStabilizationEnabled)
+        assertTrue(vm.uiState.value.settings.mirrorFrontCamera)
+        assertFalse(vm.uiState.value.settings.keepOriginalPhoto)
 
-        vm.setVideoQuality(VideoQualityOption.UHD_4K_60)
-        vm.setSignatureFrameEnabled(true)
-        vm.setSignatureFrameStyle(SignatureFrameStyle.MATTE_BLACK)
-        vm.setVolumeShutterEnabled(false)
-        vm.setDateStampEnabled(true)
+        vm.setCameraSoundEnabled(true)
+        vm.setVideoStabilizationEnabled(false)
         vm.setMirrorFrontCamera(false)
         vm.setKeepOriginalPhoto(true)
         vm.setProModeEnabled(true)
 
         val s = vm.uiState.value.settings
-        assertEquals(VideoQualityOption.UHD_4K_60, s.videoQuality)
-        assertTrue(s.signatureFrame.enabled)
-        assertEquals(SignatureFrameStyle.MATTE_BLACK, s.signatureFrame.style)
-        assertFalse(s.volumeShutterEnabled)
-        assertTrue(s.dateStampEnabled)
+        assertTrue(s.cameraSoundEnabled)
+        assertFalse(s.videoStabilizationEnabled)
         assertFalse(s.mirrorFrontCamera)
         assertTrue(s.keepOriginalPhoto)
         assertTrue(s.proModeEnabled)

@@ -514,7 +514,12 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             val baseGrade = activeGrade
             val grade = when {
-                policy.pauseHeavyPreviewFx -> baseGrade.copy(halation = 0f, grain = 0f, clarity = 0f)
+                policy.pauseHeavyPreviewFx -> baseGrade.copy(
+                    halation = 0f,
+                    grain = 0f,
+                    clarity = 0f,
+                    chromaticAberration = 0f
+                )
                 policy.disablePreviewGlow -> baseGrade.copy(halation = 0f)
                 else -> baseGrade
             }

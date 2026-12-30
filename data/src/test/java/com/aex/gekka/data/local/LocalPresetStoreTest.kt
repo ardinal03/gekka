@@ -49,15 +49,21 @@ class LocalPresetStoreTest {
 
                 assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
                 assertFalse(repo.settings.value.proModeEnabled)
-                assertFalse(repo.settings.value.photoShutterSoundEnabled)
-                assertFalse(repo.settings.value.videoShutterSoundEnabled)
+                assertFalse(repo.settings.value.cameraSoundEnabled)
+                assertTrue(repo.settings.value.videoStabilizationEnabled)
                 assertFalse(repo.settings.value.signatureFrame.enabled)
 
                 repo.toggleFavorite(BuiltInPresets.LEICA_MONO_BW.id)
                 val saved = repo.saveCustomPresetWithFx(
                     name = "Senja Jakarta",
                     taglineId = "Hangat sore hari",
-                    grade = ColorGradeParams(warmth = 0.3f, contrast = 1.1f),
+                    grade = ColorGradeParams(
+                        warmth = 0.3f,
+                        contrast = 1.1f,
+                        highlightRollOff = 0.55f,
+                        skinProtection = 0.40f,
+                        chromaticAberration = 0.0012f
+                    ),
                     defaultOpticalFx = OpticalFxState(
                         grain = GrainLevel.COARSE,
                         glowEnabled = true,
@@ -67,8 +73,8 @@ class LocalPresetStoreTest {
                 repo.updateSettings {
                     it.copy(
                         proModeEnabled = true,
-                        photoShutterSoundEnabled = true,
-                        videoShutterSoundEnabled = true,
+                        cameraSoundEnabled = true,
+                        videoStabilizationEnabled = false,
                         signatureFrame = SignatureFrameConfig(
                             enabled = true,
                             style = SignatureFrameStyle.MATTE_BLACK
@@ -90,11 +96,14 @@ class LocalPresetStoreTest {
                 assertNotNull(reloadedCustom)
                 assertEquals("Senja Jakarta", reloadedCustom?.name)
                 assertEquals(0.3f, reloadedCustom?.grade?.warmth ?: 0f, 0.001f)
+                assertEquals(0.55f, reloadedCustom?.grade?.highlightRollOff ?: 0f, 0.001f)
+                assertEquals(0.40f, reloadedCustom?.grade?.skinProtection ?: 0f, 0.001f)
+                assertEquals(0.0012f, reloadedCustom?.grade?.chromaticAberration ?: 0f, 0.0001f)
                 assertEquals(GrainLevel.COARSE, reloadedCustom?.defaultOpticalFx?.grain)
                 assertTrue(reloadedCustom?.defaultOpticalFx?.glowEnabled == true)
                 assertTrue(reloaded.settings.value.proModeEnabled)
-                assertTrue(reloaded.settings.value.photoShutterSoundEnabled)
-                assertTrue(reloaded.settings.value.videoShutterSoundEnabled)
+                assertTrue(reloaded.settings.value.cameraSoundEnabled)
+                assertFalse(reloaded.settings.value.videoStabilizationEnabled)
                 assertTrue(reloaded.settings.value.signatureFrame.enabled)
                 assertEquals(SignatureFrameStyle.MATTE_BLACK, reloaded.settings.value.signatureFrame.style)
                 assertEquals(VideoQualityOption.UHD_4K_60, reloaded.settings.value.videoQuality)

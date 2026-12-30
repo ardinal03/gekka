@@ -33,12 +33,16 @@ class ShaderSourcesTest {
             ShaderUniforms.VIGNETTE, ShaderUniforms.FADE_BLACK,
             ShaderUniforms.HAS_LUT, ShaderUniforms.LUT_SIZE, ShaderUniforms.LUT_DOMAIN_MIN,
             ShaderUniforms.LUT_DOMAIN_MAX, ShaderUniforms.LUT_TEX, ShaderUniforms.TIME_SEC,
-            ShaderUniforms.TEXEL_SIZE, ShaderUniforms.VIEWPORT_ASPECT
+            ShaderUniforms.TEXEL_SIZE, ShaderUniforms.VIEWPORT_ASPECT,
+            ShaderUniforms.HIGHLIGHT_ROLLOFF, ShaderUniforms.SKIN_PROTECTION,
+            ShaderUniforms.CHROMATIC_ABERRATION
         )
         requiredUniforms.forEach { uniform ->
             assertTrue("OES missing $uniform", oesShader.contains(uniform))
             assertTrue("2D missing $uniform", bitmapShader.contains(uniform))
         }
+        assertTrue(oesShader.contains("skinToneMask("))
+        assertTrue(bitmapShader.contains("skinToneMask("))
         assertTrue(oesShader.contains("0.5 / uLutSize"))
         assertTrue(bitmapShader.contains("0.5 / uLutSize"))
         assertTrue(oesShader.contains("valueNoise("))

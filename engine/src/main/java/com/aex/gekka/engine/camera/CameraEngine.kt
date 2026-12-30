@@ -27,7 +27,10 @@ import android.os.SystemClock
 import android.util.Range
 import android.view.Surface
 import com.aex.gekka.domain.camera.AspectRatioCropMath
+import com.aex.gekka.domain.camera.FaceMeteringTracker
+import com.aex.gekka.domain.camera.FaceMeteringUpdate
 import com.aex.gekka.domain.camera.LensSelectionPolicy
+import com.aex.gekka.domain.camera.SensorRegion
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -85,6 +88,8 @@ class CameraEngine(
     private var sensorActiveArray: Rect? = null
     private var sensorOrientationDegrees: Int = 90
     private var activeSupportsOis: Boolean = false
+    private var activeSupportsVideoStabilization: Boolean = false
+    private var activeSupportsPreviewStabilization: Boolean = false
     private var activeSupportsEdgeOff: Boolean = true
     private var activeSupportsContinuousVideoAf: Boolean = false
     private var activeSupportsAutoAf: Boolean = true
@@ -101,6 +106,10 @@ class CameraEngine(
     private var deviceRotationDegrees: Int = 0
     @Volatile
     private var targetVideoFps: Int? = null
+    @Volatile
+    private var isVideoMode: Boolean = false
+    @Volatile
+    private var videoStabilizationEnabled: Boolean = true
     private var isSurfaceAttached: Boolean = false
     private var openGeneration: Long = 0L
     private var sessionGeneration: Long = 0L
@@ -141,12 +150,14 @@ class CameraEngine(
     @Volatile
     private var proOverrides: ProOverrides = ProOverrides()
     private var pendingAfRegion: MeteringRectangle? = null
+    private var activeFaceMeteringRegion: MeteringRectangle? = null
     private var isTapAfActive: Boolean = false
 
     private val afResetRunnable = Runnable {
         if (pendingAfRegion != null || isTapAfActive) {
             pendingAfRegion = null
             isTapAfActive = false
+            faceMeteringTracker.reset()
             cancelAfLockLocked()
             updateRepeatingRequestLocked()
         }
@@ -154,6 +165,7 @@ class CameraEngine(
 
     private val metricsExtractor = SceneMetricsExtractor()
     private val aePrecaptureTracker = AePrecaptureTracker()
+    private val faceMeteringTracker = FaceMeteringTracker()
 
     @Volatile
     private var pendingCapture: CompletableDeferred<ByteArray?>? = null
@@ -215,6 +227,8 @@ class CameraEngine(
             sessionGeneration++
             isTapAfActive = false
             pendingAfRegion = null
+            activeFaceMeteringRegion = null
+            faceMeteringTracker.reset()
             cancelPendingAfResetLocked()
             closeSessionAndDeviceLocked()
             previewSurface?.release()
@@ -233,6 +247,8 @@ class CameraEngine(
             activeLens = resolved
             customZoomRatio = null
             pendingAfRegion = null
+            activeFaceMeteringRegion = null
+            faceMeteringTracker.reset()
             isTapAfActive = false
             cancelPendingAfResetLocked()
 
@@ -308,6 +324,15 @@ class CameraEngine(
         postToCamera {
             if (proOverrides == overrides) return@postToCamera
             proOverrides = overrides
+            if (overrides.enabled && (
+                    overrides.manualFocusDiopters != null ||
+                        overrides.iso != null ||
+                        overrides.shutterTimeNanos != null
+                    )
+            ) {
+                activeFaceMeteringRegion = null
+                faceMeteringTracker.reset()
+            }
             if (overrides.enabled && overrides.manualFocusDiopters != null) {
                 isTapAfActive = false
                 pendingAfRegion = null
@@ -330,6 +355,18 @@ class CameraEngine(
         val normalized = fps?.takeIf { it > 0 }
         if (targetVideoFps == normalized) return
         targetVideoFps = normalized
+        postIfAlive { updateRepeatingRequestLocked() }
+    }
+
+    override fun setVideoMode(enabled: Boolean) {
+        if (isVideoMode == enabled) return
+        isVideoMode = enabled
+        postIfAlive { updateRepeatingRequestLocked() }
+    }
+
+    override fun setVideoStabilizationEnabled(enabled: Boolean) {
+        if (videoStabilizationEnabled == enabled) return
+        videoStabilizationEnabled = enabled
         postIfAlive { updateRepeatingRequestLocked() }
     }
 
@@ -368,6 +405,8 @@ class CameraEngine(
                 sensorOrientationDegrees = sensorOrientationDegrees,
                 isFrontFacing = activeLens == LensType.FRONT
             )
+            activeFaceMeteringRegion = null
+            faceMeteringTracker.reset()
             isTapAfActive = true
             updateRepeatingRequestLocked()
             triggerSingleAfLockLocked()
@@ -721,6 +760,14 @@ class CameraEngine(
         activeMaxAeRegions = chars?.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0
         val oisModes = chars?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
         activeSupportsOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
+        val videoStabModes = chars?.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+        activeSupportsVideoStabilization = videoStabModes?.contains(
+            CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON
+        ) == true
+        activeSupportsPreviewStabilization = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            videoStabModes?.contains(
+                CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+            ) == true
         val edgeModes = chars?.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)
         activeSupportsEdgeOff = edgeModes?.contains(CameraCharacteristics.EDGE_MODE_OFF) != false
         val afModes = chars?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
@@ -741,6 +788,8 @@ class CameraEngine(
         activeHasFlashUnit = chars?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         activeFpsRanges = chars?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
         pendingAfRegion = null
+        activeFaceMeteringRegion = null
+        faceMeteringTracker.reset()
         isTapAfActive = false
     }
 
@@ -1053,6 +1102,7 @@ class CameraEngine(
                                 metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
                                     _sceneMetrics.value = metrics
                                 }
+                                evaluateFaceMeteringLocked(result)
                             }
                         }
                     }
@@ -1130,29 +1180,35 @@ class CameraEngine(
         }
         return RequestConfigSnapshot(
             zoomRatio = resolvedZoom,
-        exposureOffset = exposureOffset.coerceIn(activeEvRange.first, activeEvRange.last),
-        supportsOis = activeSupportsOis,
-        supportsEdgeOff = activeSupportsEdgeOff,
-        supportsContinuousVideoAf = activeSupportsContinuousVideoAf,
-        supportsAutoAf = activeSupportsAutoAf,
-        tapAfLockActive = isTapAfActive,
-        reduceEdgeSharpening = reduceEdgeSharpening,
-        maxAfRegions = activeMaxAfRegions,
-        maxAeRegions = activeMaxAeRegions,
-        isoRange = activeIsoRange,
-        shutterRangeNanos = activeShutterRange,
-        maxFocusDiopters = activeMaxFocusDiopters,
-        flashMode = flashMode,
-        proOverrides = proOverrides,
-        afRegion = if (activeMaxAfRegions > 0) pendingAfRegion else null,
-        jpegOrientationDegrees = AspectRatioCropMath.computeJpegOrientation(
-            sensorOrientationDegrees = sensorOrientationDegrees,
-            deviceRotationDegrees = deviceRotationDegrees,
-            isFrontFacing = activeLens == LensType.FRONT
-        ),
-        targetFpsRange = FpsRangeSelector.select(activeFpsRanges, targetVideoFps),
-        supportedKeys = activeExtensionKeys
-    )
+            exposureOffset = exposureOffset.coerceIn(activeEvRange.first, activeEvRange.last),
+            supportsOis = activeSupportsOis,
+            supportsVideoStabilization = activeSupportsVideoStabilization,
+            supportsPreviewStabilization = activeSupportsPreviewStabilization,
+            isVideoMode = isVideoMode,
+            videoStabilizationEnabled = videoStabilizationEnabled,
+            hasFlashUnit = activeHasFlashUnit,
+            supportsEdgeOff = activeSupportsEdgeOff,
+            supportsContinuousVideoAf = activeSupportsContinuousVideoAf,
+            supportsAutoAf = activeSupportsAutoAf,
+            tapAfLockActive = isTapAfActive,
+            reduceEdgeSharpening = reduceEdgeSharpening,
+            maxAfRegions = activeMaxAfRegions,
+            maxAeRegions = activeMaxAeRegions,
+            isoRange = activeIsoRange,
+            shutterRangeNanos = activeShutterRange,
+            maxFocusDiopters = activeMaxFocusDiopters,
+            flashMode = flashMode,
+            proOverrides = proOverrides,
+            afRegion = if (activeMaxAfRegions > 0) pendingAfRegion else null,
+            faceMeteringRegion = if (activeMaxAeRegions > 0) activeFaceMeteringRegion else null,
+            jpegOrientationDegrees = AspectRatioCropMath.computeJpegOrientation(
+                sensorOrientationDegrees = sensorOrientationDegrees,
+                deviceRotationDegrees = deviceRotationDegrees,
+                isFrontFacing = activeLens == LensType.FRONT
+            ),
+            targetFpsRange = FpsRangeSelector.select(activeFpsRanges, targetVideoFps),
+            supportedKeys = activeExtensionKeys
+        )
     }
 
     private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
@@ -1172,6 +1228,45 @@ class CameraEngine(
             processAePrecaptureResult(result, isTotalResult = true)
             metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
                 _sceneMetrics.value = metrics
+            }
+            evaluateFaceMeteringLocked(result)
+        }
+    }
+
+    private fun evaluateFaceMeteringLocked(result: TotalCaptureResult) {
+        val manualExposureOrFocus = proOverrides.enabled && (
+            proOverrides.iso != null ||
+                proOverrides.shutterTimeNanos != null ||
+                proOverrides.manualFocusDiopters != null
+            )
+        if (isTapAfActive || pendingAfRegion != null || manualExposureOrFocus || activeMaxAeRegions <= 0) {
+            if (activeFaceMeteringRegion != null) {
+                activeFaceMeteringRegion = null
+                faceMeteringTracker.reset()
+            }
+            return
+        }
+        val array = sensorActiveArray ?: return
+        val sensorRegion = SensorRegion(array.left, array.top, array.right, array.bottom)
+        val faces = result.get(CaptureResult.STATISTICS_FACES).orEmpty().map { face ->
+            val b = face.bounds
+            SensorRegion(b.left, b.top, b.right, b.bottom)
+        }
+        when (val update = faceMeteringTracker.evaluate(faces, sensorRegion, SystemClock.elapsedRealtime())) {
+            FaceMeteringUpdate.NoChange -> Unit
+            is FaceMeteringUpdate.ApplyRegion -> {
+                val r = update.region
+                activeFaceMeteringRegion = MeteringRectangle(
+                    Rect(r.left, r.top, r.right, r.bottom),
+                    FACE_METERING_WEIGHT
+                )
+                updateRepeatingRequestLocked()
+            }
+            FaceMeteringUpdate.ClearRegion -> {
+                if (activeFaceMeteringRegion != null) {
+                    activeFaceMeteringRegion = null
+                    updateRepeatingRequestLocked()
+                }
             }
         }
     }
@@ -1204,6 +1299,7 @@ class CameraEngine(
                 ProOverrides()
             },
             afRegion = if (CaptureRequest.CONTROL_AF_REGIONS in allowed) raw.afRegion else null,
+            faceMeteringRegion = if (CaptureRequest.CONTROL_AE_REGIONS in allowed) raw.faceMeteringRegion else null,
             targetFpsRange = if (CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE in allowed) raw.targetFpsRange else null
         )
     }
@@ -1316,5 +1412,6 @@ class CameraEngine(
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
         private const val MAX_STILL_IMAGES = 2
+        private const val FACE_METERING_WEIGHT = 700
     }
 }

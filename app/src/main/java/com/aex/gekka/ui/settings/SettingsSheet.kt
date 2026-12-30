@@ -28,18 +28,16 @@ import com.aex.gekka.ui.settings.components.RenamePresetDialog
 import com.aex.gekka.ui.settings.components.SettingsHairlineDivider
 import com.aex.gekka.ui.settings.components.SettingsSectionHeader
 import com.aex.gekka.ui.settings.components.SettingsSwitchRow
-import com.aex.gekka.ui.settings.components.SignatureFrameSettingsRow
-import com.aex.gekka.ui.settings.components.VideoQualitySelectorRow
 import com.aex.gekka.ui.theme.GekkaBottomSheet
 import com.aex.gekka.ui.theme.GekkaDimens
 import kotlinx.coroutines.delay
 
 /**
- * Flat Grouped Editorial Settings Sheet (Leica / Halide aesthetic):
- * - Pure flat surface with crisp uppercase group headers, generous inter-group spacing, and `0.5dp` hairlines.
- * - Group 1 (`KAMERA & VIDEO`): Precision 4-segment `Kualitas Video` bar + `Tombol Volume`.
- * - Group 2 (`TAMPILAN FOTO`): `Frame Signature` (2-segment Putih/Hitam) + `Cap Tanggal Foto`.
- * - Group 3 (`KOLEKSI & LANJUTAN`): `Preset Saya` + collapsible `Lanjutan & Lab` (`Mode Pro` + `.cube`).
+ * Ultra-Lean Editorial Settings Sheet (zero duplicate controls):
+ * - Group 1 (`KAMERA & VIDEO`): Only 4 essential switches (`Suara Kamera`, `Selfie Seperti Layar`,
+ *   `Simpan Foto Asli`, `Stabilisasi Video`). Video Quality, Frame & Date Stamp live 1-tap on Camera.
+ * - Group 2 (`KOLEKSI & LANJUTAN`): Conditional `Preset Saya` (auto-hidden when empty) + collapsed
+ *   `Lanjutan & Lab` (`Mode Pro` + `.cube` import).
  */
 @Composable
 fun SettingsSheet(
@@ -91,32 +89,13 @@ fun SettingsSheet(
                 }
             }
 
-            // Group 1: Kamera & Video
+            // Group 1: Kamera & Video (4 essential switches — zero duplicates)
             SettingsSectionHeader(title = stringResource(R.string.settings_section_camera))
-            VideoQualitySelectorRow(
-                selected = state.settings.videoQuality,
-                onSelect = viewModel::setVideoQuality
-            )
-            SettingsHairlineDivider()
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_volume_shutter_title),
-                subtitle = stringResource(R.string.settings_volume_shutter_subtitle),
-                checked = state.settings.volumeShutterEnabled,
-                onCheckedChange = viewModel::setVolumeShutterEnabled
-            )
-            SettingsHairlineDivider()
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_photo_shutter_sound_title),
-                subtitle = stringResource(R.string.settings_photo_shutter_sound_subtitle),
-                checked = state.settings.photoShutterSoundEnabled,
-                onCheckedChange = viewModel::setPhotoShutterSoundEnabled
-            )
-            SettingsHairlineDivider()
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_video_shutter_sound_title),
-                subtitle = stringResource(R.string.settings_video_shutter_sound_subtitle),
-                checked = state.settings.videoShutterSoundEnabled,
-                onCheckedChange = viewModel::setVideoShutterSoundEnabled
+                title = stringResource(R.string.settings_camera_sound_title),
+                subtitle = stringResource(R.string.settings_camera_sound_subtitle),
+                checked = state.settings.cameraSoundEnabled,
+                onCheckedChange = viewModel::setCameraSoundEnabled
             )
             SettingsHairlineDivider()
             SettingsSwitchRow(
@@ -132,34 +111,26 @@ fun SettingsSheet(
                 checked = state.settings.keepOriginalPhoto,
                 onCheckedChange = viewModel::setKeepOriginalPhoto
             )
-
-            Spacer(modifier = Modifier.height(26.dp))
-
-            // Group 2: Tampilan Foto
-            SettingsSectionHeader(title = stringResource(R.string.settings_section_photo_look))
-            SignatureFrameSettingsRow(
-                config = state.settings.signatureFrame,
-                onToggleEnabled = viewModel::setSignatureFrameEnabled,
-                onSelectStyle = viewModel::setSignatureFrameStyle
-            )
             SettingsHairlineDivider()
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_date_stamp_title),
-                subtitle = stringResource(R.string.settings_date_stamp_subtitle),
-                checked = state.settings.dateStampEnabled,
-                onCheckedChange = viewModel::setDateStampEnabled
+                title = stringResource(R.string.settings_video_stabilization_title),
+                subtitle = stringResource(R.string.settings_video_stabilization_subtitle),
+                checked = state.settings.videoStabilizationEnabled,
+                onCheckedChange = viewModel::setVideoStabilizationEnabled
             )
 
             Spacer(modifier = Modifier.height(26.dp))
 
-            // Group 3: Koleksi & Lanjutan
+            // Group 2: Koleksi & Lanjutan
             SettingsSectionHeader(title = stringResource(R.string.settings_section_collection))
-            CustomPresetManagerSection(
-                customPresets = state.customPresets,
-                onRenameClick = viewModel::startRenamePreset,
-                onDeleteClick = viewModel::deletePreset
-            )
-            SettingsHairlineDivider()
+            if (state.customPresets.isNotEmpty()) {
+                CustomPresetManagerSection(
+                    customPresets = state.customPresets,
+                    onRenameClick = viewModel::startRenamePreset,
+                    onDeleteClick = viewModel::deletePreset
+                )
+                SettingsHairlineDivider()
+            }
             AdvancedLabSection(
                 proModeEnabled = state.settings.proModeEnabled,
                 onProModeChange = viewModel::setProModeEnabled,

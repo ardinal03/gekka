@@ -3,6 +3,7 @@ package com.aex.gekka.engine.camera
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Build
 import com.aex.gekka.domain.camera.LensSelectionPolicy
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -78,6 +79,14 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
 
         val oisModes = backChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
         val supportsOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
+        val videoStabModes = backChars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+        val supportsVideoStab = videoStabModes?.contains(
+            CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON
+        ) == true
+        val supportsPreviewStab = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            videoStabModes?.contains(
+                CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+            ) == true
 
         val isoRangeRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val isoRange = if (isoRangeRaw != null) isoRangeRaw.lower..isoRangeRaw.upper else 50..3200
@@ -107,6 +116,8 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             hasFrontCamera = frontId != null,
             supportedExtensions = extensions,
             supportsOpticalStabilization = supportsOis,
+            supportsVideoStabilization = supportsVideoStab,
+            supportsPreviewStabilization = supportsPreviewStab,
             isoRange = isoRange,
             shutterRangeNanos = shutterRange,
             maxFocusDiopters = maxFocusDiopters,

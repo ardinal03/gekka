@@ -106,25 +106,15 @@ class CameraViewModelTest {
     }
 
     @Test
-    fun `photo and video shutter sounds are silent by default and toggled independently`() = runBlocking {
+    fun `unified camera sound is silent by default and controls photo and video audio together`() = runBlocking {
         val fixture = Fixture(
-            initialSettings = AppSettings(
-                photoShutterSoundEnabled = false,
-                videoShutterSoundEnabled = false
-            )
+            initialSettings = AppSettings(cameraSoundEnabled = false)
         )
         try {
-            // Default OFF: photo capture plays 0 shutter sounds
+            // Default OFF: photo capture & video recording stay silent
             fixture.viewModel.onPhotoShutterClicked()
             assertEquals(1, fixture.cameraGateway.captureCalls)
             assertEquals(0, fixture.shutterSoundCalls)
-
-            // Enable PHOTO shutter sound only: photo plays click, video stays silent
-            fixture.presetRepo.updateSettings { it.copy(photoShutterSoundEnabled = true) }
-            assertTrue(fixture.viewModel.uiState.value.photoShutterSoundEnabled)
-            assertFalse(fixture.viewModel.uiState.value.videoShutterSoundEnabled)
-            fixture.viewModel.onPhotoShutterClicked()
-            assertEquals(1, fixture.shutterSoundCalls)
 
             fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
             fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
@@ -140,10 +130,9 @@ class CameraViewModelTest {
             }
             assertEquals(0, fixture.videoStopSoundCalls)
 
-            // Enable VIDEO sound only (photo OFF): photo stays silent, video start & stop play
-            fixture.presetRepo.updateSettings {
-                it.copy(photoShutterSoundEnabled = false, videoShutterSoundEnabled = true)
-            }
+            // Enable unified camera sound: photo click & video start/stop chimes all play
+            fixture.presetRepo.updateSettings { it.copy(cameraSoundEnabled = true) }
+            assertTrue(fixture.viewModel.uiState.value.cameraSoundEnabled)
             fixture.viewModel.setCaptureMode(CaptureMode.PHOTO)
             fixture.viewModel.onPhotoShutterClicked()
             assertEquals(1, fixture.shutterSoundCalls)
@@ -163,10 +152,8 @@ class CameraViewModelTest {
             }
             assertEquals(1, fixture.videoStopSoundCalls)
 
-            // Disable both, but mark region as mandatory -> still plays
-            fixture.presetRepo.updateSettings {
-                it.copy(photoShutterSoundEnabled = false, videoShutterSoundEnabled = false)
-            }
+            // Disable again, but mark region as mandatory -> still plays
+            fixture.presetRepo.updateSettings { it.copy(cameraSoundEnabled = false) }
             fixture.mandatorySound = true
             fixture.viewModel.setCaptureMode(CaptureMode.PHOTO)
             fixture.viewModel.onPhotoShutterClicked()
@@ -250,8 +237,8 @@ class CameraViewModelTest {
     }
 
     @Test
-    fun `volume shutter guard respects setting and open overlays`() {
-        val fixture = Fixture(initialSettings = AppSettings(volumeShutterEnabled = true))
+    fun `volume shutter guard blocks only when modal sheets are open and video torch toggles cleanly`() {
+        val fixture = Fixture()
         try {
             assertTrue(fixture.viewModel.canHandleVolumeShutter())
             fixture.viewModel.openSettingsSheet()
@@ -259,8 +246,19 @@ class CameraViewModelTest {
             fixture.viewModel.closeSettingsSheet()
             assertTrue(fixture.viewModel.canHandleVolumeShutter())
 
-            fixture.presetRepo.updateSettings { it.copy(volumeShutterEnabled = false) }
-            assertFalse(fixture.viewModel.canHandleVolumeShutter())
+            // Video torch toggles ON/OFF on rear video and auto-resets on front camera or photo mode
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoTorch()
+            assertEquals(FlashMode.ON, fixture.viewModel.uiState.value.flashMode)
+            fixture.viewModel.selectLens(LensType.FRONT)
+            assertEquals(FlashMode.OFF, fixture.viewModel.uiState.value.flashMode)
+            fixture.viewModel.toggleVideoTorch()
+            assertEquals(FlashMode.OFF, fixture.viewModel.uiState.value.flashMode)
+
+            // Date stamp toggles cleanly from QuickControlTray
+            assertFalse(fixture.viewModel.uiState.value.opticalFx.dateStampEnabled)
+            fixture.viewModel.toggleDateStampQuick()
+            assertTrue(fixture.viewModel.uiState.value.opticalFx.dateStampEnabled)
         } finally {
             fixture.close()
         }

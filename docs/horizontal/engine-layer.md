@@ -18,12 +18,12 @@ max_lines: 180
 
 `ShaderSources.kt` builds both `samplerExternalOES` (live viewfinder & video) and `sampler2D` (still JPEG capture & Gallery Editor) from **one** `GRADE_COMMON_GLSL` source (`ADR-004`).
 
-### Complete Uniform Contract (25 Uniforms)
+### Complete Uniform Contract (28 Uniforms)
 | Group | Uniforms | Notes / Invariants |
 | :--- | :--- | :--- |
 | **Mix & Exposure** | `uIntensity`, `uExposure`, `uContrast`, `uHighlights`, `uShadows` | `mix(originalRgb, gradedRgb, uIntensity)` — Editor keeps internal `uIntensity = 1.0` on `ORIGINAL` so `Atur`/`Efek` adjustments render |
-| **Color & Tone** | `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uFadeBlack` | Perceptual WB shift + matte black lift; `uSaturation` runs **post-LUT** so RGB-channel-filtered B&W 3D LUTs receive full color input before enforcing pure monochrome |
-| **Optical Halation & Grain** | `uClarity`, `uHalation`, `uHalationTint`, `uHasHalationTex`, `uHalationTex` (unit `2`), `uBlurDirection`, `uGrain`, `uGrainChroma`, `uVignette`, `uViewportAspect`, `uTimeSec`, `uTexelSize` | True multi-pass `1/8-res` separable Gaussian bloom FBO (`HalationBloomPass`) tinted per `GlowStyle` with thermal single-pass fallback; 2-octave clumped organic silver-halide grain (`uGrainChroma = 0` on B&W, `0.28` on color); 4-tap neighbor fetch auto-skipped when not needed |
+| **Color, Tone & Pro Optics** | `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uFadeBlack`, `uHighlightRollOff`, `uSkinProtection`, `uChromaticAberration` | AgX-inspired pre-LUT soft highlight shoulder (`uHighlightRollOff`), ITU-R BT.601 YCbCr post-LUT skin-tone hue preservation (`uSkinProtection`, `0` on B&W/`Original`), UV-relative outer-corner lateral CA (`uChromaticAberration`, vintage tabs only, skipped on `SEVERE` thermal preview), post-LUT `uSaturation` |
+| **Optical Halation & Grain** | `uClarity`, `uHalation`, `uHalationTint`, `uHasHalationTex`, `uHalationTex` (unit `2`), `uBlurDirection`, `uGrain`, `uGrainChroma`, `uVignette`, `uViewportAspect`, `uTimeSec`, `uTexelSize` | Multi-pass `1/8-res` separable Gaussian bloom FBO (`HalationBloomPass`) tinted per `GlowStyle`; 2-octave silver-halide grain (`uGrainChroma = 0` on B&W, `0.28` on color); physical `cos⁴` aspect-balanced optical vignette (`uViewportAspect`) |
 | **3D LUT** | `uHasLut`, `uLutSize`, `uLutDomainMin`, `uLutDomainMax`, `uLutTex` (`sampler3D`, unit `1`) | Half-texel coordinate `(N-1)/N + 0.5/N`; binds dummy `1x1x1` 3D LUT & `1x1` 2D halation texture when inactive for Adreno ES 3.0 compliance |
 | **Flip Transition** | `uBlurAmount` | Conditional 25-tap Vogel-spiral frosted blur strictly during camera flip animation (`0.0` at idle/capture/video) |
 
@@ -38,12 +38,12 @@ max_lines: 180
 
 | Component | Critical Contracts & Hardened Invariants |
 | :--- | :--- |
-| **`CameraCapabilityProber`** | Dynamic runtime `CameraManager` + `CameraExtensionCharacteristics` discovery (zero hardcoded Samsung IDs). Probes lenses (`0.6x–10x/Selfie`), zoom bounds, OIS, ISO/shutter/focus bounds, `CONTROL_AE_COMPENSATION_STEP` (`evStepSize`), and per-lens Extensions. |
+| **`CameraCapabilityProber`** | Dynamic runtime `CameraManager` + `CameraExtensionCharacteristics` discovery (zero hardcoded Samsung IDs). Probes lenses (`0.6x–10x/Selfie`), zoom bounds, OIS, Video/Preview Stabilization, ISO/shutter/focus bounds, `evStepSize`, and per-lens Extensions. |
 | **`CameraSizeSelector`** | Picks optimal preview stream and `~12MP` flagship still JPEG stream (`MAX_STILL_EDGE = 4096`, fallback `4000×3000`). |
 | **`FpsRangeSelector`** | Photo preview: locked `60..60` (fallback `15..60`/`30..30`), cleared on still capture; Video mode: fixed `[60,60]` / `[30,30]`. |
-| **`CaptureRequestConfigurator`** | Applies `EDGE_MODE_OFF` (anti-oversharpening, keeping ISP default NR), `CONTROL_ZOOM_RATIO`, damped `CONTINUOUS_VIDEO` AF (no 60fps hunting), temporary `CONTROL_AF_MODE_AUTO` active-scan during tap-to-focus (`tapAfLockActive`), `JPEG_ORIENTATION`, OIS, flash, daylight EV baseline, and hidden Pro overrides (`COLOR_CORRECTION_GAINS`, ISO, SS, MF). |
+| **`CaptureRequestConfigurator`** | Applies `EDGE_MODE_OFF`, `CONTROL_ZOOM_RATIO`, damped `CONTINUOUS_VIDEO` AF, temporary `CONTROL_AF_MODE_AUTO` tap-AF, invisible `faceMeteringRegion` AE/AF fallback, Video `PREVIEW_STABILIZATION` (API 33+, disabling discrete OIS per HAL contract), Video `FLASH_MODE_TORCH`, `JPEG_ORIENTATION`, OIS, flash, EV, and Pro overrides. |
 | **`AePrecaptureTracker`** | Deterministic flash AE precapture state machine ignoring HAL3 `onCaptureProgressed` partial results where `CONTROL_AE_STATE == null` and counting fallback frames once per distinct `TotalCaptureResult`. |
-| **`CameraEngine`** | Implements `CameraGateway` under `threadLock` + `captureMutex`. Enforces: (1) **Session ownership tokens** (`acquireSessionToken`/`releaseSession(token)`) + `threadEpoch` blocking stale ViewModel teardown; (2) **Loop-safe Extension fallback** (`failedExtension` + standard stream rebuild); (3) **Automatic Extension bypass** to `AUTO` when `Flash = ON/AUTO` OR any manual `ProOverrides` is active (`hasManualProOverrides()`); (4) **In-flight `openCamera()` stream rebuild** on mismatch + no double-open when toggling lenses while `Opening`; (5) **4s tap-AF reset** back to continuous AF; (6) Clean `stopRepeating()` & null `ImageReader` listener before teardown. |
+| **`CameraEngine`** | Implements `CameraGateway` under `threadLock` + `captureMutex`. Enforces: (1) Session ownership tokens + `threadEpoch`; (2) Loop-safe Extension fallback; (3) Automatic Extension bypass on Flash or manual Pro overrides; (4) Invisible `FaceMeteringTracker` auto-yielding to Tap-AF/Pro; (5) Video stabilization & Torch mode routing; (6) 4s tap-AF reset & clean teardown. |
 | **`SceneMetricsExtractor`** | Extracts throttled `<= 2 Hz` `SceneMetrics` (ISO, AE state, focus distance diopters, face count/area) from `TotalCaptureResult`. |
 | **`ThermalMonitor`** | Android 12+ `PowerManager.OnThermalStatusChangedListener` exposing `StateFlow<ThermalLevel>`. |
 

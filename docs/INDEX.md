@@ -52,7 +52,7 @@ max_lines: 90
 
 ## 5. Project Snapshot
 - **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (`#E5A93B` on `#000000`)
-- **Baseline**: `v3.3` (*Anti-Fail Shooting & Live Visual Clarity*) — M0–M6 + V3-A..V3-D + 33-bug audit + `v3.2` + `v3.3` complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
+- **Baseline**: `v3.4` (*De-Clutter & Invisible Pro Optics*) — M0–M6 + V3-A..V3-D + 33-bug audit + `v3.2` + `v3.3` + `v3.4` complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
 - **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
 - **Deployment Gate**: **PAUSED** until explicitly triggered by user
 - **Workspace Rules & Skills**: [AGENTS.md](../AGENTS.md) | `.agents/skills/{token-efficient-dev,doc-sync-guardian,preset-pipeline-authoring,s25u-camera2-engine}`

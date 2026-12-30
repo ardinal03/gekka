@@ -111,6 +111,7 @@ import com.aex.gekka.ui.settings.SettingsSheet
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -139,6 +140,7 @@ fun CameraScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val gekkaHaptics = rememberGekkaHaptics()
     val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsState()
 
@@ -398,13 +400,11 @@ fun CameraScreen(
         label = "vf_bottom_pad"
     )
 
-    val showGrainTile = state.activePreset.defaultOpticalFx.grain != GrainLevel.OFF
-    val showGlowTile = state.activePreset.defaultOpticalFx.glowEnabled
-    val hasFilmFxOverride = (showGrainTile && state.opticalFx.grain != state.activePreset.defaultOpticalFx.grain) ||
-        (showGlowTile && state.opticalFx.glowEnabled != state.activePreset.defaultOpticalFx.glowEnabled)
+    val hasFilmFxOverride = state.opticalFx.grain != state.activePreset.defaultOpticalFx.grain ||
+        state.opticalFx.glowEnabled != state.activePreset.defaultOpticalFx.glowEnabled ||
+        (isPhotoMode && state.opticalFx.dateStampEnabled)
 
-    val hasActiveQuickOverrides = state.exposureOffset != state.baselineExposureOffset ||
-        state.gridEnabled ||
+    val hasActiveQuickOverrides = state.gridEnabled ||
         (isPhotoMode && state.activeSceneBoost != PhotoSceneBoost.STANDARD) ||
         (isPhotoMode && state.signatureFrame.enabled) ||
         hasFilmFxOverride
@@ -558,7 +558,9 @@ fun CameraScreen(
                                     val nextStep = nextContinuous.roundToInt().coerceIn(range)
                                     if (nextStep != currentEvOffset) {
                                         if (nextStep == currentBaselineEv) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            gekkaHaptics.horizonSnap()
+                                        } else {
+                                            gekkaHaptics.dialTick()
                                         }
                                         viewModel.setExposureOffsetSteps(nextStep)
                                     }
@@ -569,7 +571,7 @@ fun CameraScreen(
                                     focusActivitySeq++
                                 },
                                 onHorizontalSwipe = { dir ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    gekkaHaptics.presetDetent()
                                     viewModel.cyclePresetBySwipe(dir)
                                 },
                                 onVerticalSwipeFlip = {
@@ -745,6 +747,7 @@ fun CameraScreen(
                 } else {
                     CameraTopBar(
                         captureMode = state.captureMode,
+                        isFrontCamera = state.activeLens == LensType.FRONT,
                         photoAspectRatio = state.photoAspectRatio,
                         videoQuality = state.videoQuality,
                         flashMode = state.flashMode,
@@ -753,6 +756,7 @@ fun CameraScreen(
                         controlsEnabled = !state.isCapturing,
                         onExpandMenu = { expandedTopMenu = it },
                         onSelectFlash = viewModel::setFlashMode,
+                        onToggleVideoTorch = viewModel::toggleVideoTorch,
                         onSelectTimer = viewModel::setTimerOption,
                         onSelectPhotoRatio = viewModel::setPhotoAspectRatio,
                         onSelectVideoQuality = viewModel::setVideoQuality,
@@ -816,37 +820,17 @@ fun CameraScreen(
                     BottomDeckPanel.FLYING_MENU -> {
                         QuickControlTray(
                             captureMode = state.captureMode,
-                            exposureOffset = state.exposureOffset,
-                            baselineExposureOffset = state.baselineExposureOffset,
-                            evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
                             sceneBoost = state.activeSceneBoost,
                             availableSceneBoosts = state.availableSceneBoosts,
                             opticalFx = state.opticalFx,
-                            showGrain = showGrainTile,
-                            showGlow = showGlowTile,
-                            onExposureOffsetChange = viewModel::setExposureOffsetSteps,
-                            onToggleGrid = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleGrid()
-                            },
-                            onCycleSceneBoost = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cycleSceneBoost()
-                            },
-                            onCycleSignatureFrame = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cycleSignatureFrameQuick()
-                            },
-                            onCycleGrain = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.cycleGrainLevel()
-                            },
-                            onToggleGlow = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleGlow()
-                            }
+                            onToggleGrid = viewModel::toggleGrid,
+                            onCycleSceneBoost = viewModel::cycleSceneBoost,
+                            onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
+                            onToggleDateStamp = viewModel::toggleDateStampQuick,
+                            onCycleGrain = viewModel::cycleGrainLevel,
+                            onToggleGlow = viewModel::toggleGlow
                         )
                     }
 
@@ -858,11 +842,11 @@ fun CameraScreen(
                             tagline = GekkaStringMapper.presetTagline(state.activePreset),
                             tweak = state.tweak,
                             onSelectTab = { tab ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                gekkaHaptics.dialTick()
                                 viewModel.selectPresetTab(tab)
                             },
                             onSelectPreset = { preset ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                gekkaHaptics.presetDetent()
                                 viewModel.selectPreset(preset)
                             },
                             onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
@@ -938,12 +922,14 @@ fun CameraScreen(
                 },
                 onGalleryThumbBoundsChanged = onGalleryThumbBoundsChanged,
                 onShutterClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (state.captureMode == CaptureMode.PHOTO) {
+                        gekkaHaptics.shutterPress()
                         viewModel.onPhotoShutterClicked()
                     } else if (state.isRecordingVideo) {
+                        gekkaHaptics.videoStop()
                         viewModel.toggleVideoRecording(hasAudioPermission = false)
                     } else {
+                        gekkaHaptics.shutterPress()
                         val hasAudio = ContextCompat.checkSelfPermission(
                             context,
                             Manifest.permission.RECORD_AUDIO

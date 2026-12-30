@@ -61,7 +61,10 @@ internal data class ColorGradeParamsDto(
     val vignetteAmount: Float? = null,
     val fadeBlack: Float? = null,
     val defaultLutIntensity: Float? = null,
-    val glowStyle: String? = null
+    val glowStyle: String? = null,
+    val highlightRollOff: Float? = null,
+    val skinProtection: Float? = null,
+    val chromaticAberration: Float? = null
 )
 
 internal data class HardwareRecipeDto(
@@ -249,7 +252,10 @@ internal class PresetCatalogDiskStore(
             defaultLutIntensity = g?.defaultLutIntensity.finiteOr(1.0f).coerceIn(0f, 1f),
             glowStyle = g?.glowStyle?.let { raw ->
                 runCatching { GlowStyle.valueOf(raw) }.getOrNull()
-            } ?: GlowStyle.PRO_MIST
+            } ?: GlowStyle.PRO_MIST,
+            highlightRollOff = g?.highlightRollOff.finiteOr(0f),
+            skinProtection = g?.skinProtection.finiteOr(0f),
+            chromaticAberration = g?.chromaticAberration.finiteOr(0f)
         )
         val h = dto.hardware
         val hardware = HardwareRecipe(
@@ -318,7 +324,10 @@ internal class PresetCatalogDiskStore(
             vignetteAmount = preset.grade.vignetteAmount,
             fadeBlack = preset.grade.fadeBlack,
             defaultLutIntensity = preset.grade.defaultLutIntensity,
-            glowStyle = preset.grade.glowStyle.name
+            glowStyle = preset.grade.glowStyle.name,
+            highlightRollOff = preset.grade.highlightRollOff,
+            skinProtection = preset.grade.skinProtection,
+            chromaticAberration = preset.grade.chromaticAberration
         ),
         hardware = HardwareRecipeDto(
             preferredLens = preset.hardware.preferredLens?.name,

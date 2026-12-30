@@ -10,7 +10,6 @@ applies_to:
   - "engine/src/main/java/com/aex/gekka/engine/shader/**"
   - "app/src/main/java/com/aex/gekka/ui/camera/components/LookDrawer.kt"
   - "app/src/main/java/com/aex/gekka/ui/camera/components/Preset*"
-  - "app/src/main/java/com/aex/gekka/ui/camera/components/OpticalFxRow.kt"
   - "app/src/main/java/com/aex/gekka/ui/camera/components/SimpleTweakSheet.kt"
   - "app/src/main/java/com/aex/gekka/ui/camera/components/SaveCustomPresetDialog.kt"
 depends_on:
@@ -29,7 +28,7 @@ max_lines: 180
 - **Editor `Original / Asli` (`ADR-021`)**: `CameraPreset.ORIGINAL` (`gekka_original`) is pinned at index `0` in **every** Editor preset tab (never shown in Camera `LookDrawer`). When selected, the `Kekuatan` slider dims at `0%` while internal `tweak.intensity` stays `1.0f` so `Atur` & `Efek` still render.
 
 ## 2. Master 17-Preset Catalog, Bundled 3D LUTs & Optical FX Auto-Pairing (`BuiltInPresets.kt`)
-Every built-in preset binds a bundled precision `17³` `.cube` film LUT (`data/src/main/assets/luts/<id>.cube`, split-toning + film shoulder + hue matrix + RGB-filtered B&W stocks) cached in RAM (`0ms` switch) plus a tailored `GlowStyle` (`EMULSION_RED`, `GOLDEN_BLOOM`, `PRO_MIST`, `NEON_MIST`) behind the 1-tap toggle. Selecting a preset applies its default Optical FX; manual overrides persist until preset switch or `Reset`. All built-ins default to `ExtensionMode.AUTO` for 0ms zero-freeze switching.
+Every built-in preset binds a bundled precision `17³` `.cube` film LUT (`data/src/main/assets/luts/<id>.cube`, cached in RAM for `0ms` switches), per-preset **AgX-inspired Filmic Highlight Roll-Off**, **post-LUT Perceptual Skin-Tone Protection** (`0%` on B&W/`Original`), **physical `cos⁴` optical lens falloff**, whisper-subtle **outer-corner lateral CA** strictly on color `Analog` & `2000-an` stocks (`0%` on `Modern`/B&W/`Original`), and a tailored `GlowStyle`. All built-ins default to `ExtensionMode.AUTO` for 0ms zero-freeze switching.
 
 | # | ID | Name (EN) | Tab | ⭐ | 1-Line Situation Hint (ID) | Grain | Glow | Date |
 | :-: | :--- | :--- | :--- | :-: | :--- | :--- | :-: | :-: |
@@ -62,9 +61,9 @@ Runs transparently on `LocalPresetRepository` load so existing `lastSelectedPres
 | `SimpleTweak.brightness` | **Terang / Gelap** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` (clear-scrim `scrimAlpha = 0f` in Camera) |
 | `SimpleTweak.warmth` | **Hangat / Dingin** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` perceptual WB shift (no Kelvin numbers) |
 | `SimpleTweak.clarity` | **Tajam / Lembut** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` (negative = dreamy softness taming ISP sharpening) |
-| `OpticalFxState.grain` | **Tekstur** *(EN: Grain)* | `OpticalFxRow`, `QuickControlTray`, `EditorEffectsPane` | `Mati` (`0.00`) / `Halus` (`0.075`) / `Kasar` (`0.18`), 2-octave organic clumped silver-halide emulsion (subtle color grain vs pure monochrome silver on B&W) |
-| `OpticalFxState.glowEnabled` | **Pendar** *(EN: Glow)* | `OpticalFxRow`, `QuickControlTray`, `EditorEffectsPane` | `OFF` / `ON` multi-pass `1/8-res` optical bloom FBO tinted automatically per preset (`EMULSION_RED` CineStill halation vs `PRO_MIST` diffusion vs `GOLDEN_BLOOM` vs `NEON_MIST`) |
-| `OpticalFxState.dateStampEnabled` | **Tanggal** *(EN: Date)* | `OpticalFxRow`, `EditorEffectsPane` | `OFF` / `ON` layered retro quartz-LED Gregorian `'YY MM DD` (independent of Signature Frame; OFF in Video) |
+| `OpticalFxState.grain` | **Tekstur** *(EN: Grain)* | `QuickControlTray`, `EditorEffectsPane` | `Mati` (`0.00`) / `Halus` (`0.075`) / `Kasar` (`0.18`), 2-octave organic clumped silver-halide emulsion (subtle color grain vs pure monochrome silver on B&W) |
+| `OpticalFxState.glowEnabled` | **Pendar** *(EN: Glow)* | `QuickControlTray`, `EditorEffectsPane` | `OFF` / `ON` multi-pass `1/8-res` optical bloom FBO tinted automatically per preset (`EMULSION_RED` CineStill halation vs `PRO_MIST` diffusion vs `GOLDEN_BLOOM` vs `NEON_MIST`) |
+| `OpticalFxState.dateStampEnabled` | **Tanggal** *(EN: Date)* | `QuickControlTray`, `EditorEffectsPane` | `OFF` / `ON` layered retro quartz-LED Gregorian `'YY MM DD` (independent of Signature Frame; OFF in Video) |
 
 ## 5. Custom Preset Saving & `.cube` LUT Fidelity (`ADR-021`, `ADR-023`)
 - **`SaveCustomPresetDialog`** pre-fills a smart Indonesian mood name (e.g., `Gold 200 · Hangat`) for 1-tap saving; protected against double-tap (`isSavingCustomPreset`).

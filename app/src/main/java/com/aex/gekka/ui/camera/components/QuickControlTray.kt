@@ -1,15 +1,10 @@
 package com.aex.gekka.ui.camera.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,24 +24,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Portrait
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,8 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -72,8 +60,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
-import com.aex.gekka.ui.theme.GekkaExpressiveSlider
-import kotlin.math.roundToInt
+import com.aex.gekka.ui.theme.rememberGekkaHaptics
 
 private data class QuickTileSpec(
     val icon: ImageVector,
@@ -84,44 +71,28 @@ private data class QuickTileSpec(
 )
 
 /**
- * Symmetrical 3-Column (`3×2`) Beginner Quick Control Grid (`⊞` menu):
- * - Every tile occupies an identical 1/3 column width across both rows (`Terang`, `Garis & Level`,
- *   Photo-only `Mode Foto` [`Standar/Malam/Potret`], `Frame`, & contextual preset `Tekstur`/`Pendar`).
- * - Zero `Mode Pro` tile here (hidden strictly inside `Settings > Lanjutan & Lab`).
+ * Consistent 3-Column Beginner Quick Control Grid (`⊞` menu — zero jumping or duplicate tiles):
+ * - Photo mode (`3×2`): `Garis & Level` · `Mode Foto` (`Standar/Malam/Potret`) · `Frame` ·
+ *   `Tanggal` · `Tekstur` · `Pendar`.
+ * - Video mode (`3×1`): `Garis & Level` · `Tekstur` · `Pendar`.
+ * - Exposure (`Terang`) stays purely on the direct viewfinder Sun drag (zero duplicate EV ruler).
  */
 @Composable
 fun QuickControlTray(
     captureMode: CaptureMode,
-    exposureOffset: Int,
-    baselineExposureOffset: Int,
-    evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
     sceneBoost: PhotoSceneBoost,
     availableSceneBoosts: List<PhotoSceneBoost>,
     opticalFx: OpticalFxState,
-    showGrain: Boolean,
-    showGlow: Boolean,
-    onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
     onCycleSceneBoost: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
+    onToggleDateStamp: () -> Unit,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit
 ) {
-    var showEvRuler by remember { mutableStateOf(false) }
-    val relativeEv = exposureOffset - baselineExposureOffset
-
     val tiles = buildList {
-        add(
-            QuickTileSpec(
-                icon = Icons.Outlined.WbSunny,
-                label = stringResource(R.string.tray_ev),
-                value = if (relativeEv > 0) "+$relativeEv" else "$relativeEv",
-                active = showEvRuler || relativeEv != 0,
-                onClick = { showEvRuler = !showEvRuler }
-            )
-        )
         add(
             QuickTileSpec(
                 icon = Icons.Outlined.GridOn,
@@ -160,31 +131,38 @@ fun QuickControlTray(
                     onClick = onCycleSignatureFrame
                 )
             )
-        }
-        if (showGrain) {
             add(
                 QuickTileSpec(
-                    icon = Icons.Outlined.Grain,
-                    label = stringResource(R.string.tray_grain),
-                    value = stringResource(GekkaStringMapper.grainLevelRes(opticalFx.grain)),
-                    active = opticalFx.grain != GrainLevel.OFF,
-                    onClick = onCycleGrain
-                )
-            )
-        }
-        if (showGlow) {
-            add(
-                QuickTileSpec(
-                    icon = Icons.Outlined.AutoAwesome,
-                    label = stringResource(R.string.tray_glow),
+                    icon = Icons.Outlined.CalendarToday,
+                    label = stringResource(R.string.tray_date),
                     value = stringResource(
-                        if (opticalFx.glowEnabled) R.string.gekka_state_on else R.string.gekka_state_off
+                        if (opticalFx.dateStampEnabled) R.string.gekka_state_on else R.string.gekka_state_off
                     ),
-                    active = opticalFx.glowEnabled,
-                    onClick = onToggleGlow
+                    active = opticalFx.dateStampEnabled,
+                    onClick = onToggleDateStamp
                 )
             )
         }
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.Grain,
+                label = stringResource(R.string.tray_grain),
+                value = stringResource(GekkaStringMapper.grainLevelRes(opticalFx.grain)),
+                active = opticalFx.grain != GrainLevel.OFF,
+                onClick = onCycleGrain
+            )
+        )
+        add(
+            QuickTileSpec(
+                icon = Icons.Outlined.AutoAwesome,
+                label = stringResource(R.string.tray_glow),
+                value = stringResource(
+                    if (opticalFx.glowEnabled) R.string.gekka_state_on else R.string.gekka_state_off
+                ),
+                active = opticalFx.glowEnabled,
+                onClick = onToggleGlow
+            )
+        )
     }
 
     val rows = tiles.chunked(3)
@@ -194,19 +172,6 @@ fun QuickControlTray(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
-        AnimatedVisibility(
-            visible = showEvRuler,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            InlineEvRulerBar(
-                exposureOffset = exposureOffset,
-                baselineExposureOffset = baselineExposureOffset,
-                evRange = evRange,
-                onExposureOffsetChange = onExposureOffsetChange
-            )
-        }
-
         rows.forEachIndexed { rowIndex, rowTiles ->
             if (rowIndex > 0) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -235,114 +200,6 @@ fun QuickControlTray(
 }
 
 @Composable
-private fun InlineEvRulerBar(
-    exposureOffset: Int,
-    baselineExposureOffset: Int,
-    evRange: IntRange,
-    onExposureOffsetChange: (Int) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val halfSpan = minOf(
-        (baselineExposureOffset - evRange.first).coerceAtLeast(1),
-        (evRange.last - baselineExposureOffset).coerceAtLeast(1)
-    )
-    val relativeEv = (exposureOffset - baselineExposureOffset).coerceIn(-halfSpan, halfSpan)
-    // Continuous float keeps the Expressive slider handle gliding 1:1 at 120Hz while quantizing EV steps to Camera2
-    var visualRel by remember { mutableFloatStateOf(relativeEv.toFloat()) }
-    LaunchedEffect(relativeEv) {
-        if (visualRel.roundToInt() != relativeEv) {
-            visualRel = relativeEv.toFloat()
-        }
-    }
-    val isModified = relativeEv != 0
-    val resetAlpha by animateFloatAsState(
-        targetValue = if (isModified) 1f else 0f,
-        animationSpec = tween(160),
-        label = "ev_reset_alpha"
-    )
-    val resetScale by animateFloatAsState(
-        targetValue = if (isModified) 1f else 0.72f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 500f),
-        label = "ev_reset_scale"
-    )
-
-    val evText = when {
-        relativeEv > 0 -> "+$relativeEv"
-        else -> "$relativeEv"
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, end = 2.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Fixed 38dp signed tabular readout balances the 36dp right Reset slot (0px shift, zero word repetition)
-        Text(
-            text = evText,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = if (isModified) GekkaColors.AccentAmber else GekkaColors.TextPrimary.copy(alpha = 0.85f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier.width(38.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        GekkaExpressiveSlider(
-            value = visualRel,
-            onValueChange = { rel ->
-                visualRel = rel
-                val targetStep = (baselineExposureOffset + rel.roundToInt()).coerceIn(evRange)
-                if (targetStep != exposureOffset) {
-                    onExposureOffsetChange(targetStep)
-                }
-            },
-            valueRange = -halfSpan.toFloat()..halfSpan.toFloat(),
-            showValueLabel = false,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        // Fixed-width 48dp slot guarantees 0px slider shift & >=48dp touch target when Reset fades in/out
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .graphicsLayer {
-                    alpha = resetAlpha
-                    scaleX = resetScale
-                    scaleY = resetScale
-                }
-                .then(
-                    if (isModified) {
-                        Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                visualRel = 0f
-                                onExposureOffsetChange(baselineExposureOffset)
-                            }
-                        )
-                    } else {
-                        Modifier
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Refresh,
-                contentDescription = stringResource(R.string.action_reset),
-                tint = GekkaColors.AccentAmber,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
 private fun QuickTrayTile(
     icon: ImageVector,
     label: String,
@@ -351,7 +208,7 @@ private fun QuickTrayTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberGekkaHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val tileScale by animateFloatAsState(
@@ -410,7 +267,7 @@ private fun QuickTrayTile(
                 indication = null,
                 role = Role.Button,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.presetDetent()
                     onClick()
                 }
             )

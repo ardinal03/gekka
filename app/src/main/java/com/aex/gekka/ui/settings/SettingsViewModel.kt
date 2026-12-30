@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity
-import com.aex.gekka.domain.model.SignatureFrameStyle
-import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
@@ -53,32 +51,8 @@ class SettingsViewModel(
         }
     }
 
-    fun setVideoQuality(option: VideoQualityOption) {
-        updateAppSettings { it.copy(videoQuality = option) }
-    }
-
-    fun setSignatureFrameEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(signatureFrame = it.signatureFrame.copy(enabled = enabled)) }
-    }
-
-    fun setSignatureFrameStyle(style: SignatureFrameStyle) {
-        updateAppSettings { it.copy(signatureFrame = it.signatureFrame.copy(style = style)) }
-    }
-
-    fun setVolumeShutterEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(volumeShutterEnabled = enabled) }
-    }
-
-    fun setPhotoShutterSoundEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(photoShutterSoundEnabled = enabled) }
-    }
-
-    fun setVideoShutterSoundEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(videoShutterSoundEnabled = enabled) }
-    }
-
-    fun setDateStampEnabled(enabled: Boolean) {
-        updateAppSettings { it.copy(dateStampEnabled = enabled) }
+    fun setCameraSoundEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(cameraSoundEnabled = enabled) }
     }
 
     fun setMirrorFrontCamera(enabled: Boolean) {
@@ -87,6 +61,10 @@ class SettingsViewModel(
 
     fun setKeepOriginalPhoto(enabled: Boolean) {
         updateAppSettings { it.copy(keepOriginalPhoto = enabled) }
+    }
+
+    fun setVideoStabilizationEnabled(enabled: Boolean) {
+        updateAppSettings { it.copy(videoStabilizationEnabled = enabled) }
     }
 
     fun setProModeEnabled(enabled: Boolean) {

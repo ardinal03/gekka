@@ -75,15 +75,14 @@ class GekkaSettingsDataStore(
         }.getOrDefault(PhotoAspectRatio.RATIO_3_4)
 
         val rawPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.DEFAULT.id
+        val legacySoundEnabled = (prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED] == true) ||
+            (prefs[KEY_VIDEO_SHUTTER_SOUND_ENABLED] == true) ||
+            (prefs[KEY_SHUTTER_SOUND_ENABLED] == true)
         return AppSettings(
             lastSelectedPresetId = LegacyPresetIdMigrator.migrateOrKeep(rawPresetId),
             proModeEnabled = prefs[KEY_PRO_MODE_ENABLED] ?: false,
             gridEnabled = prefs[KEY_GRID_ENABLED] ?: false,
-            volumeShutterEnabled = prefs[KEY_VOLUME_SHUTTER_ENABLED] ?: true,
-            photoShutterSoundEnabled = prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED]
-                ?: prefs[KEY_SHUTTER_SOUND_ENABLED]
-                ?: false,
-            videoShutterSoundEnabled = prefs[KEY_VIDEO_SHUTTER_SOUND_ENABLED] ?: false,
+            cameraSoundEnabled = prefs[KEY_CAMERA_SOUND_ENABLED] ?: legacySoundEnabled,
             dateStampEnabled = prefs[KEY_DATE_STAMP_ENABLED] ?: false,
             photoAspectRatio = photoAspectRatio,
             signatureFrame = SignatureFrameConfig(
@@ -93,6 +92,7 @@ class GekkaSettingsDataStore(
                 showPresetName = prefs[KEY_FRAME_SHOW_PRESET] ?: true
             ),
             videoQuality = videoQuality,
+            videoStabilizationEnabled = prefs[KEY_VIDEO_STABILIZATION_ENABLED] ?: true,
             standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false,
             hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false,
             mirrorFrontCamera = prefs[KEY_MIRROR_FRONT_CAMERA] ?: true,
@@ -104,9 +104,7 @@ class GekkaSettingsDataStore(
         prefs[KEY_LAST_PRESET_ID] = settings.lastSelectedPresetId
         prefs[KEY_PRO_MODE_ENABLED] = settings.proModeEnabled
         prefs[KEY_GRID_ENABLED] = settings.gridEnabled
-        prefs[KEY_VOLUME_SHUTTER_ENABLED] = settings.volumeShutterEnabled
-        prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED] = settings.photoShutterSoundEnabled
-        prefs[KEY_VIDEO_SHUTTER_SOUND_ENABLED] = settings.videoShutterSoundEnabled
+        prefs[KEY_CAMERA_SOUND_ENABLED] = settings.cameraSoundEnabled
         prefs[KEY_DATE_STAMP_ENABLED] = settings.dateStampEnabled
         prefs[KEY_PHOTO_ASPECT_RATIO] = settings.photoAspectRatio.name
         prefs[KEY_FRAME_ENABLED] = settings.signatureFrame.enabled
@@ -114,6 +112,7 @@ class GekkaSettingsDataStore(
         prefs[KEY_FRAME_SHOW_DEVICE] = settings.signatureFrame.showDeviceName
         prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
         prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
+        prefs[KEY_VIDEO_STABILIZATION_ENABLED] = settings.videoStabilizationEnabled
         prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
         prefs[KEY_HAS_SEEN_SWIPE_HINT] = settings.hasSeenSwipeHint
         prefs[KEY_MIRROR_FRONT_CAMERA] = settings.mirrorFrontCamera
@@ -124,7 +123,7 @@ class GekkaSettingsDataStore(
         private val KEY_LAST_PRESET_ID = stringPreferencesKey("last_selected_preset_id")
         private val KEY_PRO_MODE_ENABLED = booleanPreferencesKey("pro_mode_enabled")
         private val KEY_GRID_ENABLED = booleanPreferencesKey("grid_enabled")
-        private val KEY_VOLUME_SHUTTER_ENABLED = booleanPreferencesKey("volume_shutter_enabled")
+        private val KEY_CAMERA_SOUND_ENABLED = booleanPreferencesKey("camera_sound_enabled")
         private val KEY_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("shutter_sound_enabled")
         private val KEY_PHOTO_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("photo_shutter_sound_enabled")
         private val KEY_VIDEO_SHUTTER_SOUND_ENABLED = booleanPreferencesKey("video_shutter_sound_enabled")
@@ -135,6 +134,7 @@ class GekkaSettingsDataStore(
         private val KEY_FRAME_SHOW_DEVICE = booleanPreferencesKey("signature_frame_show_device")
         private val KEY_FRAME_SHOW_PRESET = booleanPreferencesKey("signature_frame_show_preset")
         private val KEY_VIDEO_QUALITY = stringPreferencesKey("video_quality")
+        private val KEY_VIDEO_STABILIZATION_ENABLED = booleanPreferencesKey("video_stabilization_enabled")
         private val KEY_STANDARD_BANNER_DISMISSED = booleanPreferencesKey("standard_mode_banner_dismissed")
         private val KEY_HAS_SEEN_SWIPE_HINT = booleanPreferencesKey("has_seen_swipe_hint")
         private val KEY_MIRROR_FRONT_CAMERA = booleanPreferencesKey("mirror_front_camera")

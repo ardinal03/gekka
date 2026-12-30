@@ -50,9 +50,9 @@
     <string name="telemetry_video_4k_60">4K 60</string>
     <string name="telemetry_video_1080_30">1080p 30</string>
     <string name="telemetry_video_1080_60">1080p 60</string>
-    <string name="tray_ev">Terang</string>
     <string name="tray_grid">Garis &amp; Level</string>
     <string name="tray_frame">Frame</string>
+    <string name="tray_date">Tanggal</string>
     <string name="tray_grain">Tekstur</string>
     <string name="tray_glow">Pendar</string>
     <string name="tray_settings">Setelan</string>
@@ -66,6 +66,7 @@
     <string name="cd_flying_menu">Menu kontrol cepat</string>
     <string name="cd_look_drawer">Pilih preset warna</string>
     <string name="cd_flash_state">Flash: %1$s</string>
+    <string name="cd_torch_state">Lampu video: %1$s</string>
     <string name="cd_timer_state">Timer: %1$s</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
@@ -106,27 +107,17 @@
     <!-- Settings Sheet -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_section_camera">KAMERA &amp; VIDEO</string>
-    <string name="settings_section_photo_look">TAMPILAN FOTO</string>
     <string name="settings_section_collection">KOLEKSI &amp; LANJUTAN</string>
     <string name="settings_import_lut_title">Impor Filter (.cube)</string>
     <string name="settings_import_lut_subtitle">Tambahkan file warna .cube dari penyimpanan HP</string>
-    <string name="settings_video_quality_title">Kualitas Video</string>
     <string name="video_quality_seg_1080_30">1080·30</string>
     <string name="video_quality_seg_1080_60">1080·60</string>
     <string name="video_quality_seg_4k_30">4K·30</string>
     <string name="video_quality_seg_4k_60">4K·60</string>
-    <string name="settings_signature_frame_title">Frame Signature</string>
-    <string name="settings_signature_frame_subtitle">Bingkai nama HP &amp; preset otomatis saat memotret</string>
-    <string name="settings_frame_style_white">Putih Bersih</string>
-    <string name="settings_frame_style_black">Hitam Matte</string>
-    <string name="settings_volume_shutter_title">Tombol Volume untuk Jepret</string>
-    <string name="settings_volume_shutter_subtitle">Pakai tombol volume untuk jepret dengan satu tangan</string>
-    <string name="settings_photo_shutter_sound_title">Suara Jepret Foto</string>
-    <string name="settings_photo_shutter_sound_subtitle">Putar suara klik saat memotret</string>
-    <string name="settings_video_shutter_sound_title">Suara Rekam Video</string>
-    <string name="settings_video_shutter_sound_subtitle">Putar nada saat mulai &amp; berhenti merekam</string>
-    <string name="settings_date_stamp_title">Cap Tanggal Foto</string>
-    <string name="settings_date_stamp_subtitle">Cetak tanggal retro di pojok kanan bawah foto</string>
+    <string name="settings_camera_sound_title">Suara Kamera</string>
+    <string name="settings_camera_sound_subtitle">Putar suara klik lembut &amp; nada rekam video</string>
+    <string name="settings_video_stabilization_title">Stabilisasi Video</string>
+    <string name="settings_video_stabilization_subtitle">Jaga video genggam tetap stabil (matikan di tripod)</string>
     <string name="settings_advanced_lab_title">Lanjutan &amp; Lab</string>
     <string name="settings_advanced_lab_subtitle">Mode Pro &amp; impor filter khusus (.cube)</string>
     <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
@@ -149,11 +140,10 @@
     <!-- Gallery Re-Preset Editor -->
     <string name="action_edit">Edit</string>
     <string name="cd_back">Kembali</string>
+    <string name="cd_close_editor">Tutup Editor</string>
     <string name="cd_undo">Urungkan</string>
     <string name="cd_redo">Ulangi</string>
-    <string name="cd_more_options">Opsi lainnya</string>
     <string name="action_revert">Kembalikan</string>
-    <string name="editor_menu_exit">Keluar Edit</string>
     <string name="editor_discard_title">Buang Perubahan?</string>
     <string name="editor_discard_body">Perubahan yang belum disimpan akan hilang.</string>
     <string name="action_discard">Buang</string>
@@ -241,15 +231,10 @@
     <string name="cd_video_quality_format">Kualitas video %1$s</string>
     <string name="cd_dismiss">Tutup</string>
 
-    <!-- Optical FX Toggles (Newbie-Friendly Indonesian) -->
-    <string name="fx_grain_format">Tekstur: %1$s</string>
+    <!-- Optical FX Levels (Newbie-Friendly Indonesian) -->
     <string name="fx_grain_off">Mati</string>
     <string name="fx_grain_soft">Halus</string>
     <string name="fx_grain_coarse">Kasar</string>
-    <string name="fx_glow_off">Pendar: Mati</string>
-    <string name="fx_glow_on">Pendar: Nyala</string>
-    <string name="fx_date_off">Tanggal: Mati</string>
-    <string name="fx_date_on">Tanggal: Nyala</string>
 
     <!-- Preset Tabs & Categories -->
     <string name="tab_daily_picks">★ Pilihan</string>

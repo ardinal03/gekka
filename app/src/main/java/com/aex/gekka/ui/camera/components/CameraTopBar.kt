@@ -104,6 +104,7 @@ private val ORDERED_TOP_VIDEO_QUALITIES = listOf(
 @Composable
 fun CameraTopBar(
     captureMode: CaptureMode,
+    isFrontCamera: Boolean,
     photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
@@ -112,6 +113,7 @@ fun CameraTopBar(
     controlsEnabled: Boolean,
     onExpandMenu: (TopBarMenu?) -> Unit,
     onSelectFlash: (FlashMode) -> Unit,
+    onToggleVideoTorch: () -> Unit,
     onSelectTimer: (TimerOption) -> Unit,
     onSelectPhotoRatio: (PhotoAspectRatio) -> Unit,
     onSelectVideoQuality: (VideoQualityOption) -> Unit,
@@ -145,6 +147,7 @@ fun CameraTopBar(
         when (menu) {
             null -> CollapsedTopBarRow(
                 captureMode = captureMode,
+                isFrontCamera = isFrontCamera,
                 photoAspectRatio = photoAspectRatio,
                 videoQuality = videoQuality,
                 flashMode = flashMode,
@@ -154,7 +157,11 @@ fun CameraTopBar(
                 textShadow = textShadow,
                 onTapFlash = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onExpandMenu(TopBarMenu.FLASH)
+                    if (captureMode == CaptureMode.VIDEO) {
+                        onToggleVideoTorch()
+                    } else {
+                        onExpandMenu(TopBarMenu.FLASH)
+                    }
                 },
                 onTapTimer = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -214,6 +221,7 @@ fun CameraTopBar(
 @Composable
 private fun CollapsedTopBarRow(
     captureMode: CaptureMode,
+    isFrontCamera: Boolean,
     photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
@@ -234,16 +242,20 @@ private fun CollapsedTopBarRow(
         else -> stringResource(R.string.telemetry_video_1080_60)
     }
 
-    val flashIcon = when (flashMode) {
-        FlashMode.OFF -> Icons.Outlined.FlashOff
-        FlashMode.AUTO -> Icons.Outlined.FlashAuto
-        FlashMode.ON -> Icons.Outlined.FlashOn
+    val isVideoMode = captureMode == CaptureMode.VIDEO
+    val torchEnabled = controlsEnabled && !(isVideoMode && isFrontCamera)
+    val flashIcon = when {
+        isVideoMode -> if (flashMode == FlashMode.ON && !isFrontCamera) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff
+        flashMode == FlashMode.OFF -> Icons.Outlined.FlashOff
+        flashMode == FlashMode.AUTO -> Icons.Outlined.FlashAuto
+        else -> Icons.Outlined.FlashOn
     }
     val flashDesc = stringResource(
-        when (flashMode) {
-            FlashMode.OFF -> R.string.flash_off
-            FlashMode.AUTO -> R.string.flash_auto
-            FlashMode.ON -> R.string.flash_on
+        when {
+            isVideoMode -> if (flashMode == FlashMode.ON && !isFrontCamera) R.string.flash_on else R.string.flash_off
+            flashMode == FlashMode.OFF -> R.string.flash_off
+            flashMode == FlashMode.AUTO -> R.string.flash_auto
+            else -> R.string.flash_on
         }
     )
 
@@ -256,9 +268,12 @@ private fun CollapsedTopBarRow(
     ) {
         TopMorphIconAction(
             icon = flashIcon,
-            contentDescription = stringResource(R.string.cd_flash_state, flashDesc),
-            active = flashMode != FlashMode.OFF,
-            enabled = controlsEnabled,
+            contentDescription = stringResource(
+                if (isVideoMode) R.string.cd_torch_state else R.string.cd_flash_state,
+                flashDesc
+            ),
+            active = if (isVideoMode) flashMode == FlashMode.ON && !isFrontCamera else flashMode != FlashMode.OFF,
+            enabled = torchEnabled,
             onClick = onTapFlash
         )
 
@@ -315,7 +330,11 @@ private fun TopMorphIconAction(
         label = "topbar_icon_scale"
     )
     val tint by animateColorAsState(
-        targetValue = if (active) GekkaColors.AccentAmber else GekkaColors.TextPrimary.copy(alpha = 0.90f),
+        targetValue = when {
+            !enabled -> GekkaColors.TextSecondary.copy(alpha = 0.34f)
+            active -> GekkaColors.AccentAmber
+            else -> GekkaColors.TextPrimary.copy(alpha = 0.90f)
+        },
         animationSpec = tween(180),
         label = "topbar_icon_tint"
     )

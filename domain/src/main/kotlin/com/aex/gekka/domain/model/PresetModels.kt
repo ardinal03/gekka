@@ -142,7 +142,10 @@ data class ColorGradeParams(
     val vignetteAmount: Float = 0f,
     val fadeBlack: Float = 0f,
     val defaultLutIntensity: Float = 1.0f,
-    val glowStyle: GlowStyle = GlowStyle.PRO_MIST
+    val glowStyle: GlowStyle = GlowStyle.PRO_MIST,
+    val highlightRollOff: Float = 0f,
+    val skinProtection: Float = 0f,
+    val chromaticAberration: Float = 0f
 )
 
 data class SimpleTweak(
@@ -183,7 +186,10 @@ data class ResolvedShaderGrade(
     val vignette: Float,
     val fadeBlack: Float,
     val lutAssetPath: String? = null,
-    val glowStyle: GlowStyle = GlowStyle.PRO_MIST
+    val glowStyle: GlowStyle = GlowStyle.PRO_MIST,
+    val highlightRollOff: Float = 0f,
+    val skinProtection: Float = 0f,
+    val chromaticAberration: Float = 0f
 ) {
     val isMonochrome: Boolean
         get() = saturation <= 0.05f

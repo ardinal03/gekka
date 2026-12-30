@@ -29,7 +29,10 @@ object BuiltInPresets {
             clarity = -0.10f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.12f,
-            glowStyle = GlowStyle.GOLDEN_BLOOM
+            glowStyle = GlowStyle.GOLDEN_BLOOM,
+            highlightRollOff = 0.60f,
+            skinProtection = 0.44f,
+            chromaticAberration = 0.0011f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
@@ -47,7 +50,10 @@ object BuiltInPresets {
             clarity = 0.06f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.15f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.50f,
+            skinProtection = 0.32f,
+            chromaticAberration = 0.0012f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
@@ -64,7 +70,10 @@ object BuiltInPresets {
             grainAmount = GrainLevel.SOFT.shaderAmount,
             halationAmount = 0.30f,
             vignetteAmount = 0.22f,
-            glowStyle = GlowStyle.EMULSION_RED
+            glowStyle = GlowStyle.EMULSION_RED,
+            highlightRollOff = 0.64f,
+            skinProtection = 0.52f,
+            chromaticAberration = 0.0014f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false),
@@ -81,7 +90,10 @@ object BuiltInPresets {
         grade = ColorGradeParams(
             clarity = 0.12f,
             vignetteAmount = 0.18f,
-            glowStyle = GlowStyle.GOLDEN_BLOOM
+            glowStyle = GlowStyle.GOLDEN_BLOOM,
+            highlightRollOff = 0.52f,
+            skinProtection = 0.28f,
+            chromaticAberration = 0.0010f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
@@ -96,7 +108,10 @@ object BuiltInPresets {
         grade = ColorGradeParams(
             clarity = 0.10f,
             vignetteAmount = 0.14f,
-            glowStyle = GlowStyle.GOLDEN_BLOOM
+            glowStyle = GlowStyle.GOLDEN_BLOOM,
+            highlightRollOff = 0.58f,
+            skinProtection = 0.24f,
+            chromaticAberration = 0.0010f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
@@ -113,7 +128,8 @@ object BuiltInPresets {
             clarity = -0.04f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.18f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.56f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
@@ -130,7 +146,8 @@ object BuiltInPresets {
             clarity = 0.18f,
             grainAmount = GrainLevel.COARSE.shaderAmount,
             vignetteAmount = 0.26f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.44f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = false, dateStampEnabled = false),
@@ -148,7 +165,10 @@ object BuiltInPresets {
             clarity = 0.04f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.14f,
-            glowStyle = GlowStyle.NEON_MIST
+            glowStyle = GlowStyle.NEON_MIST,
+            highlightRollOff = 0.46f,
+            skinProtection = 0.46f,
+            chromaticAberration = 0.0018f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = false, dateStampEnabled = false),
@@ -165,7 +185,10 @@ object BuiltInPresets {
         grade = ColorGradeParams(
             clarity = 0.10f,
             vignetteAmount = 0.10f,
-            glowStyle = GlowStyle.GOLDEN_BLOOM
+            glowStyle = GlowStyle.GOLDEN_BLOOM,
+            highlightRollOff = 0.48f,
+            skinProtection = 0.30f,
+            chromaticAberration = 0.0016f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
@@ -182,7 +205,10 @@ object BuiltInPresets {
             grainAmount = GrainLevel.COARSE.shaderAmount,
             halationAmount = 0.24f,
             vignetteAmount = 0.20f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.50f,
+            skinProtection = 0.40f,
+            chromaticAberration = 0.0022f
         ),
         hardware = HardwareRecipe(
             preferredExtension = ExtensionMode.AUTO,
@@ -201,7 +227,10 @@ object BuiltInPresets {
         grade = ColorGradeParams(
             clarity = -0.08f,
             vignetteAmount = 0.12f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.52f,
+            skinProtection = 0.36f,
+            chromaticAberration = 0.0010f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
@@ -218,7 +247,10 @@ object BuiltInPresets {
             grainAmount = GrainLevel.SOFT.shaderAmount,
             halationAmount = 0.24f,
             vignetteAmount = 0.24f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.62f,
+            skinProtection = 0.44f,
+            chromaticAberration = 0.0019f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.SOFT, glowEnabled = true, dateStampEnabled = false),
@@ -236,7 +268,9 @@ object BuiltInPresets {
             clarity = 0.02f,
             grainAmount = GrainLevel.SOFT.shaderAmount,
             vignetteAmount = 0.18f,
-            glowStyle = GlowStyle.EMULSION_RED
+            glowStyle = GlowStyle.EMULSION_RED,
+            highlightRollOff = 0.62f,
+            skinProtection = 0.50f
         ),
         hardware = HardwareRecipe(
             preferredExtension = ExtensionMode.AUTO,
@@ -257,7 +291,9 @@ object BuiltInPresets {
         grade = ColorGradeParams(
             clarity = -0.04f,
             vignetteAmount = 0.08f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.36f,
+            skinProtection = 0.22f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),
@@ -275,7 +311,9 @@ object BuiltInPresets {
             clarity = -0.14f,
             halationAmount = 0.22f,
             vignetteAmount = 0.14f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.58f,
+            skinProtection = 0.34f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false),
@@ -291,7 +329,9 @@ object BuiltInPresets {
             clarity = 0.08f,
             halationAmount = 0.26f,
             vignetteAmount = 0.22f,
-            glowStyle = GlowStyle.NEON_MIST
+            glowStyle = GlowStyle.NEON_MIST,
+            highlightRollOff = 0.56f,
+            skinProtection = 0.48f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = true, dateStampEnabled = false),
@@ -307,7 +347,8 @@ object BuiltInPresets {
             saturation = 0.0f,
             clarity = 0.25f,
             vignetteAmount = 0.16f,
-            glowStyle = GlowStyle.PRO_MIST
+            glowStyle = GlowStyle.PRO_MIST,
+            highlightRollOff = 0.34f
         ),
         hardware = HardwareRecipe(preferredExtension = ExtensionMode.AUTO, reduceEdgeSharpening = true),
         defaultOpticalFx = OpticalFxState(grain = GrainLevel.OFF, glowEnabled = false, dateStampEnabled = false),

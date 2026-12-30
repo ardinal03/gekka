@@ -40,7 +40,8 @@ max_lines: 180
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
 | **`GekkaEditorialDialog`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer, auto-focused `GekkaDialogTextField` with inline clear & counter). |
-| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp cards with **live-graded photo/viewfinder thumbnails** crossfading over fallback swatches, **2-word situation micro-tags**, & frame-0 active centering; 3 decoupled Optical FX toggles labeled **Tekstur/Pendar/Tanggal** in ID and **Grain/Glow/Date** in EN). |
+| **`GekkaHaptics`** | API 31+ linear X-axis motor micro-detents (`PRIMITIVE_LOW_TICK`/`PRIMITIVE_TICK`/`PRIMITIVE_CLICK` via `VibrationAttributes.USAGE_TOUCH`, strictly honoring system haptic settings) for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
+| **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp cards with **live-graded photo/viewfinder thumbnails** crossfading over fallback swatches, **2-word situation micro-tags**, & frame-0 active centering). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 

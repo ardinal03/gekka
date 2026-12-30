@@ -93,6 +93,10 @@ uniform float uTimeSec;
 uniform vec2 uTexelSize;
 uniform float uViewportAspect;
 uniform float uBlurAmount;
+uniform float uHighlightRollOff;
+uniform float uSkinProtection;
+uniform float uChromaticAberration;
+uniform mat4 uTexMatrix;
 
 uniform int uHasLut;
 uniform float uLutSize;
@@ -102,6 +106,19 @@ uniform highp sampler3D uLutTex;
 
 float luma(vec3 c) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+float skinToneMask(vec3 rgb) {
+    // Universal perceptual skin-tone cluster in ITU-R BT.601 YCbCr space
+    float y  = dot(rgb, vec3(0.299, 0.587, 0.114));
+    float cb = 0.5 - 0.168736 * rgb.r - 0.331264 * rgb.g + 0.500000 * rgb.b;
+    float cr = 0.5 + 0.500000 * rgb.r - 0.418688 * rgb.g - 0.081312 * rgb.b;
+    float cbDist = (cb - 0.415) / 0.085;
+    float crDist = (cr - 0.595) / 0.085;
+    float ellipse = exp(-0.5 * (cbDist * cbDist + crDist * crDist));
+    float lumaGate = smoothstep(0.08, 0.22, y) * (1.0 - smoothstep(0.84, 0.97, y));
+    float warmGate = smoothstep(0.02, 0.10, rgb.r - rgb.b);
+    return clamp(ellipse * lumaGate * warmGate, 0.0, 1.0);
 }
 
 float hash12(vec2 p) {
@@ -175,6 +192,21 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         c = clamp(mix(vec3(lumSat), c, 1.0 + vibScale), 0.0, 1.0);
     }
 
+    // 6b. AgX-inspired Filmic Highlight Roll-Off (soft shoulder + natural highlight desaturation)
+    if (uHighlightRollOff > 0.001) {
+        float peak = max(c.r, max(c.g, c.b));
+        float knee = 0.68;
+        if (peak > knee) {
+            float over = (peak - knee) / (1.0 - knee);
+            float compressed = knee + (1.0 - knee) * (over / (1.0 + over * (0.45 * uHighlightRollOff)));
+            vec3 rolled = c * (compressed / max(peak, 0.0001));
+            float hiDesat = smoothstep(0.76, 1.0, peak) * 0.24 * uHighlightRollOff;
+            c = clamp(mix(rolled, vec3(luma(rolled)), hiDesat), 0.0, 1.0);
+        }
+    }
+
+    vec3 preLutRgb = c;
+
     // 7. 3D .cube LUT lookup with exact OpenGL half-texel center alignment
     // Runs before uSaturation so monochrome LUTs receive full RGB for channel-filtered B&W stocks
     if (uHasLut == 1 && uLutSize >= 2.0) {
@@ -184,6 +216,17 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         float offset = 0.5 / uLutSize;
         vec3 lutCoord = normalized * scale + vec3(offset);
         c = texture(uLutTex, lutCoord).rgb;
+    }
+
+    // 7a. Perceptual Post-LUT Skin-Tone Protection (preserves LUT luminance mood while keeping skin natural)
+    if (uSkinProtection > 0.001 && uHasLut == 1) {
+        float sMask = skinToneMask(preLutRgb) * (uSkinProtection * 0.65);
+        if (sMask > 0.001) {
+            float yPre = max(luma(preLutRgb), 0.001);
+            float yPost = luma(c);
+            vec3 naturalSkinAtLutLuma = clamp(preLutRgb * (yPost / yPre), 0.0, 1.0);
+            c = mix(c, naturalSkinAtLutLuma, sMask);
+        }
     }
 
     // 7b. Post-LUT Saturation (preserves pure monochrome on B&W stocks)
@@ -239,14 +282,19 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         }
     }
 
-    // 11. Smooth aspect-balanced radial vignette (stays circular across 19.5:9 viewfinder & 4:3 photos)
+    // 11. Physical cos^4 optical lens illumination falloff (aspect-balanced across all crop ratios)
     if (uVignette > 0.001) {
-        vec2 centered = screenUv - 0.5;
-        float aspect = uTexelSize.y / max(uTexelSize.x, 0.00001);
-        centered.x *= min(aspect, 1.0);
-        centered.y *= min(1.0 / max(aspect, 0.00001), 1.0);
-        float dist = dot(centered, centered) * 2.6;
-        float vig = 1.0 - smoothstep(0.24, 1.15, dist) * uVignette;
+        vec2 centered = (screenUv - 0.5) * 2.0;
+        float safeAspect = max(uViewportAspect, 0.25);
+        if (safeAspect >= 1.0) {
+            centered.y /= safeAspect;
+        } else {
+            centered.x *= safeAspect;
+        }
+        float r2 = dot(centered, centered);
+        float cos2 = 1.0 / (1.0 + r2 * (0.48 * uVignette + 0.12));
+        float cos4 = cos2 * cos2;
+        float vig = mix(1.0, cos4, clamp(uVignette * 1.45, 0.0, 1.0));
         c *= vig;
     }
 
@@ -295,14 +343,27 @@ void main() {
         }
         baseRgb = acc / weightSum;
         neighborAvg = baseRgb;
-    } else if (abs(uClarity) > 0.001 || (uHalation > 0.001 && uHasHalationTex == 0)) {
-        // Skip 4 extra texture fetches when neither clarity nor fallback halation needs them
-        vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
-        vec3 n1 = texture(uInputTex, clamp(vTexCoord + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
-        vec3 n2 = texture(uInputTex, clamp(vTexCoord - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
-        vec3 n3 = texture(uInputTex, clamp(vTexCoord + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
-        vec3 n4 = texture(uInputTex, clamp(vTexCoord - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
-        neighborAvg = (n1 + n2 + n3 + n4) * 0.25;
+    } else {
+        // Whisper-subtle vintage lateral chromatic aberration strictly in the outer 25% corners
+        if (uChromaticAberration > 0.0001) {
+            vec2 rel = vScreenUv - 0.5;
+            float r2 = dot(rel, rel) * 4.0;
+            float caMask = smoothstep(0.35, 1.35, r2);
+            if (caMask > 0.001) {
+                vec2 texShift = (uTexMatrix * vec4(rel * (uChromaticAberration * caMask), 0.0, 0.0)).xy;
+                baseRgb.r = texture(uInputTex, clamp(vTexCoord + texShift, 0.001, 0.999)).r;
+                baseRgb.b = texture(uInputTex, clamp(vTexCoord - texShift, 0.001, 0.999)).b;
+            }
+        }
+        if (abs(uClarity) > 0.001 || (uHalation > 0.001 && uHasHalationTex == 0)) {
+            // Skip 4 extra texture fetches when neither clarity nor fallback halation needs them
+            vec2 stepUv = max(uTexelSize, vec2(0.0005)) * 1.5;
+            vec3 n1 = texture(uInputTex, clamp(vTexCoord + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+            vec3 n2 = texture(uInputTex, clamp(vTexCoord - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb;
+            vec3 n3 = texture(uInputTex, clamp(vTexCoord + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+            vec3 n4 = texture(uInputTex, clamp(vTexCoord - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb;
+            neighborAvg = (n1 + n2 + n3 + n4) * 0.25;
+        }
     }
 
     vec3 graded = applyPresetGrade(baseRgb, neighborAvg, vScreenUv);

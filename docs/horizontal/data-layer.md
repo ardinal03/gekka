@@ -19,8 +19,8 @@ max_lines: 180
 
 | Component | Storage Backend | Critical Invariants |
 | :--- | :--- | :--- |
-| **`GekkaSettingsDataStore`** | Jetpack DataStore Preferences (`applicationContext`) | Uses `ReplaceFileCorruptionHandler`, atomic `update(transform)`, `mirrorFrontCamera` (`true`), `keepOriginalPhoto` (`false`), `hasSeenSwipeHint`, and backwards-compatible shutter sound migration. |
-| **`PresetCatalogDiskStore`** | Internal JSON file (`filesDir`) + Gson `2.15.0` | Atomic write via temp + `fd.sync()` + rename. All Gson DTO fields are nullable (`defaultLutIntensity`, `glowStyle`). Preserves & protects bundled `asset://luts/<id>.cube` paths on derived custom presets. Protected under R8 via `data/consumer-rules.pro`. |
+| **`GekkaSettingsDataStore`** | Jetpack DataStore Preferences (`applicationContext`) | Uses `ReplaceFileCorruptionHandler`, atomic `update(transform)`, unified `cameraSoundEnabled` (migrated from legacy photo/video keys), `videoStabilizationEnabled` (`true`), `mirrorFrontCamera` (`true`), `keepOriginalPhoto` (`false`), & `hasSeenSwipeHint`. |
+| **`PresetCatalogDiskStore`** | Internal JSON file (`filesDir`) + Gson `2.15.0` | Atomic write via temp + `fd.sync()` + rename. All Gson DTO fields are nullable (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`). Protects bundled `asset://luts/` paths & R8-kept via `data/consumer-rules.pro`. |
 | **`.cube` LUT Storage & Bundled Assets** | Bundled `data/src/main/assets/luts/*.cube` (17× `17³`) + user `filesDir/luts/<uuid>.cube` | Hard cap `12 MB`, strict filename/canonical containment validation. Bundled `asset://luts/` files are read-only via `bundledLutOpener` and never deleted on custom preset removal. |
 | **`LocalPresetRepository`** | Coordinates DataStore + `PresetCatalogDiskStore` | Thread-safe `catalogLock`, **bounded 24-entry in-memory LUT cache** (`0ms` repeat switches across all 17 built-ins), **strict FIFO `Channel<SettingsQueueOp>`** settings queue, ref-counted user LUT deletion, runs `LegacyPresetIdMigrator`. |
 
