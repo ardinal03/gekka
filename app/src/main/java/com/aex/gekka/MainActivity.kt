@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.domain.model.CaptureMode
 import com.aex.gekka.ui.camera.CameraScreen
 import com.aex.gekka.ui.camera.CameraViewModel
 import com.aex.gekka.ui.settings.SettingsViewModel
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val container = (application as GekkaApplication).container
+        applyShortcutIntentIfPresent(intent)
 
         setContent {
             GekkaTheme {
@@ -85,6 +87,18 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyShortcutIntentIfPresent(intent)
+    }
+
+    private fun applyShortcutIntentIfPresent(launchIntent: Intent?) {
+        if (launchIntent?.action == ACTION_SHORTCUT_VIDEO) {
+            cameraViewModel.setCaptureMode(CaptureMode.VIDEO)
         }
     }
 
@@ -122,5 +136,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyUp(keyCode, event)
+    }
+
+    companion object {
+        const val ACTION_SHORTCUT_VIDEO = "com.aex.gekka.action.SHORTCUT_VIDEO"
     }
 }

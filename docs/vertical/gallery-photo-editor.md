@@ -24,6 +24,7 @@ max_lines: 180
 CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRevealHost morph)
   ├── GalleryEditorScreen (GalleryPreviewCarousel: DCIM/Gekka photos + inline TextureView videos)
   │     ├── System Photo Picker (PickVisualMedia — 0 storage permissions) -> opens directly in EditorActivity
+  │     ├── "Edit Banyak" header button -> BatchEditActivity (Batch Preset Studio; <= 20 photos, serial export)
   │     ├── "Kolase" header button -> CollageActivity (Diptych/Triptych Studio; active photo seeds Slot 1)
   │     │     └── CollageScreen -> ExportCollageUseCase -> DCIM/Gekka/GEKKA_*_collage.jpg -> RESULT_OK focuses collage
   │     └── "Edit" button (isLaunchingEditor guard + FLAG_ACTIVITY_SINGLE_TOP)
@@ -58,4 +59,8 @@ CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRe
 - **Entry**: 1-tap `Kolase` icon in `GalleryPreviewTopBar`. The active photo automatically populates **Slot 1**; empty slots show an Amber `+` opening `CollageSlotPickerSheet` (`DCIM/Gekka` recent strip + Android System Photo Picker + `Tukar Posisi` & `Tengahkan` utilities).
 - **Interactive Canvas (`CollageCanvas`)**: Auto center-crop with 1-finger drag reframing inside every slot (`CollageLayoutCalculator.computeCropSourceRect()`), sharing exact math with full-res export.
 - **3-Tab Dock (`CollageControlDock`)**: `Susunan` (`2 Samping`, `2 Tumpuk`, `3 Strip`, `1 + 2` + `4:5 Feed`, `1:1 Kotak`, `9:16 Story`), `Kertas` (`Putih`, `Krem`, `Hitam` + `Celah: Rapat/Lapang` + optional `Tanda Gekka` default OFF), and `Warna` (optional 1-tap unified preset via shared GPU `BitmapGrader`).
-- **Export**: Saves crisp `2400px` sRGB JPEG to `DCIM/Gekka`, returning `RESULT_OK` so Gallery immediately focuses the newly created collage.
+- **Export**: Saves crisp `2400px` sRGB JPEG to `DCIM/Gekka`, returning `RESULT_OK` so Gallery immediately focuses the newly created collage (or shows `ExternalSaveCompleteOverlay` with `Bagikan` / `Selesai` when launched from external Share).
+
+## 5. Batch Preset Studio & External Share Entry (`BatchEditActivity` / `ShareEntryActivity`)
+- **Zero-Friction External Sharing (`ACTION_SEND` / `ACTION_EDIT` / `ACTION_SEND_MULTIPLE`)**: Sharing from Samsung Gallery, WhatsApp, or Google Photos routes via `ShareEntryActivity` (`ShareIntentRoutingPolicy`, zero storage permissions): `1` photo -> `EditorActivity`; `2–3` photos -> 1-tap choice (`Buat Kolase` auto-seeding slots 1–3, or `Edit Banyak`); `4+` photos -> `BatchEditActivity` (clamped at 20).
+- **Batch Preset Studio (`BatchEditScreen`)**: Reachable from Gallery header, Home Screen App Shortcut (`Edit Banyak`), or external Share. Supports up to **20 photos** (via `DCIM/Gekka` multi-select grid or Android System `PickMultipleVisualMedia`), live WYSIWYG preview on tapping any strip thumbnail, compact 2-tab dock (`Preset` + `Kekuatan` | `Efek`: `Tekstur · Pendar · Tanggal · 5-style Frame`), memory-safe serial export (`BatchExportPhotosUseCase`, single LUT load, live `Menyimpan X dari Y…` progress + `Batal`), and 1-tap **`Bagikan Semua`** / **`Lihat Galeri`** completion actions.

@@ -76,6 +76,12 @@ class GalleryActivity : ComponentActivity() {
                         onOpenCollage = { initialUri ->
                             CollageActivity.createIntent(this, initialUri)
                         },
+                        onOpenBatch = { initialUri ->
+                            BatchEditActivity.createIntent(
+                                context = this,
+                                initialUris = listOfNotNull(initialUri)
+                            )
+                        },
                         onNavigateBack = onRequestExit
                     )
                 }

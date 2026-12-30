@@ -346,4 +346,62 @@
     <string name="collage_swap_slot">Swap Slot</string>
     <string name="collage_recenter_slot">Recenter</string>
     <string name="collage_export_failed">Couldn\'t save collage</string>
+
+    <!-- v3.6 Batch Preset Studio, External Share & App Shortcuts -->
+    <string name="cd_open_batch">Batch Edit</string>
+    <string name="batch_title">Batch Edit</string>
+    <string name="batch_count_badge">%1$d/%2$d</string>
+    <plurals name="batch_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="batch_save_all">Save All</string>
+    <string name="batch_add_photos">Add</string>
+    <string name="batch_add_sheet_title">Add Photos</string>
+    <string name="batch_pick_device_multi">Pick from Device Gallery</string>
+    <string name="batch_add_selected">Add (%1$d)</string>
+    <string name="batch_empty_title">Pick photos to style together</string>
+    <string name="batch_empty_subtitle">Apply one film look to up to 20 photos at once</string>
+    <string name="batch_empty_cta">Choose Photos</string>
+    <string name="batch_exporting_progress">Saving %1$d of %2$d…</string>
+    <string name="batch_done_title">Saved to DCIM/Gekka</string>
+    <plurals name="batch_done_summary">
+        <item quantity="one">%1$d photo saved cleanly</item>
+        <item quantity="other">%1$d photos saved cleanly</item>
+    </plurals>
+    <plurals name="batch_done_partial">
+        <item quantity="one">%1$d photo saved, %2$d skipped</item>
+        <item quantity="other">%1$d photos saved, %2$d skipped</item>
+    </plurals>
+    <plurals name="batch_done_cancelled">
+        <item quantity="one">Stopped — %1$d photo already saved</item>
+        <item quantity="other">Stopped — %1$d photos already saved</item>
+    </plurals>
+    <string name="batch_action_share_all">Share All</string>
+    <string name="batch_action_open_gallery">View Gallery</string>
+    <string name="batch_feedback_max_limit">Maximum 20 photos per batch</string>
+    <plurals name="batch_feedback_truncated">
+        <item quantity="one">First 20 photos loaded (%1$d skipped)</item>
+        <item quantity="other">First 20 photos loaded (%1$d skipped)</item>
+    </plurals>
+    <string name="batch_feedback_export_failed">Couldn\'t save photos</string>
+    <string name="cd_remove_batch_photo">Remove photo</string>
+    <plurals name="share_chooser_title">
+        <item quantity="one">Open %1$d photo in Gekka</item>
+        <item quantity="other">Open %1$d photos in Gekka</item>
+    </plurals>
+    <string name="share_chooser_subtitle">Pick how you want to style these photos</string>
+    <string name="share_action_collage">Create Collage</string>
+    <string name="share_action_batch">Batch Edit</string>
+    <string name="external_saved_title">Saved to DCIM/Gekka</string>
+    <string name="external_action_share">Share</string>
+    <string name="external_action_done">Done</string>
+    <string name="shortcut_edit_short">Edit Photo</string>
+    <string name="shortcut_edit_long">Edit Photo with Gekka</string>
+    <string name="shortcut_batch_short">Batch Edit</string>
+    <string name="shortcut_batch_long">Apply Preset to Multiple Photos</string>
+    <string name="shortcut_collage_short">Collage</string>
+    <string name="shortcut_collage_long">Create Editorial Collage</string>
+    <string name="shortcut_video_short">Video</string>
+    <string name="shortcut_video_long">Record Live-LUT Video</string>
 </resources>

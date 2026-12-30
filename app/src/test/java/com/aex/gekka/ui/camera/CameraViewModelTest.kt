@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.camera
 
+import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.AppSettings
@@ -101,6 +102,7 @@ class CameraViewModelTest {
         )
 
         fun close() {
+            viewModel.viewModelScope.cancel()
             appScope.cancel()
         }
     }

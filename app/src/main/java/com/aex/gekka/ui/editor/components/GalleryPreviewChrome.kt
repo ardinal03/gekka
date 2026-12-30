@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
@@ -105,6 +106,7 @@ fun GalleryPreviewTopBar(
     totalCount: Int,
     onBack: () -> Unit,
     onOpenCollage: () -> Unit,
+    onOpenBatch: () -> Unit,
     onPickOtherPhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -169,6 +171,12 @@ fun GalleryPreviewTopBar(
                 )
             }
         }
+
+        PreviewIconAction(
+            icon = Icons.Outlined.AutoAwesomeMotion,
+            contentDescription = stringResource(R.string.cd_open_batch),
+            onClick = onOpenBatch
+        )
 
         PreviewIconAction(
             icon = Icons.Outlined.DashboardCustomize,

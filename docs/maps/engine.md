@@ -33,8 +33,8 @@ max_lines: 100
 | `camera/CaptureRequestConfigurator.kt` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`EDGE_MODE_OFF`, tap-AF, face AE/AF regions, Video EIS/Torch, zoom, OIS, flash, EV, Pro overrides) |
 | `camera/SceneMetricsExtractor.kt` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
 | `camera/ThermalMonitor.kt` | `ThermalMonitor` | Android 12+ `PowerManager.OnThermalStatusChangedListener` -> `StateFlow<ThermalLevel>` |
-| `camera/GekkaShutterPcmSynthesizer.kt` | `GekkaShutterPcmSynthesizer` | Deterministic 48kHz 16-bit mono ~48ms soft Leica/leaf-shutter mechanical PCM synthesizer |
-| `camera/GekkaShutterSound.kt` | `GekkaShutterSound` | Ringer-aware & API 33+ region-compliant static `AudioTrack` (`USAGE_MEDIA`) shutter + video chimes |
+| `camera/GekkaShutterPcmSynthesizer.kt` | `GekkaShutterPcmSynthesizer` | Deterministic 48kHz 16-bit mono `140ms` crisp optical click PCM/WAV (`24ms` DAC-wake pre-roll, `-5.2 dBFS`) |
+| `camera/GekkaShutterSound.kt` | `GekkaShutterSound` | Async `SoundPool` (`USAGE_ASSISTANCE_SONIFICATION`) + `MODE_STREAM` fallback shutter, ringer/API 33+ region compliant |
 | `camera/AePrecaptureTracker.kt` | `AePrecaptureTracker` | Flash AE precapture state machine ignoring HAL3 `null`-AE partial results & unique frame counting |
 | `camera/CameraEngine.kt` | `CameraEngine` | Hardened Camera2 `CameraGateway` (session tokens, `threadEpoch`, invisible Face Metering, Video EIS/Torch, loop-safe Ext fallback, Flash/Pro Ext bypass, tap-AF 4s reset) |
 
@@ -43,6 +43,6 @@ max_lines: 100
 | :--- | :--- |
 | `camera/AePrecaptureTrackerTest.kt` | HAL3 partial `null`-AE ignoring, unique total frame counting & legacy HAL fallback |
 | `camera/FpsRangeSelectorTest.kt` | Photo preview/still FPS, fixed `[60,60]`/`[30,30]`, variable & 30fps-capped fallbacks |
-| `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic ~48ms PCM waveform bounds, peak level & zero-pop edge tapers |
-| `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, ringer Silent/Vibrate/Normal & mandatory region compliance |
+| `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic `140ms` optical click bounds, silent pre-roll/tail & RIFF WAV encoding |
+| `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, Silent/Vibrate/Normal, mandatory region & multi-stream audio fallback |
 | `shader/ShaderSourcesTest.kt` | Single-source OES & 2D GLSL ES 3.00 parity & all 20 uniforms |

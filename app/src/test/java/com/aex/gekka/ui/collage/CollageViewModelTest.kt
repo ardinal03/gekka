@@ -33,7 +33,7 @@ class CollageViewModelTest {
         val presetRepo = FakePresetRepository()
         val mediaRepo = FakeMediaRepository()
         val vm = CollageViewModel(
-            initialSlotUri = MediaUri("content://gekka/1"),
+            initialSlotUris = listOf(MediaUri("content://gekka/1")),
             observePresets = ObservePresetsUseCase(presetRepo),
             listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
             exportCollageUseCase = ExportCollageUseCase(presetRepo, mediaRepo),
@@ -41,7 +41,8 @@ class CollageViewModelTest {
             loadLut = { null },
             loadSlotPreview = { null },
             loadThumbnail = { null },
-            gradeBitmap = { bmp, _, _ -> bmp }
+            gradeBitmap = { bmp, _, _ -> bmp },
+            ioDispatcher = mainDispatcherRule.dispatcher
         )
 
         assertFalse(vm.uiState.value.spec.isReadyToExport)
@@ -67,11 +68,15 @@ class CollageViewModelTest {
     }
 
     @Test
-    fun `swapping slots exchanges URIs and clamped offsets cleanly`() = runTest {
+    fun `sharing 3 photos into Collage auto-selects 3-slot editorial layout and unlocks export`() = runTest {
         val presetRepo = FakePresetRepository()
         val mediaRepo = FakeMediaRepository()
         val vm = CollageViewModel(
-            initialSlotUri = MediaUri("content://gekka/a"),
+            initialSlotUris = listOf(
+                MediaUri("content://share/1"),
+                MediaUri("content://share/2"),
+                MediaUri("content://share/3")
+            ),
             observePresets = ObservePresetsUseCase(presetRepo),
             listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
             exportCollageUseCase = ExportCollageUseCase(presetRepo, mediaRepo),
@@ -79,7 +84,29 @@ class CollageViewModelTest {
             loadLut = { null },
             loadSlotPreview = { null },
             loadThumbnail = { null },
-            gradeBitmap = { bmp, _, _ -> bmp }
+            gradeBitmap = { bmp, _, _ -> bmp },
+            ioDispatcher = mainDispatcherRule.dispatcher
+        )
+
+        assertEquals(CollageLayoutType.EDITORIAL_HERO_THREE, vm.uiState.value.spec.layout)
+        assertTrue(vm.uiState.value.spec.isReadyToExport)
+    }
+
+    @Test
+    fun `swapping slots exchanges URIs and clamped offsets cleanly`() = runTest {
+        val presetRepo = FakePresetRepository()
+        val mediaRepo = FakeMediaRepository()
+        val vm = CollageViewModel(
+            initialSlotUris = listOf(MediaUri("content://gekka/a")),
+            observePresets = ObservePresetsUseCase(presetRepo),
+            listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
+            exportCollageUseCase = ExportCollageUseCase(presetRepo, mediaRepo),
+            hasEnoughStorage = { true },
+            loadLut = { null },
+            loadSlotPreview = { null },
+            loadThumbnail = { null },
+            gradeBitmap = { bmp, _, _ -> bmp },
+            ioDispatcher = mainDispatcherRule.dispatcher
         )
 
         vm.assignPhotoToSlot(1, MediaUri("content://gekka/b"))
@@ -101,7 +128,7 @@ class CollageViewModelTest {
         val presetRepo = FakePresetRepository()
         val mediaRepo = FakeMediaRepository()
         val vm = CollageViewModel(
-            initialSlotUri = MediaUri("content://gekka/a"),
+            initialSlotUris = listOf(MediaUri("content://gekka/a")),
             observePresets = ObservePresetsUseCase(presetRepo),
             listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
             exportCollageUseCase = ExportCollageUseCase(presetRepo, mediaRepo),
@@ -109,7 +136,8 @@ class CollageViewModelTest {
             loadLut = { null },
             loadSlotPreview = { null },
             loadThumbnail = { null },
-            gradeBitmap = { bmp, _, _ -> bmp }
+            gradeBitmap = { bmp, _, _ -> bmp },
+            ioDispatcher = mainDispatcherRule.dispatcher
         )
         vm.assignPhotoToSlot(1, MediaUri("content://gekka/b"))
         vm.exportCollage()

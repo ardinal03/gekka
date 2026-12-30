@@ -20,6 +20,7 @@ max_lines: 120
 | `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, optical roll-off/skin/CA, `GlowStyle`, Optical FX & Frame models |
 | `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, zero-black-corner straighten scale math & orientation-aware center crop |
 | `model/CollageModels.kt` | `CollageLayoutType`, `CollageAspectRatio`, `CollagePaperStyle`, `CollageSpacing`, `CollageSlotOffset`, `CollageSpec` | Editorial Diptych/Triptych collage layouts, canvas ratios, paper stocks & clamped pan offsets |
+| `model/BatchModels.kt` | `ShareIntentRoute`, `ShareIntentRoutingPolicy`, `BatchExportProgress`, `BatchExportResult` | Deterministic external Share routing (`1->Editor`, `2-3->Choice`, `4+->Batch<=20`) & batch export state |
 | `model/CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `PhotoSceneBoost`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device, lens, S25U scene boost, Smart Hint & hidden Pro Mode models |
 | `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Runtime camera capability profile & live session state |
 | `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state |
@@ -50,6 +51,7 @@ max_lines: 120
 | `usecase/CameraUseCases.kt` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset recipes (`baselineEvSteps`) & develops/captures sRGB graded JPEG to `DCIM/Gekka` |
 | `usecase/VideoRecordingUseCases.kt` | `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` | Scoped `DCIM/Gekka` MP4 create/commit/discard lifecycle around `VideoRecorderGateway` |
 | `usecase/CollageUseCases.kt` | `ExportCollageUseCase` | Exports 2400px editorial Diptych/Triptych collage to `DCIM/Gekka` with optional unified preset |
+| `usecase/BatchUseCases.kt` | `BatchExportPhotosUseCase` | Serially exports up to 20 photos with single LUT load, live progress & cancel support |
 
 ## Unit Tests (`domain/src/test/kotlin/com/aex/gekka/domain/`)
 | Test File | Coverage |
@@ -73,3 +75,4 @@ max_lines: 120
 | `preset/SliderMapperTest.kt` | Neutral tweak, `defaultLutIntensity`, brightness/warmth/clarity math & Optical FX |
 | `usecase/DomainUseCasesTest.kt` | `SaveCustomPresetUseCase` (`.cube` & neutral intensity), `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` |
 | `usecase/VideoRecordingUseCasesTest.kt` | Preset FPS override, pending MP4 commit (`Boolean`) & automatic discard on start/stop failure |
+| `usecase/BatchAndSharePolicyTest.kt` | Share routing (`0/1/2-3/4+` clamp), single-LUT batch export, progress, failure & cancel safety |

@@ -1,6 +1,7 @@
 package com.aex.gekka
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -10,17 +11,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.domain.model.GekkaConstants
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.editor.PhotoEditorScreen
+import com.aex.gekka.ui.theme.ExternalSaveCompleteOverlay
 import com.aex.gekka.ui.theme.GekkaTheme
 
 /**
  * Dedicated full-screen opaque AMOLED `#000000` Activity for Gekka Photo Re-Preset Studio.
- * Completely decoupled from `GalleryActivity` Preview & translucent window lifecycle, receiving
- * a 1-shot in-RAM preview bitmap seed for instant Frame-0 display without flicker.
+ * Supports both in-app Gallery launch (returns `RESULT_OK` URI) and external Share / Shortcut
+ * launch (displays post-save `Bagikan` / `Selesai` overlay).
  */
 class EditorActivity : ComponentActivity() {
 
@@ -52,31 +63,66 @@ class EditorActivity : ComponentActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
+        val fromExternal = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
         val viewModel = editorViewModel
 
         setContent {
             GekkaTheme {
-                PhotoEditorScreen(
-                    viewModel = viewModel,
-                    onPhotoExported = { exportedUri ->
-                        val data = Intent().putExtra(EXTRA_EXPORTED_URI, exportedUri.value)
-                        setResult(Activity.RESULT_OK, data)
-                        finish()
-                    },
-                    onCloseEditor = { finish() }
-                )
+                var externalSavedUri by remember { mutableStateOf<MediaUri?>(null) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    PhotoEditorScreen(
+                        viewModel = viewModel,
+                        onPhotoExported = { exportedUri ->
+                            if (fromExternal) {
+                                externalSavedUri = exportedUri
+                            } else {
+                                val data = Intent().putExtra(EXTRA_EXPORTED_URI, exportedUri.value)
+                                setResult(Activity.RESULT_OK, data)
+                                finish()
+                            }
+                        },
+                        onCloseEditor = { finish() }
+                    )
+
+                    externalSavedUri?.let { saved ->
+                        ExternalSaveCompleteOverlay(
+                            onShare = { shareSingleImage(saved) },
+                            onDone = { finish() }
+                        )
+                    }
+                }
             }
+        }
+    }
+
+    private fun shareSingleImage(mediaUri: MediaUri) {
+        val uri = mediaUri.value.toUri()
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = GekkaConstants.Storage.MIME_JPEG
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(shareIntent, null))
+        } catch (_: Exception) {
+            // No share target available
         }
     }
 
     companion object {
         private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_EDITOR_SOURCE_URI"
+        private const val EXTRA_FROM_EXTERNAL_SHARE = "com.aex.gekka.EXTRA_EDITOR_FROM_EXTERNAL"
         const val EXTRA_EXPORTED_URI = "com.aex.gekka.EXTRA_EDITOR_EXPORTED_URI"
 
-        fun createIntent(context: Context, sourceUri: MediaUri): Intent =
-            Intent(context, EditorActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                putExtra(EXTRA_SOURCE_URI, sourceUri.value)
-            }
+        fun createIntent(
+            context: Context,
+            sourceUri: MediaUri,
+            fromExternalShare: Boolean = false
+        ): Intent = Intent(context, EditorActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(EXTRA_SOURCE_URI, sourceUri.value)
+            putExtra(EXTRA_FROM_EXTERNAL_SHARE, fromExternalShare)
+        }
     }
 }

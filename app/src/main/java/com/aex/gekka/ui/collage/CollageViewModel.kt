@@ -13,10 +13,10 @@ import com.aex.gekka.domain.model.CollageSpec
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.preset.CubeLutData
-import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.usecase.ExportCollageUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,31 +28,39 @@ import kotlinx.coroutines.withContext
 
 /**
  * Presentation ViewModel for Gekka's Editorial Collage Studio (Diptych & Triptych).
- * Loads slot previews, manages pan/swap/layout/paper/preset state, and exports 2400px JPEGs.
+ * Supports seeding 1–3 photos (auto-selecting a 3-slot layout when 3 photos are shared),
+ * live pan/swap/paper/preset editing, and 2400px JPEG export.
  */
 class CollageViewModel(
-    initialSlotUri: MediaUri?,
+    initialSlotUris: List<MediaUri>,
     observePresets: ObservePresetsUseCase,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
     private val exportCollageUseCase: ExportCollageUseCase,
     private val hasEnoughStorage: (Long) -> Boolean,
-    private val loadLut: (String) -> CubeLutData?,
+    loadLut: (String) -> CubeLutData?,
     private val loadSlotPreview: suspend (MediaUri) -> Bitmap?,
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
-    private val gradeBitmap: (Bitmap, ResolvedShaderGrade, CubeLutData?) -> Bitmap
+    gradeBitmap: (Bitmap, ResolvedShaderGrade, CubeLutData?) -> Bitmap,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
-    private val rawSlotCache = LinkedHashMap<String, Bitmap>()
-    private val gradedSlotCache = LinkedHashMap<String, Bitmap>()
-    private var activeGradedPresetId: String? = null
+    private val previewCache = CollagePreviewCache(loadLut = loadLut, gradeBitmap = gradeBitmap)
     private var gradeJob: Job? = null
     private val thumbnailRequests = mutableSetOf<String>()
+
+    private val validInitialUris = initialSlotUris.filter { it.value.isNotBlank() }.take(3)
+    private val initialLayout = if (validInitialUris.size >= 3) {
+        CollageLayoutType.EDITORIAL_HERO_THREE
+    } else {
+        CollageLayoutType.DIPTYCH_SIDE
+    }
 
     private val _uiState = MutableStateFlow(
         CollageUiState(
             spec = CollageSpec(
-                slotUris = listOf(initialSlotUri?.takeIf { it.value.isNotBlank() }, null, null),
-                slotOffsets = listOf(CollageSlotOffset.CENTER, CollageSlotOffset.CENTER, CollageSlotOffset.CENTER)
+                layout = initialLayout,
+                slotUris = List(3) { idx -> validInitialUris.getOrNull(idx) },
+                slotOffsets = List(3) { CollageSlotOffset.CENTER }
             )
         )
     )
@@ -65,56 +73,44 @@ class CollageViewModel(
             }
         }
         viewModelScope.launch {
-            val photos = withContext(Dispatchers.IO) {
+            val photos = withContext(ioDispatcher) {
                 listGalleryPhotos(40).filter { !it.isVideo }
             }
             _uiState.update { it.copy(recentPhotos = photos) }
             photos.take(12).forEach { ensureThumbnailLoaded(it.uri) }
         }
-        initialSlotUri?.takeIf { it.value.isNotBlank() }?.let { uri ->
-            loadBitmapForSlot(0, uri)
-        }
+        validInitialUris.forEachIndexed { idx, uri -> loadBitmapForSlot(idx, uri) }
     }
 
-    fun selectTab(tab: CollageToolTab) {
-        _uiState.update { it.copy(selectedTab = tab) }
-    }
+    fun selectTab(tab: CollageToolTab) = _uiState.update { it.copy(selectedTab = tab) }
 
     fun selectLayout(layout: CollageLayoutType) {
         _uiState.update { state ->
-            val currentUris = state.spec.slotUris
-            val currentOffsets = state.spec.slotOffsets
-            val paddedUris = List(maxOf(3, layout.slotCount)) { idx -> currentUris.getOrNull(idx) }
-            val paddedOffsets = List(maxOf(3, layout.slotCount)) { idx ->
-                currentOffsets.getOrNull(idx) ?: CollageSlotOffset.CENTER
-            }
+            val count = maxOf(3, layout.slotCount)
             state.copy(
                 spec = state.spec.copy(
                     layout = layout,
-                    slotUris = paddedUris,
-                    slotOffsets = paddedOffsets
+                    slotUris = List(count) { idx -> state.spec.slotUris.getOrNull(idx) },
+                    slotOffsets = List(count) { idx ->
+                        state.spec.slotOffsets.getOrNull(idx) ?: CollageSlotOffset.CENTER
+                    }
                 )
             )
         }
         rebuildDisplayBitmaps()
     }
 
-    fun selectAspectRatio(ratio: CollageAspectRatio) {
+    fun selectAspectRatio(ratio: CollageAspectRatio) =
         _uiState.update { it.copy(spec = it.spec.copy(aspectRatio = ratio)) }
-    }
 
-    fun selectPaper(paper: CollagePaperStyle) {
+    fun selectPaper(paper: CollagePaperStyle) =
         _uiState.update { it.copy(spec = it.spec.copy(paper = paper)) }
-    }
 
-    fun selectSpacing(spacing: CollageSpacing) {
+    fun selectSpacing(spacing: CollageSpacing) =
         _uiState.update { it.copy(spec = it.spec.copy(spacing = spacing)) }
-    }
 
-    fun toggleFooterStamp() {
-        _uiState.update { state ->
-            state.copy(spec = state.spec.copy(showFooterStamp = !state.spec.showFooterStamp))
-        }
+    fun toggleFooterStamp() = _uiState.update {
+        it.copy(spec = it.spec.copy(showFooterStamp = !it.spec.showFooterStamp))
     }
 
     fun openSlotPicker(slotIndex: Int) {
@@ -123,17 +119,15 @@ class CollageViewModel(
         _uiState.value.recentPhotos.take(18).forEach { ensureThumbnailLoaded(it.uri) }
     }
 
-    fun dismissSlotPicker() {
-        _uiState.update { it.copy(activePickerSlotIndex = null) }
-    }
+    fun dismissSlotPicker() = _uiState.update { it.copy(activePickerSlotIndex = null) }
 
     fun assignPhotoToSlot(slotIndex: Int, uri: MediaUri) {
         if (slotIndex !in 0 until _uiState.value.spec.layout.slotCount) return
         _uiState.update { state ->
-            val uris = state.spec.slotUris.toMutableList()
-            val offsets = state.spec.slotOffsets.toMutableList()
-            while (uris.size <= slotIndex) uris.add(null)
-            while (offsets.size <= slotIndex) offsets.add(CollageSlotOffset.CENTER)
+            val uris = state.spec.slotUris.toMutableList().apply { while (size <= slotIndex) add(null) }
+            val offsets = state.spec.slotOffsets.toMutableList().apply {
+                while (size <= slotIndex) add(CollageSlotOffset.CENTER)
+            }
             uris[slotIndex] = uri
             offsets[slotIndex] = CollageSlotOffset.CENTER
             state.copy(
@@ -148,16 +142,12 @@ class CollageViewModel(
         val count = _uiState.value.spec.layout.slotCount
         if (firstIndex !in 0 until count || secondIndex !in 0 until count || firstIndex == secondIndex) return
         _uiState.update { state ->
-            val uris = state.spec.slotUris.toMutableList()
-            val offsets = state.spec.slotOffsets.toMutableList()
-            while (uris.size < count) uris.add(null)
-            while (offsets.size < count) offsets.add(CollageSlotOffset.CENTER)
-            val tmpUri = uris[firstIndex]
-            uris[firstIndex] = uris[secondIndex]
-            uris[secondIndex] = tmpUri
-            val tmpOff = offsets[firstIndex]
-            offsets[firstIndex] = offsets[secondIndex]
-            offsets[secondIndex] = tmpOff
+            val uris = state.spec.slotUris.toMutableList().apply { while (size < count) add(null) }
+            val offsets = state.spec.slotOffsets.toMutableList().apply {
+                while (size < count) add(CollageSlotOffset.CENTER)
+            }
+            uris[firstIndex] = uris[secondIndex].also { uris[secondIndex] = uris[firstIndex] }
+            offsets[firstIndex] = offsets[secondIndex].also { offsets[secondIndex] = offsets[firstIndex] }
             state.copy(
                 spec = state.spec.copy(slotUris = uris, slotOffsets = offsets),
                 activePickerSlotIndex = null
@@ -169,13 +159,11 @@ class CollageViewModel(
     fun updateSlotOffset(slotIndex: Int, deltaNormX: Float, deltaNormY: Float) {
         _uiState.update { state ->
             if (slotIndex !in 0 until state.spec.layout.slotCount) return@update state
-            val offsets = state.spec.slotOffsets.toMutableList()
-            while (offsets.size <= slotIndex) offsets.add(CollageSlotOffset.CENTER)
+            val offsets = state.spec.slotOffsets.toMutableList().apply {
+                while (size <= slotIndex) add(CollageSlotOffset.CENTER)
+            }
             val cur = offsets[slotIndex]
-            offsets[slotIndex] = CollageSlotOffset(
-                offsetX = cur.offsetX + deltaNormX,
-                offsetY = cur.offsetY + deltaNormY
-            ).clamped()
+            offsets[slotIndex] = CollageSlotOffset(cur.offsetX + deltaNormX, cur.offsetY + deltaNormY).clamped()
             state.copy(spec = state.spec.copy(slotOffsets = offsets))
         }
     }
@@ -183,13 +171,11 @@ class CollageViewModel(
     fun resetSlotOffset(slotIndex: Int) {
         _uiState.update { state ->
             if (slotIndex !in 0 until state.spec.layout.slotCount) return@update state
-            val offsets = state.spec.slotOffsets.toMutableList()
-            while (offsets.size <= slotIndex) offsets.add(CollageSlotOffset.CENTER)
+            val offsets = state.spec.slotOffsets.toMutableList().apply {
+                while (size <= slotIndex) add(CollageSlotOffset.CENTER)
+            }
             offsets[slotIndex] = CollageSlotOffset.CENTER
-            state.copy(
-                spec = state.spec.copy(slotOffsets = offsets),
-                activePickerSlotIndex = null
-            )
+            state.copy(spec = state.spec.copy(slotOffsets = offsets), activePickerSlotIndex = null)
         }
     }
 
@@ -205,12 +191,8 @@ class CollageViewModel(
         if (key.isBlank() || _uiState.value.recentThumbnails.containsKey(key)) return
         if (!thumbnailRequests.add(key)) return
         viewModelScope.launch {
-            val thumb = withContext(Dispatchers.IO) { loadThumbnail(uri) }
-            if (thumb != null) {
-                _uiState.update { state ->
-                    state.copy(recentThumbnails = state.recentThumbnails + (key to thumb))
-                }
-            }
+            val thumb = withContext(ioDispatcher) { loadThumbnail(uri) } ?: return@launch
+            _uiState.update { it.copy(recentThumbnails = it.recentThumbnails + (key to thumb)) }
         }
     }
 
@@ -218,34 +200,29 @@ class CollageViewModel(
         val state = _uiState.value
         if (state.isExporting || !state.spec.isReadyToExport) return
         if (!hasEnoughStorage(MIN_EXPORT_BYTES)) {
-            emitFeedback(CollageFeedback.INSUFFICIENT_STORAGE)
+            _uiState.update { it.copy(feedback = CollageFeedback.INSUFFICIENT_STORAGE, feedbackId = it.feedbackId + 1L) }
             return
         }
         _uiState.update { it.copy(isExporting = true) }
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { exportCollageUseCase(state.spec) }
+            val saved = withContext(ioDispatcher) { exportCollageUseCase(state.spec) }
             if (saved != null) {
                 _uiState.update { it.copy(isExporting = false, exportedUri = saved) }
             } else {
-                _uiState.update { it.copy(isExporting = false) }
-                emitFeedback(CollageFeedback.EXPORT_FAILED)
+                _uiState.update {
+                    it.copy(isExporting = false, feedback = CollageFeedback.EXPORT_FAILED, feedbackId = it.feedbackId + 1L)
+                }
             }
         }
     }
 
-    fun clearFeedback() {
-        _uiState.update { it.copy(feedback = null) }
-    }
-
-    private fun emitFeedback(feedback: CollageFeedback) {
-        _uiState.update { it.copy(feedback = feedback, feedbackId = it.feedbackId + 1L) }
-    }
+    fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
     private fun loadBitmapForSlot(slotIndex: Int, uri: MediaUri) {
         val key = uri.value
-        if (rawSlotCache.containsKey(key)) {
+        if (previewCache.hasRaw(key)) {
             val activePreset = _uiState.value.spec.unifiedPresetId
-            if (activePreset != null && !gradedSlotCache.containsKey(key)) {
+            if (activePreset != null && !previewCache.hasGraded(key)) {
                 schedulePreviewGrading(activePreset)
             } else {
                 rebuildDisplayBitmaps()
@@ -253,14 +230,12 @@ class CollageViewModel(
             return
         }
         viewModelScope.launch {
-            val decoded = withContext(Dispatchers.IO) { loadSlotPreview(uri) } ?: return@launch
-            rawSlotCache[key] = decoded
+            val decoded = withContext(ioDispatcher) { loadSlotPreview(uri) } ?: return@launch
+            previewCache.putRaw(key, decoded)
             val activePreset = _uiState.value.spec.unifiedPresetId
             if (activePreset != null) {
                 schedulePreviewGrading(activePreset)
-            } else if (_uiState.value.spec.activeSlotUris.getOrNull(slotIndex)?.value == key) {
-                rebuildDisplayBitmaps()
-            } else {
+            } else if (_uiState.value.spec.activeSlotUris.getOrNull(slotIndex)?.value == key || true) {
                 rebuildDisplayBitmaps()
             }
         }
@@ -269,38 +244,22 @@ class CollageViewModel(
     private fun schedulePreviewGrading(presetId: String?) {
         gradeJob?.cancel()
         if (presetId == null) {
-            activeGradedPresetId = null
-            gradedSlotCache.clear()
+            previewCache.clearGraded()
             _uiState.update { it.copy(isGradingPreview = false) }
             rebuildDisplayBitmaps()
             return
         }
         val preset = _uiState.value.presets.firstOrNull { it.id == presetId } ?: return
-        if (activeGradedPresetId != presetId) {
-            gradedSlotCache.clear()
-            activeGradedPresetId = presetId
-        }
-        val neededUris = _uiState.value.spec.activeSlotUris
-            .mapNotNull { it?.value }
-            .distinct()
-            .filter { rawSlotCache.containsKey(it) && !gradedSlotCache.containsKey(it) }
-        if (neededUris.isEmpty()) {
+        val neededKeys = previewCache.ungradedKeysFor(_uiState.value.spec, presetId)
+        if (neededKeys.isEmpty()) {
             rebuildDisplayBitmaps()
             return
         }
         _uiState.update { it.copy(isGradingPreview = true) }
         gradeJob = viewModelScope.launch {
-            val grade = SliderMapper.resolveGrade(preset)
-            val lutData = withContext(Dispatchers.IO) { preset.lutAssetPath?.let(loadLut) }
-            val newlyGraded = withContext(Dispatchers.Default) {
-                neededUris.mapNotNull { uriKey ->
-                    val raw = rawSlotCache[uriKey] ?: return@mapNotNull null
-                    if (raw.isRecycled) return@mapNotNull null
-                    uriKey to gradeBitmap(raw, grade, lutData)
-                }
-            }
+            val newlyGraded = previewCache.gradeKeys(preset, neededKeys)
             if (_uiState.value.spec.unifiedPresetId == presetId) {
-                newlyGraded.forEach { (k, bmp) -> gradedSlotCache[k] = bmp }
+                previewCache.commitGraded(newlyGraded)
                 _uiState.update { it.copy(isGradingPreview = false) }
                 rebuildDisplayBitmaps()
             }
@@ -308,13 +267,7 @@ class CollageViewModel(
     }
 
     private fun rebuildDisplayBitmaps() {
-        val spec = _uiState.value.spec
-        val useGraded = spec.unifiedPresetId != null && activeGradedPresetId == spec.unifiedPresetId
-        val list = spec.activeSlotUris.map { uri ->
-            val key = uri?.value ?: return@map null
-            if (useGraded) gradedSlotCache[key] ?: rawSlotCache[key] else rawSlotCache[key]
-        }
-        _uiState.update { it.copy(displayBitmaps = list) }
+        _uiState.update { it.copy(displayBitmaps = previewCache.resolveDisplayBitmaps(it.spec)) }
     }
 
     companion object {

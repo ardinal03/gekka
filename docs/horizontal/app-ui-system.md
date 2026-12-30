@@ -39,18 +39,24 @@ max_lines: 180
 | **`GekkaExpressiveSlider`** | Material 3 Expressive `16dp` split-track vertical-bar slider (`4dp×32dp` -> `3dp×36dp` on drag, 5 stop dots + haptic detents, unipolar `0..1` & bipolar `-1..1` with magnetic snap-to-zero, disabled/dimmed state support for Editor `Original`). |
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
-| **`GekkaEditorialDialog`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer, auto-focused `GekkaDialogTextField` with inline clear & counter). |
+| **`GekkaEditorialDialog` / `ExternalSaveCompleteOverlay`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer) & post-save `Bagikan` / `Selesai` overlay shown when `EditorActivity`/`CollageActivity` finish an external Share/Shortcut session. |
 | **`GekkaHaptics`** | API 31+ linear X-axis motor micro-detents (`PRIMITIVE_LOW_TICK`/`PRIMITIVE_TICK`/`PRIMITIVE_CLICK` via `VibrationAttributes.USAGE_TOUCH`, strictly honoring system haptic settings) for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
 | **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp cards with **live-graded photo/viewfinder thumbnails** crossfading over fallback swatches, **2-word situation micro-tags**, & frame-0 active centering). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 
 ```text
-MainActivity (CameraScreen + Volume Shutter + CameraPermissionGate)
+MainActivity (CameraScreen + Volume Shutter + Video Shortcut + CameraPermissionGate)
   └── launches -> GalleryActivity (translucent window, GalleryCircleRevealHost 54dp morph -> GalleryEditorScreen)
                     ├── launches (singleTop, isLaunchingEditor guard) -> EditorActivity (opaque #000000 -> RESULT_OK URI)
-                    └── launches (singleTop, isLaunchingEditor guard) -> CollageActivity (opaque #000000 -> RESULT_OK URI)
+                    ├── launches (singleTop, isLaunchingEditor guard) -> CollageActivity (opaque #000000 -> RESULT_OK URI)
+                    └── launches (singleTop, isLaunchingEditor guard) -> BatchEditActivity (opaque #000000 -> RESULT_OK URI)
+ShareEntryActivity (exported="true": ACTION_SEND/EDIT/SEND_MULTIPLE + Home Screen App Shortcuts)
+  ├── 1 photo / Edit Shortcut  -> EditorActivity (external mode -> ExternalSaveCompleteOverlay)
+  ├── 2–3 photos               -> 1-tap choice modal -> CollageActivity (1–3 slots) or BatchEditActivity
+  └── 4+ photos / Batch Shortcut -> BatchEditActivity (<= 20 photos, Share All + View Gallery)
 ```
+- **Zero-Permission URI Propagation & App Shortcuts (`ADR-027`)**: `ShareEntryActivity` is the sole external content entry (`EditorActivity`, `CollageActivity`, `BatchEditActivity` stay `exported="false"`), propagating `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION` with zero storage permissions. `res/xml/shortcuts.xml` exposes 4 localized Home Screen shortcuts (`Edit Foto`, `Edit Banyak`, `Kolase`, `Rekam Video`).
 - **Frame-0 RAM Seed**: `MainActivity` -> `GalleryActivity` -> `EditorActivity` pass a 1-shot in-memory bitmap seed for instant 0-frame visual handoff before disk decode finishes.
 - **Android 16/17 Predictive Back**: `enableOnBackInvokedCallback="true"` at `<application>` level for clean predictive back on `MainActivity`, `EditorActivity`, and `CollageActivity`, while `GalleryActivity` explicitly opts out (`enableOnBackInvokedCallback="false"`) to preserve its custom `GalleryCircleRevealHost` 54dp circular morph without translucent window squish.
 - **Camera Session Ownership**: `CameraViewModel` acquires a `cameraSessionToken` from `CameraGateway` and calls `releaseSession(token)` in `onCleared()` so Activity recreation cannot tear down a newer instance's Camera2 session.

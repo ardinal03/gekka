@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.aex.gekka.BatchEditActivity
 import com.aex.gekka.CollageActivity
 import com.aex.gekka.EditorActivity
 import com.aex.gekka.R
@@ -70,6 +71,7 @@ fun GalleryEditorScreen(
     viewModel: GalleryEditorViewModel,
     onOpenPhotoEditor: (uri: MediaUri, previewBitmap: Bitmap?, isFullPreview: Boolean) -> Intent,
     onOpenCollage: (initialUri: MediaUri?) -> Intent,
+    onOpenBatch: (initialUri: MediaUri?) -> Intent,
     onNavigateBack: () -> Unit,
     chromeRevealAlpha: Float = 1f,
     isActivityExiting: Boolean = false
@@ -101,6 +103,19 @@ fun GalleryEditorScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             val savedUri = result.data
                 ?.getStringExtra(CollageActivity.EXTRA_EXPORTED_URI)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::MediaUri)
+            viewModel.refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = true)
+        }
+    }
+
+    val batchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isLaunchingEditor = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val savedUri = result.data
+                ?.getStringExtra(BatchEditActivity.EXTRA_EXPORTED_URI)
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::MediaUri)
             viewModel.refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = true)
@@ -242,6 +257,13 @@ fun GalleryEditorScreen(
                         isLaunchingEditor = true
                         val seedUri = activePhoto?.takeIf { !it.isVideo }?.uri
                         collageLauncher.launch(onOpenCollage(seedUri))
+                    }
+                },
+                onOpenBatch = {
+                    if (!isLaunchingEditor) {
+                        isLaunchingEditor = true
+                        val seedUri = activePhoto?.takeIf { !it.isVideo }?.uri
+                        batchLauncher.launch(onOpenBatch(seedUri))
                     }
                 },
                 onPickOtherPhoto = openDevicePicker

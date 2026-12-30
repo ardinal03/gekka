@@ -17,18 +17,20 @@ max_lines: 140
 | :--- | :--- | :--- |
 | `di/GekkaAppContainer.kt` | `GekkaAppContainer` | Manual DI Composition Root binding `:data` & `:engine` to `:domain` Use Cases |
 | `GekkaApplication.kt` | `GekkaApplication` | Application singleton holding `GekkaAppContainer` |
-| `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter & `GalleryActivity` launch |
-| `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
-| `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio Activity returning `RESULT_OK` URI |
-| `CollageActivity.kt` | `CollageActivity` | Opaque AMOLED `#000000` `singleTop` Editorial Collage Studio Activity returning `RESULT_OK` URI |
+| `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
+| `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported Share/Edit (`SEND`/`EDIT`/`SEND_MULTIPLE`) & App Shortcut router propagating `FLAG_GRANT_READ_URI_PERMISSION` |
+| `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching Editor/Collage/Batch |
+| `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio (`RESULT_OK` or external Share/Done overlay) |
+| `CollageActivity.kt` | `CollageActivity` | Opaque AMOLED `#000000` `singleTop` Collage Studio (1–3 seeded URIs, `RESULT_OK` or external Share/Done) |
+| `BatchEditActivity.kt` | `BatchEditActivity` | Opaque AMOLED `#000000` `singleTop` Batch Preset Studio (`ACTION_SEND_MULTIPLE` share-all & Gallery handoff) |
 | `ui/theme/GekkaTheme.kt` | `GekkaTheme`, `GekkaColors`, `GekkaDimens`, `GekkaTypography` | Dark AMOLED palette, spacing & offline Plus Jakarta Sans + JetBrains Mono typography |
 | `ui/theme/GekkaSlider.kt` | `GekkaSlider` | Sleek 3dp Warm-Amber Leica/Halide slider |
 | `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | M3 Expressive split-track vertical-bar slider (unipolar/bipolar, disabled dimmed state, 1.3x safe) |
 | `ui/theme/GekkaBottomSheet.kt` | `GekkaBottomSheet` | In-hierarchy editorial bottom sheet (`scrimAlpha`, `BackHandler`, drag dismiss) |
-| `ui/theme/GekkaDialog.kt` | `GekkaEditorialDialog`, `GekkaDialogTextField` | Bespoke obsidian modal (`0.5dp` rim, 50/50 footer, auto-focused text field) |
+| `ui/theme/GekkaDialog.kt` / `ExternalSaveCompleteOverlay.kt` | `GekkaEditorialDialog`, `ExternalSaveCompleteOverlay` | Bespoke obsidian modal & external-share post-save `Bagikan`/`Selesai` overlay |
 | `ui/theme/GekkaHaptics.kt` | `GekkaHaptics`, `rememberGekkaHaptics` | API 31+ linear X-axis motor micro-detents (`USAGE_TOUCH`, system haptic compliant) |
 | `ui/resources/GekkaStringMapper.kt` | `GekkaStringMapper` | Centralized `@StringRes` mapper for all `:domain` enums, presets (`Original`/`Asli`) & hints |
-| `res/values*/`, `res/font/`, `res/drawable/`, `res/xml/` | XML & TTF Resources | EN/ID strings & plurals, `locales_config.xml`, offline TTF fonts, Golden Gecko-Camera adaptive/monochrome icons |
+| `res/values*/`, `res/font/`, `res/drawable/`, `res/xml/` | XML & TTF Resources | EN/ID strings, `locales_config.xml`, `shortcuts.xml` (4 App Shortcuts), TTF fonts & Gecko emblem |
 
 ## Camera Feature (`ui/camera/`)
 | File | Primary Symbols | 1-Line Responsibility |
@@ -76,13 +78,14 @@ max_lines: 140
 | `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Tekstur · Pendar · Tanggal` tiles + 5-segment `Frame Signature` (`Mati · Putih · Hitam · Polaroid · Film`) |
 | `components/EditorCropPane.kt` | `EditorCropPane` | Tab 4 (`Potong`/`Crop`): `Asli · 4:3 · 3:2 · 1:1 · 16:9` ratio chips, `Putar 90°` & `Luruskan` (`-45°..+45°`) |
 
-## Editorial Collage Studio (`ui/collage/`)
+## Editorial Collage & Batch Preset Studios (`ui/collage/`, `ui/batch/`)
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `CollageUiState.kt` / `CollageViewModel.kt` / `CollageScreen.kt` | `CollageUiState`, `CollageViewModel`, `CollageScreen` | Diptych/Triptych state, slot photo/preset preview caching, pan/swap & 2400px JPEG export |
-| `components/CollageCanvas.kt` | `CollageCanvas` | 1:1 WYSIWYG interactive collage canvas with tap-to-pick and 1-finger pan reframing inside slots |
-| `components/CollageControlDock.kt` | `CollageControlDock` | 3-tab Dark Leica dock (`Susunan · Kertas · Warna`): 4 layouts, 3 ratios, 3 papers, spacing, mark & optional preset |
-| `components/CollageSlotPickerSheet.kt` | `CollageSlotPickerSheet` | `DCIM/Gekka` recent strip + System Photo Picker + `Tukar Posisi` & `Tengahkan` slot sheet |
+| `ui/collage/CollageUiState.kt` / `CollageViewModel.kt` / `CollagePreviewCache.kt` / `CollageScreen.kt` | `CollageUiState`, `CollageViewModel`, `CollagePreviewCache`, `CollageScreen` | Diptych/Triptych state (1–3 seeded URIs), slot bitmap/grading cache, pan/swap & 2400px JPEG export |
+| `ui/collage/components/CollageCanvas.kt` / `CollageSlotPickerSheet.kt` | `CollageCanvas`, `CollageSlotPickerSheet` | Interactive pan-crop collage canvas & recent/`PickVisualMedia` slot picker sheet |
+| `ui/collage/components/CollageControlDock.kt` / `CollageLayoutPaperPanes.kt` / `CollageLookPane.kt` | `CollageControlDock`, `LayoutControlsPane`, `PaperControlsPane`, `LookControlsPane` | Split SRP 3-tab dock (`Susunan · Kertas · Warna`): 4 layouts, 3 ratios, 3 papers & optional preset |
+| `ui/batch/BatchEditUiState.kt` / `BatchEditViewModel.kt` / `BatchEditScreen.kt` | `BatchEditUiState`, `BatchEditViewModel`, `BatchEditScreen` | Up to 20 photos, tap-to-preview WYSIWYG canvas, 2-tab (`Preset`/`Efek`) dock & serial export |
+| `ui/batch/components/BatchPhotoStrip.kt` / `BatchAddPhotosSheet.kt` / `BatchExportOverlays.kt` | `BatchPhotoStrip`, `BatchAddPhotosSheet`, `BatchExportProgressOverlay`, `BatchExportDoneOverlay` | Batch filmstrip, multi-select Gekka/`PickMultipleVisualMedia` sheet, progress & `Share All` done UI |
 
 ## Settings (`ui/settings/`) & Unit Tests (`app/src/test/java/com/aex/gekka/`)
 | File | Primary Symbols / Coverage | 1-Line Responsibility |
@@ -94,7 +97,8 @@ max_lines: 140
 | `components/CustomPresetManagerSection.kt` | `CustomPresetManagerSection`, `RenamePresetDialog` | Conditional `Preset Saya` accordion (auto-hidden when empty) with derived swatches & obsidian rename/delete modals |
 | `test/.../ui/TestFakes.kt` | `MainDispatcherRule`, `FakePresetRepository`, `FakeCameraGateway`, `FakeVideoRecorderGateway`, `FakeMediaRepository` | Shared JVM test doubles for `:app` ViewModel tests |
 | `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Shutter sound/region, storage, Camera2/Video errors, mid-REC preset lock, flip cooldown, volume shutter |
-| `test/.../ui/collage/CollageViewModelTest.kt` | Unit Tests | Collage slot readiness, 2↔3 layout switch, swap/recenter pan clamp, storage guard & export |
+| `test/.../ui/collage/CollageViewModelTest.kt` | Unit Tests | Collage slot readiness, 3-photo auto-triptych seed, 2↔3 layout switch, swap/recenter & storage guard |
+| `test/.../ui/batch/BatchEditViewModelTest.kt` | Unit Tests | Batch 20-photo cap, selection shift, FX/frame toggles, serial export & low-storage guard |
 | `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, fast-edit decode, delete feedback, focus epoch |
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
 | `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy & zero Log/GPS leaks |

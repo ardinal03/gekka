@@ -1,6 +1,7 @@
 package com.aex.gekka.engine.camera
 
 import android.media.AudioManager
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +56,26 @@ class GekkaShutterSoundPolicyTest {
                 isRegionMandatory = true,
                 ringerMode = AudioManager.RINGER_MODE_SILENT
             )
+        )
+    }
+
+    @Test
+    fun `prefers system sonification and falls back cleanly when touch sounds are muted`() {
+        assertEquals(
+            GekkaShutterSound.ShutterAudioRoute.SYSTEM_SONIFICATION,
+            GekkaShutterSound.resolveShutterAudioRoute(systemVolume = 5, notificationVolume = 5, mediaVolume = 0)
+        )
+        assertEquals(
+            GekkaShutterSound.ShutterAudioRoute.NOTIFICATION_FALLBACK,
+            GekkaShutterSound.resolveShutterAudioRoute(systemVolume = 0, notificationVolume = 6, mediaVolume = 0)
+        )
+        assertEquals(
+            GekkaShutterSound.ShutterAudioRoute.MEDIA_FALLBACK,
+            GekkaShutterSound.resolveShutterAudioRoute(systemVolume = 0, notificationVolume = 0, mediaVolume = 8)
+        )
+        assertEquals(
+            GekkaShutterSound.ShutterAudioRoute.SILENT,
+            GekkaShutterSound.resolveShutterAudioRoute(systemVolume = 0, notificationVolume = 0, mediaVolume = 0)
         )
     }
 }

@@ -6,26 +6,48 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaActionSound
+import android.media.SoundPool
 import android.os.Build
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
- * Lightweight ringer-aware & region-compliant shutter / video audio cue controller.
- * - Photo shutter uses Gekka's bespoke soft mechanical leaf-shutter PCM (~48 ms) via a static
- *   low-latency [AudioTrack] (`USAGE_ASSISTANCE_SONIFICATION`) so captures feel tactile and quiet
- *   instead of the harsh stock system camera click.
- * - Video start/stop keeps Android's refined [MediaActionSound] chimes.
+ * Reliable, ringer-aware & region-compliant shutter / video audio cue controller (`v3.6-A`).
+ *
+ * - Photo shutter uses Gekka's clean crisp optical-click WAV/PCM (`140 ms` with `24 ms` speaker-wake
+ *   pre-roll) preloaded into [SoundPool] (`USAGE_ASSISTANCE_SONIFICATION`, matching system camera
+ *   feedback) on a dedicated single-thread audio executor so captures never block the UI thread and
+ *   rapid shots never drop or crackle.
+ * - If the user muted Samsung's System/Touch volume while Ringer is Normal and explicitly turned ON
+ *   `Suara Kamera`, automatically falls back to a non-blocking `AudioTrack(MODE_STREAM)` routed to
+ *   `USAGE_NOTIFICATION` (or `USAGE_MEDIA`) with guaranteed `>= minBufferSize` sizing.
+ * - Video start/stop keeps Android's clean [MediaActionSound] chimes.
  * - Regions with mandatory shutter audio (`MediaActionSound.mustPlayShutterSound()` on API 33+)
- *   automatically fall back to the legally required system [MediaActionSound.SHUTTER_CLICK].
- * - Stays silent in Vibrate / Silent mode in non-mandatory regions.
+ *   always use the legally required [MediaActionSound.SHUTTER_CLICK].
  */
 class GekkaShutterSound(context: Context) {
 
+    private val appContext = context.applicationContext
     private val audioManager =
-        context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val soundLock = Any()
+    private val audioExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "gekka-shutter-audio").apply { isDaemon = true }
+    }
+
     private var actionSound: MediaActionSound? = null
-    private var softPhotoTrack: AudioTrack? = null
-    private var hasPlayedSoftPhotoTrack: Boolean = false
+    private var soundPool: SoundPool? = null
+    private var loadedSoundId: Int = 0
+    @Volatile
+    private var isSoundPoolReady: Boolean = false
+    @Volatile
+    private var released: Boolean = false
+    private val cachedPcm: ShortArray by lazy { GekkaShutterPcmSynthesizer.synthesizePcm16() }
+
+    init {
+        audioExecutor.execute { preloadCrispShutterLocked() }
+    }
 
     fun playShutterClick() {
         val mandatory = isMandatoryByRegion()
@@ -34,9 +56,9 @@ class GekkaShutterSound(context: Context) {
             return
         }
         if (shouldUseMandatorySystemShutter(isRegionMandatory = mandatory)) {
-            playSystemActionSound(MediaActionSound.SHUTTER_CLICK)
+            audioExecutor.execute { playSystemActionSound(MediaActionSound.SHUTTER_CLICK) }
         } else {
-            playSoftMechanicalShutter()
+            audioExecutor.execute { playCrispOpticalShutter() }
         }
     }
 
@@ -45,87 +67,132 @@ class GekkaShutterSound(context: Context) {
     fun playVideoStop() = playVideoCueIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
 
     fun release() {
+        released = true
         synchronized(soundLock) {
             try {
                 actionSound?.release()
             } catch (_: Exception) {
-                // Best-effort MediaActionSound teardown
+                // Best-effort teardown
             }
             actionSound = null
-            releaseSoftPhotoTrackLocked()
-        }
-    }
-
-    private fun playSoftMechanicalShutter() {
-        synchronized(soundLock) {
             try {
-                val track = ensureSoftPhotoTrackLocked() ?: return
-                if (hasPlayedSoftPhotoTrack) {
-                    if (track.playState != AudioTrack.PLAYSTATE_STOPPED) {
-                        track.stop()
-                    }
-                    track.reloadStaticData()
-                }
-                track.play()
-                hasPlayedSoftPhotoTrack = true
+                soundPool?.release()
             } catch (_: Exception) {
-                releaseSoftPhotoTrackLocked()
+                // Best-effort teardown
+            }
+            soundPool = null
+            loadedSoundId = 0
+            isSoundPoolReady = false
+        }
+        audioExecutor.shutdown()
+    }
+
+    private fun preloadCrispShutterLocked() {
+        if (released) return
+        synchronized(soundLock) {
+            if (released || soundPool != null) return
+            try {
+                val wavFile = File(appContext.cacheDir, SHUTTER_WAV_CACHE_FILE)
+                val wavBytes = GekkaShutterPcmSynthesizer.encodeWavBytes(cachedPcm)
+                if (!wavFile.exists() || wavFile.length() != wavBytes.size.toLong()) {
+                    wavFile.writeBytes(wavBytes)
+                }
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val pool = SoundPool.Builder()
+                    .setMaxStreams(2)
+                    .setAudioAttributes(attrs)
+                    .build()
+                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0 && sampleId == loadedSoundId && !released) {
+                        isSoundPoolReady = true
+                    }
+                }
+                soundPool = pool
+                loadedSoundId = pool.load(wavFile.absolutePath, 1)
+            } catch (_: Exception) {
+                // Best-effort SoundPool preload; fallback streams PCM directly
             }
         }
     }
 
-    private fun ensureSoftPhotoTrackLocked(): AudioTrack? {
-        val existing = softPhotoTrack
-        if (existing != null && existing.state == AudioTrack.STATE_INITIALIZED) {
-            return existing
+    private fun playCrispOpticalShutter() {
+        if (released) return
+        val systemVol = runCatching { audioManager?.getStreamVolume(AudioManager.STREAM_SYSTEM) ?: 1 }.getOrDefault(1)
+        val notifVol = runCatching { audioManager?.getStreamVolume(AudioManager.STREAM_NOTIFICATION) ?: 0 }.getOrDefault(0)
+        val mediaVol = runCatching { audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0 }.getOrDefault(0)
+
+        val targetRoute = resolveShutterAudioRoute(
+            systemVolume = systemVol,
+            notificationVolume = notifVol,
+            mediaVolume = mediaVol
+        )
+
+        if (targetRoute == ShutterAudioRoute.SYSTEM_SONIFICATION) {
+            synchronized(soundLock) {
+                val pool = soundPool
+                if (pool != null && isSoundPoolReady && loadedSoundId != 0) {
+                    val streamId = pool.play(loadedSoundId, 0.92f, 0.92f, 1, 0, 1.0f)
+                    if (streamId != 0) return
+                }
+            }
+            // SoundPool still loading on very first instant tap -> stream immediately
+            playStreamedPcm(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            return
         }
-        releaseSoftPhotoTrackLocked()
-        val pcm = GekkaShutterPcmSynthesizer.synthesizePcm16()
-        val bufferBytes = pcm.size * Short.SIZE_BYTES
-        // Route through USAGE_MEDIA (STREAM_MUSIC, without requesting audio focus) so the soft
-        // shutter remains audible even when One UI System/Touch sounds are muted (streamVolume=0),
-        // while still honoring Vibrate/Silent ringer mode via resolveShouldPlay().
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val format = AudioFormat.Builder()
-            .setSampleRate(GekkaShutterPcmSynthesizer.SAMPLE_RATE_HZ)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .build()
-        val created = AudioTrack.Builder()
-            .setAudioAttributes(attributes)
-            .setAudioFormat(format)
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(bufferBytes)
-            .build()
-        // MODE_STATIC starts in STATE_NO_STATIC_DATA until write() populates the buffer.
-        if (created.state == AudioTrack.STATE_UNINITIALIZED) {
-            created.release()
-            return null
+
+        when (targetRoute) {
+            ShutterAudioRoute.NOTIFICATION_FALLBACK -> playStreamedPcm(AudioAttributes.USAGE_NOTIFICATION)
+            ShutterAudioRoute.MEDIA_FALLBACK -> playStreamedPcm(AudioAttributes.USAGE_MEDIA)
+            ShutterAudioRoute.SILENT -> Unit
+            ShutterAudioRoute.SYSTEM_SONIFICATION -> Unit
         }
-        val written = created.write(pcm, 0, pcm.size)
-        if (written <= 0 || created.state != AudioTrack.STATE_INITIALIZED) {
-            created.release()
-            return null
-        }
-        softPhotoTrack = created
-        hasPlayedSoftPhotoTrack = false
-        return created
     }
 
-    private fun releaseSoftPhotoTrackLocked() {
-        val track = softPhotoTrack ?: return
-        softPhotoTrack = null
-        hasPlayedSoftPhotoTrack = false
+    private fun playStreamedPcm(usage: Int) {
+        if (released) return
+        var track: AudioTrack? = null
         try {
-            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                track.stop()
-            }
-            track.release()
+            val pcm = cachedPcm
+            val pcmBytes = pcm.size * Short.SIZE_BYTES
+            val minBuf = AudioTrack.getMinBufferSize(
+                GekkaShutterPcmSynthesizer.SAMPLE_RATE_HZ,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(pcmBytes)
+            val bufferBytes = maxOf(pcmBytes, minBuf)
+            val attrs = AudioAttributes.Builder()
+                .setUsage(usage)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(GekkaShutterPcmSynthesizer.SAMPLE_RATE_HZ)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val created = AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setBufferSizeInBytes(bufferBytes)
+                .build()
+            track = created
+            if (created.state != AudioTrack.STATE_INITIALIZED) return
+            created.play()
+            created.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+            // Brief drain wait so the short 140ms PCM plays cleanly before release
+            Thread.sleep(GekkaShutterPcmSynthesizer.DURATION_MS.toLong() + 20L)
+            created.stop()
         } catch (_: Exception) {
-            // Best-effort AudioTrack teardown
+            // Best-effort shutter sound playback
+        } finally {
+            try {
+                track?.release()
+            } catch (_: Exception) {
+                // Best-effort AudioTrack release
+            }
         }
     }
 
@@ -135,10 +202,11 @@ class GekkaShutterSound(context: Context) {
         if (!resolveShouldPlay(userEnabled = true, isRegionMandatory = mandatory, ringerMode = mode)) {
             return
         }
-        playSystemActionSound(soundType)
+        audioExecutor.execute { playSystemActionSound(soundType) }
     }
 
     private fun playSystemActionSound(soundType: Int) {
+        if (released) return
         synchronized(soundLock) {
             try {
                 val player = actionSound ?: MediaActionSound().also { created ->
@@ -158,7 +226,16 @@ class GekkaShutterSound(context: Context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             runCatching { MediaActionSound.mustPlayShutterSound() }.getOrDefault(false)
 
+    internal enum class ShutterAudioRoute {
+        SYSTEM_SONIFICATION,
+        NOTIFICATION_FALLBACK,
+        MEDIA_FALLBACK,
+        SILENT
+    }
+
     internal companion object {
+        private const val SHUTTER_WAV_CACHE_FILE = "gekka_shutter_click_v36.wav"
+
         fun resolveShouldPlay(
             userEnabled: Boolean,
             isRegionMandatory: Boolean,
@@ -166,5 +243,16 @@ class GekkaShutterSound(context: Context) {
         ): Boolean = isRegionMandatory || (userEnabled && ringerMode == AudioManager.RINGER_MODE_NORMAL)
 
         fun shouldUseMandatorySystemShutter(isRegionMandatory: Boolean): Boolean = isRegionMandatory
+
+        fun resolveShutterAudioRoute(
+            systemVolume: Int,
+            notificationVolume: Int,
+            mediaVolume: Int
+        ): ShutterAudioRoute = when {
+            systemVolume > 0 -> ShutterAudioRoute.SYSTEM_SONIFICATION
+            notificationVolume > 0 -> ShutterAudioRoute.NOTIFICATION_FALLBACK
+            mediaVolume > 0 -> ShutterAudioRoute.MEDIA_FALLBACK
+            else -> ShutterAudioRoute.SILENT
+        }
     }
 }
