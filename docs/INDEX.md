@@ -35,7 +35,7 @@ max_lines: 90
 | :--- | :--- |
 | Checkpoint baseline, milestone status & latest 10 changelog entries (FIFO cap) | [PROGRESS.md](./ops/PROGRESS.md) |
 | Feature dev loop, local verification, ephemeral audit/RFC hygiene & deployment gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
-| Architectural Decision Records (`ADR-001`..`ADR-027`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
+| Architectural Decision Records (`ADR-001`..`ADR-028`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
 
 ## 4. Path-to-Context Quick Routing
 - `domain/src/main/kotlin/.../preset/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
@@ -47,7 +47,7 @@ max_lines: 90
 - `engine/src/main/java/.../shader/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
 - `engine/src/main/java/.../video/**` -> [video-recording.md](./vertical/video-recording.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
 - `app/src/main/java/.../ui/camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
-- `app/src/main/java/.../ui/editor/**`, `ui/collage/**`, `ui/batch/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
+- `app/src/main/java/.../ui/editor/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
 - `app/src/main/java/.../ui/settings/**` -> [settings-localization.md](./vertical/settings-localization.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
 
 ## 5. Project Snapshot

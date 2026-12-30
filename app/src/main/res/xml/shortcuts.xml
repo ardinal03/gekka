@@ -13,30 +13,6 @@
     </shortcut>
 
     <shortcut
-        android:shortcutId="batch_edit"
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_batch"
-        android:shortcutShortLabel="@string/shortcut_batch_short"
-        android:shortcutLongLabel="@string/shortcut_batch_long">
-        <intent
-            android:action="com.aex.gekka.action.SHORTCUT_BATCH"
-            android:targetPackage="com.aex.gekka"
-            android:targetClass="com.aex.gekka.ShareEntryActivity" />
-    </shortcut>
-
-    <shortcut
-        android:shortcutId="create_collage"
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_collage"
-        android:shortcutShortLabel="@string/shortcut_collage_short"
-        android:shortcutLongLabel="@string/shortcut_collage_long">
-        <intent
-            android:action="com.aex.gekka.action.SHORTCUT_COLLAGE"
-            android:targetPackage="com.aex.gekka"
-            android:targetClass="com.aex.gekka.ShareEntryActivity" />
-    </shortcut>
-
-    <shortcut
         android:shortcutId="record_video"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_video"

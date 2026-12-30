@@ -192,7 +192,6 @@
     <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_video_delete_failed">Gagal menghapus video</string>
     <string name="editor_empty_gallery">Belum ada foto Gekka</string>
-    <string name="cd_gallery_more_actions">Menu studio lainnya</string>
     <string name="gallery_menu_pick_photo">Pilih Foto Lain</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="preset_original_name">Asli</string>
@@ -285,27 +284,6 @@
     <string name="tagline_neon_night">Biru-ungu modern; cocok untuk suasana kota malam hari</string>
     <string name="tagline_leica_mono_bw">Hitam putih bersih &amp; tajam; cocok untuk arsitektur &amp; minimalis</string>
 
-    <!-- 2-Word Beginner Situation Tags Under Each Preset Card -->
-    <string name="sit_original">Tanpa Filter</string>
-    <string name="sit_custom">Pribadi</string>
-    <string name="sit_gold_200">Sore &amp; Orang</string>
-    <string name="sit_superia_400">Jalanan</string>
-    <string name="sit_cine_800t">Lampu Malam</string>
-    <string name="sit_koda_64">Terik &amp; Gedung</string>
-    <string name="sit_velvia_50">Alam &amp; Langit</string>
-    <string name="sit_hp5_400_bw">B&amp;W Lembut</string>
-    <string name="sit_trix_400_bw">B&amp;W Tegas</string>
-    <string name="sit_cyber_2004">Hangout 2000s</string>
-    <string name="sit_finepix_chrome">Kafe &amp; Warna</string>
-    <string name="sit_dv_cam_2001">Retro Video</string>
-    <string name="sit_dslr_classic">Potret Natural</string>
-    <string name="sit_party_flash">Pesta Flash</string>
-    <string name="sit_cinema_2383">Ala Bioskop</string>
-    <string name="sit_docu_neutral">Makanan &amp; Travel</string>
-    <string name="sit_editorial_matte">Outfit &amp; Kafe</string>
-    <string name="sit_neon_night">Kota Malam</string>
-    <string name="sit_leica_mono_bw">B&amp;W Tajam</string>
-
     <!-- v3.3 Anti-Fail Shooting & Scene Boost -->
     <string name="settings_mirror_selfie_title">Selfie Seperti Layar</string>
     <string name="settings_mirror_selfie_subtitle">Foto kamera depan tidak terbalik (tanggal &amp; frame tetap normal)</string>
@@ -319,82 +297,12 @@
     <string name="hint_boost_portrait_blur">Foto orang? Aktifkan Blur Potret</string>
     <string name="feedback_scene_boost_reset">Kembali ke Mode Standar</string>
 
-    <!-- v3.5 Editorial Collage Studio -->
-    <string name="cd_open_collage">Buat Kolase</string>
-    <string name="collage_title">Kolase</string>
-    <string name="collage_add_photo">Tambah Foto</string>
-    <string name="collage_slot_label">Foto %1$d</string>
-    <string name="collage_tab_layout">Susunan</string>
-    <string name="collage_tab_paper">Kertas</string>
-    <string name="collage_tab_look">Warna</string>
-    <string name="collage_layout_side">2 Samping</string>
-    <string name="collage_layout_stack">2 Tumpuk</string>
-    <string name="collage_layout_strip">3 Strip</string>
-    <string name="collage_layout_hero">1 + 2</string>
-    <string name="collage_ratio_feed">4:5 Feed</string>
-    <string name="collage_ratio_square">1:1 Kotak</string>
-    <string name="collage_ratio_story">9:16 Story</string>
-    <string name="collage_paper_white">Putih</string>
-    <string name="collage_paper_cream">Krem</string>
-    <string name="collage_paper_black">Hitam</string>
-    <string name="collage_spacing_tight">Celah: Rapat</string>
-    <string name="collage_spacing_airy">Celah: Lapang</string>
-    <string name="collage_footer_stamp">Tanda Gekka</string>
-    <string name="collage_unify_look_hint">Samakan warna semua foto dengan 1 preset (opsional)</string>
-    <string name="collage_picker_title">Pilih Foto %1$d</string>
-    <string name="collage_pick_from_device">Galeri Lain</string>
-    <string name="collage_swap_slot">Tukar Posisi</string>
-    <string name="collage_recenter_slot">Tengahkan</string>
-    <string name="collage_export_failed">Gagal menyimpan kolase</string>
-
-    <!-- v3.6 Batch Preset Studio, External Share & App Shortcuts -->
-    <string name="batch_title">Edit Banyak</string>
-    <string name="batch_count_badge">%1$d/%2$d</string>
-    <plurals name="batch_photo_count">
-        <item quantity="other">%1$d foto</item>
-    </plurals>
-    <string name="batch_save_all">Simpan Semua</string>
-    <string name="batch_add_photos">Tambah</string>
-    <string name="batch_add_sheet_title">Tambah Foto</string>
-    <string name="batch_pick_device_multi">Pilih dari Galeri HP</string>
-    <string name="batch_add_selected">Tambahkan (%1$d)</string>
-    <string name="batch_empty_title">Pilih foto untuk diedit serentak</string>
-    <string name="batch_empty_subtitle">Terapkan 1 gaya warna ke hingga 20 foto sekaligus</string>
-    <string name="batch_empty_cta">Pilih Foto</string>
-    <string name="batch_exporting_progress">Menyimpan %1$d dari %2$d…</string>
-    <string name="batch_done_title">Tersimpan ke DCIM/Gekka</string>
-    <plurals name="batch_done_summary">
-        <item quantity="other">%1$d foto berhasil disimpan</item>
-    </plurals>
-    <plurals name="batch_done_partial">
-        <item quantity="other">%1$d tersimpan, %2$d dilewati</item>
-    </plurals>
-    <plurals name="batch_done_cancelled">
-        <item quantity="other">Dihentikan — %1$d foto sudah tersimpan</item>
-    </plurals>
-    <string name="batch_action_share_all">Bagikan Semua</string>
-    <string name="batch_action_open_gallery">Lihat Galeri</string>
-    <string name="batch_feedback_max_limit">Maksimal 20 foto per sesi</string>
-    <plurals name="batch_feedback_truncated">
-        <item quantity="other">20 foto pertama dimuat (%1$d dilewati)</item>
-    </plurals>
-    <string name="batch_feedback_export_failed">Gagal menyimpan foto</string>
-    <string name="cd_remove_batch_photo">Hapus foto</string>
-    <plurals name="share_chooser_title">
-        <item quantity="other">Buka %1$d foto di Gekka</item>
-    </plurals>
-    <string name="share_chooser_subtitle">Pilih cara edit untuk foto-foto ini</string>
-    <string name="share_action_collage">Buat Kolase</string>
-    <string name="share_action_batch">Edit Banyak</string>
+    <!-- v3.6 External Share & App Shortcuts -->
     <string name="external_saved_title">Tersimpan ke DCIM/Gekka</string>
     <string name="external_action_share">Bagikan</string>
     <string name="external_action_done">Selesai</string>
     <string name="shortcut_edit_short">Edit Foto</string>
     <string name="shortcut_edit_long">Edit Foto di Gekka</string>
-    <string name="shortcut_batch_short">Edit Banyak</string>
-    <string name="shortcut_batch_long">Edit Banyak Foto Sekaligus</string>
-    <string name="shortcut_collage_short">Kolase</string>
-    <string name="shortcut_collage_long">Buat Kolase Editorial</string>
     <string name="shortcut_video_short">Rekam Video</string>
     <string name="shortcut_video_long">Rekam Video Live-LUT</string>
 </resources>

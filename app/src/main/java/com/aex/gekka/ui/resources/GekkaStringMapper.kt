@@ -100,29 +100,6 @@ object GekkaStringMapper {
     }
 
     @StringRes
-    fun presetSituationRes(preset: CameraPreset): Int = when (preset.id) {
-        CameraPreset.ORIGINAL_ID -> R.string.sit_original
-        BuiltInPresets.GOLD_200.id -> R.string.sit_gold_200
-        BuiltInPresets.SUPERIA_400.id -> R.string.sit_superia_400
-        BuiltInPresets.CINE_800T.id -> R.string.sit_cine_800t
-        BuiltInPresets.KODA_64.id -> R.string.sit_koda_64
-        BuiltInPresets.VELVIA_50.id -> R.string.sit_velvia_50
-        BuiltInPresets.HP5_400_BW.id -> R.string.sit_hp5_400_bw
-        BuiltInPresets.TRIX_400_BW.id -> R.string.sit_trix_400_bw
-        BuiltInPresets.CYBER_2004.id -> R.string.sit_cyber_2004
-        BuiltInPresets.FINEPIX_CHROME.id -> R.string.sit_finepix_chrome
-        BuiltInPresets.DV_CAM_2001.id -> R.string.sit_dv_cam_2001
-        BuiltInPresets.DSLR_CLASSIC.id -> R.string.sit_dslr_classic
-        BuiltInPresets.PARTY_FLASH.id -> R.string.sit_party_flash
-        BuiltInPresets.CINEMA_2383.id -> R.string.sit_cinema_2383
-        BuiltInPresets.DOCU_NEUTRAL.id -> R.string.sit_docu_neutral
-        BuiltInPresets.EDITORIAL_MATTE.id -> R.string.sit_editorial_matte
-        BuiltInPresets.NEON_NIGHT.id -> R.string.sit_neon_night
-        BuiltInPresets.LEICA_MONO_BW.id -> R.string.sit_leica_mono_bw
-        else -> R.string.sit_custom
-    }
-
-    @StringRes
     fun photoSceneBoostRes(boost: PhotoSceneBoost): Int = when (boost) {
         PhotoSceneBoost.STANDARD -> R.string.scene_boost_standard
         PhotoSceneBoost.NIGHT -> R.string.scene_boost_night

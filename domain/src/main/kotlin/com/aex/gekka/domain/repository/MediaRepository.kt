@@ -1,6 +1,5 @@
 package com.aex.gekka.domain.repository
 
-import com.aex.gekka.domain.model.CollageSpec
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
@@ -66,14 +65,6 @@ interface MediaRepository {
         dateStampText: String? = null,
         cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): MediaUri?
-
-    suspend fun exportCollage(
-        spec: CollageSpec,
-        grade: ResolvedShaderGrade?,
-        lutData: CubeLutData?,
-        footerLabel: String,
-        maxLongEdgePx: Int = 2400
-    ): MediaUri? = null
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?
     fun commitPendingVideo(uri: MediaUri): Boolean

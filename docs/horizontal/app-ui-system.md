@@ -39,33 +39,29 @@ max_lines: 180
 | **`GekkaExpressiveSlider`** | Ultra-minimal Leica/Halide `2.5dp` hairline slider (`12dp` -> `15dp` circular Amber thumb with black separation halo, bipolar center tick with zero stop-dot clutter, magnetic snap-to-zero, haptic detents, disabled/dimmed state for Editor `Original`). |
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
-| **`GekkaEditorialDialog` / `ExternalSaveCompleteOverlay`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer) & post-save `Bagikan` / `Selesai` overlay shown when `EditorActivity`/`CollageActivity` finish an external Share/Shortcut session. |
+| **`GekkaEditorialDialog` / `ExternalSaveCompleteOverlay`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer) & post-save `Bagikan` / `Selesai` overlay shown when `EditorActivity` finishes an external Share/Shortcut session. |
 | **`GekkaHaptics`** | API 31+ linear X-axis motor micro-detents (`PRIMITIVE_LOW_TICK`/`PRIMITIVE_TICK`/`PRIMITIVE_CLICK` via `VibrationAttributes.USAGE_TOUCH`, strictly honoring system haptic settings) for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
-| **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer`, Editor `EditorPresetPane` & `BatchEditScreen` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; frameless `74×54dp` live-graded thumbnails + single 1-line preset name, with the active preset's 2-word situation hint shown quietly inline beside the hairline intensity slider). |
+| **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; frameless `74×54dp` live-graded thumbnails + single 1-line preset name above a full-width hairline intensity slider). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 
 ```text
 MainActivity (CameraScreen + Volume Shutter + Video Shortcut + CameraPermissionGate)
   └── launches -> GalleryActivity (translucent window, GalleryCircleRevealHost 54dp morph -> GalleryEditorScreen)
-                    ├── launches (singleTop, isLaunchingEditor guard) -> EditorActivity (opaque #000000 -> RESULT_OK URI)
-                    ├── launches (singleTop, isLaunchingEditor guard) -> CollageActivity (opaque #000000 -> RESULT_OK URI)
-                    └── launches (singleTop, isLaunchingEditor guard) -> BatchEditActivity (opaque #000000 -> RESULT_OK URI)
-ShareEntryActivity (exported="true": ACTION_SEND/EDIT/SEND_MULTIPLE + Home Screen App Shortcuts)
-  ├── 1 photo / Edit Shortcut  -> EditorActivity (external mode -> ExternalSaveCompleteOverlay)
-  ├── 2–3 photos               -> 1-tap choice modal -> CollageActivity (1–3 slots) or BatchEditActivity
-  └── 4+ photos / Batch Shortcut -> BatchEditActivity (<= 20 photos, Share All + View Gallery)
+                    └── launches (singleTop, isLaunchingEditor guard) -> EditorActivity (opaque #000000 -> RESULT_OK URI)
+ShareEntryActivity (exported="true": ACTION_SEND/EDIT image/* + Edit Foto Home Shortcut)
+  └── routes directly -> EditorActivity (external mode -> ExternalSaveCompleteOverlay)
 ```
-- **Zero-Permission URI Propagation & App Shortcuts (`ADR-027`)**: `ShareEntryActivity` is the sole external content entry (`EditorActivity`, `CollageActivity`, `BatchEditActivity` stay `exported="false"`), propagating `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION` with zero storage permissions. `res/xml/shortcuts.xml` exposes 4 localized Home Screen shortcuts (`Edit Foto`, `Edit Banyak`, `Kolase`, `Rekam Video`).
+- **Zero-Permission URI Propagation & App Shortcuts (`ADR-027`, `ADR-028`)**: `ShareEntryActivity` is the sole external content entry (`EditorActivity` stays `exported="false"`), propagating `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION` with zero storage permissions. `res/xml/shortcuts.xml` exposes 2 lean localized Home Screen shortcuts (`Edit Foto`, `Rekam Video`).
 - **Frame-0 RAM Seed**: `MainActivity` -> `GalleryActivity` -> `EditorActivity` pass a 1-shot in-memory bitmap seed for instant 0-frame visual handoff before disk decode finishes.
-- **Android 16/17 Predictive Back**: `enableOnBackInvokedCallback="true"` at `<application>` level for clean predictive back on `MainActivity`, `EditorActivity`, and `CollageActivity`, while `GalleryActivity` explicitly opts out (`enableOnBackInvokedCallback="false"`) to preserve its custom `GalleryCircleRevealHost` 54dp circular morph without translucent window squish.
+- **Android 16/17 Predictive Back**: `enableOnBackInvokedCallback="true"` at `<application>` level for clean predictive back on `MainActivity` and `EditorActivity`, while `GalleryActivity` explicitly opts out (`enableOnBackInvokedCallback="false"`) to preserve its custom `GalleryCircleRevealHost` 54dp circular morph without translucent window squish.
 - **Camera Session Ownership**: `CameraViewModel` acquires a `cameraSessionToken` from `CameraGateway` and calls `releaseSession(token)` in `onCleared()` so Activity recreation cannot tear down a newer instance's Camera2 session.
 
 ## 4. DI Composition Root & Resources (`di/`, `ui/resources/`, `res/`)
 
 - **`GekkaApplication` / `GekkaAppContainer`**: Manual singleton Composition Root wiring `:data` (`GekkaSettingsDataStore`, `LocalPresetRepository`, `AndroidMediaRepository`) and `:engine` (`OffscreenBitmapProcessor`, `CameraEngine`, `LiveLutVideoRecorder`, `ThermalMonitor`, `GekkaShutterSound`) into `:domain` Use Cases.
 - **Localization (`values/strings.xml` EN + `values-in/strings.xml` ID + `xml/locales_config.xml`)**:
-  - Aesthetic concise **English** preset names paired with localized 2-word situation micro-tags (`Sore & Orang`, `Lampu Malam`, `Makanan & Travel`) + `Original` (EN) / `Asli` (ID) for Editor neutral identity.
+  - Aesthetic concise **English** preset names + `Original` (EN) / `Asli` (ID) for Editor neutral identity.
   - Zero-jargon newbie surface copy: Indonesian uses everyday words (`Tekstur`, `Pendar`, `Tanggal`, `Potong`, `Luruskan`, `Standar/Film/Kotak/Story`, `Lebar/Jalanan/Potret`); `.cube` import stays hidden inside `Settings > Lanjutan & Lab`.
   - 100% EN/ID string & plural parity enforced by `WholeAppIntegrityTest.kt` alongside offline TTF verification, zero production `Log`/`println`/GPS leaks, and Manifest privacy checks.
 - **Branding (`ADR-020`)**: Golden Gecko-Camera emblem (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`) — stealthy gecko perched on minimalist camera body with vertical 3-pinhole Gecko Eye lens (`#E5A93B` on `#000000`).

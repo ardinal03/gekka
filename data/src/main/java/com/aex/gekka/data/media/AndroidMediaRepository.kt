@@ -3,7 +3,6 @@ package com.aex.gekka.data.media
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.core.net.toUri
-import com.aex.gekka.domain.model.CollageSpec
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.MediaUri
@@ -162,46 +161,6 @@ class AndroidMediaRepository(
             dateStampText = dateStampText,
             exifMetadata = exifMetadata
         )
-    }
-
-    override suspend fun exportCollage(
-        spec: CollageSpec,
-        grade: ResolvedShaderGrade?,
-        lutData: CubeLutData?,
-        footerLabel: String,
-        maxLongEdgePx: Int
-    ): MediaUri? = withContext(Dispatchers.IO) {
-        if (!spec.isReadyToExport) return@withContext null
-        val decodedSlots = mutableListOf<Bitmap?>()
-        var composed: Bitmap? = null
-        try {
-            val slotDecodeMaxEdge = maxLongEdgePx.coerceAtMost(2048)
-            for (slotUri in spec.activeSlotUris) {
-                val uri = slotUri?.value?.toUri() ?: return@withContext null
-                val raw = reader.decodeOrientedBitmap(uri, maxEdgePx = slotDecodeMaxEdge)
-                    ?: return@withContext null
-                val prepared = if (grade != null) {
-                    val graded = bitmapGrader.grade(raw, grade, lutData)
-                    if (graded !== raw && !raw.isRecycled) raw.recycle()
-                    graded
-                } else {
-                    raw
-                }
-                decodedSlots.add(prepared)
-            }
-            composed = CollageRenderer.render(
-                spec = spec,
-                slotBitmaps = decodedSlots,
-                footerLabel = footerLabel,
-                maxLongEdgePx = maxLongEdgePx
-            )
-            saver.saveJpeg(composed, presetSlug = "collage")?.let { MediaUri(it.toString()) }
-        } finally {
-            decodedSlots.forEach { bmp ->
-                if (bmp != null && !bmp.isRecycled) bmp.recycle()
-            }
-            if (composed != null && !composed.isRecycled) composed.recycle()
-        }
     }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? =

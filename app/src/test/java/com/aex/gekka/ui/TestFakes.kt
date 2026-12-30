@@ -3,7 +3,6 @@ package com.aex.gekka.ui
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState
-import com.aex.gekka.domain.model.CollageSpec
 import com.aex.gekka.domain.model.ColorGradeParams
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -245,9 +244,6 @@ class FakeMediaRepository(
     var lastSaveOriginalCopy: Boolean? = null
     var nextSavedPhotoUri: MediaUri? = MediaUri("content://media/external/images/media/9001")
     var nextExportUri: MediaUri? = MediaUri("content://media/external/images/media/9002")
-    var nextCollageUri: MediaUri? = MediaUri("content://media/external/images/media/9003")
-    var lastExportedCollageSpec: CollageSpec? = null
-    var lastExportedCollageFooter: String? = null
     var nextVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9100")
     val committedVideos = mutableListOf<MediaUri>()
     val discardedVideos = mutableListOf<MediaUri>()
@@ -304,18 +300,6 @@ class FakeMediaRepository(
         dateStampText: String?,
         cropTransform: PhotoCropTransform
     ): MediaUri? = nextExportUri
-
-    override suspend fun exportCollage(
-        spec: CollageSpec,
-        grade: ResolvedShaderGrade?,
-        lutData: CubeLutData?,
-        footerLabel: String,
-        maxLongEdgePx: Int
-    ): MediaUri? {
-        lastExportedCollageSpec = spec
-        lastExportedCollageFooter = footerLabel
-        return nextCollageUri
-    }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? = nextVideoUri
     override fun commitPendingVideo(uri: MediaUri): Boolean {

@@ -26,13 +26,11 @@ import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 import com.aex.gekka.domain.usecase.ApplyPresetToCameraUseCase
-import com.aex.gekka.domain.usecase.BatchExportPhotosUseCase
 import com.aex.gekka.domain.usecase.CaptureGradedPhotoUseCase
 import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
-import com.aex.gekka.domain.usecase.ExportCollageUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.gekka.domain.usecase.GetDeviceIdentityUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
@@ -52,9 +50,7 @@ import com.aex.gekka.engine.camera.ThermalMonitor
 import com.aex.gekka.engine.shader.GekkaViewfinderSurface
 import com.aex.gekka.engine.shader.OffscreenBitmapProcessor
 import com.aex.gekka.engine.video.LiveLutVideoRecorder
-import com.aex.gekka.ui.batch.BatchEditViewModel
 import com.aex.gekka.ui.camera.CameraViewModel
-import com.aex.gekka.ui.collage.CollageViewModel
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -157,8 +153,6 @@ class GekkaAppContainer(private val appContext: Context) {
     val listGalleryPhotos by lazy { ListGalleryPhotosUseCase(mediaRepository) }
     val deleteGalleryPhoto by lazy { DeleteGalleryPhotoUseCase(mediaRepository) }
     val exportGradedPhoto by lazy { ExportGradedPhotoUseCase(presetRepository, mediaRepository) }
-    val exportCollage by lazy { ExportCollageUseCase(presetRepository, mediaRepository) }
-    val batchExportPhotos by lazy { BatchExportPhotosUseCase(presetRepository, mediaRepository) }
     val applyPresetToCamera by lazy { ApplyPresetToCameraUseCase(cameraGateway) }
     val developCapturedJpeg by lazy { DevelopCapturedJpegUseCase(presetRepository, mediaRepository) }
     val captureGradedPhoto by lazy {
@@ -360,57 +354,6 @@ class GekkaAppContainer(private val appContext: Context) {
                 }
             }
         )
-
-    fun createCollageViewModel(initialSlotUris: List<MediaUri>): CollageViewModel = CollageViewModel(
-        initialSlotUris = initialSlotUris,
-        observePresets = observePresets,
-        listGalleryPhotos = listGalleryPhotos,
-        exportCollageUseCase = exportCollage,
-        hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
-        loadLut = presetRepository::loadLut,
-        loadSlotPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 1080) },
-        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 180) },
-        gradeBitmap = offscreenBitmapProcessor::render
-    )
-
-    fun createBatchEditViewModel(
-        initialUris: List<MediaUri>,
-        initialTruncatedCount: Int = 0
-    ): BatchEditViewModel = BatchEditViewModel(
-        initialUris = initialUris,
-        initialTruncatedCount = initialTruncatedCount,
-        deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),
-        observePresets = observePresets,
-        observeAppSettings = observeAppSettings,
-        listGalleryPhotos = listGalleryPhotos,
-        batchExportPhotos = batchExportPhotos,
-        hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
-        loadLut = presetRepository::loadLut,
-        loadOriginalPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 1080) },
-        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
-        loadPhotoDateTakenMs = { uri -> galleryPreviewLoader.loadPhotoDateTakenMs(uri) },
-        renderPreview = { bmp, grade, lut, frame, device, preset, dateStamp, cropTransform ->
-            galleryPreviewLoader.renderGradedPreview(
-                bmp,
-                grade,
-                lut,
-                frame,
-                device,
-                preset,
-                dateStamp,
-                cropTransform
-            )
-        },
-        renderPresetThumbnails = { fullBitmap, presets ->
-            val seed = presetThumbnailRenderer.createSquareSeed(fullBitmap)
-                ?: return@BatchEditViewModel emptyMap()
-            try {
-                presetThumbnailRenderer.renderThumbnails(seed, presets)
-            } finally {
-                if (!seed.isRecycled) seed.recycle()
-            }
-        }
-    )
 
     fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
         deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),

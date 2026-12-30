@@ -41,8 +41,6 @@ object GekkaConstants {
         const val BUNDLED_LUT_PREFIX = "asset://luts/"
         const val DEFAULT_CUSTOM_PRESET_NAME = "Preset Saya"
         const val DEFAULT_CUSTOM_LUT_NAME = "Custom LUT"
-        const val MAX_BATCH_PHOTOS = 20
-        const val MAX_COLLAGE_SHARE_PHOTOS = 3
 
         fun bundledLutPath(presetId: String): String = "$BUNDLED_LUT_PREFIX$presetId$LUT_FILE_EXT"
 
