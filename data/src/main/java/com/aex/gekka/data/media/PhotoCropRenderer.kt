@@ -47,6 +47,9 @@ object PhotoCropRenderer {
             val canvas = Canvas(output)
             val matrix = Matrix().apply {
                 postTranslate(-source.width / 2f, -source.height / 2f)
+                if (normalized.flipHorizontal) {
+                    postScale(-1f, 1f)
+                }
                 val totalDeg = quarterTurns * 90f + straightenDeg
                 if (totalDeg != 0f) {
                     postRotate(totalDeg)

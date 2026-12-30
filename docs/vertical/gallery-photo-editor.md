@@ -23,11 +23,10 @@ max_lines: 180
 ```text
 CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRevealHost morph)
   └── GalleryEditorScreen (GalleryPreviewCarousel: DCIM/Gekka photos + inline TextureView videos)
-        ├── System Photo Picker (PickVisualMedia — 0 storage permissions) -> opens directly in EditorActivity
-        └── "Edit" pencil button (isLaunchingEditor guard + FLAG_ACTIVITY_SINGLE_TOP)
-              └── EditorActivity (opaque AMOLED #000000, launchMode="singleTop", cutout-always)
-                    └── PhotoEditorScreen -> ExportGradedPhotoUseCase -> DCIM/Gekka/GEKKA_*.jpg
-                          └── returns RESULT_OK (new URI) -> Gallery focuses newly exported photo
+        ├── System Photo & Video Picker (PickVisualMedia ImageAndVideo — 0 storage permissions) -> loads into Gallery Preview
+        └── "Edit" pencil button
+              ├── Photo -> EditorActivity (opaque AMOLED #000000, launchMode="singleTop", onNewIntent reload) -> DCIM/Gekka/GEKKA_*.jpg
+              └── Video -> inline VideoTrimSheet (lossless <0.5s MediaExtractor/MediaMuxer Trim + Mute) -> DCIM/Gekka/GEKKA_VID_*_trim.mp4
 ```
 
 ## 2. Gallery Preview Carousel (`GalleryEditorScreen`)
@@ -49,9 +48,9 @@ CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRe
 | **`E4` `EditorPresetPane`** | Opens and `Kembalikan`-resets onto neutral **`CameraPreset.ORIGINAL`** (`Asli`/`Original`, pinned at index `0` in every tab, dimmed `0%` `Kekuatan` slider, `"GEKKA"` Signature Frame mark when active). Mirrors Camera `LookDrawer` (`PresetTabRow`, frameless 1-line `PresetCarousel` with **live graded thumbnails**, full-width hairline `GekkaExpressiveSlider`). |
 | **`E5` `EditorAdjustPane`** | 2-row Dark Leica hardware strip: 3 tiles (`Terang · Hangat · Tajam` with tabular readout + LED/dot) + shared bipolar `GekkaExpressiveSlider` flanked by `42dp` readout & `36dp` per-parameter Reset. |
 | **`E6` `EditorEffectsPane`** | 2-row Dark Leica hardware strip: 3 tiles (`Tekstur · Pendar · Tanggal` / EN: `Grain · Glow · Date`) + 5-segment sliding-pill **`Frame Signature`** (`Mati · Putih · Hitam · Polaroid · Film`, zero-jargon editorial borders). |
-| **`E6b` `EditorCropPane`** | Tab 4 (**`Potong` / `Crop`**): beginner-friendly 2-row Dark Leica strip with 5 aspect pills (`Asli · 4:3 · 3:2 · 1:1 · 16:9`), 1-tap `Putar 90°`, and bipolar **`Luruskan`** (`-45°..+45°`) auto-scaled via `PhotoCropTransform.computeInscribedScale()` for **zero black corners**. Runs via `PhotoCropRenderer` before GPU grading for 100% preview/export parity. |
+| **`E6b` `EditorCropPane`** | Tab 4 (**`Potong` / `Crop`**): beginner-friendly 2-row Dark Leica strip with 5 aspect pills (`Asli · 4:3 · 3:2 · 1:1 · 16:9`), 1-tap `Putar 90°`, 1-tap **`Cermin`** (horizontal flip obeying D4 group composition with `Putar 90°`), and bipolar **`Luruskan`** (`-45°..+45°`) auto-scaled via `PhotoCropTransform.computeInscribedScale()` for **zero black corners**. Runs via `PhotoCropRenderer` before GPU grading for 100% preview/export parity. |
 | **`E7` Exit & Export Guards** | Unsaved edits trigger `Buang Perubahan?` confirmation modal (`GekkaEditorialDialog`). Successful export never mutates the original photo — saves a new JPEG in `DCIM/Gekka` and auto-returns to Gallery focused on the new shot. |
 
 ## 4. Zero-Friction External Share & Home Shortcuts (`ShareEntryActivity`)
-- **Single-Photo External Share (`ACTION_SEND` / `ACTION_EDIT` `image/*`)**: Sharing any photo from Samsung Gallery, WhatsApp, or Google Photos routes straight via `ShareEntryActivity` (zero storage permissions, propagating `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION`) into `EditorActivity`, showing `ExternalSaveCompleteOverlay` (`Bagikan` / `Selesai`) on save.
+- **Single-Media External Share (`ACTION_SEND` `image/*` & `video/*`, `ACTION_EDIT` `image/*`)**: Sharing any photo or video from Samsung Gallery, WhatsApp, or Google Photos routes via `ShareEntryActivity` (zero storage permissions, propagating `ClipData` + `FLAG_GRANT_READ_URI_PERMISSION`): photos open in `EditorActivity`, videos open in `GalleryActivity` (for Frame Grab & Lossless Trim), both showing `ExternalSaveCompleteOverlay` (`Bagikan` / `Selesai`, touch & Back guarded) on save.
 - **2 Lean Home Screen App Shortcuts (`res/xml/shortcuts.xml`)**: Long-pressing the Gekka launcher icon offers `Edit Foto` (opens System Photo Picker -> `EditorActivity`) and `Rekam Video` (opens `MainActivity` directly in Video mode). Collage and Batch studios were intentionally pruned (`ADR-028`) to keep the app laser-focused and clutter-free.

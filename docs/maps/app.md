@@ -18,7 +18,7 @@ max_lines: 140
 | `di/GekkaAppContainer.kt` | `GekkaAppContainer` | Manual DI Composition Root binding `:data` & `:engine` to `:domain` Use Cases |
 | `GekkaApplication.kt` | `GekkaApplication` | Application singleton holding `GekkaAppContainer` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
-| `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported single-photo Share/Edit (`SEND`/`EDIT`) & `Edit Foto` Shortcut router propagating `FLAG_GRANT_READ_URI_PERMISSION` |
+| `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
 | `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio (`RESULT_OK` or external Share/Done overlay) |
 | `ui/theme/GekkaTheme.kt` | `GekkaTheme`, `GekkaColors`, `GekkaDimens`, `GekkaTypography` | Dark AMOLED palette, spacing & offline Plus Jakarta Sans + JetBrains Mono typography |
@@ -66,15 +66,16 @@ max_lines: 140
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + `MediaPlayer` controller (`ContentScale.Fit` matrix, `prepareAsync` state sync, paused scrub frame reveal) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap, scrubber strip & 1-tap Frame Grab |
+| `components/VideoTrimSheet.kt` | `VideoTrimSheet` | Full-screen AMOLED Lossless Video Trim & Mute overlay with looping `TextureView`, 8-thumb strip & dual Warm Amber handles |
 | `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, 1-tap Photo Picker, parted filmstrip & 4-icon bar (`Share · Edit Pencil · Info · Delete`) |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
 | `components/EditorTopBar.kt` | `EditorTopBar` | Floating `← · Undo · Redo` (left) \| `Kembalikan · Simpan Preset (when edited) · Simpan` (right, zero dropdowns) |
 | `components/EditorPhotoCanvas.kt` | `EditorPhotoCanvas` | Edge-to-edge canvas with 120Hz split-wipe (auto-gated during crop/rotate), Pinch-Zoom & Pan |
-| `components/EditorControlDock.kt` | `EditorBottomTabBar`, `EditorControlDock`, `EditorToolTab` | 4-tab selector (`Preset · Atur · Efek · Potong`, defaults open to `Preset`) with Amber LED & override dots |
+| `components/EditorControlDock.kt` | `EditorBottomTabBar`, `EditorToolTab` | 4-tab selector (`Preset · Atur · Efek · Potong`, defaults open to `Preset`) with Amber LED & override dots |
 | `components/EditorPresetPane.kt` | `EditorPresetPane` | Tab 1 (`Preset`): pinned `Original / Asli`, `PresetTabRow`, `PresetCarousel`, `Kekuatan` slider |
 | `components/EditorAdjustPane.kt` | `EditorAdjustPane` | Tab 2 (`Atur`): 3-column hardware strip (`Terang · Hangat · Tajam`) + bipolar slider & per-param reset |
 | `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Tekstur · Pendar · Tanggal` tiles + 5-segment `Frame Signature` (`Mati · Putih · Hitam · Polaroid · Film`) |
-| `components/EditorCropPane.kt` | `EditorCropPane` | Tab 4 (`Potong`/`Crop`): `Asli · 4:3 · 3:2 · 1:1 · 16:9` ratio chips, `Putar 90°` & `Luruskan` (`-45°..+45°`) |
+| `components/EditorCropPane.kt` | `EditorCropPane` | Tab 4 (`Potong`/`Crop`): `Asli · 4:3 · 3:2 · 1:1 · 16:9` ratio chips, `Putar 90°`, `Cermin` flip & `Luruskan` (`-45°..+45°`) |
 
 ## Settings (`ui/settings/`) & Unit Tests (`app/src/test/java/com/aex/gekka/`)
 | File | Primary Symbols / Coverage | 1-Line Responsibility |

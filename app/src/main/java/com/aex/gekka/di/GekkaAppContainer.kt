@@ -19,6 +19,7 @@ import com.aex.gekka.data.media.MediaStoreSaver
 import com.aex.gekka.data.media.PresetThumbnailRenderer
 import com.aex.gekka.data.media.SignatureFrameRenderer
 import com.aex.gekka.data.media.VideoFrameExtractor
+import com.aex.gekka.data.media.VideoTrimmer
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.GekkaConstants.Storage
@@ -48,6 +49,7 @@ import com.aex.gekka.domain.usecase.SaveVideoSnapshotUseCase
 import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
+import com.aex.gekka.domain.usecase.TrimVideoUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
 import com.aex.gekka.engine.camera.CameraEngine
 import com.aex.gekka.engine.camera.GekkaShutterSound
@@ -106,13 +108,16 @@ class GekkaAppContainer(private val appContext: Context) {
         )
     }
 
+    private val mediaStoreSaver by lazy { MediaStoreSaver(appContext.contentResolver) }
+    private val videoTrimmer by lazy { VideoTrimmer(appContext, mediaStoreSaver) }
+
     val mediaRepository: MediaRepository by lazy {
-        val saver = MediaStoreSaver(appContext.contentResolver)
         AndroidMediaRepository(
-            saver = saver,
+            saver = mediaStoreSaver,
             reader = galleryPhotoReader,
             bitmapGrader = offscreenBitmapProcessor::render,
-            videoFrameExtractor = VideoFrameExtractor(appContext, saver)
+            videoFrameExtractor = VideoFrameExtractor(appContext, mediaStoreSaver),
+            videoTrimmer = videoTrimmer
         )
     }
 
@@ -183,6 +188,9 @@ class GekkaAppContainer(private val appContext: Context) {
     val extractVideoFrame by lazy {
         ExtractVideoFrameUseCase(mediaRepository)
     }
+    val trimVideo by lazy {
+        TrimVideoUseCase(mediaRepository)
+    }
 
     fun createViewfinderSurface(context: Context): GekkaViewfinderSurface =
         GekkaViewfinderSurface(context).apply {
@@ -197,12 +205,14 @@ class GekkaAppContainer(private val appContext: Context) {
                         activeSurfaceTexture = surfaceTexture
                     }
                     videoRecorderImpl.bindGlSurfaceHooks(
-                        onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
+                        onAttachBlocking = { surface, w, h, orient ->
+                            attachRecordingSurfaceBlocking(surface, w, h, orient)
+                        },
                         onDetachBlocking = { detachRecordingSurfaceBlocking() },
                         onPauseChanged = { paused -> setRecordingPaused(paused) }
                     )
-                    cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
-                        updateCameraBufferSize(uprightW, uprightH)
+                    cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH, isFront ->
+                        updateCameraBufferSize(uprightW, uprightH, isFront)
                     }
                     cameraEngineImpl.setSessionActiveListener {
                         nudgeFrameDrain()
@@ -232,7 +242,9 @@ class GekkaAppContainer(private val appContext: Context) {
                 }
             )
             videoRecorderImpl.bindGlSurfaceHooks(
-                onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
+                onAttachBlocking = { surface, w, h, orient ->
+                    attachRecordingSurfaceBlocking(surface, w, h, orient)
+                },
                 onDetachBlocking = { detachRecordingSurfaceBlocking() },
                 onPauseChanged = { paused -> setRecordingPaused(paused) }
             )
@@ -347,6 +359,10 @@ class GekkaAppContainer(private val appContext: Context) {
             importCubeLut = importCubeLut,
             exportGradedPhoto = exportGradedPhoto,
             extractVideoFrame = extractVideoFrame,
+            trimVideo = trimVideo,
+            loadVideoTimelineStrip = { uri, durMs ->
+                videoTrimmer.extractTimelineStrip(uri.value.toUri(), durMs)
+            },
             hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
             teardownScope = appScope,
             loadLut = presetRepository::loadLut,
@@ -370,7 +386,15 @@ class GekkaAppContainer(private val appContext: Context) {
             },
             resolveDisplayName = ::resolveContentDisplayName,
             resolveFileSizeBytes = ::resolveContentSizeBytes,
-            resolveMediaDimensions = { uriStr -> galleryPhotoReader.readUprightDimensions(uriStr.toUri()) },
+            resolveExternalMediaInfo = { uriStr ->
+                val info = galleryPhotoReader.readExternalMediaInfo(uriStr.toUri())
+                com.aex.gekka.ui.editor.ExternalMediaMeta(
+                    isVideo = info.isVideo,
+                    width = info.width,
+                    height = info.height,
+                    durationMs = info.durationMs
+                )
+            },
             renderPresetThumbnails = { fullBitmap, presets ->
                 val seed = presetThumbnailRenderer.createSquareSeed(fullBitmap)
                     ?: return@GalleryEditorViewModel emptyMap()

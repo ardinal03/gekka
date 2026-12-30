@@ -185,7 +185,7 @@
     <string name="cd_pause_video">Jeda video</string>
     <string name="cd_toggle_mute">Bisu atau bunyikan audio</string>
     <string name="editor_remove_preview_title">Keluarkan dari Pratinjau?</string>
-    <string name="editor_remove_preview_body">Foto ini dari galeri perangkat. Hanya dikeluarkan dari pratinjau Gekka — file asli tetap aman.</string>
+    <string name="editor_remove_preview_body">Media ini dari galeri perangkat. Hanya dikeluarkan dari pratinjau Gekka — file asli tetap aman.</string>
     <string name="action_remove_preview">Keluarkan</string>
     <string name="editor_photo_deleted">Foto dihapus</string>
     <string name="editor_video_deleted">Video dihapus</string>
@@ -193,7 +193,7 @@
     <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_video_delete_failed">Gagal menghapus video</string>
     <string name="editor_empty_gallery">Belum ada foto Gekka</string>
-    <string name="gallery_menu_pick_photo">Pilih Foto Lain</string>
+    <string name="gallery_menu_pick_photo">Pilih Foto atau Video</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="preset_original_name">Asli</string>
     <string name="editor_badge_edited">EDIT</string>
@@ -318,4 +318,13 @@
     <string name="cd_grab_video_frame">Ambil foto dari video</string>
     <string name="editor_video_frame_saved">Foto diambil dari video</string>
     <string name="editor_video_frame_failed">Gagal mengambil foto dari video</string>
+
+    <!-- v3.8 Final 100% Photo & Video Polish -->
+    <string name="hud_ae_af_locked">TERKUNCI</string>
+    <string name="editor_crop_flip">Balik horizontal</string>
+    <string name="video_trim_title">Potong Video</string>
+    <string name="video_trim_audio_on">Suara</string>
+    <string name="video_trim_audio_muted">Bisu</string>
+    <string name="editor_video_trim_saved">Video potongan disimpan ke DCIM/Gekka</string>
+    <string name="editor_video_trim_failed">Gagal memotong video</string>
 </resources>

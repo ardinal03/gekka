@@ -25,7 +25,8 @@ enum class EditorCropAspect(val portraitWidthOverHeight: Float?) {
 data class PhotoCropTransform(
     val quarterTurns: Int = 0,
     val straightenDegrees: Float = 0f,
-    val aspect: EditorCropAspect = EditorCropAspect.ORIGINAL
+    val aspect: EditorCropAspect = EditorCropAspect.ORIGINAL,
+    val flipHorizontal: Boolean = false
 ) {
     val normalizedQuarterTurns: Int
         get() = ((quarterTurns % 4) + 4) % 4
@@ -39,17 +40,33 @@ data class PhotoCropTransform(
 
     val isIdentity: Boolean
         get() = normalizedQuarterTurns == 0 &&
+            !flipHorizontal &&
             abs(clampedStraightenDegrees) < STRAIGHTEN_EPSILON &&
             aspect == EditorCropAspect.ORIGINAL
 
     fun normalized(): PhotoCropTransform = PhotoCropTransform(
         quarterTurns = normalizedQuarterTurns,
         straightenDegrees = if (abs(clampedStraightenDegrees) < STRAIGHTEN_EPSILON) 0f else clampedStraightenDegrees,
-        aspect = aspect
+        aspect = aspect,
+        flipHorizontal = flipHorizontal
     )
 
     fun rotatedClockwise(): PhotoCropTransform =
         copy(quarterTurns = (normalizedQuarterTurns + 1) % 4)
+
+    /**
+     * Flips the photo horizontally in **screen space** regardless of prior 90° rotations
+     * (D4 dihedral group identity: horizontal mirror after an odd quarter-turn equals
+     * flipping pre-rotation + adding 180°).
+     */
+    fun flippedHorizontally(): PhotoCropTransform {
+        val turns = normalizedQuarterTurns
+        val nextTurns = if (turns % 2 == 1) (turns + 2) % 4 else turns
+        return copy(
+            quarterTurns = nextTurns,
+            flipHorizontal = !flipHorizontal
+        )
+    }
 
     companion object {
         const val MIN_STRAIGHTEN_DEG = -45f

@@ -28,6 +28,7 @@ max_lines: 80
 | `media/PolaroidAndFilmFrameDrawer.kt` | `PolaroidAndFilmFrameDrawer` | Dedicated Canvas drawers for warm cream Polaroid instant print & 35mm sprocket negative rebate |
 | `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` + `Originals` JPEG (`saveJpeg`/`saveRawJpegBytes`) & MP4 writer (`MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
 | `media/VideoFrameExtractor.kt` | `VideoFrameExtractor` | Extracts full-resolution upright frame at playback timestamp via `MediaMetadataRetriever` and saves to `DCIM/Gekka` |
+| `media/VideoTrimmer.kt` | `VideoTrimmer` | Lossless `<0.5s` `MediaExtractor`/`MediaMuxer` MP4 trimmer + optional audio strip & fast 8-frame timeline strip extractor |
 | `media/GalleryPhotoReader.kt` | `GalleryPhotoReader`, `SafeExifMetadata` | `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN`, 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF |
 | `media/GalleryPreviewLoader.kt` | `GalleryPreviewLoader` | Fast `<=1280px` original + GPU-graded + Date Stamp + Signature Frame loader with cancellation recycling |
 | `media/AndroidMediaRepository.kt` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, selfie mirror, `Originals` backup, `BitmapGrader`, renderers & saver |

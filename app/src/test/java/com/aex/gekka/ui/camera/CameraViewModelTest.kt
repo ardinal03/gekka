@@ -505,6 +505,84 @@ class CameraViewModelTest {
         }
     }
 
+    @Test
+    fun `AE AF lock honors hardware capability suspends on EV drag and unlocks on tap or lens switch`() {
+        val fixture = Fixture()
+        try {
+            fixture.cameraGateway.canLockAeAfResult = false
+            assertFalse(fixture.viewModel.onLongPressLockAeAf(0.5f, 0.5f))
+            assertFalse(fixture.viewModel.uiState.value.isAeAfLocked)
+
+            fixture.cameraGateway.canLockAeAfResult = true
+            assertTrue(fixture.viewModel.onLongPressLockAeAf(0.5f, 0.5f))
+            assertTrue(fixture.viewModel.uiState.value.isAeAfLocked)
+            assertTrue(fixture.cameraGateway.isAeAfLocked)
+
+            fixture.viewModel.setAeLockSuspendedForEvDrag(true)
+            assertTrue(fixture.cameraGateway.isAeLockSuspendedForEv)
+            fixture.viewModel.setAeLockSuspendedForEvDrag(false)
+            assertFalse(fixture.cameraGateway.isAeLockSuspendedForEv)
+
+            // Tapping elsewhere unlocks AE/AF back to auto
+            fixture.viewModel.onTapToFocus(0.2f, 0.2f)
+            assertFalse(fixture.viewModel.uiState.value.isAeAfLocked)
+            assertFalse(fixture.cameraGateway.isAeAfLocked)
+
+            // Re-lock then lens switch unlocks
+            assertTrue(fixture.viewModel.onLongPressLockAeAf(0.4f, 0.4f))
+            fixture.viewModel.selectLens(LensType.FRONT)
+            assertFalse(fixture.viewModel.uiState.value.isAeAfLocked)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `video countdown cancels cleanly and paused flip gates resume until new camera settles`() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.THREE_SEC)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            awaitCondition { fixture.viewModel.uiState.value.countdownSeconds > 0 }
+            // Re-tap cancels countdown without starting or stopping recorder
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            assertEquals(0, fixture.viewModel.uiState.value.countdownSeconds)
+            assertEquals(0, fixture.videoGateway.startCalls)
+            assertEquals(0, fixture.videoGateway.stopCalls)
+
+            // Start immediately with timer OFF, pause, then flip Back -> Front while paused
+            fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.OFF)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            awaitCondition {
+                fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            // Flip blocked during active REC
+            assertFalse(fixture.viewModel.canFlipCamera())
+
+            fixture.viewModel.togglePauseVideoRecording()
+            awaitCondition { fixture.viewModel.uiState.value.isVideoPaused }
+            // Flip allowed while PAUSED!
+            assertTrue(fixture.viewModel.canFlipCamera())
+            assertTrue(fixture.viewModel.flipCamera())
+            assertEquals(LensType.FRONT, fixture.viewModel.uiState.value.activeLens)
+            assertTrue(fixture.viewModel.uiState.value.isFlippingCameraWhilePaused)
+
+            // Resume is blocked until new camera's first frame settles
+            fixture.viewModel.togglePauseVideoRecording()
+            assertEquals(0, fixture.videoGateway.resumeCalls)
+
+            fixture.viewModel.onCameraFlipSettled()
+            assertFalse(fixture.viewModel.uiState.value.isFlippingCameraWhilePaused)
+            fixture.viewModel.togglePauseVideoRecording()
+            awaitCondition { !fixture.viewModel.uiState.value.isVideoPaused }
+            assertEquals(1, fixture.videoGateway.resumeCalls)
+        } finally {
+            fixture.close()
+        }
+    }
+
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!predicate() && System.currentTimeMillis() < deadline) {

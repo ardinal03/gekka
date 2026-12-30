@@ -6,6 +6,7 @@ import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 
 /**
@@ -75,6 +76,8 @@ interface MediaRepository {
         videoUri: MediaUri,
         positionMs: Long
     ): MediaUri? = null
+
+    suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? = null
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?
     fun commitPendingVideo(uri: MediaUri): Boolean

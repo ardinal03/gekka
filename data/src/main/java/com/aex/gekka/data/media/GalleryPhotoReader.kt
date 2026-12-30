@@ -218,6 +218,62 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         contentResolver.delete(uri, null, null) > 0
     }.getOrDefault(false)
 
+    data class ExternalMediaInfo(
+        val isVideo: Boolean,
+        val width: Int,
+        val height: Int,
+        val durationMs: Long
+    )
+
+    /**
+     * Reads true MIME type (video vs image), upright pixel dimensions, and video duration for
+     * external Photo Picker / Share URIs (including `content://media/picker/...` & WhatsApp URIs).
+     */
+    fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo {
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+        val isVideo = mime.startsWith("video/", ignoreCase = true) ||
+            uri.toString().contains("/video/", ignoreCase = true)
+        if (isVideo) {
+            val retriever = android.media.MediaMetadataRetriever()
+            return try {
+                contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                } ?: return ExternalMediaInfo(isVideo = true, width = 0, height = 0, durationMs = 0L)
+                val rawW = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+                )?.toIntOrNull() ?: 0
+                val rawH = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+                )?.toIntOrNull() ?: 0
+                val rot = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+                )?.toIntOrNull() ?: 0
+                val dur = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
+                )?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                val normRot = ((rot % 360) + 360) % 360
+                val uprightW = if (normRot == 90 || normRot == 270) rawH else rawW
+                val uprightH = if (normRot == 90 || normRot == 270) rawW else rawH
+                ExternalMediaInfo(isVideo = true, width = uprightW, height = uprightH, durationMs = dur)
+            } catch (_: Throwable) {
+                ExternalMediaInfo(isVideo = true, width = 0, height = 0, durationMs = 0L)
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                    // Best-effort release
+                }
+            }
+        }
+        val dims = readUprightDimensions(uri)
+        return ExternalMediaInfo(
+            isVideo = false,
+            width = dims?.first ?: 0,
+            height = dims?.second ?: 0,
+            durationMs = 0L
+        )
+    }
+
     /**
      * Reads true upright pixel dimensions for external photos (EXIF-adjusted `inJustDecodeBounds`)
      * or videos (`MediaMetadataRetriever` rotation-adjusted) without allocating full bitmaps.

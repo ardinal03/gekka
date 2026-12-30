@@ -186,7 +186,7 @@
     <string name="cd_pause_video">Pause video</string>
     <string name="cd_toggle_mute">Mute or unmute audio</string>
     <string name="editor_remove_preview_title">Remove from Preview?</string>
-    <string name="editor_remove_preview_body">This photo is from your device gallery. Removing only clears it from Gekka preview — the original file stays safe.</string>
+    <string name="editor_remove_preview_body">This item is from your device gallery. Removing only clears it from Gekka preview — the original file stays safe.</string>
     <string name="action_remove_preview">Remove</string>
     <string name="editor_photo_deleted">Photo deleted</string>
     <string name="editor_video_deleted">Video deleted</string>
@@ -194,7 +194,7 @@
     <string name="editor_photo_delete_failed">Couldn\'t delete photo</string>
     <string name="editor_video_delete_failed">Couldn\'t delete video</string>
     <string name="editor_empty_gallery">No Gekka photos yet</string>
-    <string name="gallery_menu_pick_photo">Pick Other Photo</string>
+    <string name="gallery_menu_pick_photo">Pick Photo or Video</string>
     <string name="editor_badge_original">ORIG</string>
     <string name="preset_original_name">Original</string>
     <string name="editor_badge_edited">EDIT</string>
@@ -319,4 +319,13 @@
     <string name="cd_grab_video_frame">Save current frame as photo</string>
     <string name="editor_video_frame_saved">Frame saved to DCIM/Gekka</string>
     <string name="editor_video_frame_failed">Couldn\'t capture video frame</string>
+
+    <!-- v3.8 Final 100% Photo & Video Polish -->
+    <string name="hud_ae_af_locked">LOCKED</string>
+    <string name="editor_crop_flip">Flip horizontally</string>
+    <string name="video_trim_title">Trim Video</string>
+    <string name="video_trim_audio_on">Sound</string>
+    <string name="video_trim_audio_muted">Muted</string>
+    <string name="editor_video_trim_saved">Trimmed video saved to DCIM/Gekka</string>
+    <string name="editor_video_trim_failed">Couldn\'t trim video</string>
 </resources>

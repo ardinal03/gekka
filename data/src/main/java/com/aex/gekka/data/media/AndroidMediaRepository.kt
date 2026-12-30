@@ -10,6 +10,7 @@ import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,8 @@ class AndroidMediaRepository(
     private val saver: MediaStoreSaver,
     private val reader: GalleryPhotoReader,
     private val bitmapGrader: BitmapGrader,
-    private val videoFrameExtractor: VideoFrameExtractor? = null
+    private val videoFrameExtractor: VideoFrameExtractor? = null,
+    private val videoTrimmer: VideoTrimmer? = null
 ) : MediaRepository {
 
     override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
@@ -182,6 +184,16 @@ class AndroidMediaRepository(
         videoFrameExtractor?.extractAndSaveFrame(videoUri.value.toUri(), positionMs)
             ?.let { MediaUri(it.toString()) }
     }
+
+    override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? =
+        withContext(Dispatchers.IO) {
+            videoTrimmer?.trimToGallery(
+                sourceUri = request.sourceUri.value.toUri(),
+                startMs = request.startMs,
+                endMs = request.endMs,
+                keepAudio = request.keepAudio
+            )?.let { MediaUri(it.toString()) }
+        }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? =
         saver.createPendingVideoUri(presetSlug)?.let { MediaUri(it.toString()) }

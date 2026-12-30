@@ -180,7 +180,10 @@ fun CameraScreen(
     }
 
     val triggerPrimaryShutter = {
-        if (state.captureMode == CaptureMode.PHOTO) {
+        if (state.countdownSeconds > 0) {
+            gekkaHaptics.dialTick()
+            viewModel.cancelCountdown()
+        } else if (state.captureMode == CaptureMode.PHOTO) {
             gekkaHaptics.shutterPress()
             viewModel.onPhotoShutterClicked()
         } else if (state.isRecordingVideo) {
@@ -202,8 +205,15 @@ fun CameraScreen(
                 }
             }
         }
+        Unit
     }
     val latestTriggerPrimaryShutter by rememberUpdatedState(triggerPrimaryShutter)
+
+    LaunchedEffect(state.countdownSeconds) {
+        if (state.countdownSeconds > 0) {
+            gekkaHaptics.dialTick()
+        }
+    }
 
     LaunchedEffect(state.volumeShutterEventSeq) {
         if (state.volumeShutterEventSeq > 0L && hasCameraPermission) {
@@ -352,7 +362,7 @@ fun CameraScreen(
         }
     }
 
-    // Clean system Back dismissal for inline drawers, TopBar morph menu, active Pro slider, or active REC
+    // Clean system Back dismissal for inline drawers, TopBar morph menu, Pro slider, countdown, or active REC
     BackHandler(
         enabled = !state.isSettingsSheetOpen &&
             !state.isTweakSheetOpen &&
@@ -361,6 +371,7 @@ fun CameraScreen(
                 state.isLookDrawerOpen ||
                 state.isQuickTrayOpen ||
                 activeProTab != null ||
+                state.countdownSeconds > 0 ||
                 state.isRecordingVideo)
     ) {
         when {
@@ -368,6 +379,10 @@ fun CameraScreen(
             activeProTab != null -> activeProTab = null
             state.isLookDrawerOpen -> viewModel.closeLookDrawer()
             state.isQuickTrayOpen -> viewModel.closeQuickTray()
+            state.countdownSeconds > 0 -> {
+                gekkaHaptics.dialTick()
+                viewModel.cancelCountdown()
+            }
             state.isRecordingVideo -> {
                 gekkaHaptics.videoStop()
                 viewModel.toggleVideoRecording(hasAudioPermission = false)
@@ -375,8 +390,8 @@ fun CameraScreen(
         }
     }
 
-    LaunchedEffect(focusIndicatorOffset, focusActivitySeq, isDraggingEv) {
-        if (focusIndicatorOffset != null && !isDraggingEv) {
+    LaunchedEffect(focusIndicatorOffset, focusActivitySeq, isDraggingEv, state.isAeAfLocked) {
+        if (focusIndicatorOffset != null && !isDraggingEv && !state.isAeAfLocked) {
             delay(3_000L)
             focusIndicatorOffset = null
             evDragContinuousValue = null
@@ -523,6 +538,7 @@ fun CameraScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 createViewfinderSurface(ctx).also { surface ->
+                    surface.setOnFlipSettledListener { viewModel.onCameraFlipSettled() }
                     viewfinderHolder[0] = surface
                     if (isHostResumed) {
                         surface.onHostResume()
@@ -532,6 +548,7 @@ fun CameraScreen(
             update = { surface ->
                 surface.updateGradeAndLut(state.resolvedGrade, state.activeLutData)
                 surface.updatePowerPolicy(state.powerPolicy)
+                surface.updateMirrorFrontCamera(state.mirrorFrontCamera)
             }
         )
 
@@ -578,6 +595,18 @@ fun CameraScreen(
                                     val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
                                     viewModel.onTapToFocus(nx, ny, boxSize.width, boxSize.height)
                                 },
+                                onLongPressLock = { offset, boxSize ->
+                                    if (isAnyOverlayOpen) return@detectViewfinderGestures
+                                    val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    if (viewModel.onLongPressLockAeAf(nx, ny, boxSize.width, boxSize.height)) {
+                                        gekkaHaptics.horizonSnap()
+                                        focusIndicatorOffset = offset
+                                        focusTapSeq++
+                                        focusActivitySeq++
+                                        evDragContinuousValue = null
+                                    }
+                                },
                                 onPinchStart = {
                                     isPinchingZoom = true
                                 },
@@ -589,6 +618,7 @@ fun CameraScreen(
                                     isDraggingEv = true
                                     evDragContinuousValue = currentEvOffset.toFloat()
                                     focusActivitySeq++
+                                    viewModel.setAeLockSuspendedForEvDrag(true)
                                 },
                                 onEvDragDeltaPx = { dy ->
                                     val range = currentEvRange
@@ -612,6 +642,7 @@ fun CameraScreen(
                                     isDraggingEv = false
                                     evDragContinuousValue = null
                                     focusActivitySeq++
+                                    viewModel.setAeLockSuspendedForEvDrag(false)
                                 },
                                 onHorizontalSwipe = { dir ->
                                     gekkaHaptics.presetDetent()
@@ -646,6 +677,7 @@ fun CameraScreen(
                     isHostResumed = isHostResumed,
                     focusIndicatorOffset = focusIndicatorOffset,
                     focusTapSeq = focusTapSeq,
+                    isAeAfLocked = state.isAeAfLocked,
                     isDraggingEv = isDraggingEv,
                     continuousEvFraction = continuousEvFraction,
                     exposureOffset = state.exposureOffset,
@@ -946,6 +978,7 @@ fun CameraScreen(
                 isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
                 isRecordingVideo = state.isRecordingVideo,
                 isVideoPaused = state.isVideoPaused,
+                isFlippingCameraWhilePaused = state.isFlippingCameraWhilePaused,
                 isTakingVideoSnapshot = state.isTakingVideoSnapshot,
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
@@ -957,7 +990,7 @@ fun CameraScreen(
                             onOpenGalleryEditor(latestUri)
                         } else if (state.pendingDevelopCount == 0) {
                             photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                             )
                         }
                     }
@@ -966,7 +999,7 @@ fun CameraScreen(
                     if (!state.isRecordingVideo && !state.isCapturing) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     }
                 },

@@ -49,6 +49,15 @@ class PhotoSceneBoostPolicyTest {
             hasManualProOverrides = true
         )
         assertEquals(listOf(PhotoSceneBoost.STANDARD), proBypass)
+
+        val frontBypass = PhotoSceneBoostPolicy.availableBoosts(
+            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH),
+            captureMode = CaptureMode.PHOTO,
+            flashMode = FlashMode.OFF,
+            hasManualProOverrides = false,
+            activeLens = LensType.FRONT
+        )
+        assertEquals(listOf(PhotoSceneBoost.STANDARD), frontBypass)
     }
 
     @Test

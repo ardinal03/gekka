@@ -205,6 +205,7 @@ fun PhotoEditorScreen(
                         cropTransform = state.cropTransform,
                         onSelectAspect = viewModel::setCropAspect,
                         onRotateClockwise = viewModel::rotatePhotoClockwise,
+                        onFlipHorizontal = viewModel::flipPhotoHorizontally,
                         onStraightenChange = viewModel::setStraightenDegrees,
                         onResetCrop = viewModel::resetCropTransform
                     )
@@ -284,6 +285,8 @@ private fun resolvePhotoEditorFeedback(feedback: EditorFeedback): String = when 
     EditorFeedback.VideoDeleteFailed -> stringResource(R.string.editor_video_delete_failed)
     EditorFeedback.VideoFrameSaved -> stringResource(R.string.editor_video_frame_saved)
     EditorFeedback.VideoFrameFailed -> stringResource(R.string.editor_video_frame_failed)
+    EditorFeedback.VideoTrimSaved -> stringResource(R.string.editor_video_trim_saved)
+    EditorFeedback.VideoTrimFailed -> stringResource(R.string.editor_video_trim_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

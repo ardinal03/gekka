@@ -38,7 +38,7 @@ class LiveLutVideoRecorder(
     }
 
     @Volatile
-    private var surfaceAttachBlockingCallback: ((Surface, Int, Int) -> Boolean)? = null
+    private var surfaceAttachBlockingCallback: ((Surface, Int, Int, Int) -> Boolean)? = null
     @Volatile
     private var surfaceDetachBlockingCallback: (() -> Unit)? = null
     @Volatile
@@ -72,7 +72,7 @@ class LiveLutVideoRecorder(
     override fun supportedVideoQualities(): List<VideoQualityOption> = cachedSupportedQualities
 
     fun bindGlSurfaceHooks(
-        onAttachBlocking: (Surface, Int, Int) -> Boolean,
+        onAttachBlocking: (Surface, Int, Int, Int) -> Boolean,
         onDetachBlocking: () -> Unit,
         onPauseChanged: (Boolean) -> Unit = {}
     ) {
@@ -119,7 +119,7 @@ class LiveLutVideoRecorder(
         outputUri: MediaUri,
         config: VideoRecordingConfig,
         withAudio: Boolean,
-        attach: (Surface, Int, Int) -> Boolean,
+        attach: (Surface, Int, Int, Int) -> Boolean,
         onErrorMsg: (String) -> Unit
     ): Boolean {
         val pfd = runCatching {
@@ -169,7 +169,7 @@ class LiveLutVideoRecorder(
 
             val createdSurface = recorder.surface
             inputSurface = createdSurface
-            if (!attach(createdSurface, videoW, videoH)) {
+            if (!attach(createdSurface, videoW, videoH, profile.orientationHint)) {
                 error("Failed to attach EGL recording surface on GL thread.")
             }
             recorder.start()

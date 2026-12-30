@@ -65,7 +65,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.ui.camera.DeviceTiltTracker
+import com.aex.gekka.R
 import com.aex.gekka.ui.resources.GekkaStringMapper
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
@@ -84,6 +89,7 @@ import kotlin.math.roundToInt
 internal suspend fun PointerInputScope.detectViewfinderGestures(
     isFocusReticleActive: () -> Boolean,
     onTapFocus: (Offset, IntSize) -> Unit,
+    onLongPressLock: (Offset, IntSize) -> Unit = { _, _ -> },
     onPinchStart: () -> Unit,
     onPinchZoom: (Float) -> Unit,
     onPinchEnd: () -> Unit,
@@ -96,85 +102,105 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
     val swipeThresholdPx = 64.dp.toPx()
     val slopPx = viewConfiguration.touchSlop
 
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = true)
-        val downPos = down.position
-        var totalDx = 0f
-        var totalDy = 0f
-        var isPinching = false
-        var isEvDragging = false
-        var hasFiredSwipe = false
-        var movedBeyondSlop = false
+    coroutineScope {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = true)
+            val downPos = down.position
+            var totalDx = 0f
+            var totalDy = 0f
+            var isPinching = false
+            var isEvDragging = false
+            var hasFiredSwipe = false
+            var hasFiredLongPress = false
+            var movedBeyondSlop = false
+            var pointerReleased = false
 
-        while (true) {
-            val event = awaitPointerEvent()
-            val pressedChanges = event.changes.filter { it.pressed }
-
-            if (pressedChanges.isEmpty()) {
-                val consumedByChild = event.changes.any { it.isConsumed }
-                if (isPinching) {
-                    onPinchEnd()
-                } else if (isEvDragging) {
-                    onEvDragEnd()
-                } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe) {
-                    onTapFocus(downPos, size)
+            val longPressJob: Job = launch {
+                delay(450L)
+                if (!pointerReleased && !movedBeyondSlop && !isPinching && !isEvDragging && !hasFiredSwipe) {
+                    hasFiredLongPress = true
+                    onLongPressLock(downPos, size)
                 }
-                break
             }
 
-            if (pressedChanges.size >= 2) {
-                if (isEvDragging) {
-                    isEvDragging = false
-                    onEvDragEnd()
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressedChanges = event.changes.filter { it.pressed }
+
+                    if (pressedChanges.isEmpty()) {
+                        pointerReleased = true
+                        longPressJob.cancel()
+                        val consumedByChild = event.changes.any { it.isConsumed }
+                        if (isPinching) {
+                            onPinchEnd()
+                        } else if (isEvDragging) {
+                            onEvDragEnd()
+                        } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe && !hasFiredLongPress) {
+                            onTapFocus(downPos, size)
+                        }
+                        break
+                    }
+
+                    if (pressedChanges.size >= 2) {
+                        longPressJob.cancel()
+                        if (isEvDragging) {
+                            isEvDragging = false
+                            onEvDragEnd()
+                        }
+                        if (!isPinching) {
+                            isPinching = true
+                            movedBeyondSlop = true
+                            onPinchStart()
+                        }
+                        val zoomChange = event.calculateZoom()
+                        if (zoomChange.isFinite() && abs(zoomChange - 1f) > 0.002f) {
+                            onPinchZoom(zoomChange)
+                        }
+                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        continue
+                    }
+
+                    if (isPinching) {
+                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        continue
+                    }
+
+                    val change = pressedChanges.first()
+                    val delta = change.position - change.previousPosition
+                    totalDx += delta.x
+                    totalDy += delta.y
+
+                    if (!movedBeyondSlop && (abs(totalDx) > slopPx || abs(totalDy) > slopPx)) {
+                        movedBeyondSlop = true
+                        longPressJob.cancel()
+                    }
+
+                    if (movedBeyondSlop && !hasFiredSwipe) {
+                        val verticalDominant = abs(totalDy) > abs(totalDx) * 1.35f
+                        val horizontalDominant = abs(totalDx) > abs(totalDy) * 1.6f
+
+                        if (!isEvDragging && verticalDominant && isFocusReticleActive()) {
+                            isEvDragging = true
+                            onEvDragStart()
+                        }
+
+                        if (isEvDragging) {
+                            onEvDragDeltaPx(delta.y)
+                            change.consume()
+                        } else if (horizontalDominant && abs(totalDx) >= swipeThresholdPx) {
+                            hasFiredSwipe = true
+                            onHorizontalSwipe(if (totalDx < 0f) 1 else -1)
+                            change.consume()
+                        } else if (verticalDominant && abs(totalDy) >= swipeThresholdPx) {
+                            hasFiredSwipe = true
+                            onVerticalSwipeFlip()
+                            change.consume()
+                        }
+                    }
                 }
-                if (!isPinching) {
-                    isPinching = true
-                    movedBeyondSlop = true
-                    onPinchStart()
-                }
-                val zoomChange = event.calculateZoom()
-                if (zoomChange.isFinite() && abs(zoomChange - 1f) > 0.002f) {
-                    onPinchZoom(zoomChange)
-                }
-                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                continue
-            }
-
-            if (isPinching) {
-                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                continue
-            }
-
-            val change = pressedChanges.first()
-            val delta = change.position - change.previousPosition
-            totalDx += delta.x
-            totalDy += delta.y
-
-            if (!movedBeyondSlop && (abs(totalDx) > slopPx || abs(totalDy) > slopPx)) {
-                movedBeyondSlop = true
-            }
-
-            if (movedBeyondSlop && !hasFiredSwipe) {
-                val verticalDominant = abs(totalDy) > abs(totalDx) * 1.35f
-                val horizontalDominant = abs(totalDx) > abs(totalDy) * 1.6f
-
-                if (!isEvDragging && verticalDominant && isFocusReticleActive()) {
-                    isEvDragging = true
-                    onEvDragStart()
-                }
-
-                if (isEvDragging) {
-                    onEvDragDeltaPx(delta.y)
-                    change.consume()
-                } else if (horizontalDominant && abs(totalDx) >= swipeThresholdPx) {
-                    hasFiredSwipe = true
-                    onHorizontalSwipe(if (totalDx < 0f) 1 else -1)
-                    change.consume()
-                } else if (verticalDominant && abs(totalDy) >= swipeThresholdPx) {
-                    hasFiredSwipe = true
-                    onVerticalSwipeFlip()
-                    change.consume()
-                }
+            } finally {
+                longPressJob.cancel()
             }
         }
     }
@@ -193,6 +219,7 @@ fun ViewfinderHudOverlays(
     isHostResumed: Boolean,
     focusIndicatorOffset: Offset?,
     focusTapSeq: Long,
+    isAeAfLocked: Boolean = false,
     isDraggingEv: Boolean,
     continuousEvFraction: Float?,
     exposureOffset: Int,
@@ -244,6 +271,7 @@ fun ViewfinderHudOverlays(
             FocusEvReticle(
                 point = pt,
                 focusTapSeq = focusTapSeq,
+                isAeAfLocked = isAeAfLocked,
                 isDraggingEv = isDraggingEv,
                 continuousEvFraction = continuousEvFraction,
                 exposureOffset = exposureOffset,
@@ -529,6 +557,7 @@ private fun HorizonLevelIndicator(
 private fun FocusEvReticle(
     point: Offset,
     focusTapSeq: Long,
+    isAeAfLocked: Boolean,
     isDraggingEv: Boolean,
     continuousEvFraction: Float?,
     exposureOffset: Int,
@@ -620,13 +649,43 @@ private fun FocusEvReticle(
                 color = GekkaColors.AccentAmber,
                 radius = radius,
                 center = center,
-                style = Stroke(width = 1.4.dp.toPx())
+                style = Stroke(width = if (isAeAfLocked) 1.9.dp.toPx() else 1.4.dp.toPx())
             )
             val tickStroke = 1.2.dp.toPx()
             drawLine(GekkaColors.AccentAmber, Offset(cx, cy - radius), Offset(cx, cy - radius + tickLen), tickStroke)
             drawLine(GekkaColors.AccentAmber, Offset(cx, cy + radius), Offset(cx, cy + radius - tickLen), tickStroke)
             drawLine(GekkaColors.AccentAmber, Offset(cx - radius, cy), Offset(cx - radius + tickLen, cy), tickStroke)
             drawLine(GekkaColors.AccentAmber, Offset(cx + radius, cy), Offset(cx + radius - tickLen, cy), tickStroke)
+        }
+
+        if (isAeAfLocked) {
+            val labelWidthDp = 88.dp
+            val labelWpx = with(density) { labelWidthDp.toPx() }
+            val labelHpx = with(density) { 18.dp.toPx() }
+            val labelX = (ringX + ringHalfPx - labelWpx / 2f)
+                .coerceIn(6f, (maxWpx - labelWpx - 6f).coerceAtLeast(6f))
+            val placeBelow = ringY < labelHpx + with(density) { 12.dp.toPx() }
+            val labelY = if (placeBelow) {
+                ringY + ringSizePx + with(density) { 6.dp.toPx() }
+            } else {
+                ringY - labelHpx - with(density) { 6.dp.toPx() }
+            }
+            Text(
+                text = stringResource(R.string.hud_ae_af_locked),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = GekkaHudFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp,
+                    shadow = textShadow
+                ),
+                color = GekkaColors.AccentAmber,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier
+                    .offset { IntOffset(labelX.roundToInt(), labelY.roundToInt()) }
+                    .width(labelWidthDp)
+            )
         }
 
         // 2. Independent Fixed-Footprint Vertical EV Rail

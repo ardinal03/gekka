@@ -72,6 +72,7 @@ fun GalleryPreviewCarousel(
     onDismissGesture: () -> Unit,
     modifier: Modifier = Modifier,
     activeSourceUri: MediaUri? = null,
+    isTrimmingVideo: Boolean = false,
     isGrabbingVideoFrame: Boolean = false,
     onGrabVideoFrame: (videoUri: MediaUri, positionMs: Long) -> Unit = { _, _ -> }
 ) {
@@ -213,7 +214,7 @@ fun GalleryPreviewCarousel(
                             posterBitmap = bitmap,
                             isCurrentPage = isCurrent,
                             isPagerScrolling = pagerState.isScrollInProgress,
-                            isDismissing = isActivityExiting || dismissOffsetY.value > 2f,
+                            isDismissing = isActivityExiting || isTrimmingVideo || dismissOffsetY.value > 2f,
                             showChrome = showChrome,
                             onSingleTap = onToggleChrome,
                             isGrabbingFrame = isGrabbingVideoFrame && isCurrent,

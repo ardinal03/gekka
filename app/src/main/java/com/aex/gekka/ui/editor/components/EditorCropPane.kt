@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ fun EditorCropPane(
     cropTransform: PhotoCropTransform,
     onSelectAspect: (EditorCropAspect) -> Unit,
     onRotateClockwise: () -> Unit,
+    onFlipHorizontal: () -> Unit = {},
     onStraightenChange: (Float) -> Unit,
     onResetCrop: () -> Unit
 ) {
@@ -139,6 +141,44 @@ fun EditorCropPane(
                     imageVector = Icons.Outlined.Rotate90DegreesCw,
                     contentDescription = stringResource(R.string.editor_crop_rotate),
                     tint = if (cropTransform.normalizedQuarterTurns != 0) {
+                        GekkaColors.AccentAmber
+                    } else {
+                        GekkaColors.TextPrimary.copy(alpha = 0.84f)
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // 1-tap Horizontal Mirror (`Cermin`) button
+            val flipInteraction = remember { MutableInteractionSource() }
+            val flipPressed by flipInteraction.collectIsPressedAsState()
+            val flipScale by animateFloatAsState(
+                targetValue = if (flipPressed) 0.86f else 1f,
+                animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
+                label = "crop_flip_scale"
+            )
+            Box(
+                modifier = Modifier
+                    .size(GekkaDimens.MinTouchTarget)
+                    .graphicsLayer {
+                        scaleX = flipScale
+                        scaleY = flipScale
+                    }
+                    .clickable(
+                        interactionSource = flipInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onFlipHorizontal()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Flip,
+                    contentDescription = stringResource(R.string.editor_crop_flip),
+                    tint = if (cropTransform.flipHorizontal) {
                         GekkaColors.AccentAmber
                     } else {
                         GekkaColors.TextPrimary.copy(alpha = 0.84f)

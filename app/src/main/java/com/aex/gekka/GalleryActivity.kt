@@ -1,5 +1,6 @@
 package com.aex.gekka
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -10,12 +11,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.domain.model.GekkaConstants
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.editor.GalleryEditorScreen
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.editor.components.GalleryCircleRevealHost
+import com.aex.gekka.ui.theme.ExternalSaveCompleteOverlay
 import com.aex.gekka.ui.theme.GekkaTheme
 
 /**
@@ -57,26 +68,54 @@ class GalleryActivity : ComponentActivity() {
 
         val container = (application as GekkaApplication).container
         val originBoundsPx = container.readGalleryThumbBounds()
+        val fromExternalShare = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
         val viewModel = editorViewModel
 
         setContent {
             GekkaTheme {
-                GalleryCircleRevealHost(
-                    originBoundsPx = originBoundsPx,
-                    onFinishActivity = { finishWithoutSystemTransition() }
-                ) { chromeRevealAlpha, isExiting, onRequestExit ->
-                    GalleryEditorScreen(
-                        viewModel = viewModel,
-                        chromeRevealAlpha = chromeRevealAlpha,
-                        isActivityExiting = isExiting,
-                        onOpenPhotoEditor = { uri, bitmap, isFullPreview ->
-                            container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
-                            EditorActivity.createIntent(this, uri)
-                        },
-                        onNavigateBack = onRequestExit
-                    )
+                var externalSavedVideoUri by remember { mutableStateOf<MediaUri?>(null) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    GalleryCircleRevealHost(
+                        originBoundsPx = originBoundsPx,
+                        onFinishActivity = { finishWithoutSystemTransition() }
+                    ) { chromeRevealAlpha, isExiting, onRequestExit ->
+                        GalleryEditorScreen(
+                            viewModel = viewModel,
+                            chromeRevealAlpha = chromeRevealAlpha,
+                            isActivityExiting = isExiting,
+                            fromExternalShare = fromExternalShare,
+                            onExternalVideoSaved = { saved -> externalSavedVideoUri = saved },
+                            onOpenPhotoEditor = { uri, bitmap, isFullPreview ->
+                                container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
+                                EditorActivity.createIntent(this@GalleryActivity, uri)
+                            },
+                            onNavigateBack = onRequestExit
+                        )
+                    }
+
+                    externalSavedVideoUri?.let { saved ->
+                        ExternalSaveCompleteOverlay(
+                            onShare = { shareSavedVideo(saved) },
+                            onDone = { finishWithoutSystemTransition() }
+                        )
+                    }
                 }
             }
+        }
+    }
+
+    private fun shareSavedVideo(mediaUri: MediaUri) {
+        val uri = mediaUri.value.toUri()
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = GekkaConstants.Storage.MIME_MP4
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(shareIntent, null))
+        } catch (_: Exception) {
+            // No share target available
         }
     }
 
@@ -108,11 +147,22 @@ class GalleryActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_SOURCE_URI"
+        private const val EXTRA_FROM_EXTERNAL_SHARE = "com.aex.gekka.EXTRA_GALLERY_FROM_EXTERNAL"
         private const val STATE_ACTIVE_URI = "com.aex.gekka.STATE_ACTIVE_URI"
 
-        fun createIntent(context: Context, sourceUri: MediaUri): Intent =
+        fun createIntent(
+            context: Context,
+            sourceUri: MediaUri,
+            fromExternalShare: Boolean = false
+        ): Intent =
             Intent(context, GalleryActivity::class.java).apply {
                 putExtra(EXTRA_SOURCE_URI, sourceUri.value)
+                putExtra(EXTRA_FROM_EXTERNAL_SHARE, fromExternalShare)
+                val parsed = runCatching { sourceUri.value.toUri() }.getOrNull()
+                if (parsed != null && parsed.scheme == "content") {
+                    clipData = ClipData.newRawUri("gekka_media", parsed)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
     }
 }

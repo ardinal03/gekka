@@ -38,6 +38,15 @@ interface CameraGateway {
         viewportWidth: Int,
         viewportHeight: Int
     ) = triggerTapToFocus(normalizedX, normalizedY)
+    fun canLockAeAf(): Boolean = true
+    fun lockAeAf(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int = 0,
+        viewportHeight: Int = 0
+    ) = triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+    fun unlockAeAf() {}
+    fun setAeLockSuspendedForEvDrag(suspended: Boolean) {}
     suspend fun captureJpegBytes(): ByteArray?
     fun acquireSessionToken(): Long = 0L
     fun releaseSession(token: Long) = release()

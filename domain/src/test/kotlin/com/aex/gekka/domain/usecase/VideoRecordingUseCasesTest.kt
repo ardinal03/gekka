@@ -9,6 +9,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
@@ -28,6 +29,7 @@ class VideoRecordingUseCasesTest {
         var discardedUri: MediaUri? = null
         var lastSnapshotPreset: String? = null
         var lastFramePositionMs: Long? = null
+        var lastTrimRequest: VideoTrimRequest? = null
 
         override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> = emptyList()
         override suspend fun saveCapturedJpeg(
@@ -60,6 +62,11 @@ class VideoRecordingUseCasesTest {
         override suspend fun extractVideoFrameToGallery(videoUri: MediaUri, positionMs: Long): MediaUri {
             lastFramePositionMs = positionMs
             return MediaUri("content://media/external/images/media/88")
+        }
+
+        override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri {
+            lastTrimRequest = request
+            return MediaUri("content://media/external/video/media/99")
         }
 
         override fun createPendingVideoUri(presetSlug: String): MediaUri =
@@ -256,5 +263,30 @@ class VideoRecordingUseCasesTest {
         val frameUri = extractFrame(MediaUri("content://media/external/video/media/42"), -500L)
         assertEquals(MediaUri("content://media/external/images/media/88"), frameUri)
         assertEquals(0L, mediaRepo.lastFramePositionMs)
+    }
+
+    @Test
+    fun `trim video validates minimum 1s span while permitting full-clip mute on sub-1s clips`() = runBlocking {
+        val mediaRepo = FakeMediaRepo()
+        val trimUseCase = TrimVideoUseCase(mediaRepo)
+        val src = MediaUri("content://media/external/video/media/42")
+
+        // Rejects too-short slice on a 5-second video
+        assertNull(trimUseCase(VideoTrimRequest(src, startMs = 1_000L, endMs = 1_500L, totalDurationMs = 5_000L)))
+
+        // Accepts valid slice with audio muted
+        val trimmed = trimUseCase(
+            VideoTrimRequest(src, startMs = 1_000L, endMs = 3_500L, totalDurationMs = 5_000L, keepAudio = false)
+        )
+        assertEquals(MediaUri("content://media/external/video/media/99"), trimmed)
+        assertEquals(false, mediaRepo.lastTrimRequest?.keepAudio)
+        assertEquals(1_000L, mediaRepo.lastTrimRequest?.startMs)
+        assertEquals(3_500L, mediaRepo.lastTrimRequest?.endMs)
+
+        // Permits muting a 700ms short clip without trimming its length
+        val mutedShort = trimUseCase(
+            VideoTrimRequest(src, startMs = 0L, endMs = 700L, totalDurationMs = 700L, keepAudio = false)
+        )
+        assertEquals(MediaUri("content://media/external/video/media/99"), mutedShort)
     }
 }

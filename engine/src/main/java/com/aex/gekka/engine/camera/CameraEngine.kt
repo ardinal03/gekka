@@ -95,6 +95,8 @@ class CameraEngine(
     private var activeSupportsEdgeOff: Boolean = true
     private var activeSupportsContinuousVideoAf: Boolean = false
     private var activeSupportsAutoAf: Boolean = true
+    @Volatile
+    private var activeSupportsAeLock: Boolean = true
     private var activeMaxAfRegions: Int = 1
     private var activeMaxAeRegions: Int = 1
     private var activeEvRange: IntRange = -2..2
@@ -127,7 +129,7 @@ class CameraEngine(
     private var lastAppliedRequestConfig: RequestConfigSnapshot? = null
     private var lastExtRepeatingMs: Long = 0L
     @Volatile
-    private var onPreviewBufferConfigured: ((Int, Int) -> Unit)? = null
+    private var onPreviewBufferConfigured: ((Int, Int, Boolean) -> Unit)? = null
     @Volatile
     private var onSessionActive: (() -> Unit)? = null
 
@@ -157,15 +159,26 @@ class CameraEngine(
     private var pendingAfRegion: MeteringRectangle? = null
     private var activeFaceMeteringRegion: MeteringRectangle? = null
     private var isTapAfActive: Boolean = false
+    @Volatile
+    private var isAeAfLocked: Boolean = false
+    @Volatile
+    private var isAeLockSuspendedForEvDrag: Boolean = false
     private var lastMeteredIso: Int = CaptureRequestConfigurator.FALLBACK_MANUAL_ISO
     private var lastMeteredExposureNanos: Long = CaptureRequestConfigurator.FALLBACK_MANUAL_SHUTTER_NANOS
 
     private val afResetRunnable = Runnable {
-        if (pendingAfRegion != null || isTapAfActive) {
+        if (!isAeAfLocked && (pendingAfRegion != null || isTapAfActive)) {
             pendingAfRegion = null
             isTapAfActive = false
             faceMeteringTracker.reset()
             cancelAfLockLocked()
+            updateRepeatingRequestLocked()
+        }
+    }
+
+    private val aeRelockRunnable = Runnable {
+        if (isAeAfLocked && isAeLockSuspendedForEvDrag) {
+            isAeLockSuspendedForEvDrag = false
             updateRepeatingRequestLocked()
         }
     }
@@ -194,7 +207,7 @@ class CameraEngine(
         return caps
     }
 
-    fun setPreviewBufferListener(listener: ((uprightWidth: Int, uprightHeight: Int) -> Unit)?) {
+    fun setPreviewBufferListener(listener: ((uprightWidth: Int, uprightHeight: Int, isFront: Boolean) -> Unit)?) {
         onPreviewBufferConfigured = listener
     }
 
@@ -257,6 +270,8 @@ class CameraEngine(
             activeFaceMeteringRegion = null
             faceMeteringTracker.reset()
             isTapAfActive = false
+            isAeAfLocked = false
+            isAeLockSuspendedForEvDrag = false
             cancelPendingAfResetLocked()
 
             if (!isSurfaceAttached) return@postToCamera
@@ -341,6 +356,9 @@ class CameraEngine(
             ) {
                 activeFaceMeteringRegion = null
                 faceMeteringTracker.reset()
+                isAeAfLocked = false
+                isAeLockSuspendedForEvDrag = false
+                cancelPendingAfResetLocked()
             }
             if (overrides.enabled && overrides.manualFocusDiopters != null) {
                 isTapAfActive = false
@@ -416,6 +434,9 @@ class CameraEngine(
             )
             activeFaceMeteringRegion = null
             faceMeteringTracker.reset()
+            isAeAfLocked = false
+            isAeLockSuspendedForEvDrag = false
+            cancelPendingAfResetLocked()
             val canTriggerAf = captureSession != null ||
                 (extensionSession != null && activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true)
             isTapAfActive = canTriggerAf
@@ -424,6 +445,97 @@ class CameraEngine(
                 triggerSingleAfLockLocked()
             }
             scheduleAfResetLocked()
+        }
+    }
+
+    override fun canLockAeAf(): Boolean {
+        if (!activeSupportsAeLock) return false
+        if (hasManualProOverrides()) return false
+        val ext = extensionSession
+        if (ext != null) {
+            val keys = activeExtensionKeys ?: return false
+            return CaptureRequest.CONTROL_AE_LOCK in keys
+        }
+        return captureSession != null
+    }
+
+    override fun lockAeAf(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ) {
+        postIfAlive {
+            if (!canLockAeAf()) return@postIfAlive
+            val array = sensorActiveArray ?: return@postIfAlive
+            val clampedX = normalizedX.coerceIn(0f, 1f)
+            val clampedY = normalizedY.coerceIn(0f, 1f)
+            val (mappedX, mappedY) = if (viewportWidth > 0 && viewportHeight > 0) {
+                val crop = AspectRatioCropMath.computeCenterCropScale(
+                    sourceWidth = uprightPreviewWidth,
+                    sourceHeight = uprightPreviewHeight,
+                    targetWidth = viewportWidth,
+                    targetHeight = viewportHeight
+                )
+                (0.5f + (clampedX - 0.5f) * crop.scaleU).coerceIn(0f, 1f) to
+                    (0.5f + (clampedY - 0.5f) * crop.scaleV).coerceIn(0f, 1f)
+            } else {
+                clampedX to clampedY
+            }
+            pendingAfRegion = CaptureRequestConfigurator.buildMeteringRectangle(
+                sensorActiveArray = array,
+                normalizedX = mappedX,
+                normalizedY = mappedY,
+                sensorOrientationDegrees = sensorOrientationDegrees,
+                isFrontFacing = activeLens == LensType.FRONT
+            )
+            activeFaceMeteringRegion = null
+            faceMeteringTracker.reset()
+            cancelPendingAfResetLocked()
+            val canTriggerAf = captureSession != null ||
+                (extensionSession != null && activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true)
+            isTapAfActive = canTriggerAf
+            isAeAfLocked = true
+            isAeLockSuspendedForEvDrag = false
+            updateRepeatingRequestLocked()
+            if (canTriggerAf) {
+                triggerSingleAfLockLocked()
+            }
+        }
+    }
+
+    override fun unlockAeAf() {
+        postIfAlive {
+            if (!isAeAfLocked && !isTapAfActive && pendingAfRegion == null) return@postIfAlive
+            cancelPendingAfResetLocked()
+            isAeAfLocked = false
+            isAeLockSuspendedForEvDrag = false
+            isTapAfActive = false
+            pendingAfRegion = null
+            faceMeteringTracker.reset()
+            cancelAfLockLocked()
+            updateRepeatingRequestLocked()
+        }
+    }
+
+    override fun setAeLockSuspendedForEvDrag(suspended: Boolean) {
+        postIfAlive {
+            if (!isAeAfLocked) return@postIfAlive
+            val handler = synchronized(threadLock) { cameraHandler }
+            handler?.removeCallbacks(aeRelockRunnable)
+            if (suspended) {
+                if (!isAeLockSuspendedForEvDrag) {
+                    isAeLockSuspendedForEvDrag = true
+                    updateRepeatingRequestLocked()
+                }
+            } else {
+                if (handler != null) {
+                    handler.postDelayed(aeRelockRunnable, AE_RELOCK_SETTLE_DELAY_MS)
+                } else {
+                    isAeLockSuspendedForEvDrag = false
+                    updateRepeatingRequestLocked()
+                }
+            }
         }
     }
 
@@ -530,7 +642,10 @@ class CameraEngine(
             runCatching {
                 val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                     addTarget(prevSurface)
-                    CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
+                    CaptureRequestConfigurator.applyPreviewParams(
+                        this,
+                        currentRequestConfig().copy(aeLockEnabled = false)
+                    )
                     set(
                         CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
                         CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START
@@ -786,6 +901,7 @@ class CameraEngine(
         val afModes = chars?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
         activeSupportsContinuousVideoAf = afModes?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) == true
         activeSupportsAutoAf = afModes == null || afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)
+        activeSupportsAeLock = chars?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) != false
         val evRaw = chars?.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
         activeEvRange = if (evRaw != null) evRaw.lower..evRaw.upper else -2..2
         val isoRaw = chars?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
@@ -816,6 +932,8 @@ class CameraEngine(
         activeFaceMeteringRegion = null
         faceMeteringTracker.reset()
         isTapAfActive = false
+        isAeAfLocked = false
+        isAeLockSuspendedForEvDrag = false
     }
 
     private fun hasManualProOverrides(overrides: ProOverrides = proOverrides): Boolean =
@@ -900,7 +1018,7 @@ class CameraEngine(
         val uprightH = if (swapped) previewSize.width else previewSize.height
         uprightPreviewWidth = uprightW.coerceAtLeast(1)
         uprightPreviewHeight = uprightH.coerceAtLeast(1)
-        onPreviewBufferConfigured?.invoke(uprightW, uprightH)
+        onPreviewBufferConfigured?.invoke(uprightW, uprightH, activeLens == LensType.FRONT)
         if (previewSurface == null || previewSurface?.isValid != true) {
             previewSurface?.release()
             previewSurface = Surface(st)
@@ -1214,7 +1332,9 @@ class CameraEngine(
     }
 
     private fun cancelPendingAfResetLocked() {
-        synchronized(threadLock) { cameraHandler }?.removeCallbacks(afResetRunnable)
+        val handler = synchronized(threadLock) { cameraHandler } ?: return
+        handler.removeCallbacks(afResetRunnable)
+        handler.removeCallbacks(aeRelockRunnable)
     }
 
     private fun currentRequestConfig(): RequestConfigSnapshot {
@@ -1236,6 +1356,7 @@ class CameraEngine(
             supportsContinuousVideoAf = activeSupportsContinuousVideoAf,
             supportsAutoAf = activeSupportsAutoAf,
             tapAfLockActive = isTapAfActive,
+            aeLockEnabled = isAeAfLocked && !isAeLockSuspendedForEvDrag && activeSupportsAeLock,
             reduceEdgeSharpening = reduceEdgeSharpening,
             maxAfRegions = activeMaxAfRegions,
             maxAeRegions = activeMaxAeRegions,
@@ -1332,7 +1453,7 @@ class CameraEngine(
                 proOverrides.shutterTimeNanos != null ||
                 proOverrides.manualFocusDiopters != null
             )
-        if (isTapAfActive || pendingAfRegion != null || manualExposureOrFocus || activeMaxAeRegions <= 0) {
+        if (isTapAfActive || isAeAfLocked || pendingAfRegion != null || manualExposureOrFocus || activeMaxAeRegions <= 0) {
             if (activeFaceMeteringRegion != null) {
                 activeFaceMeteringRegion = null
                 faceMeteringTracker.reset()
@@ -1503,6 +1624,7 @@ class CameraEngine(
         private const val NIGHT_CAPTURE_TIMEOUT_MS = 15_000L
         private const val AE_PRECAPTURE_TIMEOUT_MS = 2_500L
         private const val AF_LOCK_RESET_DELAY_MS = 4_000L
+        private const val AE_RELOCK_SETTLE_DELAY_MS = 250L
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
         private const val MAX_STILL_IMAGES = 2

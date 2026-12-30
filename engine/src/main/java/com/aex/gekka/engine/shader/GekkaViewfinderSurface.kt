@@ -87,10 +87,18 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         onSurfaceTextureDestroyed = onDestroyed
     }
 
-    fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int) {
+    fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int, isFrontFacing: Boolean = false) {
         val w = uprightWidth.coerceAtLeast(1)
         val h = uprightHeight.coerceAtLeast(1)
-        renderer.stageCameraBufferSize(w, h)
+        renderer.stageCameraBufferSize(w, h, isFrontFacing)
+    }
+
+    fun updateMirrorFrontCamera(mirror: Boolean) {
+        renderer.mirrorFrontCamera = mirror
+    }
+
+    fun setOnFlipSettledListener(listener: (() -> Unit)?) {
+        renderer.onFlipSettled = listener
     }
 
     /**
@@ -243,7 +251,12 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun attachRecordingSurfaceBlocking(surface: Surface, width: Int, height: Int): Boolean {
+    fun attachRecordingSurfaceBlocking(
+        surface: Surface,
+        width: Int,
+        height: Int,
+        orientationHint: Int = 0
+    ): Boolean {
         if (isGlThreadPaused) return false
         pendingRecordingDetach = false
         val latch = CountDownLatch(1)
@@ -252,7 +265,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         queueEvent {
             try {
                 if (cancelled.get()) return@queueEvent
-                val ok = renderer.attachRecordingOnGlThread(surface, width, height)
+                val ok = renderer.attachRecordingOnGlThread(surface, width, height, orientationHint)
                 attached.set(ok)
                 hasActiveRecordingSurface = ok
             } finally {
@@ -437,7 +450,16 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         private val gradedSnapshotCapturer = PreviewSnapshotCapturer()
         private var recordingSurface: EglRecordingSurface? = null
         private var lastVideoPtsNs: Long = 0L
+        private var recordingOrientationHint: Int = 0
 
+        @Volatile
+        var mirrorFrontCamera: Boolean = true
+        @Volatile
+        var onFlipSettled: (() -> Unit)? = null
+        @Volatile
+        private var stagedIsFrontFacing: Boolean = false
+        @Volatile
+        private var pendingIsFrontFacing: Boolean = false
         @Volatile
         private var isRecordingPaused: Boolean = false
         @Volatile
@@ -532,17 +554,22 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             }
         }
 
-        fun stageCameraBufferSize(uprightW: Int, uprightH: Int) {
+        fun stageCameraBufferSize(uprightW: Int, uprightH: Int, isFrontFacing: Boolean) {
             pendingUprightWidth = uprightW
             pendingUprightHeight = uprightH
+            pendingIsFrontFacing = isFrontFacing
             if (!hasEverReceivedFrame) {
                 sourceUprightWidth = uprightW
                 sourceUprightHeight = uprightH
+                stagedIsFrontFacing = isFrontFacing
                 hasPendingBufferSize = false
                 requestRender()
-            } else if (uprightW != sourceUprightWidth || uprightH != sourceUprightHeight) {
+            } else if (uprightW != sourceUprightWidth ||
+                uprightH != sourceUprightHeight ||
+                isFrontFacing != stagedIsFrontFacing
+            ) {
                 // Stage until st.updateTexImage() consumes the newly configured session's first frame
-                // so the previous buffer is NEVER drawn with the next session's aspect matrix.
+                // so the previous buffer is NEVER drawn with the next session's aspect/facing matrix.
                 hasPendingBufferSize = true
             }
         }
@@ -571,6 +598,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                     if (hasPendingBufferSize) {
                         sourceUprightWidth = pendingUprightWidth
                         sourceUprightHeight = pendingUprightHeight
+                        stagedIsFrontFacing = pendingIsFrontFacing
                         hasPendingBufferSize = false
                     }
                 }
@@ -656,6 +684,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 val elapsedFlip = (nowMs - flipStart).coerceAtLeast(0L)
                 if (frameUpdated && flipSessionActivated && !flipNewFrameArrived) {
                     flipNewFrameArrived = true
+                    onFlipSettled?.invoke()
                 }
 
                 // Phase 1: Vertical 3D card-flip fold (0 -> 480ms)
@@ -787,7 +816,16 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 }
                 lastVideoPtsNs = pts
 
-                computeCroppedTexMatrix(targetW = rec.width, targetH = rec.height)
+                val unmirrorFront = stagedIsFrontFacing && !mirrorFrontCamera
+                val normOrient = ((recordingOrientationHint % 360) + 360) % 360
+                val flipU = unmirrorFront && (normOrient == 0 || normOrient == 180)
+                val flipV = unmirrorFront && (normOrient == 90 || normOrient == 270)
+                computeCroppedTexMatrix(
+                    targetW = rec.width,
+                    targetH = rec.height,
+                    flipU = flipU,
+                    flipV = flipV
+                )
                 rec.renderFrameOnGlThread(pts) {
                     glRenderer.drawFrame(
                         texMatrix = finalTexMatrix,
@@ -805,7 +843,12 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             }
         }
 
-        private fun computeCroppedTexMatrix(targetW: Int, targetH: Int) {
+        private fun computeCroppedTexMatrix(
+            targetW: Int,
+            targetH: Int,
+            flipU: Boolean = false,
+            flipV: Boolean = false
+        ) {
             val crop = AspectRatioCropMath.computeCenterCropScale(
                 sourceWidth = sourceUprightWidth,
                 sourceHeight = sourceUprightHeight,
@@ -814,14 +857,26 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             )
             Matrix.setIdentityM(cropMatrix, 0)
             Matrix.translateM(cropMatrix, 0, 0.5f, 0.5f, 0f)
-            Matrix.scaleM(cropMatrix, 0, crop.scaleU, crop.scaleV, 1f)
+            Matrix.scaleM(
+                cropMatrix,
+                0,
+                if (flipU) -crop.scaleU else crop.scaleU,
+                if (flipV) -crop.scaleV else crop.scaleV,
+                1f
+            )
             Matrix.translateM(cropMatrix, 0, -0.5f, -0.5f, 0f)
             Matrix.multiplyMM(finalTexMatrix, 0, rawTexMatrix, 0, cropMatrix, 0)
         }
 
-        fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int): Boolean {
+        fun attachRecordingOnGlThread(
+            surface: Surface,
+            width: Int,
+            height: Int,
+            orientationHint: Int = 0
+        ): Boolean {
             recordingSurface?.releaseOnGlThread()
             lastVideoPtsNs = 0L
+            recordingOrientationHint = orientationHint
             isRecordingPaused = false
             val next = EglRecordingSurface(surface, width, height)
             return if (next.initOnGlThread()) {

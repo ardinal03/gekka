@@ -119,6 +119,7 @@ class CameraViewModel(
     private var volumeShutterSeq: Long = 0L
     private var recordingTimerJob: Job? = null
     private var captureJob: Job? = null
+    private var pausedFlipWatchdogJob: Job? = null
     private var lutLoadJob: Job? = null
     private var thumbnailLoadJob: Job? = null
     private var presetThumbJob: Job? = null
@@ -752,6 +753,7 @@ class CameraViewModel(
                 activeLens = lens,
                 currentZoomRatio = snapZoom.coerceIn(it.minZoomRatio, it.maxZoomRatio),
                 flashMode = if (shouldClearVideoTorch) FlashMode.OFF else it.flashMode,
+                isAeAfLocked = false,
                 activeHint = null
             )
         }
@@ -793,8 +795,10 @@ class CameraViewModel(
     fun canFlipCamera(): Boolean {
         val state = _uiState.value
         val now = clockMs()
+        val recordingAllowsFlip = !state.isRecordingVideo || state.isVideoPaused
         return state.hasFrontCamera &&
-            !state.isRecordingVideo &&
+            recordingAllowsFlip &&
+            !state.isFlippingCameraWhilePaused &&
             !state.isTransitioningVideo &&
             !state.isCapturing &&
             (lastFlipTimestampMs == 0L || (now - lastFlipTimestampMs) >= FLIP_COOLDOWN_MS)
@@ -804,8 +808,24 @@ class CameraViewModel(
         if (!canFlipCamera()) return false
         lastFlipTimestampMs = clockMs()
         val state = _uiState.value
+        if (state.isRecordingVideo && state.isVideoPaused) {
+            _uiState.update { it.copy(isFlippingCameraWhilePaused = true, isAeAfLocked = false) }
+            pausedFlipWatchdogJob?.cancel()
+            pausedFlipWatchdogJob = viewModelScope.launch {
+                delay(PAUSED_FLIP_SETTLE_TIMEOUT_MS)
+                _uiState.update { it.copy(isFlippingCameraWhilePaused = false) }
+            }
+        }
         selectLens(if (state.activeLens == LensType.FRONT) lastBackLens else LensType.FRONT)
         return true
+    }
+
+    fun onCameraFlipSettled() {
+        pausedFlipWatchdogJob?.cancel()
+        pausedFlipWatchdogJob = null
+        if (_uiState.value.isFlippingCameraWhilePaused) {
+            _uiState.update { it.copy(isFlippingCameraWhilePaused = false) }
+        }
     }
 
     fun setCaptureMode(mode: CaptureMode) {
@@ -819,6 +839,7 @@ class CameraViewModel(
             else -> prevFlash
         }
         cameraGateway.setVideoMode(enteringVideo)
+        cameraGateway.unlockAeAf()
         if (nextFlash != prevFlash) {
             cameraGateway.setFlashMode(nextFlash)
         }
@@ -826,6 +847,7 @@ class CameraViewModel(
             it.copy(
                 captureMode = mode,
                 flashMode = nextFlash,
+                isAeAfLocked = false,
                 isQuickTrayOpen = false
             )
         }
@@ -994,7 +1016,10 @@ class CameraViewModel(
         _uiState.update { state ->
             val updated = transform(state.proOverrides).copy(enabled = state.proModeEnabled)
             applied = updated
-            state.copy(proOverrides = updated)
+            state.copy(
+                proOverrides = updated,
+                isAeAfLocked = if (hasManualProOverrides(updated)) false else state.isAeAfLocked
+            )
         }
         cameraGateway.setProOverrides(applied)
         syncSceneBoostAvailability(notifyOnReset = hasManualProOverrides(applied))
@@ -1121,7 +1146,46 @@ class CameraViewModel(
         normalizedY: Float,
         viewportWidth: Int = 0,
         viewportHeight: Int = 0
-    ) = cameraGateway.triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+    ) {
+        if (_uiState.value.isAeAfLocked) {
+            _uiState.update { it.copy(isAeAfLocked = false) }
+        }
+        cameraGateway.triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+    }
+
+    fun onLongPressLockAeAf(
+        normalizedX: Float,
+        normalizedY: Float,
+        viewportWidth: Int = 0,
+        viewportHeight: Int = 0
+    ): Boolean {
+        val state = _uiState.value
+        if (hasManualProOverrides(state.proOverrides)) return false
+        if (!cameraGateway.canLockAeAf()) return false
+        cameraGateway.lockAeAf(normalizedX, normalizedY, viewportWidth, viewportHeight)
+        _uiState.update { it.copy(isAeAfLocked = true) }
+        return true
+    }
+
+    fun unlockAeAf() {
+        if (!_uiState.value.isAeAfLocked) return
+        cameraGateway.unlockAeAf()
+        _uiState.update { it.copy(isAeAfLocked = false) }
+    }
+
+    fun setAeLockSuspendedForEvDrag(suspended: Boolean) {
+        if (_uiState.value.isAeAfLocked) {
+            cameraGateway.setAeLockSuspendedForEvDrag(suspended)
+        }
+    }
+
+    fun cancelCountdown(): Boolean {
+        if (_uiState.value.countdownSeconds <= 0) return false
+        captureJob?.cancel()
+        captureJob = null
+        _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+        return true
+    }
 
     fun updateFullAspectRatio(aspect: Float) {
         if (aspect.isFinite() && aspect > 0.2f) {
@@ -1257,6 +1321,7 @@ class CameraViewModel(
         val state = _uiState.value
         if (!state.isRecordingVideo || state.isTransitioningVideo || isTogglingVideoPause) return
         val wantPause = !state.isVideoPaused
+        if (!wantPause && state.isFlippingCameraWhilePaused) return
         isTogglingVideoPause = true
         viewModelScope.launch {
             var ok = false
@@ -1359,6 +1424,10 @@ class CameraViewModel(
 
     fun toggleVideoRecording(hasAudioPermission: Boolean) {
         val state = _uiState.value
+        if (state.countdownSeconds > 0) {
+            cancelCountdown()
+            return
+        }
         if (state.isTransitioningVideo || state.isCapturing) return
         if (state.isRecordingVideo) {
             stopActiveRecordingAsync()
@@ -1373,7 +1442,28 @@ class CameraViewModel(
                 return
             }
             pendingPauseStop = false
-            startActiveRecordingAsync(hasAudioPermission)
+            val timerSeconds = state.timerOption.seconds
+            if (timerSeconds > 0) {
+                captureJob?.cancel()
+                captureJob = viewModelScope.launch {
+                    _uiState.update { it.copy(isCapturing = true) }
+                    var finishedCountdown = false
+                    try {
+                        for (remaining in timerSeconds downTo 1) {
+                            _uiState.update { it.copy(countdownSeconds = remaining) }
+                            delay(1_000L)
+                        }
+                        finishedCountdown = !pendingPauseStop
+                    } finally {
+                        _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+                    }
+                    if (finishedCountdown) {
+                        startActiveRecordingAsync(hasAudioPermission)
+                    }
+                }
+            } else {
+                startActiveRecordingAsync(hasAudioPermission)
+            }
         }
     }
 
@@ -1381,11 +1471,22 @@ class CameraViewModel(
         pendingPauseStop = true
         onStopThermalMonitor()
         presetThumbJob?.cancel()
-        if (_uiState.value.isSelfieScreenFlashActive || _uiState.value.isTakingVideoSnapshot) {
+        pausedFlipWatchdogJob?.cancel()
+        pausedFlipWatchdogJob = null
+        if (_uiState.value.isAeAfLocked) {
+            cameraGateway.unlockAeAf()
+        }
+        if (_uiState.value.isSelfieScreenFlashActive ||
+            _uiState.value.isTakingVideoSnapshot ||
+            _uiState.value.isAeAfLocked ||
+            _uiState.value.isFlippingCameraWhilePaused
+        ) {
             _uiState.update {
                 it.copy(
                     isSelfieScreenFlashActive = false,
-                    isTakingVideoSnapshot = false
+                    isTakingVideoSnapshot = false,
+                    isAeAfLocked = false,
+                    isFlippingCameraWhilePaused = false
                 )
             }
         }
@@ -1510,6 +1611,7 @@ class CameraViewModel(
                     it.copy(
                         isRecordingVideo = false,
                         isVideoPaused = false,
+                        isFlippingCameraWhilePaused = false,
                         isTakingVideoSnapshot = false,
                         recordingSeconds = 0,
                         lastSavedUri = savedUri ?: it.lastSavedUri,
@@ -1608,6 +1710,7 @@ class CameraViewModel(
 
     internal companion object {
         private const val FLIP_COOLDOWN_MS = 450L
+        private const val PAUSED_FLIP_SETTLE_TIMEOUT_MS = 1_500L
         private const val SELFIE_FLASH_PRE_CAPTURE_MS = 140L
         private const val RECORDING_TIMER_TICK_MS = 200L
         private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L

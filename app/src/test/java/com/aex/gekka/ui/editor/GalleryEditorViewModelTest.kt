@@ -20,6 +20,7 @@ import com.aex.gekka.domain.usecase.ObservePresetsUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
+import com.aex.gekka.domain.usecase.TrimVideoUseCase
 import com.aex.gekka.ui.FakeMediaRepository
 import com.aex.gekka.ui.FakePresetRepository
 import com.aex.gekka.ui.MainDispatcherRule
@@ -58,6 +59,7 @@ class GalleryEditorViewModelTest {
         importCubeLut = ImportCubeLutUseCase(presetRepo),
         exportGradedPhoto = ExportGradedPhotoUseCase(presetRepo, mediaRepo),
         extractVideoFrame = ExtractVideoFrameUseCase(mediaRepo),
+        trimVideo = TrimVideoUseCase(mediaRepo),
         hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
         loadLut = { null },
         loadOriginalPreview = { uri ->
@@ -302,6 +304,76 @@ class GalleryEditorViewModelTest {
         // Low storage path
         mediaRepo.enoughStorage = false
         vm.grabVideoFrame(video0.uri, positionMs = 1_000L)
+        assertEquals(EditorFeedback.LowStorage, vm.uiState.value.feedback)
+    }
+
+    @Test
+    fun `toggling optical fx or frame back to default clears hasAppliedEdit and flip composes with undo`() {
+        val vm = createViewModel(
+            sourceUri = MediaUri("content://media/external/images/media/1"),
+            startInEditMode = true
+        )
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+
+        vm.toggleGlow()
+        assertTrue(vm.uiState.value.hasAppliedEdit)
+        vm.toggleGlow()
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+
+        vm.setSignatureFrame(true, SignatureFrameStyle.POLAROID)
+        assertTrue(vm.uiState.value.hasAppliedEdit)
+        vm.setSignatureFrame(false, SignatureFrameStyle.POLAROID)
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+
+        vm.flipPhotoHorizontally()
+        assertTrue(vm.uiState.value.cropTransform.flipHorizontal)
+        assertTrue(vm.uiState.value.hasAppliedEdit)
+        vm.undo()
+        assertFalse(vm.uiState.value.cropTransform.flipHorizontal)
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+    }
+
+    @Test
+    fun `trimActiveVideo saves lossless copy focuses new video and handles low storage`() = runBlocking {
+        val video0 = GalleryPhotoItem(
+            id = 30L,
+            uri = MediaUri("content://media/external/video/media/30"),
+            displayName = "GEKKA_VID_30.mp4",
+            dateTakenMs = 5_000L,
+            width = 2160,
+            height = 3840,
+            isVideo = true,
+            durationMs = 8_000L
+        )
+        val mediaRepo = FakeMediaRepository(mutableListOf(video0))
+        val vm = createViewModel(sourceUri = video0.uri, mediaRepo = mediaRepo)
+        awaitCondition { vm.uiState.value.galleryPhotos.size == 1 }
+
+        vm.openVideoTrim()
+        assertTrue(vm.uiState.value.isTrimmingVideo)
+
+        var savedCallbackUri: MediaUri? = null
+        vm.trimActiveVideo(
+            startMs = 1_000L,
+            endMs = 5_000L,
+            totalDurationMs = 8_000L,
+            keepAudio = false,
+            onSaved = { savedCallbackUri = it }
+        )
+        awaitCondition {
+            !vm.uiState.value.isSavingTrim &&
+                !vm.uiState.value.isTrimmingVideo &&
+                vm.uiState.value.galleryPhotos.size == 2
+        }
+        assertEquals(mediaRepo.nextTrimmedVideoUri, savedCallbackUri)
+        assertEquals(mediaRepo.nextTrimmedVideoUri, vm.uiState.value.sourceUri)
+        assertEquals(EditorFeedback.VideoTrimSaved, vm.uiState.value.feedback)
+        assertEquals(false, mediaRepo.lastTrimRequest?.keepAudio)
+
+        // Low storage guard
+        mediaRepo.enoughStorage = false
+        vm.openVideoTrim()
+        vm.trimActiveVideo(0L, 3_000L, 4_000L, keepAudio = true)
         assertEquals(EditorFeedback.LowStorage, vm.uiState.value.feedback)
     }
 

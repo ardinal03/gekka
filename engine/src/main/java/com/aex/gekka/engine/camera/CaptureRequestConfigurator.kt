@@ -24,6 +24,7 @@ internal data class RequestConfigSnapshot(
     val supportsContinuousVideoAf: Boolean = true,
     val supportsAutoAf: Boolean = true,
     val tapAfLockActive: Boolean = false,
+    val aeLockEnabled: Boolean = false,
     val reduceEdgeSharpening: Boolean,
     val maxAfRegions: Int,
     val maxAeRegions: Int,
@@ -148,6 +149,7 @@ internal object CaptureRequestConfigurator {
             config.targetFpsRange?.let { fpsRange ->
                 setIfSupported(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange)
             }
+            setIfSupported(CaptureRequest.CONTROL_AE_LOCK, config.aeLockEnabled)
         }
 
         if (!manualFocusActive) {

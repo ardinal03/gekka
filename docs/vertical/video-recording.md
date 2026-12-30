@@ -24,14 +24,15 @@ max_lines: 180
 BottomModeRow ("VIDEO") -> CameraViewModel
   -> Forces ExtensionMode.AUTO + fixed [60,60] or [30,30] Camera2 FPS (FpsRangeSelector)
   -> Shutter Tap (or Volume Key):
-       1. Guard isTransitioningVideo = true; optional video chime if videoShutterSoundEnabled
+       0. Optional Countdown Timer (`0s / 3s / 10s` in symmetrical 4-slot Video TopBar) with tactile `dialTick()` & cancel via re-tap/Volume/Back/Pause
+       1. Guard isTransitioningVideo = true; optional video chime if cameraSoundEnabled
        2. StartVideoRecordingUseCase -> MediaRepository.createPendingVideoUri() [DCIM/Gekka/GEKKA_*.mp4]
        3. LiveLutVideoRecorder.startRecording() [VideoEncoderSelector -> MediaRecorder -> EglRecordingSurface]
-       4. PresetGlRenderer dual-renders every OES frame (unthrottled base grade) to Preview + MediaRecorder surface
+       4. PresetGlRenderer dual-renders every OES frame (unthrottled base grade + `mirrorFrontCamera` U/V parity) to Preview + MediaRecorder surface
        5. Clear isTransitioningVideo = false atomically; display RecordingTimerPill (pulsing red dot + MM:SS)
-  -> Active REC Controls (`v3.7`):
+  -> Active REC & Paused Controls (`v3.7`–`v3.8`):
        - Left `54dp` button: 1-tap Pause/Resume (`MediaRecorder.pause()/resume()` + GL recording gate); timer freezes & switches dot to Warm Amber `JEDA`/`PAUSED`
-       - Right `54dp` button: 1-tap Live-LUT Video Snapshot (captures live graded OES frame via `captureGradedVideoSnapshot` -> `DCIM/Gekka/GEKKA_*.jpg` without interrupting recording)
+       - Right `54dp` button: Active REC -> 1-tap Live-LUT Video Snapshot (`captureGradedVideoSnapshot` -> `DCIM/Gekka/GEKKA_*.jpg`); Paused REC -> morphs to **Flip Camera (`Back ↔ Front`)** (+ vertical swipe), clearing rear Torch & gating Resume via `onFlipSettled` (`1.5s` safety timeout) so zero stale frames leak
   -> Stop Tap (or Error / Audio Focus Loss):
        1. StopVideoRecordingUseCase -> LiveLutVideoRecorder.stopRecording()
        2. Detach EglRecordingSurface (pendingRecordingDetach flushed even across preserveEGLContextOnPause)
@@ -56,8 +57,8 @@ Configurable directly 1-tap from `CameraTopBar` (`Kualitas` in Video mode — ze
 ## 4. Resilience & Edge-Case Rules
 - **Unthrottled Video Output**: Even under `MODERATE`/`SEVERE` thermal status, `GekkaViewfinderSurface` always renders the full unthrottled grade to `EglRecordingSurface` with monotonic `st.timestamp` PTS.
 - **Audio, 1-Tap Mic Mute & Fallback**: Persisted `AppSettings.recordVideoAudio` (default ON) is toggleable 1-tap in Video `QuickControlTray` (`Suara Mic`: `Nyala`/`Bisu` in a clean `2×2` grid). Requests `RECORD_AUDIO` gracefully; if denied, muted, or unavailable, records clean silent video without blocking capture.
-- **Gallery Video Frame Grab (`v3.7`)**: Inline `GalleryVideoPreviewPage` includes a 1-tap Camera button (`VideoFrameExtractor`) saving the current playback timestamp frame directly into `DCIM/Gekka/GEKKA_*_frame.jpg`.
-- **Error / Audio-Focus Self-Teardown**: On `MediaRecorder.OnErrorListener` or permanent audio-focus loss, `LiveLutVideoRecorder` triggers `abortActiveRecorderAsync()`, explicitly releases `activeInputSurface`, retains `abortedUriPendingDiscard` for `stopRecording()` cleanup, and emits `VideoRecordingState.Error` — which `CameraViewModel` handles even while `isTransitioningVideo == true`.
+- **Gallery Frame Grab & Lossless Video Trim (`v3.7`–`v3.8`)**: Inline `GalleryVideoPreviewPage` includes a 1-tap Camera button (`VideoFrameExtractor`) saving the current frame to `DCIM/Gekka/GEKKA_*_frame.jpg`, and tapping Gallery `Edit` (Pencil) opens `VideoTrimSheet` (`VideoTrimmer`: lossless `<0.5s` `MediaExtractor`/`MediaMuxer` keyframe trim + optional `Bisu` audio strip, skipping vendor metadata tracks & preserving `orientationHint`, always saving a non-destructive copy to `DCIM/Gekka`).
+- **Error / Info / Audio-Focus Self-Teardown**: On `MediaRecorder.OnErrorListener`, `OnInfoListener` (`MAX_FILESIZE_REACHED`/`MAX_DURATION_REACHED`), or permanent audio-focus loss, `LiveLutVideoRecorder` triggers `abortActiveRecorderAsync()`, explicitly releases `activeInputSurface`, retains `abortedUriPendingDiscard` for `stopRecording()` cleanup, and emits `VideoRecordingState.Error` — which `CameraViewModel` handles even while `isTransitioningVideo == true`.
 - **EGL Surface Safety**: `GekkaViewfinderSurface` cancels attach timeouts cleanly and flushes `pendingRecordingDetach` across pause/resume so no `Surface.release` leaks occur.
 - **Hardware Video Stabilization & 1-Tap Torch LED (`ADR-025`)**: In Video mode, automatically engages API 33+ `CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION` (S25U fused OIS+EIS, fallback `MODE_ON`, setting discrete OIS `OFF` per HAL contract to avoid warble) controlled by `AppSettings.videoStabilizationEnabled` (default **ON**, toggleable in Settings for tripod use). Tapping the top-bar Flash icon in Video mode toggles the rear continuous **`FLASH_MODE_TORCH`** directly (`Mati ↔ Nyala`, disabled on Front, auto-cleared on mode switch or host pause).
 - **Clean Video Overlays & Unified Sound**: `Date Stamp` and `Signature Frame` stay OFF in video mode; `AppSettings.cameraSoundEnabled` (default `false`) unifies photo shutter click & video start/stop chimes.

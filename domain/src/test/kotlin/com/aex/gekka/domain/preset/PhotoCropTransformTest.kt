@@ -43,4 +43,22 @@ class PhotoCropTransformTest {
         // Original keeps exact dimensions
         assertEquals(3000 to 4000, PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.ORIGINAL))
     }
+
+    @Test
+    fun `horizontal flip toggles identity cleanly and obeys D4 composition with 90 degree turns`() {
+        val flipped = PhotoCropTransform.IDENTITY.flippedHorizontally()
+        assertFalse(flipped.isIdentity)
+        assertTrue(flipped.flipHorizontal)
+        assertEquals(0, flipped.normalizedQuarterTurns)
+        assertTrue(flipped.flippedHorizontally().isIdentity)
+
+        // Rotate 90 CW then horizontal screen-space flip -> pre-flip + 270 CW (3 turns)
+        val rotThenFlip = PhotoCropTransform.IDENTITY.rotatedClockwise().flippedHorizontally()
+        assertTrue(rotThenFlip.flipHorizontal)
+        assertEquals(3, rotThenFlip.normalizedQuarterTurns)
+        // Flipping horizontally again cancels the screen-space flip back to 90 CW
+        val restored = rotThenFlip.flippedHorizontally()
+        assertFalse(restored.flipHorizontal)
+        assertEquals(1, restored.normalizedQuarterTurns)
+    }
 }

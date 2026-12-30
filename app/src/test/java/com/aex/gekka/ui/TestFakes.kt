@@ -22,6 +22,7 @@ import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.CameraGateway
@@ -174,6 +175,9 @@ class FakeCameraGateway(
     var lastFlashMode: FlashMode = FlashMode.OFF
     var lastTargetVideoFps: Int? = null
     var targetVideoFpsChanges: Int = 0
+    var canLockAeAfResult: Boolean = true
+    var isAeAfLocked: Boolean = false
+    var isAeLockSuspendedForEv: Boolean = false
     var releaseCalls: Int = 0
     private var tokenSeq: Long = 0L
 
@@ -192,7 +196,21 @@ class FakeCameraGateway(
             targetVideoFpsChanges++
         }
     }
-    override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) = Unit
+    override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
+        isAeAfLocked = false
+        isAeLockSuspendedForEv = false
+    }
+    override fun canLockAeAf(): Boolean = canLockAeAfResult
+    override fun lockAeAf(normalizedX: Float, normalizedY: Float, viewportWidth: Int, viewportHeight: Int) {
+        if (canLockAeAfResult) isAeAfLocked = true
+    }
+    override fun unlockAeAf() {
+        isAeAfLocked = false
+        isAeLockSuspendedForEv = false
+    }
+    override fun setAeLockSuspendedForEvDrag(suspended: Boolean) {
+        isAeLockSuspendedForEv = suspended
+    }
     override suspend fun captureJpegBytes(): ByteArray? {
         captureCalls++
         return jpegToReturn
@@ -269,7 +287,9 @@ class FakeMediaRepository(
     var nextVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9100")
     var nextVideoSnapshotUri: MediaUri? = MediaUri("content://media/external/images/media/9200")
     var nextExtractedFrameUri: MediaUri? = MediaUri("content://media/external/images/media/9300")
+    var nextTrimmedVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9400")
     var lastExtractedFramePosMs: Long? = null
+    var lastTrimRequest: VideoTrimRequest? = null
     val committedVideos = mutableListOf<MediaUri>()
     val discardedVideos = mutableListOf<MediaUri>()
 
@@ -346,6 +366,25 @@ class FakeMediaRepository(
                 dateTakenMs = System.currentTimeMillis(),
                 width = 1080,
                 height = 1920
+            )
+        )
+        return saved
+    }
+
+    override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? {
+        lastTrimRequest = request
+        val saved = nextTrimmedVideoUri ?: return null
+        galleryPhotos.add(
+            0,
+            GalleryPhotoItem(
+                id = 9400L,
+                uri = saved,
+                displayName = "GEKKA_VID_trim.mp4",
+                dateTakenMs = System.currentTimeMillis(),
+                width = 1080,
+                height = 1920,
+                isVideo = true,
+                durationMs = (request.endMs - request.startMs).coerceAtLeast(1_000L)
             )
         )
         return saved

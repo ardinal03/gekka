@@ -279,14 +279,12 @@ private fun CollapsedTopBarRow(
             onClick = onTapFlash
         )
 
-        if (captureMode == CaptureMode.PHOTO) {
-            TopTimerAction(
-                timerOption = timerOption,
-                enabled = controlsEnabled,
-                shadow = textShadow,
-                onClick = onTapTimer
-            )
-        }
+        TopTimerAction(
+            timerOption = timerOption,
+            enabled = controlsEnabled,
+            shadow = textShadow,
+            onClick = onTapTimer
+        )
 
         val formatCd = stringResource(
             if (captureMode == CaptureMode.PHOTO) {

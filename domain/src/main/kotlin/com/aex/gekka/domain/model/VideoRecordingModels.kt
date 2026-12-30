@@ -8,6 +8,14 @@ data class VideoRecordingConfig(
     val rotationDegrees: Int = 0
 )
 
+data class VideoTrimRequest(
+    val sourceUri: MediaUri,
+    val startMs: Long,
+    val endMs: Long,
+    val totalDurationMs: Long,
+    val keepAudio: Boolean = true
+)
+
 sealed interface VideoRecordingState {
     data object Idle : VideoRecordingState
     data class Recording(

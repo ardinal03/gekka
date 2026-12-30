@@ -15,6 +15,7 @@ import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.model.SimpleTweak
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.DateStampFormatter
@@ -28,6 +29,7 @@ import com.aex.gekka.domain.usecase.ObservePresetsUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
+import com.aex.gekka.domain.usecase.TrimVideoUseCase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +44,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
 import kotlin.math.abs
+
+data class ExternalMediaMeta(
+    val isVideo: Boolean = false,
+    val width: Int = 0,
+    val height: Int = 0,
+    val durationMs: Long = 0L
+)
 
 /**
  * ViewModel for the Gekka Gallery Viewer Carousel & Re-Preset Editor.
@@ -65,6 +74,8 @@ class GalleryEditorViewModel(
     private val importCubeLut: ImportCubeLutUseCase,
     private val exportGradedPhoto: ExportGradedPhotoUseCase,
     private val extractVideoFrame: ExtractVideoFrameUseCase? = null,
+    private val trimVideo: TrimVideoUseCase? = null,
+    private val loadVideoTimelineStrip: suspend (MediaUri, Long) -> List<Bitmap> = { _, _ -> emptyList() },
     private val hasEnoughStorage: (Long) -> Boolean = { true },
     private val teardownScope: CoroutineScope? = null,
     private val loadLut: (String) -> CubeLutData?,
@@ -84,7 +95,7 @@ class GalleryEditorViewModel(
     private val openContentStream: (String) -> InputStream?,
     private val resolveDisplayName: (String) -> String? = { null },
     private val resolveFileSizeBytes: (String) -> Long? = { null },
-    private val resolveMediaDimensions: (String) -> Pair<Int, Int>? = { null },
+    private val resolveExternalMediaInfo: (String) -> ExternalMediaMeta? = { null },
     private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() }
 ) : ViewModel() {
 
@@ -274,14 +285,16 @@ class GalleryEditorViewModel(
                 resolvedIndex = existingIdx
             } else {
                 val dateMs = loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
-                val dims = withContext(Dispatchers.IO) { resolveMediaDimensions(focusUri.value) }
+                val meta = withContext(Dispatchers.IO) { resolveExternalMediaInfo(focusUri.value) }
                 val externalItem = GalleryPhotoItem(
                     id = nextExternalId--,
                     uri = focusUri,
                     displayName = resolveDisplayName(focusUri.value).orEmpty(),
                     dateTakenMs = dateMs,
-                    width = dims?.first ?: 0,
-                    height = dims?.second ?: 0
+                    width = meta?.width ?: 0,
+                    height = meta?.height ?: 0,
+                    isVideo = meta?.isVideo == true,
+                    durationMs = meta?.durationMs ?: 0L
                 )
                 resolvedList = listOf(externalItem) + gekkaPhotos
                 resolvedIndex = 0
@@ -434,14 +447,16 @@ class GalleryEditorViewModel(
 
         viewModelScope.launch {
             val dateMs = loadPhotoDateTakenMs(newUri) ?: System.currentTimeMillis()
-            val dims = withContext(Dispatchers.IO) { resolveMediaDimensions(newUri.value) }
+            val meta = withContext(Dispatchers.IO) { resolveExternalMediaInfo(newUri.value) }
             val externalItem = GalleryPhotoItem(
                 id = nextExternalId--,
                 uri = newUri,
                 displayName = resolveDisplayName(newUri.value).orEmpty(),
                 dateTakenMs = dateMs,
-                width = dims?.first ?: 0,
-                height = dims?.second ?: 0
+                width = meta?.width ?: 0,
+                height = meta?.height ?: 0,
+                isVideo = meta?.isVideo == true,
+                durationMs = meta?.durationMs ?: 0L
             )
             sourceDateTakenMs = dateMs
             _uiState.update { current ->
@@ -828,6 +843,12 @@ class GalleryEditorViewModel(
         applyCropUpdate(current.rotatedClockwise().normalized(), debounceMs = 0L)
     }
 
+    fun flipPhotoHorizontally() {
+        val current = _uiState.value.cropTransform
+        pushUndoSnapshot()
+        applyCropUpdate(current.flippedHorizontally().normalized(), debounceMs = 0L)
+    }
+
     fun setStraightenDegrees(degrees: Float) {
         val current = _uiState.value.cropTransform
         val next = current.copy(straightenDegrees = degrees).normalized()
@@ -1051,6 +1072,76 @@ class GalleryEditorViewModel(
     fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
+
+    fun openVideoTrim() {
+        val state = _uiState.value
+        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
+        if (!active.isVideo || state.isSavingTrim) return
+        _uiState.update { it.copy(isTrimmingVideo = true) }
+    }
+
+    fun closeVideoTrim() {
+        if (_uiState.value.isSavingTrim) return
+        _uiState.update { it.copy(isTrimmingVideo = false) }
+    }
+
+    suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
+        withContext(Dispatchers.IO) {
+            runCatching { loadVideoTimelineStrip(videoUri, durationMs) }.getOrDefault(emptyList())
+        }
+
+    fun trimActiveVideo(
+        startMs: Long,
+        endMs: Long,
+        totalDurationMs: Long,
+        keepAudio: Boolean,
+        onSaved: (MediaUri) -> Unit = {}
+    ) {
+        val state = _uiState.value
+        if (state.isSavingTrim) return
+        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
+        if (!active.isVideo) return
+        if (!hasEnoughStorage(MIN_TRIM_STORAGE_BYTES)) {
+            _uiState.update {
+                it.copy(
+                    feedback = EditorFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+        val trimmer = trimVideo ?: return
+        _uiState.update { it.copy(isSavingTrim = true) }
+        viewModelScope.launch {
+            val savedUri = withContext(Dispatchers.IO) {
+                trimmer(
+                    VideoTrimRequest(
+                        sourceUri = active.uri,
+                        startMs = startMs,
+                        endMs = endMs,
+                        totalDurationMs = totalDurationMs,
+                        keepAudio = keepAudio
+                    )
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    isSavingTrim = false,
+                    isTrimmingVideo = if (savedUri != null) false else it.isTrimmingVideo,
+                    feedback = if (savedUri != null) {
+                        EditorFeedback.VideoTrimSaved
+                    } else {
+                        EditorFeedback.VideoTrimFailed
+                    },
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            if (savedUri != null) {
+                refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = false)
+                onSaved(savedUri)
+            }
+        }
+    }
 
     fun grabVideoFrame(videoUri: MediaUri, positionMs: Long) {
         if (_uiState.value.isGrabbingVideoFrame) return
@@ -1278,5 +1369,6 @@ class GalleryEditorViewModel(
         private const val MAX_HISTORY_SIZE = 30
         private const val TWEAK_HISTORY_WINDOW_MS = 600L
         private const val MIN_EXPORT_STORAGE_BYTES = 25L * 1024L * 1024L
+        private const val MIN_TRIM_STORAGE_BYTES = 50L * 1024L * 1024L
     }
 }

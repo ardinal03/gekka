@@ -18,10 +18,10 @@ max_lines: 120
 | `model/GekkaConstants.kt` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized cross-module constants registry |
 | `model/GekkaPalette.kt` | `GekkaPalette` | Shared ARGB hex color registry for `:app` theme & `:data` frame renderer |
 | `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, optical roll-off/skin/CA, `GlowStyle`, Optical FX & Frame models |
-| `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, zero-black-corner straighten scale math & orientation-aware center crop |
+| `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, D4 horizontal flip, zero-black-corner straighten scale math & orientation-aware center crop |
 | `model/CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `PhotoSceneBoost`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device, lens, S25U scene boost, Smart Hint & hidden Pro Mode models |
 | `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Runtime camera capability profile & live session state |
-| `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state |
+| `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState`, `VideoTrimRequest` | Pure video recording config, live REC state & lossless trim request |
 | `model/ThermalModels.kt` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy |
 | `model/SettingsModels.kt` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
 | `repository/PresetRepository.kt` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
@@ -46,7 +46,7 @@ max_lines: 120
 | `usecase/PresetUseCases.kt` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, exact LUT/FX baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
 | `usecase/CameraUseCases.kt` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset recipes (`baselineEvSteps`) & develops/captures sRGB graded JPEG to `DCIM/Gekka` |
-| `usecase/VideoRecordingUseCases.kt` | `StartVideoRecordingUseCase`, `PauseVideoRecordingUseCase`, `ResumeVideoRecordingUseCase`, `StopVideoRecordingUseCase`, `SaveVideoSnapshotUseCase`, `ExtractVideoFrameUseCase` | Scoped `DCIM/Gekka` MP4 start/pause/resume/stop lifecycle, live-LUT video snapshot & Gallery frame grab |
+| `usecase/VideoRecordingUseCases.kt` | `StartVideoRecordingUseCase`, `PauseVideoRecordingUseCase`, `ResumeVideoRecordingUseCase`, `StopVideoRecordingUseCase`, `SaveVideoSnapshotUseCase`, `ExtractVideoFrameUseCase`, `TrimVideoUseCase` | Scoped `DCIM/Gekka` MP4 start/pause/resume/stop lifecycle, live-LUT snapshot, frame grab & lossless video trim |
 
 ## Unit Tests (`domain/src/test/kotlin/com/aex/gekka/domain/`)
 | Test File | Coverage |

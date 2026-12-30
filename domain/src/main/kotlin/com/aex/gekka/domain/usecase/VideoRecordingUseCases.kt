@@ -3,6 +3,7 @@ package com.aex.gekka.domain.usecase
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
+import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 
@@ -94,5 +95,24 @@ class ExtractVideoFrameUseCase(
             videoUri = videoUri,
             positionMs = positionMs.coerceAtLeast(0L)
         )
+    }
+}
+
+class TrimVideoUseCase(
+    private val mediaRepository: MediaRepository
+) {
+    suspend operator fun invoke(request: VideoTrimRequest): MediaUri? {
+        val safeTotal = request.totalDurationMs.coerceAtLeast(0L)
+        val safeStart = request.startMs.coerceAtLeast(0L)
+        val safeEnd = if (safeTotal > 0L) request.endMs.coerceAtMost(safeTotal) else request.endMs
+        val minSpan = if (safeTotal in 1L until MIN_TRIM_SPAN_MS) safeTotal else MIN_TRIM_SPAN_MS
+        if (safeEnd <= safeStart || (safeEnd - safeStart) < minSpan) return null
+        return mediaRepository.trimVideoToGallery(
+            request.copy(startMs = safeStart, endMs = safeEnd, totalDurationMs = safeTotal)
+        )
+    }
+
+    companion object {
+        const val MIN_TRIM_SPAN_MS = 1_000L
     }
 }

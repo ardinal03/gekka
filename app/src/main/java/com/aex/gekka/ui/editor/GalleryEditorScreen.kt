@@ -51,6 +51,7 @@ import com.aex.gekka.ui.editor.components.GalleryPhotoInfoSheet
 import com.aex.gekka.ui.editor.components.GalleryPreviewBottomBar
 import com.aex.gekka.ui.editor.components.GalleryPreviewCarousel
 import com.aex.gekka.ui.editor.components.GalleryPreviewTopBar
+import com.aex.gekka.ui.editor.components.VideoTrimSheet
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import kotlinx.coroutines.delay
@@ -70,7 +71,9 @@ fun GalleryEditorScreen(
     onOpenPhotoEditor: (uri: MediaUri, previewBitmap: Bitmap?, isFullPreview: Boolean) -> Intent,
     onNavigateBack: () -> Unit,
     chromeRevealAlpha: Float = 1f,
-    isActivityExiting: Boolean = false
+    isActivityExiting: Boolean = false,
+    fromExternalShare: Boolean = false,
+    onExternalVideoSaved: (MediaUri) -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
@@ -107,7 +110,7 @@ fun GalleryEditorScreen(
 
     val openDevicePicker = {
         photoPickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
         )
     }
 
@@ -202,6 +205,7 @@ fun GalleryEditorScreen(
             onDismissProgressChange = { previewDismissProgress = it },
             onDismissGesture = onNavigateBack,
             activeSourceUri = state.sourceUri,
+            isTrimmingVideo = state.isTrimmingVideo,
             isGrabbingVideoFrame = state.isGrabbingVideoFrame,
             onGrabVideoFrame = viewModel::grabVideoFrame
         )
@@ -242,7 +246,7 @@ fun GalleryEditorScreen(
                 currentIndex = state.currentPhotoIndex,
                 thumbnailBitmaps = state.thumbnailBitmaps,
                 hasActiveItem = activePhoto != null,
-                canEdit = activePhoto != null && !activePhoto.isVideo,
+                canEdit = activePhoto != null,
                 canDelete = activePhoto != null,
                 onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                 onSelectIndex = { idx ->
@@ -254,7 +258,9 @@ fun GalleryEditorScreen(
                 onShare = shareActivePhoto,
                 onEnterEditMode = {
                     val photo = activePhoto ?: return@GalleryPreviewBottomBar
-                    if (!photo.isVideo && !isLaunchingEditor) {
+                    if (photo.isVideo) {
+                        viewModel.openVideoTrim()
+                    } else if (!isLaunchingEditor) {
                         isLaunchingEditor = true
                         val fullBmp = state.previewBitmaps[photo.uri.value]
                         val fallbackThumb = state.thumbnailBitmaps[photo.uri.value]
@@ -283,6 +289,30 @@ fun GalleryEditorScreen(
             fileSizeBytes = state.activePhotoSizeBytes,
             onDismiss = viewModel::closeInfoSheet
         )
+
+        if (state.isTrimmingVideo && activePhoto?.isVideo == true) {
+            VideoTrimSheet(
+                video = activePhoto,
+                posterBitmap = state.previewBitmaps[activePhoto.uri.value]
+                    ?: state.thumbnailBitmaps[activePhoto.uri.value],
+                isSaving = state.isSavingTrim,
+                loadTimelineStrip = viewModel::loadTrimTimelineStrip,
+                onCancel = viewModel::closeVideoTrim,
+                onSave = { startMs, endMs, totalDurMs, keepAudio ->
+                    viewModel.trimActiveVideo(
+                        startMs = startMs,
+                        endMs = endMs,
+                        totalDurationMs = totalDurMs,
+                        keepAudio = keepAudio,
+                        onSaved = { savedUri ->
+                            if (fromExternalShare) {
+                                onExternalVideoSaved(savedUri)
+                            }
+                        }
+                    )
+                }
+            )
+        }
 
         AnimatedVisibility(
             visible = state.feedback != null,
@@ -347,6 +377,8 @@ private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feed
     EditorFeedback.VideoDeleteFailed -> stringResource(R.string.editor_video_delete_failed)
     EditorFeedback.VideoFrameSaved -> stringResource(R.string.editor_video_frame_saved)
     EditorFeedback.VideoFrameFailed -> stringResource(R.string.editor_video_frame_failed)
+    EditorFeedback.VideoTrimSaved -> stringResource(R.string.editor_video_trim_saved)
+    EditorFeedback.VideoTrimFailed -> stringResource(R.string.editor_video_trim_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

@@ -286,6 +286,7 @@ fun BottomThumbBar(
     isCapturing: Boolean,
     isRecordingVideo: Boolean,
     isVideoPaused: Boolean = false,
+    isFlippingCameraWhilePaused: Boolean = false,
     isTakingVideoSnapshot: Boolean = false,
     hasFrontCamera: Boolean,
     lastPhotoThumbnail: Bitmap?,
@@ -473,7 +474,7 @@ fun BottomThumbBar(
             )
         }
 
-        if (isRecordingVideo) {
+        if (isRecordingVideo && !isVideoPaused) {
             // Live-LUT Video Snapshot mini-shutter (1-tap graded photo while recording)
             val snapEnabled = !isCapturing && !isTakingVideoSnapshot
             val snapCd = stringResource(R.string.cd_video_snapshot)
@@ -509,7 +510,10 @@ fun BottomThumbBar(
                 )
             }
         } else {
-            val flipEnabled = hasFrontCamera && secondaryEnabled
+            val flipEnabled = hasFrontCamera &&
+                !isCapturing &&
+                !isFlippingCameraWhilePaused &&
+                (!isRecordingVideo || isVideoPaused)
             Box(
                 modifier = Modifier
                     .size(54.dp)

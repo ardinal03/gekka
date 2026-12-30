@@ -54,9 +54,31 @@ class ShareEntryActivity : ComponentActivity() {
 
         val incomingUri = extractIncomingUri(intent)
         if (incomingUri != null) {
-            launchEditor(incomingUri)
+            if (isVideoUri(incomingUri, intent?.type)) {
+                launchVideoGallery(incomingUri)
+            } else {
+                launchEditor(incomingUri)
+            }
         }
         finish()
+    }
+
+    private fun isVideoUri(uri: Uri, intentMime: String?): Boolean {
+        val resolved = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intentMime.orEmpty()
+        return resolved.startsWith("video/", ignoreCase = true) ||
+            uri.toString().contains("/video/", ignoreCase = true)
+    }
+
+    private fun launchVideoGallery(uri: Uri) {
+        val target = GalleryActivity.createIntent(
+            context = this,
+            sourceUri = MediaUri(uri.toString()),
+            fromExternalShare = true
+        ).apply {
+            clipData = ClipData.newRawUri("gekka_shared_video", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(target)
     }
 
     private fun launchEditor(uri: Uri) {
