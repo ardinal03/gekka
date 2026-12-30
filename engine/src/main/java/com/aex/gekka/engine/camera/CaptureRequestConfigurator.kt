@@ -126,7 +126,8 @@ internal object CaptureRequestConfigurator {
             }
             setIfSupported(CaptureRequest.FLASH_MODE, torchMode)
         } else {
-            when (config.flashMode) {
+            val effectiveFlash = if (config.hasFlashUnit) config.flashMode else FlashMode.OFF
+            when (effectiveFlash) {
                 FlashMode.OFF -> {
                     setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                     setIfSupported(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)

@@ -62,8 +62,14 @@ data class PhotoCropTransform(
     fun flippedHorizontally(): PhotoCropTransform {
         val turns = normalizedQuarterTurns
         val nextTurns = if (turns % 2 == 1) (turns + 2) % 4 else turns
+        val nextStraighten = if (abs(clampedStraightenDegrees) < STRAIGHTEN_EPSILON) {
+            0f
+        } else {
+            -clampedStraightenDegrees
+        }
         return copy(
             quarterTurns = nextTurns,
+            straightenDegrees = nextStraighten,
             flipHorizontal = !flipHorizontal
         )
     }

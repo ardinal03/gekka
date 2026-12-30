@@ -264,10 +264,10 @@ class LiveLutVideoRecorder(
         activeInputSurface = null
         activeUri = null
         abortedUriPendingDiscard = null
-        synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-
-        // Synchronously detach GL EGLSurface BEFORE stopping MediaRecorder so GL thread never swaps on dead surface
+        // Synchronously detach GL EGLSurface BEFORE unpausing/stopping MediaRecorder so GL thread
+        // never swaps a frame into a paused or dead MediaRecorder surface.
         synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
+        synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
         val stoppedCleanly = runCatching {
             recorder.stop()
             true
@@ -294,9 +294,8 @@ class LiveLutVideoRecorder(
                 activeInputSurface = null
                 activeUri = null
                 abortedUriPendingDiscard = uri
-                synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-
                 synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
+                synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
                 abandonRecordingAudioFocusLocked()
                 safeCleanup { expectedRecorder.reset() }
                 safeCleanup { expectedRecorder.release() }

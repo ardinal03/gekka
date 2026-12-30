@@ -36,6 +36,7 @@ import com.aex.gekka.ui.theme.GekkaTheme
 class EditorActivity : ComponentActivity() {
 
     private lateinit var fromExternalShareState: androidx.compose.runtime.MutableState<Boolean>
+    private lateinit var externalSavedUriState: androidx.compose.runtime.MutableState<MediaUri?>
 
     private val editorViewModel: GalleryEditorViewModel by lazy {
         val container = (application as GekkaApplication).container
@@ -67,18 +68,21 @@ class EditorActivity : ComponentActivity() {
 
         val initialFromExternal = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
         fromExternalShareState = mutableStateOf(initialFromExternal)
+        externalSavedUriState = mutableStateOf(
+            savedInstanceState?.getString(STATE_EXTERNAL_SAVED_URI)?.takeIf { it.isNotBlank() }?.let(::MediaUri)
+        )
         val viewModel = editorViewModel
 
         setContent {
             GekkaTheme {
-                var externalSavedUri by remember { mutableStateOf<MediaUri?>(null) }
+                val externalSavedUri = externalSavedUriState.value
                 val fromExternal = fromExternalShareState.value
                 Box(modifier = Modifier.fillMaxSize()) {
                     PhotoEditorScreen(
                         viewModel = viewModel,
                         onPhotoExported = { exportedUri ->
                             if (fromExternal) {
-                                externalSavedUri = exportedUri
+                                externalSavedUriState.value = exportedUri
                             } else {
                                 val data = Intent().putExtra(EXTRA_EXPORTED_URI, exportedUri.value)
                                 setResult(Activity.RESULT_OK, data)
@@ -99,6 +103,13 @@ class EditorActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::externalSavedUriState.isInitialized) {
+            externalSavedUriState.value?.let { outState.putString(STATE_EXTERNAL_SAVED_URI, it.value) }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -106,6 +117,9 @@ class EditorActivity : ComponentActivity() {
         if (!newUriStr.isNullOrBlank()) {
             if (::fromExternalShareState.isInitialized) {
                 fromExternalShareState.value = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+            }
+            if (::externalSavedUriState.isInitialized) {
+                externalSavedUriState.value = null
             }
             editorViewModel.loadNewSourcePhoto(MediaUri(newUriStr))
         }
@@ -129,6 +143,7 @@ class EditorActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_EDITOR_SOURCE_URI"
         private const val EXTRA_FROM_EXTERNAL_SHARE = "com.aex.gekka.EXTRA_EDITOR_FROM_EXTERNAL"
+        private const val STATE_EXTERNAL_SAVED_URI = "com.aex.gekka.STATE_EDITOR_EXTERNAL_SAVED_URI"
         const val EXTRA_EXPORTED_URI = "com.aex.gekka.EXTRA_EDITOR_EXPORTED_URI"
 
         fun createIntent(
@@ -139,6 +154,11 @@ class EditorActivity : ComponentActivity() {
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(EXTRA_SOURCE_URI, sourceUri.value)
             putExtra(EXTRA_FROM_EXTERNAL_SHARE, fromExternalShare)
+            val parsed = runCatching { sourceUri.value.toUri() }.getOrNull()
+            if (parsed != null && parsed.scheme.equals("content", ignoreCase = true)) {
+                clipData = ClipData.newRawUri("gekka_edit", parsed)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
     }
 }

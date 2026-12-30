@@ -22,7 +22,7 @@ internal class ViewfinderFreezeBuffer {
     fun captureOnGlThread(
         targetWidth: Int,
         targetHeight: Int,
-        renderToFbo: (width: Int, height: Int) -> Unit
+        renderToFbo: (width: Int, height: Int, boundFboId: Int) -> Unit
     ) {
         if (targetWidth <= 0 || targetHeight <= 0) return
         val maxSide = maxOf(targetWidth, targetHeight)
@@ -43,7 +43,7 @@ internal class ViewfinderFreezeBuffer {
         GLES30.glViewport(0, 0, texWidth, texHeight)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        renderToFbo(texWidth, texHeight)
+        renderToFbo(texWidth, texHeight, fboId)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         hasSnapshot = true
     }
@@ -68,6 +68,14 @@ internal class ViewfinderFreezeBuffer {
         )
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 0)
         return true
+    }
+
+    fun onContextLost() {
+        hasSnapshot = false
+        fboId = 0
+        texId = 0
+        texWidth = 0
+        texHeight = 0
     }
 
     fun releaseOnGlThread() {

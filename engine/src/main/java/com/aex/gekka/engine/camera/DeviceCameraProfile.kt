@@ -23,7 +23,7 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         var frontId: String? = null
 
         for (id in cameraIds) {
-            val chars = cameraManager.getCameraCharacteristics(id)
+            val chars = runCatching { cameraManager.getCameraCharacteristics(id) }.getOrNull() ?: continue
             val facing = chars.get(CameraCharacteristics.LENS_FACING)
             if (facing == CameraCharacteristics.LENS_FACING_BACK) {
                 val caps = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)

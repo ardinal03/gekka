@@ -183,6 +183,8 @@ fun CameraScreen(
         if (state.countdownSeconds > 0) {
             gekkaHaptics.dialTick()
             viewModel.cancelCountdown()
+        } else if (state.isTransitioningVideo || state.isCapturing) {
+            // Ignore duplicate taps while capture or video transition is already in flight
         } else if (state.captureMode == CaptureMode.PHOTO) {
             gekkaHaptics.shutterPress()
             viewModel.onPhotoShutterClicked()
@@ -549,6 +551,9 @@ fun CameraScreen(
                 surface.updateGradeAndLut(state.resolvedGrade, state.activeLutData)
                 surface.updatePowerPolicy(state.powerPolicy)
                 surface.updateMirrorFrontCamera(state.mirrorFrontCamera)
+            },
+            onRelease = {
+                viewfinderHolder[0] = null
             }
         )
 

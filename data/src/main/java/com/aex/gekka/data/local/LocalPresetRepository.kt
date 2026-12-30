@@ -221,8 +221,9 @@ class LocalPresetRepository(
         synchronized(settingsLock) {
             pendingSettingsWrites.incrementAndGet()
             _settings.value = transform(_settings.value)
+            // Enqueue inside settingsLock so DataStore write order matches _settings state order strictly.
+            settingsQueue.trySend(SettingsQueueOp.Transform(transform))
         }
-        settingsQueue.trySend(SettingsQueueOp.Transform(transform))
     }
 
     internal suspend fun awaitSettingsSync() {

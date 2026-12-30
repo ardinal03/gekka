@@ -11,6 +11,7 @@ import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.PresetRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -45,9 +46,14 @@ class PresetThumbnailRenderer(
             hasAlpha = true,
             colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
         )
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        Canvas(seed).drawBitmap(source, srcRect, dstRect, paint)
-        return seed
+        return try {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            Canvas(seed).drawBitmap(source, srcRect, dstRect, paint)
+            seed
+        } catch (t: Throwable) {
+            if (!seed.isRecycled) seed.recycle()
+            throw t
+        }
     }
 
     /**
@@ -60,20 +66,29 @@ class PresetThumbnailRenderer(
     ): Map<String, Bitmap> = withContext(Dispatchers.Default) {
         if (seed.isRecycled || presets.isEmpty()) return@withContext emptyMap()
         val output = LinkedHashMap<String, Bitmap>(presets.size)
-        for (preset in presets) {
-            if (!isActive || seed.isRecycled) break
-            val thumb = renderSingle(seed, preset)
-            if (thumb != null) {
-                output[preset.id] = thumb
+        try {
+            for (preset in presets) {
+                if (!isActive || seed.isRecycled) break
+                val thumb = renderSingle(seed, preset)
+                if (thumb != null) {
+                    output[preset.id] = thumb
+                }
             }
-        }
-        if (!isActive) {
-            output.values.forEach { bmp ->
-                if (bmp !== seed && !bmp.isRecycled) bmp.recycle()
+            if (!isActive) {
+                recycleAll(output, seed)
+                return@withContext emptyMap()
             }
-            return@withContext emptyMap()
+            output
+        } catch (ce: CancellationException) {
+            recycleAll(output, seed)
+            throw ce
         }
-        output
+    }
+
+    private fun recycleAll(output: Map<String, Bitmap>, seed: Bitmap) {
+        output.values.forEach { bmp ->
+            if (bmp !== seed && !bmp.isRecycled) bmp.recycle()
+        }
     }
 
     private suspend fun renderSingle(seed: Bitmap, preset: CameraPreset): Bitmap? {

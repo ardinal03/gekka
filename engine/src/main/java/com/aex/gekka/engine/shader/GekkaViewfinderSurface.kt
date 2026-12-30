@@ -24,6 +24,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
@@ -464,12 +465,10 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         private var isRecordingPaused: Boolean = false
         @Volatile
         private var pendingSnapshotEdgePx: Int = 144
-        @Volatile
-        private var pendingSnapshotCallback: ((Bitmap?) -> Unit)? = null
+        private val pendingSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
         @Volatile
         private var pendingGradedSnapshotMaxEdgePx: Int = 1920
-        @Volatile
-        private var pendingGradedSnapshotCallback: ((Bitmap?) -> Unit)? = null
+        private val pendingGradedSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
@@ -520,10 +519,11 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
             cancelPendingSnapshots()
+            recordingSurface?.releaseOnGlThread()
             recordingSurface = null
             hasActiveRecordingSurface = false
             isRecordingPaused = false
-            freezeBuffer.releaseOnGlThread()
+            freezeBuffer.onContextLost()
             snapshotCapturer.onContextLost()
             gradedSnapshotCapturer.onContextLost()
             surfaceTexture?.setOnFrameAvailableListener(null)
@@ -757,51 +757,53 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             )
 
             // 1b. Optional 1-shot raw ungraded square snapshot for LookDrawer preset cards
-            val snapCb = pendingSnapshotCallback
-            if (snapCb != null && hasEverReceivedFrame && flipAnimStartMs == 0L) {
-                pendingSnapshotCallback = null
-                val edge = pendingSnapshotEdgePx
-                computeCroppedTexMatrix(targetW = edge, targetH = edge)
-                val snapshot = snapshotCapturer.captureOnGlThread(edge) { w, h ->
-                    glRenderer.drawNeutralFrame(
-                        texMatrix = finalTexMatrix,
-                        viewportWidth = w,
-                        viewportHeight = h
-                    )
+            if (hasEverReceivedFrame && flipAnimStartMs == 0L) {
+                val snapCb = pendingSnapshotCallback.getAndSet(null)
+                if (snapCb != null) {
+                    val edge = pendingSnapshotEdgePx
+                    computeCroppedTexMatrix(targetW = edge, targetH = edge)
+                    val snapshot = snapshotCapturer.captureOnGlThread(edge) { w, h ->
+                        glRenderer.drawNeutralFrame(
+                            texMatrix = finalTexMatrix,
+                            viewportWidth = w,
+                            viewportHeight = h
+                        )
+                    }
+                    snapCb(snapshot)
                 }
-                snapCb(snapshot)
             }
 
             // 1c. Optional 1-shot graded live-LUT snapshot taken while recording video
-            val gradedSnapCb = pendingGradedSnapshotCallback
-            if (gradedSnapCb != null && hasEverReceivedFrame && flipAnimStartMs == 0L) {
-                pendingGradedSnapshotCallback = null
-                val maxEdge = pendingGradedSnapshotMaxEdgePx
-                val refW = (recordingSurface?.width ?: baseW).coerceAtLeast(1)
-                val refH = (recordingSurface?.height ?: baseH).coerceAtLeast(1)
-                val (snapW, snapH) = if (refH >= refW) {
-                    val h = maxEdge.coerceAtMost(1920)
-                    val w = ((h.toFloat() * refW.toFloat() / refH.toFloat()).roundToInt())
-                        .coerceIn(64, 1920)
-                    w to h
-                } else {
-                    val w = maxEdge.coerceAtMost(1920)
-                    val h = ((w.toFloat() * refH.toFloat() / refW.toFloat()).roundToInt())
-                        .coerceIn(64, 1920)
-                    w to h
+            if (hasEverReceivedFrame && flipAnimStartMs == 0L) {
+                val gradedSnapCb = pendingGradedSnapshotCallback.getAndSet(null)
+                if (gradedSnapCb != null) {
+                    val maxEdge = pendingGradedSnapshotMaxEdgePx
+                    val refW = (recordingSurface?.width ?: baseW).coerceAtLeast(1)
+                    val refH = (recordingSurface?.height ?: baseH).coerceAtLeast(1)
+                    val (snapW, snapH) = if (refH >= refW) {
+                        val h = maxEdge.coerceAtMost(1920)
+                        val w = ((h.toFloat() * refW.toFloat() / refH.toFloat()).roundToInt())
+                            .coerceIn(64, 1920)
+                        w to h
+                    } else {
+                        val w = maxEdge.coerceAtMost(1920)
+                        val h = ((w.toFloat() * refH.toFloat() / refW.toFloat()).roundToInt())
+                            .coerceIn(64, 1920)
+                        w to h
+                    }
+                    computeCroppedTexMatrix(targetW = snapW, targetH = snapH)
+                    val snapshot = gradedSnapshotCapturer.captureRectOnGlThread(snapW, snapH) { w, h, fboId ->
+                        glRenderer.drawFrame(
+                            texMatrix = finalTexMatrix,
+                            grade = baseGrade,
+                            viewportWidth = w,
+                            viewportHeight = h,
+                            timeSec = elapsedSec,
+                            restoreFboId = fboId
+                        )
+                    }
+                    gradedSnapCb(snapshot)
                 }
-                computeCroppedTexMatrix(targetW = snapW, targetH = snapH)
-                val snapshot = gradedSnapshotCapturer.captureRectOnGlThread(snapW, snapH) { w, h, fboId ->
-                    glRenderer.drawFrame(
-                        texMatrix = finalTexMatrix,
-                        grade = baseGrade,
-                        viewportWidth = w,
-                        viewportHeight = h,
-                        timeSec = elapsedSec,
-                        restoreFboId = fboId
-                    )
-                }
-                gradedSnapCb(snapshot)
             }
 
             // 2. Feed MediaRecorder ONLY when a real new camera frame arrived and not paused,
@@ -915,7 +917,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             val targetH = if (fw > 0 && fh > 0) fh.coerceIn(1, vh) else vh
             val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
             computeCroppedTexMatrix(targetW = targetW, targetH = targetH)
-            freezeBuffer.captureOnGlThread(targetW, targetH) { snapW, snapH ->
+            freezeBuffer.captureOnGlThread(targetW, targetH) { snapW, snapH, boundFboId ->
                 glRenderer.drawFrame(
                     texMatrix = finalTexMatrix,
                     grade = activeGrade,
@@ -924,7 +926,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                     timeSec = elapsedSec,
                     viewportX = 0,
                     viewportY = 0,
-                    blurAmount = 0f
+                    blurAmount = 0f,
+                    restoreFboId = boundFboId
                 )
             }
         }
@@ -954,12 +957,12 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
 
         fun requestRawSnapshot(edgePx: Int, onCaptured: (Bitmap?) -> Unit) {
             pendingSnapshotEdgePx = edgePx.coerceIn(64, 256)
-            pendingSnapshotCallback = onCaptured
+            pendingSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
         }
 
         fun requestGradedSnapshot(maxEdgePx: Int, onCaptured: (Bitmap?) -> Unit) {
             pendingGradedSnapshotMaxEdgePx = maxEdgePx.coerceIn(480, 1920)
-            pendingGradedSnapshotCallback = onCaptured
+            pendingGradedSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
         }
 
         fun setRecordingPaused(paused: Boolean) {
@@ -967,12 +970,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
 
         fun cancelPendingSnapshots() {
-            val rawCb = pendingSnapshotCallback
-            pendingSnapshotCallback = null
-            val gradedCb = pendingGradedSnapshotCallback
-            pendingGradedSnapshotCallback = null
-            rawCb?.invoke(null)
-            gradedCb?.invoke(null)
+            pendingSnapshotCallback.getAndSet(null)?.invoke(null)
+            pendingGradedSnapshotCallback.getAndSet(null)?.invoke(null)
         }
 
         fun applyLutOnGlThread(lutData: CubeLutData?) {

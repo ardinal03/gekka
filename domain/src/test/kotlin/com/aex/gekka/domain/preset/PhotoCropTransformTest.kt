@@ -60,5 +60,11 @@ class PhotoCropTransformTest {
         val restored = rotThenFlip.flippedHorizontally()
         assertFalse(restored.flipHorizontal)
         assertEquals(1, restored.normalizedQuarterTurns)
+
+        // Straightened photo negates tilt angle on horizontal flip so screen-space mirror is exact
+        val tilted = PhotoCropTransform(straightenDegrees = 7.5f)
+        val flippedTilted = tilted.flippedHorizontally()
+        assertEquals(-7.5f, flippedTilted.straightenDegrees, 0.001f)
+        assertEquals(7.5f, flippedTilted.flippedHorizontally().straightenDegrees, 0.001f)
     }
 }

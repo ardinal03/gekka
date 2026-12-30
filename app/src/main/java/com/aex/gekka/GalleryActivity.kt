@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
@@ -67,13 +67,13 @@ class GalleryActivity : ComponentActivity() {
         }
 
         val container = (application as GekkaApplication).container
-        val originBoundsPx = container.readGalleryThumbBounds()
         val fromExternalShare = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+        val originBoundsPx = if (fromExternalShare) null else container.readGalleryThumbBounds()
         val viewModel = editorViewModel
 
         setContent {
             GekkaTheme {
-                var externalSavedVideoUri by remember { mutableStateOf<MediaUri?>(null) }
+                var externalSavedVideoUriStr by rememberSaveable { mutableStateOf<String?>(null) }
                 Box(modifier = Modifier.fillMaxSize()) {
                     GalleryCircleRevealHost(
                         originBoundsPx = originBoundsPx,
@@ -84,7 +84,7 @@ class GalleryActivity : ComponentActivity() {
                             chromeRevealAlpha = chromeRevealAlpha,
                             isActivityExiting = isExiting,
                             fromExternalShare = fromExternalShare,
-                            onExternalVideoSaved = { saved -> externalSavedVideoUri = saved },
+                            onExternalVideoSaved = { saved -> externalSavedVideoUriStr = saved.value },
                             onOpenPhotoEditor = { uri, bitmap, isFullPreview ->
                                 container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
                                 EditorActivity.createIntent(this@GalleryActivity, uri)
@@ -93,7 +93,8 @@ class GalleryActivity : ComponentActivity() {
                         )
                     }
 
-                    externalSavedVideoUri?.let { saved ->
+                    externalSavedVideoUriStr?.let { savedStr ->
+                        val saved = MediaUri(savedStr)
                         ExternalSaveCompleteOverlay(
                             onShare = { shareSavedVideo(saved) },
                             onDone = { finishWithoutSystemTransition() }

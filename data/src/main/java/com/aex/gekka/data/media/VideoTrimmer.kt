@@ -28,8 +28,10 @@ class VideoTrimmer(
         endMs: Long,
         keepAudio: Boolean
     ): Uri? {
-        val safeStartUs = startMs.coerceAtLeast(0L) * 1_000L
-        val safeEndUs = endMs.coerceAtLeast(startMs + 100L) * 1_000L
+        val safeStartMs = startMs.coerceIn(0L, MAX_SAFE_TRIM_MS)
+        val safeEndMs = endMs.coerceIn(safeStartMs + 100L, MAX_SAFE_TRIM_MS + 100L)
+        val safeStartUs = safeStartMs * 1_000L
+        val safeEndUs = safeEndMs * 1_000L
 
         val inputPfd = runCatching {
             appContext.contentResolver.openFileDescriptor(sourceUri, "r")
@@ -90,9 +92,11 @@ class VideoTrimmer(
             var lastVideoPtsUs = -1L
 
             while (true) {
-                val sampleSizeHint = videoExtractor.sampleSize.toInt()
-                if (sampleSizeHint > buffer.capacity()) {
-                    buffer = ByteBuffer.allocate(sampleSizeHint + BUFFER_HEADROOM_BYTES)
+                val sampleSizeHint = videoExtractor.sampleSize
+                if (sampleSizeHint > MAX_SAMPLE_BYTES) error("Video sample exceeds 32MB safety cap.")
+                val needed = sampleSizeHint.toInt()
+                if (needed > buffer.capacity()) {
+                    buffer = ByteBuffer.allocate(needed + BUFFER_HEADROOM_BYTES)
                 }
                 buffer.clear()
                 val readSize = videoExtractor.readSampleData(buffer, 0)
@@ -140,9 +144,11 @@ class VideoTrimmer(
                 audioExtractor.seekTo(firstVideoPtsUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 var lastAudioPtsUs = -1L
                 while (true) {
-                    val sampleSizeHint = audioExtractor.sampleSize.toInt()
-                    if (sampleSizeHint > buffer.capacity()) {
-                        buffer = ByteBuffer.allocate(sampleSizeHint + BUFFER_HEADROOM_BYTES)
+                    val sampleSizeHint = audioExtractor.sampleSize
+                    if (sampleSizeHint > MAX_SAMPLE_BYTES) error("Audio sample exceeds 32MB safety cap.")
+                    val needed = sampleSizeHint.toInt()
+                    if (needed > buffer.capacity()) {
+                        buffer = ByteBuffer.allocate(needed + BUFFER_HEADROOM_BYTES)
                     }
                     buffer.clear()
                     val readSize = audioExtractor.readSampleData(buffer, 0)
@@ -216,11 +222,11 @@ class VideoTrimmer(
      */
     fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
         val safeCount = count.coerceIn(2, 12)
-        val safeDur = durationMs.coerceAtLeast(500L)
-        val retriever = MediaMetadataRetriever()
+        val safeDur = durationMs.coerceIn(500L, MAX_SAFE_TRIM_MS)
         val pfd = runCatching {
             appContext.contentResolver.openFileDescriptor(videoUri, "r")
         }.getOrNull() ?: return emptyList()
+        val retriever = MediaMetadataRetriever()
         val result = ArrayList<Bitmap>(safeCount)
         return try {
             retriever.setDataSource(pfd.fileDescriptor)
@@ -308,7 +314,9 @@ class VideoTrimmer(
 
     companion object {
         private const val INITIAL_BUFFER_BYTES = 2 * 1024 * 1024
+        private const val MAX_SAMPLE_BYTES = 32L * 1024L * 1024L
         private const val BUFFER_HEADROOM_BYTES = 64 * 1024
+        private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
         private val SUPPORTED_VIDEO_MIMES = setOf("video/avc", "video/hevc", "video/mp4v-es")
         private val SUPPORTED_AUDIO_MIMES = setOf("audio/mp4a-latm")
     }

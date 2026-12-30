@@ -112,8 +112,10 @@ class GekkaShutterSound(context: Context) {
                     .setAudioAttributes(attrs)
                     .build()
                 pool.setOnLoadCompleteListener { _, sampleId, status ->
-                    if (status == 0 && sampleId == loadedSoundId && !released) {
-                        isSoundPoolReady = true
+                    synchronized(soundLock) {
+                        if (status == 0 && sampleId > 0 && !released && soundPool === pool) {
+                            isSoundPoolReady = true
+                        }
                     }
                 }
                 soundPool = pool

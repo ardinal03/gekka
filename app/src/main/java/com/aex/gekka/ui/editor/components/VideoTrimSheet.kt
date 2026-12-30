@@ -70,6 +70,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
@@ -97,6 +100,7 @@ fun VideoTrimSheet(
     onSave: (startMs: Long, endMs: Long, totalDurationMs: Long, keepAudio: Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var totalDurationMs by remember(video.uri.value) {
         mutableLongStateOf(video.durationMs.coerceAtLeast(1_000L))
     }
@@ -118,8 +122,8 @@ fun VideoTrimSheet(
     val hasChanges = startMs > 0L || endMs < totalDurationMs || !keepAudio
     val selectedDurationMs = (endMs - startMs).coerceAtLeast(0L)
 
-    BackHandler(enabled = !isSaving) {
-        onCancel()
+    BackHandler(enabled = true) {
+        if (!isSaving) onCancel()
     }
 
     LaunchedEffect(video.uri.value, totalDurationMs) {
@@ -127,10 +131,17 @@ fun VideoTrimSheet(
         stripBitmaps = loaded
     }
 
-    DisposableEffect(video.uri.value) {
+    DisposableEffect(lifecycleOwner, video.uri.value) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                playerHolder.pause()
+                isPlaying = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             playerHolder.release()
-            stripBitmaps.forEach { bmp -> if (!bmp.isRecycled) bmp.recycle() }
         }
     }
 

@@ -59,7 +59,9 @@ class MainActivity : ComponentActivity() {
         }
 
         val container = (application as GekkaApplication).container
-        applyShortcutIntentIfPresent(intent)
+        if (savedInstanceState == null) {
+            applyShortcutIntentIfPresent(intent)
+        }
 
         setContent {
             GekkaTheme {

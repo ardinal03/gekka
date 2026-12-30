@@ -258,7 +258,7 @@ vec3 applyPresetGrade(vec3 originalRgb, vec3 neighborAvg, vec2 screenUv) {
         vec2 grainRes = (safeAspect >= 1.0)
             ? vec2(1080.0 * safeAspect, 1080.0)
             : vec2(1080.0, 1080.0 / safeAspect);
-        float frameSeed = floor(uTimeSec * 24.0);
+        float frameSeed = mod(floor(uTimeSec * 24.0), 1024.0);
         vec2 seedOffset = vec2(frameSeed * 17.3, frameSeed * 31.7);
 
         // Octave 1: fine silver halide crystal; Octave 2: softly clumped organic grain

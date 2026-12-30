@@ -99,8 +99,9 @@ class ShareEntryActivity : ComponentActivity() {
             Intent.ACTION_EDIT -> src.data ?: getParcelableUri(src, Intent.EXTRA_STREAM)
             Intent.ACTION_SEND -> getParcelableUri(src, Intent.EXTRA_STREAM) ?: src.data
             else -> null
-        }
-        return candidate ?: src.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        } ?: src.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        // Strictly allow content:// URIs only (rejects file:// path traversal against private files)
+        return candidate?.takeIf { it.scheme.equals("content", ignoreCase = true) }
     }
 
     private fun getParcelableUri(src: Intent, key: String): Uri? =

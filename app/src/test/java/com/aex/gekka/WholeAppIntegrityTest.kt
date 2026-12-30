@@ -128,7 +128,17 @@ class WholeAppIntegrityTest {
                     val rel = file.relativeTo(root).path
                     if (text.contains("android.util.Log")) violations += "$rel: android.util.Log import/usage"
                     if (Regex("\\bprintln\\s*\\(").containsMatchIn(text)) violations += "$rel: println() call"
-                    if (text.contains("TAG_GPS_")) violations += "$rel: GPS EXIF tag usage"
+                    if (text.contains("setGpsInfo(") || text.contains("setLatLong(")) {
+                        violations += "$rel: GPS EXIF writer call"
+                    }
+                    if (text.contains("TAG_GPS_")) {
+                        val isStripOnlyMediaStoreSaver = rel.endsWith("MediaStoreSaver.kt") &&
+                            text.contains("GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }") &&
+                            !Regex("setAttribute\\s*\\([^)]*TAG_GPS_[^,]*,\\s*(?!null)").containsMatchIn(text)
+                        if (!isStripOnlyMediaStoreSaver) {
+                            violations += "$rel: GPS EXIF tag usage"
+                        }
+                    }
                 }
         }
         assertEquals("Production hygiene violations found", emptyList<String>(), violations)

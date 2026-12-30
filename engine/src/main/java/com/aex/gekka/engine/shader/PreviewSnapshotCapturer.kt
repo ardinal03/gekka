@@ -123,7 +123,8 @@ class PreviewSnapshotCapturer {
         GLES30.glGenTextures(1, texArr, 0)
         GLES30.glGenFramebuffers(1, fboArr, 0)
         if (texArr[0] == 0 || fboArr[0] == 0) {
-            releaseOnGlThread()
+            if (texArr[0] != 0) GLES30.glDeleteTextures(1, texArr, 0)
+            if (fboArr[0] != 0) GLES30.glDeleteFramebuffers(1, fboArr, 0)
             return false
         }
 

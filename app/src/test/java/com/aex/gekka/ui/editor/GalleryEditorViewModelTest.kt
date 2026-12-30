@@ -377,6 +377,24 @@ class GalleryEditorViewModelTest {
         assertEquals(EditorFeedback.LowStorage, vm.uiState.value.feedback)
     }
 
+    @Test
+    fun `loadNewSourcePhoto resets undo history crop and edit flags cleanly`() = runBlocking {
+        val firstUri = MediaUri("content://media/external/images/media/1")
+        val secondUri = MediaUri("content://media/external/images/media/2")
+        val vm = createViewModel(sourceUri = firstUri, startInEditMode = true)
+        vm.rotatePhotoClockwise()
+        vm.flipPhotoHorizontally()
+        assertTrue(vm.uiState.value.canUndo)
+        assertTrue(vm.uiState.value.hasAppliedEdit)
+
+        vm.loadNewSourcePhoto(secondUri)
+        awaitCondition { vm.uiState.value.sourceUri == secondUri }
+        assertFalse(vm.uiState.value.canUndo)
+        assertFalse(vm.uiState.value.canRedo)
+        assertFalse(vm.uiState.value.hasAppliedEdit)
+        assertEquals(PhotoCropTransform.IDENTITY, vm.uiState.value.cropTransform)
+    }
+
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (!predicate() && System.currentTimeMillis() < deadline) {

@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 data class ExternalMediaMeta(
@@ -108,7 +109,7 @@ class GalleryEditorViewModel(
     private var isDeletingPhoto: Boolean = false
     private var sourceDateTakenMs: Long? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
-    private var feedbackSeq: Long = 0L
+    private val feedbackSeq = AtomicLong(0L)
     private var nextExternalId: Long = -1L
     private val inFlightPreviews = mutableSetOf<String>()
     private val inFlightThumbnails = mutableSetOf<String>()
@@ -264,7 +265,7 @@ class GalleryEditorViewModel(
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.ExportSaved,
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
         }
@@ -417,6 +418,9 @@ class GalleryEditorViewModel(
     fun loadNewSourcePhoto(newUri: MediaUri) {
         previewRenderJob?.cancel()
         photoLoadJob?.cancel()
+        presetThumbJob?.cancel()
+        presetThumbSeedSource = null
+        clearHistory()
 
         val state = _uiState.value
         val existingIdx = state.galleryPhotos.indexOfFirst { it.uri == newUri }
@@ -430,17 +434,26 @@ class GalleryEditorViewModel(
                     sourceUri = newUri,
                     originalBitmap = cached,
                     gradedBitmap = cached,
+                    presetThumbnails = emptyMap(),
                     isLoadingPhoto = cached == null,
                     loadFailed = false,
                     hasAppliedEdit = false,
+                    canUndo = false,
+                    canRedo = false,
                     isComparingOriginal = false,
+                    lastExportedUri = null,
                     activePreset = CameraPreset.ORIGINAL,
                     tweak = SimpleTweak.DEFAULT,
                     opticalFx = OpticalFxState.OFF,
+                    cropTransform = PhotoCropTransform.IDENTITY,
                     signatureFrame = it.signatureFrame.copy(enabled = false)
                 )
             }
-            if (cached == null) loadPhotoInternal(newUri)
+            if (cached == null) {
+                loadPhotoInternal(newUri)
+            } else if (state.isEditing) {
+                generateEditorPresetThumbnailsForActiveTab()
+            }
             preloadCarouselWindow(existingIdx)
             return
         }
@@ -467,17 +480,26 @@ class GalleryEditorViewModel(
                     sourceUri = newUri,
                     originalBitmap = null,
                     gradedBitmap = null,
+                    presetThumbnails = emptyMap(),
                     isLoadingPhoto = true,
                     loadFailed = false,
                     hasAppliedEdit = false,
+                    canUndo = false,
+                    canRedo = false,
                     isComparingOriginal = false,
+                    lastExportedUri = null,
                     activePreset = CameraPreset.ORIGINAL,
                     tweak = SimpleTweak.DEFAULT,
                     opticalFx = OpticalFxState.OFF,
+                    cropTransform = PhotoCropTransform.IDENTITY,
                     signatureFrame = current.signatureFrame.copy(enabled = false)
                 )
             }
-            preloadCarouselWindow(0)
+            if (_uiState.value.isEditing) {
+                loadPhotoInternal(newUri)
+            } else {
+                preloadCarouselWindow(0)
+            }
         }
     }
 
@@ -1012,7 +1034,7 @@ class GalleryEditorViewModel(
                                 } else {
                                     EditorFeedback.DeleteFailed
                                 },
-                                feedbackId = ++feedbackSeq
+                                feedbackId = feedbackSeq.incrementAndGet()
                             )
                         }
                         return@launch
@@ -1045,6 +1067,7 @@ class GalleryEditorViewModel(
                     st.copy(
                         galleryPhotos = updatedList,
                         currentPhotoIndex = nextIndex,
+                        galleryFocusEpoch = ++galleryFocusSeq,
                         sourceUri = nextItem.uri,
                         originalBitmap = cached,
                         gradedBitmap = cached,
@@ -1057,7 +1080,7 @@ class GalleryEditorViewModel(
                             active.isVideo -> EditorFeedback.VideoDeleted
                             else -> EditorFeedback.PhotoDeleted
                         },
-                        feedbackId = ++feedbackSeq
+                        feedbackId = feedbackSeq.incrementAndGet()
                     )
                 }
                 preloadCarouselWindow(nextIndex)
@@ -1105,7 +1128,7 @@ class GalleryEditorViewModel(
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
             return
@@ -1133,7 +1156,7 @@ class GalleryEditorViewModel(
                     } else {
                         EditorFeedback.VideoTrimFailed
                     },
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
             if (savedUri != null) {
@@ -1149,7 +1172,7 @@ class GalleryEditorViewModel(
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
             return
@@ -1168,7 +1191,7 @@ class GalleryEditorViewModel(
                     } else {
                         EditorFeedback.VideoFrameFailed
                     },
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
             if (savedUri != null) {
@@ -1201,7 +1224,7 @@ class GalleryEditorViewModel(
                         isSavePresetDialogOpen = false,
                         isTweakSheetOpen = false,
                         feedback = EditorFeedback.PresetSaved(saved.name),
-                        feedbackId = ++feedbackSeq
+                        feedbackId = feedbackSeq.incrementAndGet()
                     )
                 }
                 generateEditorPresetThumbnailsForActiveTab()
@@ -1233,7 +1256,7 @@ class GalleryEditorViewModel(
                         canUndo = undoStack.isNotEmpty(),
                         canRedo = false,
                         feedback = EditorFeedback.LutImported(imported.name),
-                        feedbackId = ++feedbackSeq
+                        feedbackId = feedbackSeq.incrementAndGet()
                     )
                 }
                 schedulePreviewRender(debounceMs = 0L)
@@ -1241,7 +1264,7 @@ class GalleryEditorViewModel(
                 _uiState.update {
                     it.copy(
                         feedback = EditorFeedback.LutImportFailed,
-                        feedbackId = ++feedbackSeq
+                        feedbackId = feedbackSeq.incrementAndGet()
                     )
                 }
             }
@@ -1255,7 +1278,7 @@ class GalleryEditorViewModel(
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
-                    feedbackId = ++feedbackSeq
+                    feedbackId = feedbackSeq.incrementAndGet()
                 )
             }
             return
@@ -1287,7 +1310,7 @@ class GalleryEditorViewModel(
                         hasAppliedEdit = if (exported != null) false else it.hasAppliedEdit,
                         lastExportedUri = exported ?: it.lastExportedUri,
                         feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed,
-                        feedbackId = ++feedbackSeq
+                        feedbackId = feedbackSeq.incrementAndGet()
                     )
                 }
                 if (exported != null && !startInEditMode) {

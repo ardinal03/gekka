@@ -50,6 +50,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Hardened adaptive Galaxy Flagship Camera2 lifecycle orchestrator implementing [CameraGateway]:
@@ -74,9 +75,12 @@ class CameraEngine(
     private var threadEpoch: Long = 0L
 
     private var cameraDevice: CameraDevice? = null
+    @Volatile
     private var captureSession: CameraCaptureSession? = null
+    @Volatile
     private var extensionSession: CameraExtensionSession? = null
     private var closingExtensionSession: CameraExtensionSession? = null
+    @Volatile
     private var activeExtensionKeys: Set<CaptureRequest.Key<*>>? = null
     private var imageReader: ImageReader? = null
     private var previewSurface: Surface? = null
@@ -147,6 +151,7 @@ class CameraEngine(
     private var customZoomRatio: Float? = null
     @Volatile
     private var requestedExtension: ExtensionMode = ExtensionMode.AUTO
+    @Volatile
     private var activeExtension: ExtensionMode = ExtensionMode.AUTO
     @Volatile
     private var exposureOffset: Int = 0
@@ -554,6 +559,16 @@ class CameraEngine(
                 return@postIfAlive
             }
 
+            // Drain any stale timed-out JPEG still sitting in ImageReader before issuing this shot
+            try {
+                while (true) {
+                    val stale = imageReader?.acquireNextImage() ?: break
+                    stale.close()
+                }
+            } catch (_: Exception) {
+                // Best-effort stale frame drain
+            }
+
             runCatching {
                 val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                     addTarget(readerSurface)
@@ -613,7 +628,7 @@ class CameraEngine(
 
     private suspend fun runAePrecaptureIfNeeded(): Boolean {
         val precapture = CompletableDeferred<Unit>()
-        var triggered = false
+        val triggered = AtomicBoolean(false)
         val posted = postIfAlive {
             val device = cameraDevice
             val prevSurface = previewSurface
@@ -636,9 +651,13 @@ class CameraEngine(
                 return@postIfAlive
             }
 
-            triggered = true
+            triggered.set(true)
             aePrecaptureTracker.reset()
             pendingAePrecapture = precapture
+            if (isAeAfLocked && !isAeLockSuspendedForEvDrag) {
+                isAeLockSuspendedForEvDrag = true
+                updateRepeatingRequestLocked()
+            }
             runCatching {
                 val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                     addTarget(prevSurface)
@@ -680,6 +699,27 @@ class CameraEngine(
                         ) {
                             processAePrecaptureResult(result, isTotalResult = true)
                         }
+
+                        override fun onCaptureFailed(
+                            session: CameraCaptureSession,
+                            request: CaptureRequest,
+                            failure: CaptureFailure
+                        ) {
+                            if (pendingAePrecapture === precapture) {
+                                pendingAePrecapture = null
+                            }
+                            precapture.complete(Unit)
+                        }
+
+                        override fun onCaptureSequenceAborted(
+                            session: CameraCaptureSession,
+                            sequenceId: Int
+                        ) {
+                            if (pendingAePrecapture === precapture) {
+                                pendingAePrecapture = null
+                            }
+                            precapture.complete(Unit)
+                        }
                     },
                     localHandler
                 )
@@ -689,12 +729,21 @@ class CameraEngine(
             }
         }
         if (!posted) return false
-        withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS) { precapture.await() }
-        if (pendingAePrecapture === precapture) {
-            pendingAePrecapture = null
+        try {
+            withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS) { precapture.await() }
+        } finally {
+            if (pendingAePrecapture === precapture) {
+                pendingAePrecapture = null
+            }
+            postIfAlive {
+                aePrecaptureTracker.reset()
+                if (isAeAfLocked && isAeLockSuspendedForEvDrag) {
+                    isAeLockSuspendedForEvDrag = false
+                    updateRepeatingRequestLocked()
+                }
+            }
         }
-        postIfAlive { aePrecaptureTracker.reset() }
-        return triggered
+        return triggered.get()
     }
 
     private fun cancelAePrecaptureLocked() {
@@ -744,25 +793,30 @@ class CameraEngine(
         }
         oldHandler?.post {
             val stillCurrentEpoch = synchronized(threadLock) { threadEpoch == releaseEpoch }
-            if (!stillCurrentEpoch) return@post
+            // Always close old session/device safely even if a new epoch already started
             isSurfaceAttached = false
             openGeneration++
             sessionGeneration++
             isTapAfActive = false
+            isAeAfLocked = false
+            isAeLockSuspendedForEvDrag = false
+            isVideoMode = false
             cancelPendingAfResetLocked()
             closeSessionAndDeviceLocked()
-            previewSurface?.release()
-            previewSurface = null
-            previewSurfaceTexture = null
-            activeLens = LensType.WIDE
-            customZoomRatio = null
-            requestedExtension = ExtensionMode.AUTO
-            activeExtension = ExtensionMode.AUTO
-            failedExtension = null
-            streamsBuiltForExtension = ExtensionMode.AUTO
-            exposureOffset = 0
-            flashMode = FlashMode.OFF
-            proOverrides = ProOverrides()
+            if (stillCurrentEpoch) {
+                previewSurface?.release()
+                previewSurface = null
+                previewSurfaceTexture = null
+                activeLens = LensType.WIDE
+                customZoomRatio = null
+                requestedExtension = ExtensionMode.AUTO
+                activeExtension = ExtensionMode.AUTO
+                failedExtension = null
+                streamsBuiltForExtension = ExtensionMode.AUTO
+                exposureOffset = 0
+                flashMode = FlashMode.OFF
+                proOverrides = ProOverrides()
+            }
             targetVideoFps = null
             pendingAfRegion = null
             aePrecaptureTracker.reset()
@@ -857,7 +911,7 @@ class CameraEngine(
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
-                        if (cameraDevice === camera) {
+                        if (cameraDevice === camera || generation == openGeneration) {
                             closeSessionAndDeviceLocked()
                             _sessionState.value = CameraSessionState.Idle
                         } else {
@@ -977,6 +1031,9 @@ class CameraEngine(
         }
         if (extensionSession != null) {
             beginExtensionCloseForTransitionLocked(reopenCamera = false)
+        } else if (configuringExtension != null && configuringExtension != ExtensionMode.AUTO) {
+            // Let in-flight createExtensionSession finish; onConfigured/onConfigureFailed will reconcile cleanly
+            return true
         } else {
             closeSessionsOnlyLocked()
             rebuildStreamsForCurrentConfigLocked()
@@ -1311,15 +1368,28 @@ class CameraEngine(
     private fun cancelAfLockLocked() {
         val device = cameraDevice ?: return
         val prevSurface = previewSurface ?: return
-        val stdSession = captureSession ?: return
+        val stdSession = captureSession
+        val extSession = extensionSession
         val localHandler = synchronized(threadLock) { cameraHandler } ?: return
+        val localExecutor = synchronized(threadLock) { cameraExecutor }
         try {
             val cancelBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(prevSurface)
                 CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
             }
-            stdSession.capture(cancelBuilder.build(), null, localHandler)
+            if (stdSession != null) {
+                stdSession.capture(cancelBuilder.build(), null, localHandler)
+            } else if (extSession != null &&
+                localExecutor != null &&
+                activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true
+            ) {
+                extSession.capture(
+                    cancelBuilder.build(),
+                    localExecutor,
+                    object : CameraExtensionSession.ExtensionCaptureCallback() {}
+                )
+            }
         } catch (_: Exception) {
             // Best-effort AF unlock
         }

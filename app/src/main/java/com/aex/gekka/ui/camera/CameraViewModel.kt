@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Pure Clean Architecture ViewModel consuming ONLY `:domain` contracts and Use Cases.
@@ -124,7 +125,9 @@ class CameraViewModel(
     private var thumbnailLoadJob: Job? = null
     private var presetThumbJob: Job? = null
     private var latestRawSnapshot: Bitmap? = null
+    @Volatile
     private var loadedLutPath: String? = null
+    private val isStoppingVideo = AtomicBoolean(false)
     @Volatile
     private var pendingAtomicLutCommit: Boolean = false
     @Volatile
@@ -1229,8 +1232,8 @@ class CameraViewModel(
             return
         }
 
+        _uiState.update { it.copy(isCapturing = true) }
         captureJob = viewModelScope.launch {
-            _uiState.update { it.copy(isCapturing = true) }
             try {
                 for (remaining in state.timerOption.seconds downTo 1) {
                     _uiState.update { it.copy(countdownSeconds = remaining) }
@@ -1515,13 +1518,17 @@ class CameraViewModel(
     override fun onCleared() {
         recordingTimerJob?.cancel()
         captureJob?.cancel()
-        val wasRecording = _uiState.value.isRecordingVideo
+        val wasRecording = _uiState.value.isRecordingVideo && isStoppingVideo.compareAndSet(false, true)
         val token = cameraSessionToken
         // Perform blocking teardown off the Main Thread on application-scoped IO dispatcher;
         // releaseSession(token) no-ops if a newly relaunched MainActivity already owns CameraEngine.
         teardownScope.launch {
             if (wasRecording) {
-                stopVideoRecording()
+                try {
+                    stopVideoRecording()
+                } finally {
+                    isStoppingVideo.set(false)
+                }
             }
             onReleaseShutterSound()
             cameraGateway.releaseSession(token)
@@ -1529,8 +1536,9 @@ class CameraViewModel(
     }
 
     private fun startActiveRecordingAsync(hasAudioPermission: Boolean) {
+        if (_uiState.value.isTransitioningVideo) return
+        _uiState.update { it.copy(isTransitioningVideo = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val preset = _uiState.value.activePreset
                 val targetFps = preset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
@@ -1597,11 +1605,12 @@ class CameraViewModel(
     }
 
     private fun stopActiveRecordingAsync(useTeardownScope: Boolean = false) {
+        if (!isStoppingVideo.compareAndSet(false, true)) return
         recordingTimerJob?.cancel()
         recordingTimerJob = null
+        _uiState.update { it.copy(isTransitioningVideo = true) }
         val targetScope = if (useTeardownScope) teardownScope else viewModelScope
         targetScope.launch {
-            _uiState.update { it.copy(isTransitioningVideo = true) }
             try {
                 val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
                 if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
@@ -1619,10 +1628,13 @@ class CameraViewModel(
                         feedbackId = ++feedbackSeq
                     )
                 }
-                savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
+                savedUri?.let { uri ->
+                    viewModelScope.launch { refreshLastPhotoThumbnail(uri) }
+                }
                 recomputePowerPolicy()
                 syncCameraTargetVideoFps()
             } finally {
+                isStoppingVideo.set(false)
                 _uiState.update { it.copy(isTransitioningVideo = false) }
             }
         }

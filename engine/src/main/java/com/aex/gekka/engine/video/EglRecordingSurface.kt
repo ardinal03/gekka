@@ -20,6 +20,7 @@ internal class EglRecordingSurface(
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
     fun initOnGlThread(): Boolean {
+        if (!inputSurface.isValid) return false
         val display = EGL14.eglGetCurrentDisplay()
         val context = EGL14.eglGetCurrentContext()
         if (display == EGL14.EGL_NO_DISPLAY || context == EGL14.EGL_NO_CONTEXT) return false
@@ -32,7 +33,9 @@ internal class EglRecordingSurface(
         )
         val attribs = intArrayOf(EGL14.EGL_NONE)
         for (config in candidateConfigs) {
-            val surface = EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
+            val surface = runCatching {
+                EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
+            }.getOrDefault(EGL14.EGL_NO_SURFACE)
             if (surface != EGL14.EGL_NO_SURFACE) {
                 eglDisplay = display
                 eglSurface = surface

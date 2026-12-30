@@ -558,25 +558,27 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
         val outW = (cropRect.width * scale).roundToInt().coerceAtLeast(1)
         val outH = (cropRect.height * scale).roundToInt().coerceAtLeast(1)
-        val target = createBitmap(
-            width = outW,
-            height = outH,
-            config = Bitmap.Config.ARGB_8888,
-            hasAlpha = true,
-            colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-        )
+        var target: Bitmap? = null
         return try {
+            val allocated = createBitmap(
+                width = outW,
+                height = outH,
+                config = Bitmap.Config.ARGB_8888,
+                hasAlpha = true,
+                colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            )
+            target = allocated
             val matrix = Matrix().apply {
                 postTranslate(-raw.width / 2f, -raw.height / 2f)
                 postConcat(buildExifMatrix(orientation = orientation, scale = 1f))
                 postTranslate(uprightW / 2f - cropRect.left, uprightH / 2f - cropRect.top)
                 if (scale < 1f) postScale(scale, scale)
             }
-            Canvas(target).drawBitmap(raw, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+            Canvas(allocated).drawBitmap(raw, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
             raw.recycle()
-            target
+            allocated
         } catch (t: Throwable) {
-            if (!target.isRecycled) target.recycle()
+            target?.let { if (!it.isRecycled) it.recycle() }
             if (!raw.isRecycled) raw.recycle()
             throw t
         }
