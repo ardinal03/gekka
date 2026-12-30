@@ -41,10 +41,10 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.DropdownMenu
@@ -421,7 +421,7 @@ fun GalleryPreviewBottomBar(
                 onClick = onShare
             )
             PreviewIconAction(
-                icon = Icons.Outlined.Tune,
+                icon = Icons.Outlined.Edit,
                 contentDescription = stringResource(R.string.action_edit),
                 enabled = canEdit,
                 onClick = onEnterEditMode

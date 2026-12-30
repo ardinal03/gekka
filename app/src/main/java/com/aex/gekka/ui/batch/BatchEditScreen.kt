@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,9 +41,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -73,9 +76,9 @@ import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen Batch Preset Studio (`v3.6-C`):
- * Apply 1 preset + intensity + Optical FX + 4-style Signature Frame to up to 20 photos at once,
- * tapping any thumbnail to inspect live WYSIWYG output before serial export.
+ * Full-screen Batch Preset Studio (`v3.6-C`, full-canvas architecture matching PhotoEditorScreen):
+ * - Edge-to-edge full-screen WYSIWYG photo canvas that never shrinks or jumps across tool tabs.
+ * - Floating top bar & fixed-height (`172dp`) bottom dock over smooth AMOLED gradient veils.
  */
 @Composable
 fun BatchEditScreen(
@@ -109,144 +112,163 @@ fun BatchEditScreen(
         }
     }
 
+    val topVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to GekkaColors.BackgroundPure.copy(alpha = 0.80f),
+                0.72f to GekkaColors.BackgroundPure.copy(alpha = 0.34f),
+                1.0f to Color.Transparent
+            )
+        )
+    }
+    val bottomVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.18f to GekkaColors.BackgroundPure.copy(alpha = 0.74f),
+                1.0f to GekkaColors.BackgroundPure.copy(alpha = 0.96f)
+            )
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+        // 1. Edge-to-edge full-screen WYSIWYG photo canvas (0px shrink or jump on tab switch)
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
         ) {
-            // Top bar: ← | Edit Banyak (N foto) | Simpan Semua
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onClose, enabled = !state.isExporting) {
+            val preview = state.activePreviewBitmap
+            if (state.photoUris.isEmpty()) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back),
-                        tint = GekkaColors.TextPrimary
+                        imageVector = Icons.Outlined.AddPhotoAlternate,
+                        contentDescription = null,
+                        tint = GekkaColors.AccentAmber,
+                        modifier = Modifier.size(44.dp)
                     )
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = stringResource(R.string.batch_title),
+                        text = stringResource(R.string.batch_empty_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = GekkaColors.TextPrimary
+                        color = GekkaColors.TextPrimary,
+                        textAlign = TextAlign.Center
                     )
-                    if (state.photoUris.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.batch_empty_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GekkaColors.TextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GekkaColors.AccentAmber)
+                            .clickable(role = Role.Button) { viewModel.setAddPickerOpen(true) }
+                            .padding(horizontal = 20.dp, vertical = 11.dp)
+                    ) {
                         Text(
-                            text = "${
-                                pluralStringResource(
-                                    R.plurals.batch_photo_count,
-                                    state.photoUris.size,
-                                    state.photoUris.size
-                                )
-                            } · ${
-                                stringResource(
-                                    R.string.batch_count_badge,
-                                    state.photoUris.size,
-                                    GekkaConstants.Storage.MAX_BATCH_PHOTOS
-                                )
-                            }",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = GekkaColors.TextSecondary
+                            text = stringResource(R.string.batch_empty_cta),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.Black
                         )
                     }
                 }
-                Text(
-                    text = stringResource(R.string.batch_save_all),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (state.canExport) GekkaColors.AccentAmber else GekkaColors.TextSecondary.copy(alpha = 0.4f),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(enabled = state.canExport, role = Role.Button) {
-                            haptics.shutterPress()
-                            viewModel.startBatchExport()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+            } else if (preview != null && !preview.isRecycled) {
+                Image(
+                    bitmap = preview.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
+        }
 
-            // Center WYSIWYG Preview Canvas or Empty Prompt
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = GekkaDimens.SpaceMd, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val preview = state.activePreviewBitmap
-                if (state.photoUris.isEmpty()) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AddPhotoAlternate,
-                            contentDescription = null,
-                            tint = GekkaColors.AccentAmber,
-                            modifier = Modifier.size(44.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.batch_empty_title),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = GekkaColors.TextPrimary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.batch_empty_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = GekkaColors.TextSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(GekkaColors.AccentAmber)
-                                .clickable(role = Role.Button) { viewModel.setAddPickerOpen(true) }
-                                .padding(horizontal = 20.dp, vertical = 11.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.batch_empty_cta),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.Black
+        // 2. Floating Top Bar over subtle top veil
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(topVeil)
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose, enabled = !state.isExporting) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.cd_back),
+                    tint = GekkaColors.TextPrimary
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.batch_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = GekkaColors.TextPrimary
+                )
+                if (state.photoUris.isNotEmpty()) {
+                    Text(
+                        text = "${
+                            pluralStringResource(
+                                R.plurals.batch_photo_count,
+                                state.photoUris.size,
+                                state.photoUris.size
                             )
-                        }
-                    }
-                } else if (preview != null && !preview.isRecycled) {
-                    Image(
-                        bitmap = preview.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                if (state.isRenderingPreview && state.photoUris.isNotEmpty()) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(18.dp),
-                        color = GekkaColors.AccentAmber,
-                        strokeWidth = 2.dp
+                        } · ${
+                            stringResource(
+                                R.string.batch_count_badge,
+                                state.photoUris.size,
+                                GekkaConstants.Storage.MAX_BATCH_PHOTOS
+                            )
+                        }",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GekkaColors.TextSecondary
                     )
                 }
             }
+            if (state.isRenderingPreview && state.photoUris.isNotEmpty()) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp),
+                    color = GekkaColors.AccentAmber,
+                    strokeWidth = 2.dp
+                )
+            }
+            Text(
+                text = stringResource(R.string.batch_save_all),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = if (state.canExport) GekkaColors.AccentAmber else GekkaColors.TextSecondary.copy(alpha = 0.4f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = state.canExport, role = Role.Button) {
+                        haptics.shutterPress()
+                        viewModel.startBatchExport()
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+        }
 
-            // Horizontal Selected Photos Strip
+        // 3. Floating Bottom Dock over smooth AMOLED gradient veil (fixed pane height = 0px jump)
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(bottomVeil)
+                .navigationBarsPadding()
+                .padding(top = 12.dp, bottom = 6.dp)
+        ) {
             if (state.photoUris.isNotEmpty()) {
                 BatchPhotoStrip(
                     photoUris = state.photoUris,
@@ -261,102 +283,112 @@ fun BatchEditScreen(
                 )
             }
 
-            // Compact 2-Tab Control Dock (Preset | Efek)
-            Column(
+            // Fixed-height 172dp container prevents any vertical jump between Preset & Effects
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0A0A0C))
-                    .padding(top = 6.dp, bottom = 6.dp)
+                    .height(172.dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                when (state.activeToolTab) {
-                    BatchToolTab.PRESET -> {
-                        PresetTabRow(
-                            tabs = state.availableTabs,
-                            activeTab = state.selectedTab,
-                            onSelectTab = viewModel::selectPresetTab
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        PresetCarousel(
-                            presets = state.visiblePresets,
-                            activePresetId = state.activePreset.id,
-                            onSelectPreset = { preset ->
-                                haptics.presetDetent()
-                                viewModel.selectPreset(preset)
-                            },
-                            previewThumbnails = state.presetThumbnails
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val isOriginal = state.activePreset.isOriginal
-                        val activeSituation = stringResource(GekkaStringMapper.presetSituationRes(state.activePreset))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = GekkaDimens.SpaceMd),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AnimatedContent(
-                                targetState = activeSituation,
-                                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
-                                label = "batch_preset_situation"
-                            ) { hint ->
-                                Text(
-                                    text = hint,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    color = if (isOriginal) {
-                                        GekkaColors.TextSecondary.copy(alpha = 0.48f)
-                                    } else {
-                                        GekkaColors.TextSecondary.copy(alpha = 0.80f)
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(max = 104.dp)
+                AnimatedContent(
+                    targetState = state.activeToolTab,
+                    transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
+                    label = "batch_tool_pane"
+                ) { tab ->
+                    when (tab) {
+                        BatchToolTab.PRESET -> {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                PresetTabRow(
+                                    tabs = state.availableTabs,
+                                    activeTab = state.selectedTab,
+                                    onSelectTab = viewModel::selectPresetTab
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                PresetCarousel(
+                                    presets = state.visiblePresets,
+                                    activePresetId = state.activePreset.id,
+                                    onSelectPreset = { preset ->
+                                        haptics.presetDetent()
+                                        viewModel.selectPreset(preset)
+                                    },
+                                    previewThumbnails = state.presetThumbnails
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                val isOriginal = state.activePreset.isOriginal
+                                val activeSituation = stringResource(
+                                    GekkaStringMapper.presetSituationRes(state.activePreset)
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = GekkaDimens.SpaceMd),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AnimatedContent(
+                                        targetState = activeSituation,
+                                        transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                                        label = "batch_preset_situation"
+                                    ) { hint ->
+                                        Text(
+                                            text = hint,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                            color = if (isOriginal) {
+                                                GekkaColors.TextSecondary.copy(alpha = 0.48f)
+                                            } else {
+                                                GekkaColors.TextSecondary.copy(alpha = 0.80f)
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 104.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    GekkaExpressiveSlider(
+                                        value = if (isOriginal) 0f else state.intensity,
+                                        onValueChange = viewModel::updateIntensity,
+                                        valueRange = 0f..1f,
+                                        enabled = !isOriginal,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            GekkaExpressiveSlider(
-                                value = if (isOriginal) 0f else state.intensity,
-                                onValueChange = viewModel::updateIntensity,
-                                valueRange = 0f..1f,
-                                enabled = !isOriginal,
-                                modifier = Modifier.weight(1f)
+                        }
+
+                        BatchToolTab.EFFECTS -> {
+                            EditorEffectsPane(
+                                opticalFx = state.opticalFx,
+                                signatureFrame = state.signatureFrame,
+                                onCycleGrain = viewModel::cycleGrain,
+                                onToggleGlow = viewModel::toggleGlow,
+                                onToggleDateStamp = viewModel::toggleDateStamp,
+                                onSelectSignatureFrame = viewModel::updateSignatureFrame
                             )
                         }
                     }
-
-                    BatchToolTab.EFFECTS -> {
-                        EditorEffectsPane(
-                            opticalFx = state.opticalFx,
-                            signatureFrame = state.signatureFrame,
-                            onCycleGrain = viewModel::cycleGrain,
-                            onToggleGlow = viewModel::toggleGlow,
-                            onToggleDateStamp = viewModel::toggleDateStamp,
-                            onSelectSignatureFrame = viewModel::updateSignatureFrame
-                        )
-                    }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                        .padding(horizontal = 36.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BatchTabButton(
-                        label = stringResource(R.string.editor_tab_preset),
-                        selected = state.activeToolTab == BatchToolTab.PRESET,
-                        hasIndicator = false,
-                        onClick = { viewModel.selectToolTab(BatchToolTab.PRESET) }
-                    )
-                    BatchTabButton(
-                        label = stringResource(R.string.editor_tab_effects),
-                        selected = state.activeToolTab == BatchToolTab.EFFECTS,
-                        hasIndicator = state.hasEffectsOverride && state.activeToolTab != BatchToolTab.EFFECTS,
-                        onClick = { viewModel.selectToolTab(BatchToolTab.EFFECTS) }
-                    )
-                }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .padding(horizontal = 36.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BatchTabButton(
+                    label = stringResource(R.string.editor_tab_preset),
+                    selected = state.activeToolTab == BatchToolTab.PRESET,
+                    hasIndicator = false,
+                    onClick = { viewModel.selectToolTab(BatchToolTab.PRESET) }
+                )
+                BatchTabButton(
+                    label = stringResource(R.string.editor_tab_effects),
+                    selected = state.activeToolTab == BatchToolTab.EFFECTS,
+                    hasIndicator = state.hasEffectsOverride && state.activeToolTab != BatchToolTab.EFFECTS,
+                    onClick = { viewModel.selectToolTab(BatchToolTab.EFFECTS) }
+                )
             }
         }
 

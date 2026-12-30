@@ -1,7 +1,11 @@
 package com.aex.gekka.ui.collage.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,23 +72,37 @@ internal fun CollageControlDock(
             .padding(top = 6.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        when (selectedTab) {
-            CollageToolTab.LAYOUT -> LayoutControlsPane(
-                spec = spec,
-                onSelectLayout = onSelectLayout,
-                onSelectAspectRatio = onSelectAspectRatio
-            )
-            CollageToolTab.PAPER -> PaperControlsPane(
-                spec = spec,
-                onSelectPaper = onSelectPaper,
-                onSelectSpacing = onSelectSpacing,
-                onToggleFooterStamp = onToggleFooterStamp
-            )
-            CollageToolTab.LOOK -> LookControlsPane(
-                selectedPresetId = spec.unifiedPresetId,
-                presets = presets,
-                onSelectPreset = onSelectUnifiedPreset
-            )
+        // Fixed-height pane container guarantees 0px canvas jump or rescale across all 3 tabs
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(94.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                label = "collage_dock_pane"
+            ) { tab ->
+                when (tab) {
+                    CollageToolTab.LAYOUT -> LayoutControlsPane(
+                        spec = spec,
+                        onSelectLayout = onSelectLayout,
+                        onSelectAspectRatio = onSelectAspectRatio
+                    )
+                    CollageToolTab.PAPER -> PaperControlsPane(
+                        spec = spec,
+                        onSelectPaper = onSelectPaper,
+                        onSelectSpacing = onSelectSpacing,
+                        onToggleFooterStamp = onToggleFooterStamp
+                    )
+                    CollageToolTab.LOOK -> LookControlsPane(
+                        selectedPresetId = spec.unifiedPresetId,
+                        presets = presets,
+                        onSelectPreset = onSelectUnifiedPreset
+                    )
+                }
+            }
         }
 
         Row(

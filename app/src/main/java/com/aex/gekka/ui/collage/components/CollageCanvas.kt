@@ -87,7 +87,7 @@ internal fun CollageCanvas(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         val maxW = with(density) { maxWidth.toPx() }.coerceAtLeast(64f)
