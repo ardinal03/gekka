@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.view.Surface
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.repository.VideoRecorderGateway
@@ -40,14 +41,20 @@ class LiveLutVideoRecorder(
     private var surfaceAttachBlockingCallback: ((Surface, Int, Int) -> Boolean)? = null
     @Volatile
     private var surfaceDetachBlockingCallback: (() -> Unit)? = null
+    @Volatile
+    private var surfacePauseCallback: ((Boolean) -> Unit)? = null
 
     @Volatile
     private var mediaRecorder: MediaRecorder? = null
+    private var isPaused: Boolean = false
     private var activeInputSurface: Surface? = null
     private var activePfd: ParcelFileDescriptor? = null
     private var activeUri: MediaUri? = null
     private var abortedUriPendingDiscard: MediaUri? = null
     private var activeAudioFocusRequest: AudioFocusRequest? = null
+    private val cachedSupportedQualities: List<VideoQualityOption> by lazy {
+        VideoEncoderSelector.supportedQualityOptions()
+    }
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
@@ -62,13 +69,17 @@ class LiveLutVideoRecorder(
     private val _recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     override val recordingState: StateFlow<VideoRecordingState> = _recordingState.asStateFlow()
 
+    override fun supportedVideoQualities(): List<VideoQualityOption> = cachedSupportedQualities
+
     fun bindGlSurfaceHooks(
         onAttachBlocking: (Surface, Int, Int) -> Boolean,
-        onDetachBlocking: () -> Unit
+        onDetachBlocking: () -> Unit,
+        onPauseChanged: (Boolean) -> Unit = {}
     ) {
         synchronized(hookLock) {
             surfaceAttachBlockingCallback = onAttachBlocking
             surfaceDetachBlockingCallback = onDetachBlocking
+            surfacePauseCallback = onPauseChanged
         }
     }
 
@@ -76,6 +87,7 @@ class LiveLutVideoRecorder(
         synchronized(hookLock) {
             surfaceAttachBlockingCallback = null
             surfaceDetachBlockingCallback = null
+            surfacePauseCallback = null
         }
     }
 
@@ -155,11 +167,17 @@ class LiveLutVideoRecorder(
             recorder.start()
 
             mediaRecorder = recorder
+            isPaused = false
             activeInputSurface = createdSurface
             activePfd = pfd
             activeUri = outputUri
             abortedUriPendingDiscard = null
-            _recordingState.value = VideoRecordingState.Recording(outputUri = outputUri, elapsedSeconds = 0)
+            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            _recordingState.value = VideoRecordingState.Recording(
+                outputUri = outputUri,
+                elapsedSeconds = 0,
+                isPaused = false
+            )
             true
         } catch (err: Throwable) {
             synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
@@ -173,20 +191,72 @@ class LiveLutVideoRecorder(
         }
     }
 
+    override fun pauseRecording(): Boolean = synchronized(recorderLock) {
+        val recorder = mediaRecorder ?: return false
+        val uri = activeUri ?: return false
+        if (isPaused) return true
+        // Gate GL frame submission BEFORE MediaRecorder.pause() so paused frames are never queued
+        synchronized(hookLock) { surfacePauseCallback }?.invoke(true)
+        val ok = try {
+            recorder.pause()
+            true
+        } catch (_: Throwable) {
+            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            false
+        }
+        if (ok) {
+            isPaused = true
+            val currentElapsed = (_recordingState.value as? VideoRecordingState.Recording)?.elapsedSeconds ?: 0
+            _recordingState.value = VideoRecordingState.Recording(
+                outputUri = uri,
+                elapsedSeconds = currentElapsed,
+                isPaused = true
+            )
+        }
+        ok
+    }
+
+    override fun resumeRecording(): Boolean = synchronized(recorderLock) {
+        val recorder = mediaRecorder ?: return false
+        val uri = activeUri ?: return false
+        if (!isPaused) return true
+        val ok = try {
+            recorder.resume()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+        if (ok) {
+            isPaused = false
+            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            val currentElapsed = (_recordingState.value as? VideoRecordingState.Recording)?.elapsedSeconds ?: 0
+            _recordingState.value = VideoRecordingState.Recording(
+                outputUri = uri,
+                elapsedSeconds = currentElapsed,
+                isPaused = false
+            )
+        }
+        ok
+    }
+
     override fun stopRecording(): Pair<MediaUri?, Boolean> = synchronized(recorderLock) {
         val recorder = mediaRecorder
         if (recorder == null) {
             val failedUri = abortedUriPendingDiscard
             abortedUriPendingDiscard = null
+            isPaused = false
+            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             _recordingState.value = VideoRecordingState.Idle
             return failedUri to false
         }
         val uri = activeUri
         val inputSurface = activeInputSurface
         mediaRecorder = null
+        isPaused = false
         activeInputSurface = null
         activeUri = null
         abortedUriPendingDiscard = null
+        synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
 
         // Synchronously detach GL EGLSurface BEFORE stopping MediaRecorder so GL thread never swaps on dead surface
         synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
@@ -212,9 +282,11 @@ class LiveLutVideoRecorder(
                 val uri = activeUri
                 val inputSurface = activeInputSurface
                 mediaRecorder = null
+                isPaused = false
                 activeInputSurface = null
                 activeUri = null
                 abortedUriPendingDiscard = uri
+                synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
 
                 synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
                 abandonRecordingAudioFocusLocked()

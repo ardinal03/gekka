@@ -117,7 +117,8 @@ fun CameraTopBar(
     onSelectTimer: (TimerOption) -> Unit,
     onSelectPhotoRatio: (PhotoAspectRatio) -> Unit,
     onSelectVideoQuality: (VideoQualityOption) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    supportedVideoQualities: List<VideoQualityOption> = ORDERED_TOP_VIDEO_QUALITIES
 ) {
     val haptic = LocalHapticFeedback.current
     var settingsGearRotation by remember { mutableFloatStateOf(0f) }
@@ -202,6 +203,7 @@ fun CameraTopBar(
                 captureMode = captureMode,
                 selectedRatio = photoAspectRatio,
                 selectedQuality = videoQuality,
+                supportedVideoQualities = supportedVideoQualities,
                 shadow = textShadow,
                 onSelectRatio = { ratio ->
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -584,6 +586,7 @@ private fun InlineFormatSelectorRow(
     captureMode: CaptureMode,
     selectedRatio: PhotoAspectRatio,
     selectedQuality: VideoQualityOption,
+    supportedVideoQualities: List<VideoQualityOption>,
     shadow: Shadow,
     onSelectRatio: (PhotoAspectRatio) -> Unit,
     onSelectQuality: (VideoQualityOption) -> Unit
@@ -607,7 +610,10 @@ private fun InlineFormatSelectorRow(
                 )
             }
         } else {
-            ORDERED_TOP_VIDEO_QUALITIES.forEach { quality ->
+            val visibleQualities = ORDERED_TOP_VIDEO_QUALITIES
+                .filter { it in supportedVideoQualities }
+                .ifEmpty { listOf(VideoQualityOption.FHD_1080_30) }
+            visibleQualities.forEach { quality ->
                 val labelRes = when (quality) {
                     VideoQualityOption.FHD_1080_30 -> R.string.video_quality_seg_1080_30
                     VideoQualityOption.FHD_1080_60 -> R.string.video_quality_seg_1080_60

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.GalleryPhotoItem
+import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.theme.GekkaColors
 import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -69,7 +70,9 @@ fun GalleryPreviewCarousel(
     onToggleChrome: () -> Unit,
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isGrabbingVideoFrame: Boolean = false,
+    onGrabVideoFrame: (videoUri: MediaUri, positionMs: Long) -> Unit = { _, _ -> }
 ) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -210,7 +213,9 @@ fun GalleryPreviewCarousel(
                             isPagerScrolling = pagerState.isScrollInProgress,
                             isDismissing = isActivityExiting || dismissOffsetY.value > 2f,
                             showChrome = showChrome,
-                            onSingleTap = onToggleChrome
+                            onSingleTap = onToggleChrome,
+                            isGrabbingFrame = isGrabbingVideoFrame && isCurrent,
+                            onGrabFrame = { posMs -> onGrabVideoFrame(item.uri, posMs) }
                         )
                     } else {
                         ZoomablePreviewPage(

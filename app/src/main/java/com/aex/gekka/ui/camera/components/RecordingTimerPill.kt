@@ -28,14 +28,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aex.gekka.R
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
 import java.util.Locale
 
 @Composable
-fun RecordingTimerPill(elapsedSeconds: Int) {
+fun RecordingTimerPill(
+    elapsedSeconds: Int,
+    isPaused: Boolean = false
+) {
     val minutes = elapsedSeconds / 60
     val seconds = elapsedSeconds % 60
     val formatted = String.format(Locale.US, "%02d:%02d", minutes, seconds)
@@ -81,9 +87,9 @@ fun RecordingTimerPill(elapsedSeconds: Int) {
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .graphicsLayer { alpha = dotAlpha }
+                .graphicsLayer { alpha = if (isPaused) 1f else dotAlpha }
                 .clip(CircleShape)
-                .background(GekkaColors.AccentShutterRed)
+                .background(if (isPaused) GekkaColors.AccentAmber else GekkaColors.AccentShutterRed)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -94,7 +100,20 @@ fun RecordingTimerPill(elapsedSeconds: Int) {
                 fontFeatureSettings = "tnum",
                 shadow = shadow
             ),
-            color = GekkaColors.TextPrimary
+            color = if (isPaused) GekkaColors.AccentAmber else GekkaColors.TextPrimary
         )
+        if (isPaused) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.video_state_paused).uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    shadow = shadow
+                ),
+                color = GekkaColors.AccentAmber
+            )
+        }
     }
 }

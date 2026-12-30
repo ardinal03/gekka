@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
@@ -95,7 +96,9 @@ fun GalleryVideoPreviewPage(
     isPagerScrolling: Boolean,
     isDismissing: Boolean,
     showChrome: Boolean,
-    onSingleTap: () -> Unit
+    onSingleTap: () -> Unit,
+    isGrabbingFrame: Boolean = false,
+    onGrabFrame: (positionMs: Long) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -284,6 +287,7 @@ fun GalleryVideoPreviewPage(
             OneUiVideoControlStrip(
                 isPlaying = isPlaying,
                 isMuted = isMuted,
+                isGrabbingFrame = isGrabbingFrame,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 onTogglePlayPause = {
@@ -314,6 +318,11 @@ fun GalleryVideoPreviewPage(
                     val nextMuted = !isMuted
                     isMuted = nextMuted
                     playerHolder.setMuted(nextMuted)
+                },
+                onGrabFrame = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val livePos = playerHolder.currentPositionOrNull() ?: positionMs
+                    onGrabFrame(livePos.toLong().coerceAtLeast(0L))
                 }
             )
         }
@@ -324,11 +333,13 @@ fun GalleryVideoPreviewPage(
 private fun OneUiVideoControlStrip(
     isPlaying: Boolean,
     isMuted: Boolean,
+    isGrabbingFrame: Boolean,
     positionMs: Int,
     durationMs: Int,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Int) -> Unit,
-    onToggleMute: () -> Unit
+    onToggleMute: () -> Unit,
+    onGrabFrame: () -> Unit
 ) {
     val safeDuration = durationMs.coerceAtLeast(1)
     val fraction = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
@@ -388,6 +399,26 @@ private fun OneUiVideoControlStrip(
             tint = if (isMuted) GekkaColors.TextPrimary.copy(alpha = 0.86f) else GekkaColors.AccentAmber,
             onClick = onToggleMute
         )
+
+        if (isGrabbingFrame) {
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = GekkaColors.AccentAmber,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            OneUiCircleControl(
+                icon = Icons.Outlined.PhotoCamera,
+                contentDescription = stringResource(R.string.cd_grab_video_frame),
+                tint = GekkaColors.TextPrimary.copy(alpha = 0.90f),
+                onClick = onGrabFrame
+            )
+        }
     }
 }
 

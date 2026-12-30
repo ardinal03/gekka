@@ -25,8 +25,8 @@ max_lines: 100
 | `shader/ViewfinderFreezeBuffer.kt` | `ViewfinderFreezeBuffer` | GPU-to-GPU FBO snapshot & `glBlitFramebuffer` hold eliminating black viewfinder flashes on pause/resume |
 | `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` (`RENDERMODE_WHEN_DIRTY`, 1-shot raw snapshot capture, paused LUT flush, recording detach safety, dynamic sub-viewport) |
 | `video/EglRecordingSurface.kt` | `EglRecordingSurface` | Secondary EGL14 window surface matching `EGL_CONFIG_ID` (ES3->ES2 fallback) for `MediaRecorder` |
-| `video/VideoEncoderSelector.kt` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) 4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
-| `video/LiveLutVideoRecorder.kt` | `LiveLutVideoRecorder` | Thread-safe Android 12+ `MediaRecorder` (`@Volatile`, error/audio-focus async self-teardown, mic fallback) |
+| `video/VideoEncoderSelector.kt` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) quality prober (`supportedQualityOptions`), 4K/1080p/720p fallback & MP4 `orientationHint` |
+| `video/LiveLutVideoRecorder.kt` | `LiveLutVideoRecorder` | Thread-safe Android 12+ `MediaRecorder` (`pause`/`resume` + GL frame gate, error/audio-focus self-teardown, mic fallback) |
 | `camera/DeviceCameraProfile.kt` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom, OIS, Video/Preview Stabilization, ISO/EV/shutter/focus & Extension discovery |
 | `camera/CameraSizeSelector.kt` | `CameraSizeSelector` | Optimal preview & ~12MP flagship still JPEG stream (`MAX_STILL_EDGE = 4096`) picker |
 | `camera/FpsRangeSelector.kt` | `FpsRangeSelector` | Selects `CONTROL_AE_TARGET_FPS_RANGE` (photo preview 60fps / still auto / video fixed 30 or 60fps) |

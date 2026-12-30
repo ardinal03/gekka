@@ -152,6 +152,26 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         requestRender()
     }
 
+    /**
+     * Captures a high-resolution live-LUT graded snapshot of the active OES camera frame on the
+     * GL thread without interrupting Camera2 or an active MediaRecorder session.
+     */
+    fun captureGradedVideoSnapshot(
+        maxLongEdgePx: Int = 1920,
+        onCaptured: (Bitmap?) -> Unit
+    ) {
+        if (isGlThreadPaused) {
+            onCaptured(null)
+            return
+        }
+        renderer.requestGradedSnapshot(maxLongEdgePx, onCaptured)
+        requestRender()
+    }
+
+    fun setRecordingPaused(paused: Boolean) {
+        renderer.setRecordingPaused(paused)
+    }
+
     fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
@@ -412,13 +432,20 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         private val glRenderer = PresetGlRenderer()
         private val freezeBuffer = ViewfinderFreezeBuffer()
         private val snapshotCapturer = PreviewSnapshotCapturer()
+        private val gradedSnapshotCapturer = PreviewSnapshotCapturer()
         private var recordingSurface: EglRecordingSurface? = null
         private var lastVideoPtsNs: Long = 0L
 
         @Volatile
+        private var isRecordingPaused: Boolean = false
+        @Volatile
         private var pendingSnapshotEdgePx: Int = 144
         @Volatile
         private var pendingSnapshotCallback: ((Bitmap?) -> Unit)? = null
+        @Volatile
+        private var pendingGradedSnapshotMaxEdgePx: Int = 1920
+        @Volatile
+        private var pendingGradedSnapshotCallback: ((Bitmap?) -> Unit)? = null
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
@@ -472,6 +499,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             hasActiveRecordingSurface = false
             freezeBuffer.releaseOnGlThread()
             snapshotCapturer.onContextLost()
+            gradedSnapshotCapturer.onContextLost()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
@@ -711,10 +739,42 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 snapCb(snapshot)
             }
 
-            // 2. Feed MediaRecorder ONLY when a real new camera frame arrived, using monotonic
-            // CLOCK_MONOTONIC timestamps aligned with AudioRecord (zero boottime A/V desync or duplicate PTS)
+            // 1c. Optional 1-shot graded live-LUT snapshot taken while recording video
+            val gradedSnapCb = pendingGradedSnapshotCallback
+            if (gradedSnapCb != null && hasEverReceivedFrame && flipAnimStartMs == 0L) {
+                pendingGradedSnapshotCallback = null
+                val maxEdge = pendingGradedSnapshotMaxEdgePx
+                val refW = (recordingSurface?.width ?: baseW).coerceAtLeast(1)
+                val refH = (recordingSurface?.height ?: baseH).coerceAtLeast(1)
+                val (snapW, snapH) = if (refH >= refW) {
+                    val h = maxEdge.coerceAtMost(1920)
+                    val w = ((h.toFloat() * refW.toFloat() / refH.toFloat()).roundToInt())
+                        .coerceIn(64, 1920)
+                    w to h
+                } else {
+                    val w = maxEdge.coerceAtMost(1920)
+                    val h = ((w.toFloat() * refH.toFloat() / refW.toFloat()).roundToInt())
+                        .coerceIn(64, 1920)
+                    w to h
+                }
+                computeCroppedTexMatrix(targetW = snapW, targetH = snapH)
+                val snapshot = gradedSnapshotCapturer.captureRectOnGlThread(snapW, snapH) { w, h, fboId ->
+                    glRenderer.drawFrame(
+                        texMatrix = finalTexMatrix,
+                        grade = baseGrade,
+                        viewportWidth = w,
+                        viewportHeight = h,
+                        timeSec = elapsedSec,
+                        restoreFboId = fboId
+                    )
+                }
+                gradedSnapCb(snapshot)
+            }
+
+            // 2. Feed MediaRecorder ONLY when a real new camera frame arrived and not paused,
+            // using monotonic CLOCK_MONOTONIC timestamps aligned with AudioRecord
             val rec = recordingSurface
-            if (rec != null && frameUpdated) {
+            if (rec != null && frameUpdated && !isRecordingPaused) {
                 val nowMono = System.nanoTime()
                 val pts = if (lastVideoPtsNs > 0L && nowMono <= lastVideoPtsNs) {
                     lastVideoPtsNs + 1_000L
@@ -835,15 +895,26 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             pendingSnapshotCallback = onCaptured
         }
 
+        fun requestGradedSnapshot(maxEdgePx: Int, onCaptured: (Bitmap?) -> Unit) {
+            pendingGradedSnapshotMaxEdgePx = maxEdgePx.coerceIn(480, 1920)
+            pendingGradedSnapshotCallback = onCaptured
+        }
+
+        fun setRecordingPaused(paused: Boolean) {
+            isRecordingPaused = paused
+        }
+
         fun applyLutOnGlThread(lutData: CubeLutData?) {
             glRenderer.setActiveLut(lutData)
         }
 
         fun releaseOnGlThread() {
             pendingSnapshotCallback = null
+            pendingGradedSnapshotCallback = null
             detachRecordingOnGlThread()
             freezeBuffer.releaseOnGlThread()
             snapshotCapturer.releaseOnGlThread()
+            gradedSnapshotCapturer.releaseOnGlThread()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null

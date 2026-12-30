@@ -30,26 +30,43 @@ class PreviewSnapshotCapturer {
         drawNeutralQuad: (Int, Int) -> Unit
     ): Bitmap? {
         val targetEdge = edgePx.coerceIn(64, 256)
-        if (!ensureResources(targetEdge, targetEdge)) return null
+        return captureRectOnGlThread(targetEdge, targetEdge) { w, h, _ ->
+            drawNeutralQuad(w, h)
+        }
+    }
+
+    /**
+     * Captures an arbitrary aspect-matched offscreen FBO snapshot (up to `1920px` long edge) on the
+     * active GL thread, passing the bound `fboId` so multi-pass shaders like [HalationBloomPass]
+     * restore the snapshot FBO cleanly.
+     */
+    fun captureRectOnGlThread(
+        targetWidth: Int,
+        targetHeight: Int,
+        drawQuad: (width: Int, height: Int, boundFboId: Int) -> Unit
+    ): Bitmap? {
+        val w = targetWidth.coerceIn(64, 1920)
+        val h = targetHeight.coerceIn(64, 1920)
+        if (!ensureResources(w, h)) return null
 
         val prevFbo = IntArray(1)
         GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, prevFbo, 0)
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
-        GLES30.glViewport(0, 0, targetEdge, targetEdge)
+        GLES30.glViewport(0, 0, w, h)
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
 
-        drawNeutralQuad(targetEdge, targetEdge)
+        drawQuad(w, h, fboId)
 
-        val rowBytes = targetEdge * 4
-        val totalBytes = rowBytes * targetEdge
+        val rowBytes = w * 4
+        val totalBytes = rowBytes * h
         val rawBuffer = ByteBuffer.allocateDirect(totalBytes).order(ByteOrder.nativeOrder())
         GLES30.glReadPixels(
             0,
             0,
-            targetEdge,
-            targetEdge,
+            w,
+            h,
             GLES30.GL_RGBA,
             GLES30.GL_UNSIGNED_BYTE,
             rawBuffer
@@ -62,16 +79,16 @@ class PreviewSnapshotCapturer {
 
         // Flip GL bottom-origin rows into Android top-origin Bitmap rows.
         val uprightArray = ByteArray(totalBytes)
-        for (y in 0 until targetEdge) {
-            val srcOffset = (targetEdge - 1 - y) * rowBytes
+        for (y in 0 until h) {
+            val srcOffset = (h - 1 - y) * rowBytes
             val dstOffset = y * rowBytes
             System.arraycopy(rawArray, srcOffset, uprightArray, dstOffset, rowBytes)
         }
 
         return runCatching {
             createBitmap(
-                width = targetEdge,
-                height = targetEdge,
+                width = w,
+                height = h,
                 config = Bitmap.Config.ARGB_8888,
                 hasAlpha = true,
                 colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)

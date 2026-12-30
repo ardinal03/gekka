@@ -24,6 +24,7 @@ import com.aex.gekka.domain.preset.CubeLutData
 
 sealed interface CameraFeedback {
     data object PhotoSaved : CameraFeedback
+    data object SnapshotSaved : CameraFeedback
     data object VideoSaved : CameraFeedback
     data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
@@ -62,7 +63,9 @@ data class CameraUiState(
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
+    val supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
     val videoStabilizationEnabled: Boolean = true,
+    val recordVideoAudio: Boolean = true,
     val mirrorFrontCamera: Boolean = true,
     val keepOriginalPhoto: Boolean = false,
     val activeSceneBoost: PhotoSceneBoost = PhotoSceneBoost.STANDARD,
@@ -81,6 +84,8 @@ data class CameraUiState(
     val pendingDevelopCount: Int = 0,
     val powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER,
     val isRecordingVideo: Boolean = false,
+    val isVideoPaused: Boolean = false,
+    val isTakingVideoSnapshot: Boolean = false,
     val isTransitioningVideo: Boolean = false,
     val recordingSeconds: Int = 0,
     val countdownSeconds: Int = 0,

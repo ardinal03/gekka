@@ -29,6 +29,9 @@ BottomModeRow ("VIDEO") -> CameraViewModel
        3. LiveLutVideoRecorder.startRecording() [VideoEncoderSelector -> MediaRecorder -> EglRecordingSurface]
        4. PresetGlRenderer dual-renders every OES frame (unthrottled base grade) to Preview + MediaRecorder surface
        5. Clear isTransitioningVideo = false atomically; display RecordingTimerPill (pulsing red dot + MM:SS)
+  -> Active REC Controls (`v3.7`):
+       - Left `54dp` button: 1-tap Pause/Resume (`MediaRecorder.pause()/resume()` + GL recording gate); timer freezes & switches dot to Warm Amber `JEDA`/`PAUSED`
+       - Right `54dp` button: 1-tap Live-LUT Video Snapshot (captures live graded OES frame via `captureGradedVideoSnapshot` -> `DCIM/Gekka/GEKKA_*.jpg` without interrupting recording)
   -> Stop Tap (or Error / Audio Focus Loss):
        1. StopVideoRecordingUseCase -> LiveLutVideoRecorder.stopRecording()
        2. Detach EglRecordingSurface (pendingRecordingDetach flushed even across preserveEGLContextOnPause)
@@ -37,14 +40,14 @@ BottomModeRow ("VIDEO") -> CameraViewModel
             - false -> MediaRepository.discardPendingMedia(uri) & return null (never leaves corrupt MP4)
 ```
 
-## 2. Quality & Frame Rate Options (`VideoQualityOption`)
+## 2. Hardware-Honest Quality & Frame Rate Options (`VideoQualityOption`)
 Configurable directly 1-tap from `CameraTopBar` (`Kualitas` in Video mode — zero duplicate row in Settings):
 - `FHD_30` (`1920×1080 @ 30fps`)
 - `FHD_60` (`1920×1080 @ 60fps`)
 - `UHD_30` (`3840×2160 @ 30fps`, default)
 - `UHD_60` (`3840×2160 @ 60fps`)
 
-`VideoEncoderSelector` probes hardware AVC capabilities via `MediaCodecList` with graceful fallback (`4K -> 1080p -> 720p`) and sets exact right-angle MP4 `orientationHint` from `DeviceOrientationTracker`.
+`VideoEncoderSelector.supportedQualityOptions()` probes hardware AVC capabilities via `MediaCodecList` so unsupported options (such as `4K 60` on Galaxy A73 5G) are hidden from `CameraTopBar` and auto-clamped cleanly, while Galaxy S25 Ultra exposes all 4 modes. `DeviceOrientationTracker.reset()` runs on resume so flat-desk captures default cleanly to upright `0°`.
 
 ## 3. Mid-Recording Live Preset Switching (`ADR-021`)
 - **Allowed during active REC**: User can switch presets / adjust live GPU LUT & sliders smoothly mid-recording (`PresetGlRenderer` updates uniforms immediately on the next frame).
@@ -52,7 +55,8 @@ Configurable directly 1-tap from `CameraTopBar` (`Kualitas` in Video mode — ze
 
 ## 4. Resilience & Edge-Case Rules
 - **Unthrottled Video Output**: Even under `MODERATE`/`SEVERE` thermal status, `GekkaViewfinderSurface` always renders the full unthrottled grade to `EglRecordingSurface` with monotonic `st.timestamp` PTS.
-- **Audio & Mic Fallback**: Requests `RECORD_AUDIO` gracefully; if denied or unavailable, records clean silent video without blocking capture.
+- **Audio, 1-Tap Mic Mute & Fallback**: Persisted `AppSettings.recordVideoAudio` (default ON) is toggleable 1-tap in Video `QuickControlTray` (`Suara Mic`: `Nyala`/`Bisu` in a clean `2×2` grid). Requests `RECORD_AUDIO` gracefully; if denied, muted, or unavailable, records clean silent video without blocking capture.
+- **Gallery Video Frame Grab (`v3.7`)**: Inline `GalleryVideoPreviewPage` includes a 1-tap Camera button (`VideoFrameExtractor`) saving the current playback timestamp frame directly into `DCIM/Gekka/GEKKA_*_frame.jpg`.
 - **Error / Audio-Focus Self-Teardown**: On `MediaRecorder.OnErrorListener` or permanent audio-focus loss, `LiveLutVideoRecorder` triggers `abortActiveRecorderAsync()`, explicitly releases `activeInputSurface`, retains `abortedUriPendingDiscard` for `stopRecording()` cleanup, and emits `VideoRecordingState.Error` — which `CameraViewModel` handles even while `isTransitioningVideo == true`.
 - **EGL Surface Safety**: `GekkaViewfinderSurface` cancels attach timeouts cleanly and flushes `pendingRecordingDetach` across pause/resume so no `Surface.release` leaks occur.
 - **Hardware Video Stabilization & 1-Tap Torch LED (`ADR-025`)**: In Video mode, automatically engages API 33+ `CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION` (S25U fused OIS+EIS, fallback `MODE_ON`, setting discrete OIS `OFF` per HAL contract to avoid warble) controlled by `AppSettings.videoStabilizationEnabled` (default **ON**, toggleable in Settings for tripod use). Tapping the top-bar Flash icon in Video mode toggles the rear continuous **`FLASH_MODE_TORCH`** directly (`Mati ↔ Nyala`, disabled on Front, auto-cleared on mode switch or host pause).

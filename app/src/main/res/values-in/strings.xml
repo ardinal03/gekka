@@ -305,4 +305,16 @@
     <string name="shortcut_edit_long">Edit Foto di Gekka</string>
     <string name="shortcut_video_short">Rekam Video</string>
     <string name="shortcut_video_long">Rekam Video Live-LUT</string>
+
+    <!-- v3.7 Video Focus: Pause/Resume, Snapshot, Mic Mute & Gallery Frame Grab -->
+    <string name="video_state_paused">Jeda</string>
+    <string name="cd_resume_video">Lanjutkan rekam video</string>
+    <string name="cd_video_snapshot">Ambil foto saat merekam</string>
+    <string name="tray_video_mic">Suara Mic</string>
+    <string name="video_mic_on">Nyala</string>
+    <string name="video_mic_muted">Bisu</string>
+    <string name="feedback_snapshot_saved">Foto diambil ke DCIM/Gekka</string>
+    <string name="cd_grab_video_frame">Ambil foto dari video</string>
+    <string name="editor_video_frame_saved">Foto diambil dari video</string>
+    <string name="editor_video_frame_failed">Gagal mengambil foto dari video</string>
 </resources>

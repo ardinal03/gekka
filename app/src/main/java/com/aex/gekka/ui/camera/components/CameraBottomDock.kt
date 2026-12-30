@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -283,12 +285,16 @@ fun BottomThumbBar(
     captureMode: CaptureMode,
     isCapturing: Boolean,
     isRecordingVideo: Boolean,
+    isVideoPaused: Boolean = false,
+    isTakingVideoSnapshot: Boolean = false,
     hasFrontCamera: Boolean,
     lastPhotoThumbnail: Bitmap?,
     onGalleryClick: () -> Unit,
     onGalleryLongClick: () -> Unit = onGalleryClick,
     onGalleryThumbBoundsChanged: (left: Float, top: Float, right: Float, bottom: Float) -> Unit = { _, _, _, _ -> },
     onShutterClick: () -> Unit,
+    onPauseResumeClick: () -> Unit = {},
+    onVideoSnapshotClick: () -> Unit = {},
     onFlipClick: () -> Unit,
     pendingDevelopCount: Int = 0
 ) {
@@ -349,58 +355,89 @@ fun BottomThumbBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
-        val galleryLongClickLabel = stringResource(R.string.cd_gallery_long_press)
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .onGloballyPositioned { coords ->
-                    val rect = coords.boundsInWindow()
-                    onGalleryThumbBoundsChanged(rect.left, rect.top, rect.right, rect.bottom)
-                }
-                .graphicsLayer {
-                    scaleX = thumbPopScale.value
-                    scaleY = thumbPopScale.value
-                }
-                .clip(CircleShape)
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(
-                        bounded = true,
-                        color = Color.White.copy(alpha = 0.22f)
+        if (isRecordingVideo) {
+            val pauseBorderColor = if (isVideoPaused) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.28f)
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.44f))
+                    .border(1.5.dp, pauseBorderColor, CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = true,
+                            color = GekkaColors.AccentAmber.copy(alpha = 0.26f)
+                        ),
+                        enabled = !isCapturing,
+                        role = Role.Button,
+                        onClick = onPauseResumeClick
                     ),
-                    enabled = secondaryEnabled,
-                    role = Role.Button,
-                    onClick = onGalleryClick,
-                    onLongClickLabel = galleryLongClickLabel,
-                    onLongClick = onGalleryLongClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (thumbImage != null) {
-                Image(
-                    bitmap = thumbImage,
-                    contentDescription = stringResource(R.string.cd_gallery),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CircleShape)
-                )
-            } else {
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
-                    imageVector = Icons.Outlined.PhotoLibrary,
-                    contentDescription = stringResource(R.string.cd_gallery),
-                    tint = if (secondaryEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
+                    imageVector = if (isVideoPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    contentDescription = stringResource(
+                        if (isVideoPaused) R.string.cd_resume_video else R.string.cd_pause_video
+                    ),
+                    tint = if (isVideoPaused) GekkaColors.AccentAmber else GekkaColors.TextPrimary,
                     modifier = Modifier.size(26.dp)
                 )
             }
-            if (pendingDevelopCount > 0) {
-                CircularProgressIndicator(
-                    color = GekkaColors.AccentAmber,
-                    trackColor = Color.Black.copy(alpha = 0.35f),
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.fillMaxSize()
-                )
+        } else {
+            val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
+            val galleryLongClickLabel = stringResource(R.string.cd_gallery_long_press)
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .onGloballyPositioned { coords ->
+                        val rect = coords.boundsInWindow()
+                        onGalleryThumbBoundsChanged(rect.left, rect.top, rect.right, rect.bottom)
+                    }
+                    .graphicsLayer {
+                        scaleX = thumbPopScale.value
+                        scaleY = thumbPopScale.value
+                    }
+                    .clip(CircleShape)
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = true,
+                            color = Color.White.copy(alpha = 0.22f)
+                        ),
+                        enabled = secondaryEnabled,
+                        role = Role.Button,
+                        onClick = onGalleryClick,
+                        onLongClickLabel = galleryLongClickLabel,
+                        onLongClick = onGalleryLongClick
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (thumbImage != null) {
+                    Image(
+                        bitmap = thumbImage,
+                        contentDescription = stringResource(R.string.cd_gallery),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoLibrary,
+                        contentDescription = stringResource(R.string.cd_gallery),
+                        tint = if (secondaryEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                if (pendingDevelopCount > 0) {
+                    CircularProgressIndicator(
+                        color = GekkaColors.AccentAmber,
+                        trackColor = Color.Black.copy(alpha = 0.35f),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
 
@@ -436,34 +473,71 @@ fun BottomThumbBar(
             )
         }
 
-        val flipEnabled = hasFrontCamera && secondaryEnabled
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(
-                        bounded = true,
-                        color = Color.White.copy(alpha = 0.22f)
-                    ),
-                    enabled = flipEnabled,
-                    role = Role.Button,
-                    onClick = {
-                        flipTargetRotation += 180f
-                        onFlipClick()
-                    }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Cached,
-                contentDescription = stringResource(R.string.cd_flip_camera),
-                tint = if (flipEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
+        if (isRecordingVideo) {
+            // Live-LUT Video Snapshot mini-shutter (1-tap graded photo while recording)
+            val snapEnabled = !isCapturing && !isTakingVideoSnapshot
+            val snapCd = stringResource(R.string.cd_video_snapshot)
+            Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .rotate(flipRotation)
-            )
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = if (snapEnabled) 0.90f else 0.35f), CircleShape)
+                    .semantics { contentDescription = snapCd }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = true,
+                            color = Color.White.copy(alpha = 0.26f)
+                        ),
+                        enabled = snapEnabled,
+                        role = Role.Button,
+                        onClick = onVideoSnapshotClick
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isTakingVideoSnapshot) {
+                                GekkaColors.AccentAmber
+                            } else {
+                                GekkaColors.TextPrimary.copy(alpha = if (snapEnabled) 0.94f else 0.38f)
+                            }
+                        )
+                )
+            }
+        } else {
+            val flipEnabled = hasFrontCamera && secondaryEnabled
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(
+                            bounded = true,
+                            color = Color.White.copy(alpha = 0.22f)
+                        ),
+                        enabled = flipEnabled,
+                        role = Role.Button,
+                        onClick = {
+                            flipTargetRotation += 180f
+                            onFlipClick()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Cached,
+                    contentDescription = stringResource(R.string.cd_flip_camera),
+                    tint = if (flipEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .rotate(flipRotation)
+                )
+            }
         }
     }
 }

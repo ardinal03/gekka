@@ -1,7 +1,9 @@
 package com.aex.gekka.ui.camera
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.SystemClock
+import java.io.ByteArrayOutputStream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
@@ -38,8 +40,11 @@ import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
+import com.aex.gekka.domain.usecase.PauseVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.gekka.domain.usecase.ResumeVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
+import com.aex.gekka.domain.usecase.SaveVideoSnapshotUseCase
 import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
@@ -87,6 +92,10 @@ class CameraViewModel(
     private val onReleaseShutterSound: () -> Unit = {},
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
+    private val pauseVideoRecording: PauseVideoRecordingUseCase? = null,
+    private val resumeVideoRecording: ResumeVideoRecordingUseCase? = null,
+    private val saveVideoSnapshot: SaveVideoSnapshotUseCase? = null,
+    private val supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
     private val videoRecordingStateFlow: StateFlow<VideoRecordingState> = MutableStateFlow(VideoRecordingState.Idle),
     private val hasEnoughStorage: (Long) -> Boolean = { true },
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
@@ -130,6 +139,8 @@ class CameraViewModel(
                 SimpleTweak.DEFAULT,
                 BuiltInPresets.DEFAULT.defaultOpticalFx
             ),
+            supportedVideoQualities = supportedVideoQualities.ifEmpty { listOf(VideoQualityOption.FHD_1080_30) },
+            videoQuality = resolveSupportedVideoQuality(VideoQualityOption.UHD_4K_30, supportedVideoQualities),
             showStandardModeBanner = deviceIdentity.isStandardFallback
         )
     )
@@ -163,10 +174,18 @@ class CameraViewModel(
         }
         viewModelScope.launch {
             videoRecordingStateFlow.collect { recState ->
-                if (recState is VideoRecordingState.Error &&
-                    (_uiState.value.isRecordingVideo || _uiState.value.isTransitioningVideo)
-                ) {
-                    stopActiveRecordingAsync()
+                when (recState) {
+                    is VideoRecordingState.Recording -> {
+                        if (_uiState.value.isVideoPaused != recState.isPaused) {
+                            _uiState.update { it.copy(isVideoPaused = recState.isPaused) }
+                        }
+                    }
+                    is VideoRecordingState.Error -> {
+                        if (_uiState.value.isRecordingVideo || _uiState.value.isTransitioningVideo) {
+                            stopActiveRecordingAsync()
+                        }
+                    }
+                    VideoRecordingState.Idle -> Unit
                 }
             }
         }
@@ -296,7 +315,11 @@ class CameraViewModel(
                 presetList to settings
             }.collect { (presetList, settings) ->
                 signatureFrameConfig = settings.signatureFrame
-                videoQualityOption = settings.videoQuality
+                val effectiveVideoQuality = resolveSupportedVideoQuality(
+                    requested = settings.videoQuality,
+                    supported = supportedVideoQualities
+                )
+                videoQualityOption = effectiveVideoQuality
 
                 var resolvedActive: CameraPreset = BuiltInPresets.DEFAULT
                 var proToApply = ProOverrides(enabled = false)
@@ -345,8 +368,9 @@ class CameraViewModel(
                         cameraSoundEnabled = settings.cameraSoundEnabled,
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
-                        videoQuality = settings.videoQuality,
+                        videoQuality = effectiveVideoQuality,
                         videoStabilizationEnabled = settings.videoStabilizationEnabled,
+                        recordVideoAudio = settings.recordVideoAudio,
                         mirrorFrontCamera = settings.mirrorFrontCamera,
                         keepOriginalPhoto = settings.keepOriginalPhoto,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
@@ -1205,6 +1229,100 @@ class CameraViewModel(
         }
     }
 
+    fun toggleVideoAudio() {
+        val next = !_uiState.value.recordVideoAudio
+        _uiState.update { it.copy(recordVideoAudio = next) }
+        updateAppSettings { it.copy(recordVideoAudio = next) }
+    }
+
+    fun togglePauseVideoRecording() {
+        val state = _uiState.value
+        if (!state.isRecordingVideo || state.isTransitioningVideo) return
+        viewModelScope.launch {
+            if (state.isVideoPaused) {
+                val ok = withContext(Dispatchers.IO) { resumeVideoRecording?.invoke() ?: false }
+                if (ok) {
+                    _uiState.update { it.copy(isVideoPaused = false) }
+                }
+            } else {
+                val ok = withContext(Dispatchers.IO) { pauseVideoRecording?.invoke() ?: false }
+                if (ok) {
+                    _uiState.update { it.copy(isVideoPaused = true) }
+                }
+            }
+        }
+    }
+
+    fun onVideoSnapshotCaptured(rawBitmap: Bitmap?) {
+        if (rawBitmap == null || rawBitmap.isRecycled) {
+            _uiState.update { it.copy(isTakingVideoSnapshot = false) }
+            return
+        }
+        val state = _uiState.value
+        if (!hasEnoughStorage(MIN_PHOTO_STORAGE_BYTES)) {
+            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+            _uiState.update {
+                it.copy(
+                    isTakingVideoSnapshot = false,
+                    feedback = CameraFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+        val presetName = state.activePreset.name
+        val rotationDeg = deviceRotationDegrees
+        viewModelScope.launch {
+            val savedUri = withContext(Dispatchers.IO) {
+                var oriented: Bitmap = rawBitmap
+                try {
+                    val rot = ((rotationDeg % 360) + 360) % 360
+                    if (rot != 0) {
+                        val matrix = Matrix().apply { postRotate(rot.toFloat()) }
+                        oriented = Bitmap.createBitmap(
+                            rawBitmap,
+                            0,
+                            0,
+                            rawBitmap.width,
+                            rawBitmap.height,
+                            matrix,
+                            true
+                        )
+                    }
+                    val stream = ByteArrayOutputStream()
+                    val ok = oriented.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+                    if (!ok) return@withContext null
+                    saveVideoSnapshot?.invoke(stream.toByteArray(), presetName)
+                } catch (_: Throwable) {
+                    null
+                } finally {
+                    if (oriented !== rawBitmap && !oriented.isRecycled) {
+                        oriented.recycle()
+                    }
+                    if (!rawBitmap.isRecycled) {
+                        rawBitmap.recycle()
+                    }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isTakingVideoSnapshot = false,
+                    lastSavedUri = savedUri ?: it.lastSavedUri,
+                    feedback = if (savedUri != null) CameraFeedback.SnapshotSaved else CameraFeedback.CaptureFailed,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            savedUri?.let { uri -> refreshLastPhotoThumbnail(uri) }
+        }
+    }
+
+    fun markTakingVideoSnapshot(): Boolean {
+        val state = _uiState.value
+        if (!state.isRecordingVideo || state.isTransitioningVideo || state.isTakingVideoSnapshot) return false
+        _uiState.update { it.copy(isTakingVideoSnapshot = true) }
+        return true
+    }
+
     fun toggleVideoRecording(hasAudioPermission: Boolean) {
         val state = _uiState.value
         if (state.isTransitioningVideo || state.isCapturing) return
@@ -1282,7 +1400,7 @@ class CameraViewModel(
                         presetName = preset.name,
                         quality = videoQualityOption,
                         preferredPresetFps = preset.hardware.preferredVideoFps,
-                        withAudio = hasAudioPermission,
+                        withAudio = hasAudioPermission && _uiState.value.recordVideoAudio,
                         rotationDegrees = deviceRotationDegrees
                     )
                 }
@@ -1303,6 +1421,7 @@ class CameraViewModel(
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = true,
+                        isVideoPaused = false,
                         isTransitioningVideo = false,
                         recordingSeconds = 0,
                         activeHint = null,
@@ -1317,7 +1436,9 @@ class CameraViewModel(
                 recordingTimerJob = viewModelScope.launch {
                     while (isActive) {
                         delay(1_000L)
-                        _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                        if (!_uiState.value.isVideoPaused) {
+                            _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                        }
                     }
                 }
             } finally {
@@ -1340,6 +1461,8 @@ class CameraViewModel(
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = false,
+                        isVideoPaused = false,
+                        isTakingVideoSnapshot = false,
                         recordingSeconds = 0,
                         lastSavedUri = savedUri ?: it.lastSavedUri,
                         feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed,
@@ -1432,10 +1555,25 @@ class CameraViewModel(
         }
     }
 
-    private companion object {
+    internal companion object {
         private const val FLIP_COOLDOWN_MS = 450L
         private const val SELFIE_FLASH_PRE_CAPTURE_MS = 140L
         private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
         private const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
+
+        internal fun resolveSupportedVideoQuality(
+            requested: VideoQualityOption,
+            supported: List<VideoQualityOption>
+        ): VideoQualityOption {
+            if (supported.isEmpty()) return VideoQualityOption.FHD_1080_30
+            if (requested in supported) return requested
+            val fallbackOrder = listOf(
+                VideoQualityOption.UHD_4K_30,
+                VideoQualityOption.FHD_1080_60,
+                VideoQualityOption.FHD_1080_30,
+                VideoQualityOption.UHD_4K_60
+            )
+            return fallbackOrder.firstOrNull { it in supported } ?: supported.first()
+        }
     }
 }

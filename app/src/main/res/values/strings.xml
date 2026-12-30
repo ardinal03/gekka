@@ -306,4 +306,16 @@
     <string name="shortcut_edit_long">Edit Photo with Gekka</string>
     <string name="shortcut_video_short">Video</string>
     <string name="shortcut_video_long">Record Live-LUT Video</string>
+
+    <!-- v3.7 Video Focus: Pause/Resume, Snapshot, Mic Mute & Gallery Frame Grab -->
+    <string name="video_state_paused">Paused</string>
+    <string name="cd_resume_video">Resume video recording</string>
+    <string name="cd_video_snapshot">Capture photo while recording</string>
+    <string name="tray_video_mic">Mic</string>
+    <string name="video_mic_on">On</string>
+    <string name="video_mic_muted">Muted</string>
+    <string name="feedback_snapshot_saved">Photo saved to DCIM/Gekka</string>
+    <string name="cd_grab_video_frame">Save current frame as photo</string>
+    <string name="editor_video_frame_saved">Frame saved to DCIM/Gekka</string>
+    <string name="editor_video_frame_failed">Couldn\'t capture video frame</string>
 </resources>

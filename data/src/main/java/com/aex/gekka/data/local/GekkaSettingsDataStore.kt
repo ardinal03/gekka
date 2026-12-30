@@ -93,6 +93,7 @@ class GekkaSettingsDataStore(
             ),
             videoQuality = videoQuality,
             videoStabilizationEnabled = prefs[KEY_VIDEO_STABILIZATION_ENABLED] ?: true,
+            recordVideoAudio = prefs[KEY_RECORD_VIDEO_AUDIO] ?: true,
             standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false,
             hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false,
             mirrorFrontCamera = prefs[KEY_MIRROR_FRONT_CAMERA] ?: true,
@@ -113,6 +114,7 @@ class GekkaSettingsDataStore(
         prefs[KEY_FRAME_SHOW_PRESET] = settings.signatureFrame.showPresetName
         prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
         prefs[KEY_VIDEO_STABILIZATION_ENABLED] = settings.videoStabilizationEnabled
+        prefs[KEY_RECORD_VIDEO_AUDIO] = settings.recordVideoAudio
         prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
         prefs[KEY_HAS_SEEN_SWIPE_HINT] = settings.hasSeenSwipeHint
         prefs[KEY_MIRROR_FRONT_CAMERA] = settings.mirrorFrontCamera
@@ -135,6 +137,7 @@ class GekkaSettingsDataStore(
         private val KEY_FRAME_SHOW_PRESET = booleanPreferencesKey("signature_frame_show_preset")
         private val KEY_VIDEO_QUALITY = stringPreferencesKey("video_quality")
         private val KEY_VIDEO_STABILIZATION_ENABLED = booleanPreferencesKey("video_stabilization_enabled")
+        private val KEY_RECORD_VIDEO_AUDIO = booleanPreferencesKey("record_video_audio")
         private val KEY_STANDARD_BANNER_DISMISSED = booleanPreferencesKey("standard_mode_banner_dismissed")
         private val KEY_HAS_SEEN_SWIPE_HINT = booleanPreferencesKey("has_seen_swipe_hint")
         private val KEY_MIRROR_FRONT_CAMERA = booleanPreferencesKey("mirror_front_camera")

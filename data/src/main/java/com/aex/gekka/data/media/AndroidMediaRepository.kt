@@ -1,6 +1,8 @@
 package com.aex.gekka.data.media
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.graphics.Matrix
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.GalleryPhotoItem
@@ -21,7 +23,8 @@ import kotlinx.coroutines.withContext
 class AndroidMediaRepository(
     private val saver: MediaStoreSaver,
     private val reader: GalleryPhotoReader,
-    private val bitmapGrader: BitmapGrader
+    private val bitmapGrader: BitmapGrader,
+    private val videoFrameExtractor: VideoFrameExtractor? = null
 ) : MediaRepository {
 
     override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
@@ -161,6 +164,39 @@ class AndroidMediaRepository(
             dateStampText = dateStampText,
             exifMetadata = exifMetadata
         )
+    }
+
+    override suspend fun saveVideoSnapshotJpeg(
+        jpegBytes: ByteArray,
+        presetName: String
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        if (jpegBytes.isEmpty()) return@withContext null
+        var decoded: Bitmap? = null
+        try {
+            val opts = BitmapFactory.Options().apply {
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            }
+            decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts)
+                ?: return@withContext null
+            saver.saveJpeg(
+                bitmap = decoded,
+                presetSlug = presetName
+            )?.let { MediaUri(it.toString()) }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            if (decoded != null && !decoded.isRecycled) {
+                decoded.recycle()
+            }
+        }
+    }
+
+    override suspend fun extractVideoFrameToGallery(
+        videoUri: MediaUri,
+        positionMs: Long
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        videoFrameExtractor?.extractAndSaveFrame(videoUri.value.toUri(), positionMs)
+            ?.let { MediaUri(it.toString()) }
     }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? =

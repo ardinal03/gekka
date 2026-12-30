@@ -202,11 +202,12 @@ fun CameraScreen(
         }
     }
 
-    // Subtle Leica optical shutter curtain flash on photo capture
+    // Subtle Leica optical shutter curtain flash on photo capture or live video snapshot
     val shutterCurtainAlpha = remember { Animatable(0f) }
-    LaunchedEffect(state.isCapturing, state.countdownSeconds) {
-        if (state.isCapturing && state.countdownSeconds == 0 && state.captureMode == CaptureMode.PHOTO) {
-            shutterCurtainAlpha.snapTo(0.38f)
+    LaunchedEffect(state.isCapturing, state.countdownSeconds, state.isTakingVideoSnapshot) {
+        val triggerPhotoCurtain = state.isCapturing && state.countdownSeconds == 0 && state.captureMode == CaptureMode.PHOTO
+        if (triggerPhotoCurtain || state.isTakingVideoSnapshot) {
+            shutterCurtainAlpha.snapTo(if (state.isTakingVideoSnapshot) 0.28f else 0.38f)
             shutterCurtainAlpha.animateTo(0f, animationSpec = tween(durationMillis = 170))
         }
     }
@@ -236,6 +237,8 @@ fun CameraScreen(
                         viewModel.onHostResumed()
                     }
                     if (nowGranted && orientationTracker.canDetectOrientation()) {
+                        orientationTracker.reset()
+                        viewModel.onDeviceRotationChanged(0)
                         orientationTracker.enable()
                     }
                     if (nowGranted) {
@@ -407,6 +410,7 @@ fun CameraScreen(
     val hasActiveQuickOverrides = state.gridEnabled ||
         (isPhotoMode && state.activeSceneBoost != PhotoSceneBoost.STANDARD) ||
         (isPhotoMode && state.signatureFrame.enabled) ||
+        (!isPhotoMode && !state.recordVideoAudio) ||
         hasFilmFxOverride
 
     val activeBottomPanel = when {
@@ -742,13 +746,17 @@ fun CameraScreen(
                 contentAlignment = Alignment.Center
             ) {
                 if (state.isRecordingVideo) {
-                    RecordingTimerPill(elapsedSeconds = state.recordingSeconds)
+                    RecordingTimerPill(
+                        elapsedSeconds = state.recordingSeconds,
+                        isPaused = state.isVideoPaused
+                    )
                 } else {
                     CameraTopBar(
                         captureMode = state.captureMode,
                         isFrontCamera = state.activeLens == LensType.FRONT,
                         photoAspectRatio = state.photoAspectRatio,
                         videoQuality = state.videoQuality,
+                        supportedVideoQualities = state.supportedVideoQualities,
                         flashMode = state.flashMode,
                         timerOption = state.timerOption,
                         expandedMenu = expandedTopMenu,
@@ -824,7 +832,9 @@ fun CameraScreen(
                             sceneBoost = state.activeSceneBoost,
                             availableSceneBoosts = state.availableSceneBoosts,
                             opticalFx = state.opticalFx,
+                            recordVideoAudio = state.recordVideoAudio,
                             onToggleGrid = viewModel::toggleGrid,
+                            onToggleVideoAudio = viewModel::toggleVideoAudio,
                             onCycleSceneBoost = viewModel::cycleSceneBoost,
                             onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
                             onToggleDateStamp = viewModel::toggleDateStampQuick,
@@ -895,6 +905,8 @@ fun CameraScreen(
                 captureMode = state.captureMode,
                 isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
                 isRecordingVideo = state.isRecordingVideo,
+                isVideoPaused = state.isVideoPaused,
+                isTakingVideoSnapshot = state.isTakingVideoSnapshot,
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
                 pendingDevelopCount = state.pendingDevelopCount,
@@ -936,6 +948,23 @@ fun CameraScreen(
                             viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
                         } else {
                             audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                },
+                onPauseResumeClick = {
+                    gekkaHaptics.presetDetent()
+                    viewModel.togglePauseVideoRecording()
+                },
+                onVideoSnapshotClick = {
+                    if (viewModel.markTakingVideoSnapshot()) {
+                        gekkaHaptics.shutterPress()
+                        val surface = viewfinderHolder[0]
+                        if (surface != null) {
+                            surface.captureGradedVideoSnapshot { bmp ->
+                                viewModel.onVideoSnapshotCaptured(bmp)
+                            }
+                        } else {
+                            viewModel.onVideoSnapshotCaptured(null)
                         }
                     }
                 },
@@ -993,6 +1022,7 @@ fun CameraScreen(
 @Composable
 private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedback) {
     CameraFeedback.PhotoSaved -> stringResource(R.string.feedback_photo_saved)
+    CameraFeedback.SnapshotSaved -> stringResource(R.string.feedback_snapshot_saved)
     CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
     CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)

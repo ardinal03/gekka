@@ -18,6 +18,7 @@ import com.aex.gekka.data.media.GalleryPreviewLoader
 import com.aex.gekka.data.media.MediaStoreSaver
 import com.aex.gekka.data.media.PresetThumbnailRenderer
 import com.aex.gekka.data.media.SignatureFrameRenderer
+import com.aex.gekka.data.media.VideoFrameExtractor
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.GekkaConstants.Storage
@@ -32,14 +33,18 @@ import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
+import com.aex.gekka.domain.usecase.ExtractVideoFrameUseCase
 import com.aex.gekka.domain.usecase.GetDeviceIdentityUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
+import com.aex.gekka.domain.usecase.PauseVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.RenameCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.gekka.domain.usecase.ResumeVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
+import com.aex.gekka.domain.usecase.SaveVideoSnapshotUseCase
 import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
@@ -102,10 +107,12 @@ class GekkaAppContainer(private val appContext: Context) {
     }
 
     val mediaRepository: MediaRepository by lazy {
+        val saver = MediaStoreSaver(appContext.contentResolver)
         AndroidMediaRepository(
-            saver = MediaStoreSaver(appContext.contentResolver),
+            saver = saver,
             reader = galleryPhotoReader,
-            bitmapGrader = offscreenBitmapProcessor::render
+            bitmapGrader = offscreenBitmapProcessor::render,
+            videoFrameExtractor = VideoFrameExtractor(appContext, saver)
         )
     }
 
@@ -161,8 +168,20 @@ class GekkaAppContainer(private val appContext: Context) {
     val startVideoRecording by lazy {
         StartVideoRecordingUseCase(mediaRepository, videoRecorderGateway)
     }
+    val pauseVideoRecording by lazy {
+        PauseVideoRecordingUseCase(videoRecorderGateway)
+    }
+    val resumeVideoRecording by lazy {
+        ResumeVideoRecordingUseCase(videoRecorderGateway)
+    }
     val stopVideoRecording by lazy {
         StopVideoRecordingUseCase(mediaRepository, videoRecorderGateway)
+    }
+    val saveVideoSnapshot by lazy {
+        SaveVideoSnapshotUseCase(mediaRepository)
+    }
+    val extractVideoFrame by lazy {
+        ExtractVideoFrameUseCase(mediaRepository)
     }
 
     fun createViewfinderSurface(context: Context): GekkaViewfinderSurface =
@@ -179,7 +198,8 @@ class GekkaAppContainer(private val appContext: Context) {
                     }
                     videoRecorderImpl.bindGlSurfaceHooks(
                         onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
-                        onDetachBlocking = { detachRecordingSurfaceBlocking() }
+                        onDetachBlocking = { detachRecordingSurfaceBlocking() },
+                        onPauseChanged = { paused -> setRecordingPaused(paused) }
                     )
                     cameraEngineImpl.setPreviewBufferListener { uprightW, uprightH ->
                         updateCameraBufferSize(uprightW, uprightH)
@@ -213,7 +233,8 @@ class GekkaAppContainer(private val appContext: Context) {
             )
             videoRecorderImpl.bindGlSurfaceHooks(
                 onAttachBlocking = { surface, w, h -> attachRecordingSurfaceBlocking(surface, w, h) },
-                onDetachBlocking = { detachRecordingSurfaceBlocking() }
+                onDetachBlocking = { detachRecordingSurfaceBlocking() },
+                onPauseChanged = { paused -> setRecordingPaused(paused) }
             )
         }
 
@@ -239,7 +260,11 @@ class GekkaAppContainer(private val appContext: Context) {
         isShutterSoundMandatory = shutterSound::isMandatoryByRegion,
         onReleaseShutterSound = shutterSound::release,
         startVideoRecording = startVideoRecording,
+        pauseVideoRecording = pauseVideoRecording,
+        resumeVideoRecording = resumeVideoRecording,
         stopVideoRecording = stopVideoRecording,
+        saveVideoSnapshot = saveVideoSnapshot,
+        supportedVideoQualities = videoRecorderGateway.supportedVideoQualities(),
         videoRecordingStateFlow = videoRecorderGateway.recordingState,
         hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
         listGalleryPhotos = listGalleryPhotos,
@@ -321,6 +346,7 @@ class GekkaAppContainer(private val appContext: Context) {
             saveCustomPreset = saveCustomPreset,
             importCubeLut = importCubeLut,
             exportGradedPhoto = exportGradedPhoto,
+            extractVideoFrame = extractVideoFrame,
             hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
             teardownScope = appScope,
             loadLut = presetRepository::loadLut,

@@ -21,6 +21,8 @@ sealed interface EditorFeedback {
     data object RemovedFromPreview : EditorFeedback
     data object DeleteFailed : EditorFeedback
     data object VideoDeleteFailed : EditorFeedback
+    data object VideoFrameSaved : EditorFeedback
+    data object VideoFrameFailed : EditorFeedback
     data class PresetSaved(val name: String) : EditorFeedback
     data class LutImported(val name: String) : EditorFeedback
     data object LutImportFailed : EditorFeedback
@@ -55,6 +57,7 @@ data class GalleryEditorUiState(
     val canRedo: Boolean = false,
     val isComparingOriginal: Boolean = false,
     val isExporting: Boolean = false,
+    val isGrabbingVideoFrame: Boolean = false,
     val lastExportedUri: MediaUri? = null,
     val isTweakSheetOpen: Boolean = false,
     val isSavePresetDialogOpen: Boolean = false,

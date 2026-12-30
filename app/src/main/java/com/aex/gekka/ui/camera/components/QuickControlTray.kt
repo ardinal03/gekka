@@ -28,6 +28,8 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Portrait
@@ -85,7 +87,9 @@ fun QuickControlTray(
     sceneBoost: PhotoSceneBoost,
     availableSceneBoosts: List<PhotoSceneBoost>,
     opticalFx: OpticalFxState,
+    recordVideoAudio: Boolean = true,
     onToggleGrid: () -> Unit,
+    onToggleVideoAudio: () -> Unit = {},
     onCycleSceneBoost: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
     onToggleDateStamp: () -> Unit,
@@ -102,6 +106,19 @@ fun QuickControlTray(
                 onClick = onToggleGrid
             )
         )
+        if (captureMode == CaptureMode.VIDEO) {
+            add(
+                QuickTileSpec(
+                    icon = if (recordVideoAudio) Icons.Outlined.Mic else Icons.Outlined.MicOff,
+                    label = stringResource(R.string.tray_video_mic),
+                    value = stringResource(
+                        if (recordVideoAudio) R.string.video_mic_on else R.string.video_mic_muted
+                    ),
+                    active = !recordVideoAudio,
+                    onClick = onToggleVideoAudio
+                )
+            )
+        }
         if (captureMode == CaptureMode.PHOTO && availableSceneBoosts.size > 1) {
             add(
                 QuickTileSpec(
@@ -167,7 +184,8 @@ fun QuickControlTray(
         )
     }
 
-    val rows = tiles.chunked(3)
+    val columns = if (captureMode == CaptureMode.VIDEO) 2 else 3
+    val rows = tiles.chunked(columns)
 
     Column(
         modifier = Modifier
@@ -193,7 +211,7 @@ fun QuickControlTray(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                repeat(3 - rowTiles.size) {
+                repeat(columns - rowTiles.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }

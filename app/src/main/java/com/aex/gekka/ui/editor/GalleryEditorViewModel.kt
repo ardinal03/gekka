@@ -20,6 +20,7 @@ import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
+import com.aex.gekka.domain.usecase.ExtractVideoFrameUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
@@ -63,6 +64,7 @@ class GalleryEditorViewModel(
     private val saveCustomPreset: SaveCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
     private val exportGradedPhoto: ExportGradedPhotoUseCase,
+    private val extractVideoFrame: ExtractVideoFrameUseCase? = null,
     private val hasEnoughStorage: (Long) -> Boolean = { true },
     private val teardownScope: CoroutineScope? = null,
     private val loadLut: (String) -> CubeLutData?,
@@ -986,6 +988,41 @@ class GalleryEditorViewModel(
     fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
+
+    fun grabVideoFrame(videoUri: MediaUri, positionMs: Long) {
+        if (_uiState.value.isGrabbingVideoFrame) return
+        if (!hasEnoughStorage(MIN_EXPORT_STORAGE_BYTES)) {
+            _uiState.update {
+                it.copy(
+                    feedback = EditorFeedback.LowStorage,
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            return
+        }
+        val extractor = extractVideoFrame ?: return
+        _uiState.update { it.copy(isGrabbingVideoFrame = true) }
+        viewModelScope.launch {
+            val savedUri = withContext(Dispatchers.IO) {
+                extractor(videoUri, positionMs)
+            }
+            _uiState.update {
+                it.copy(
+                    isGrabbingVideoFrame = false,
+                    feedback = if (savedUri != null) {
+                        EditorFeedback.VideoFrameSaved
+                    } else {
+                        EditorFeedback.VideoFrameFailed
+                    },
+                    feedbackId = ++feedbackSeq
+                )
+            }
+            if (savedUri != null) {
+                // Keep user on their current video while refreshing the filmstrip so the grabbed frame appears cleanly
+                refreshGalleryFromDisk(focusUri = videoUri, showSavedFeedback = false)
+            }
+        }
+    }
 
     fun confirmSaveCustomPreset(name: String) {
         if (isSavingCustomPreset) return

@@ -66,6 +66,16 @@ interface MediaRepository {
         cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
     ): MediaUri?
 
+    suspend fun saveVideoSnapshotJpeg(
+        jpegBytes: ByteArray,
+        presetName: String
+    ): MediaUri? = null
+
+    suspend fun extractVideoFrameToGallery(
+        videoUri: MediaUri,
+        positionMs: Long
+    ): MediaUri? = null
+
     fun createPendingVideoUri(presetSlug: String): MediaUri?
     fun commitPendingVideo(uri: MediaUri): Boolean
     fun discardPendingVideo(uri: MediaUri)

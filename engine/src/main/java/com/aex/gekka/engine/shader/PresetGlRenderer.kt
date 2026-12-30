@@ -65,7 +65,8 @@ class PresetGlRenderer {
         timeSec: Float,
         viewportX: Int = 0,
         viewportY: Int = 0,
-        blurAmount: Float = 0f
+        blurAmount: Float = 0f,
+        restoreFboId: Int = 0
     ) {
         if (oesTextureId == 0) return
         val halationTexId = if (grade.halation > 0.001f && blurAmount <= 0.001f) {
@@ -74,7 +75,7 @@ class PresetGlRenderer {
                 texMatrix = texMatrix,
                 viewportWidth = viewportWidth,
                 viewportHeight = viewportHeight,
-                restoreFboId = 0
+                restoreFboId = restoreFboId
             )
         } else {
             0

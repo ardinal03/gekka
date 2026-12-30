@@ -41,6 +41,26 @@ class StartVideoRecordingUseCase(
     }
 }
 
+class PauseVideoRecordingUseCase(
+    private val videoRecorder: VideoRecorderGateway
+) {
+    operator fun invoke(): Boolean = try {
+        videoRecorder.pauseRecording()
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+class ResumeVideoRecordingUseCase(
+    private val videoRecorder: VideoRecorderGateway
+) {
+    operator fun invoke(): Boolean = try {
+        videoRecorder.resumeRecording()
+    } catch (_: Throwable) {
+        false
+    }
+}
+
 class StopVideoRecordingUseCase(
     private val mediaRepository: MediaRepository,
     private val videoRecorder: VideoRecorderGateway
@@ -54,5 +74,25 @@ class StopVideoRecordingUseCase(
             mediaRepository.discardPendingVideo(uri)
             null
         }
+    }
+}
+
+class SaveVideoSnapshotUseCase(
+    private val mediaRepository: MediaRepository
+) {
+    suspend operator fun invoke(jpegBytes: ByteArray, presetName: String): MediaUri? {
+        if (jpegBytes.isEmpty()) return null
+        return mediaRepository.saveVideoSnapshotJpeg(jpegBytes, presetName)
+    }
+}
+
+class ExtractVideoFrameUseCase(
+    private val mediaRepository: MediaRepository
+) {
+    suspend operator fun invoke(videoUri: MediaUri, positionMs: Long): MediaUri? {
+        return mediaRepository.extractVideoFrameToGallery(
+            videoUri = videoUri,
+            positionMs = positionMs.coerceAtLeast(0L)
+        )
     }
 }

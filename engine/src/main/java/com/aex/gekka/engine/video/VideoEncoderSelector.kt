@@ -2,6 +2,7 @@ package com.aex.gekka.engine.video
 
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
 
 internal data class SelectedVideoProfile(
@@ -20,6 +21,31 @@ internal data class SelectedVideoProfile(
  * - Normalizes right-angle MP4 `orientationHint` (`0/90/180/270`) so landscape videos play upright.
  */
 internal object VideoEncoderSelector {
+
+    /**
+     * Probes hardware AVC capabilities to return only video quality options genuinely supported
+     * by this device's encoder (e.g., all 4 on S25 Ultra; omitting `UHD_4K_60` on Galaxy A73 5G).
+     * Always guarantees at least [VideoQualityOption.FHD_1080_30].
+     */
+    fun supportedQualityOptions(): List<VideoQualityOption> {
+        val hardwareCaps = loadHardwareAvcCapabilities()
+        if (hardwareCaps.isEmpty()) return VideoQualityOption.entries
+
+        val supported = VideoQualityOption.entries.filter { option ->
+            val portraitW = minOf(option.width, option.height)
+            val portraitH = maxOf(option.width, option.height)
+            hardwareCaps.any { caps ->
+                runCatching {
+                    caps.areSizeAndRateSupported(portraitW, portraitH, option.fps.toDouble())
+                }.getOrDefault(false)
+            }
+        }
+        return if (supported.isNotEmpty()) {
+            supported
+        } else {
+            listOf(VideoQualityOption.FHD_1080_30)
+        }
+    }
 
     fun selectProfile(config: VideoRecordingConfig): SelectedVideoProfile {
         val reqW = minOf(config.width, config.height).coerceAtLeast(360)

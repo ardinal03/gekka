@@ -16,6 +16,10 @@ internal class DeviceOrientationTracker(
 
     private var lastReportedDegrees: Int = ORIENTATION_UNKNOWN
 
+    fun reset() {
+        lastReportedDegrees = ORIENTATION_UNKNOWN
+    }
+
     override fun onOrientationChanged(orientation: Int) {
         if (orientation == ORIENTATION_UNKNOWN) return
         val snapped = if (lastReportedDegrees == ORIENTATION_UNKNOWN) {

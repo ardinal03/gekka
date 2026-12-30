@@ -30,6 +30,7 @@ data class AppSettings(
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
     val videoStabilizationEnabled: Boolean = true,
+    val recordVideoAudio: Boolean = true,
     val standardModeBannerDismissed: Boolean = false,
     val hasSeenSwipeHint: Boolean = false,
     val mirrorFrontCamera: Boolean = true,

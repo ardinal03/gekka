@@ -200,7 +200,9 @@ fun GalleryEditorScreen(
             onZoomStateChanged = { isPreviewZoomed = it },
             onToggleChrome = { showChrome = !showChrome },
             onDismissProgressChange = { previewDismissProgress = it },
-            onDismissGesture = onNavigateBack
+            onDismissGesture = onNavigateBack,
+            isGrabbingVideoFrame = state.isGrabbingVideoFrame,
+            onGrabVideoFrame = viewModel::grabVideoFrame
         )
 
         AnimatedVisibility(
@@ -342,6 +344,8 @@ private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feed
     EditorFeedback.RemovedFromPreview -> stringResource(R.string.editor_photo_removed_preview)
     EditorFeedback.DeleteFailed -> stringResource(R.string.editor_photo_delete_failed)
     EditorFeedback.VideoDeleteFailed -> stringResource(R.string.editor_video_delete_failed)
+    EditorFeedback.VideoFrameSaved -> stringResource(R.string.editor_video_frame_saved)
+    EditorFeedback.VideoFrameFailed -> stringResource(R.string.editor_video_frame_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)

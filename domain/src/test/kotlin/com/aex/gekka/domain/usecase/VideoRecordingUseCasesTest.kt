@@ -14,7 +14,9 @@ import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +26,8 @@ class VideoRecordingUseCasesTest {
     private class FakeMediaRepo(private val shouldCommitSucceed: Boolean = true) : MediaRepository {
         var committedUri: MediaUri? = null
         var discardedUri: MediaUri? = null
+        var lastSnapshotPreset: String? = null
+        var lastFramePositionMs: Long? = null
 
         override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> = emptyList()
         override suspend fun saveCapturedJpeg(
@@ -47,6 +51,16 @@ class VideoRecordingUseCasesTest {
             dateStampText: String?,
             cropTransform: PhotoCropTransform
         ): MediaUri? = null
+
+        override suspend fun saveVideoSnapshotJpeg(jpegBytes: ByteArray, presetName: String): MediaUri {
+            lastSnapshotPreset = presetName
+            return MediaUri("content://media/external/images/media/77")
+        }
+
+        override suspend fun extractVideoFrameToGallery(videoUri: MediaUri, positionMs: Long): MediaUri {
+            lastFramePositionMs = positionMs
+            return MediaUri("content://media/external/images/media/88")
+        }
 
         override fun createPendingVideoUri(presetSlug: String): MediaUri =
             MediaUri("content://media/external/video/media/42")
@@ -79,6 +93,18 @@ class VideoRecordingUseCasesTest {
             if (!shouldStart) return false
             currentUri = outputUri
             _state.value = VideoRecordingState.Recording(outputUri)
+            return true
+        }
+
+        override fun pauseRecording(): Boolean {
+            val uri = currentUri ?: return false
+            _state.value = VideoRecordingState.Recording(uri, isPaused = true)
+            return true
+        }
+
+        override fun resumeRecording(): Boolean {
+            val uri = currentUri ?: return false
+            _state.value = VideoRecordingState.Recording(uri, isPaused = false)
             return true
         }
 
@@ -198,5 +224,37 @@ class VideoRecordingUseCasesTest {
         assertNull(stopped)
         assertNull(mediaRepo.committedUri)
         assertEquals(started, mediaRepo.discardedUri)
+    }
+
+    @Test
+    fun `pause and resume video recording updates state cleanly`() {
+        val mediaRepo = FakeMediaRepo()
+        val recorder = FakeVideoRecorder(shouldStart = true)
+        val startUseCase = StartVideoRecordingUseCase(mediaRepo, recorder)
+        val pauseUseCase = PauseVideoRecordingUseCase(recorder)
+        val resumeUseCase = ResumeVideoRecordingUseCase(recorder)
+
+        assertFalse(pauseUseCase())
+        startUseCase("Gold 200", VideoQualityOption.UHD_4K_30, null, withAudio = true)
+        assertTrue(pauseUseCase())
+        assertTrue((recorder.recordingState.value as VideoRecordingState.Recording).isPaused)
+        assertTrue(resumeUseCase())
+        assertFalse((recorder.recordingState.value as VideoRecordingState.Recording).isPaused)
+    }
+
+    @Test
+    fun `video snapshot and gallery video frame grab validate inputs and return saved uri`() = runBlocking {
+        val mediaRepo = FakeMediaRepo()
+        val saveSnapshot = SaveVideoSnapshotUseCase(mediaRepo)
+        val extractFrame = ExtractVideoFrameUseCase(mediaRepo)
+
+        assertNull(saveSnapshot(ByteArray(0), "Cine 800T"))
+        val snapUri = saveSnapshot(byteArrayOf(1, 2, 3), "Cine 800T")
+        assertEquals(MediaUri("content://media/external/images/media/77"), snapUri)
+        assertEquals("Cine 800T", mediaRepo.lastSnapshotPreset)
+
+        val frameUri = extractFrame(MediaUri("content://media/external/video/media/42"), -500L)
+        assertEquals(MediaUri("content://media/external/images/media/88"), frameUri)
+        assertEquals(0L, mediaRepo.lastFramePositionMs)
     }
 }
