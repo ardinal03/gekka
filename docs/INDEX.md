@@ -8,6 +8,7 @@ max_lines: 90
 ---
 # Gekka Documentation Index — Context Matrix Router
 
+> **Product Mission**: Built for **camera newbies who know nothing about camera settings yet want effortless pro-photographer-grade photos & videos** — *"Pro Engine, Point-and-Shoot Simplicity"*.
 > **Token Rule**: Start here. Load **only** the 1 Vertical + 1 Horizontal + 1 Module Map matching your task (~8–12 KB) instead of reading source files blindly. Or run: `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <file-path>`
 
 ## 1. Vertical Slices (End-to-End Features)
@@ -51,7 +52,7 @@ max_lines: 90
 
 ## 5. Project Snapshot
 - **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (`#E5A93B` on `#000000`)
-- **Baseline**: `checkpoint/v3.1-clean-docs` — M0–M6 + V3-A..V3-D + 33-bug audit complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
+- **Baseline**: `v3.2` (*Optical Soul × True Newbie Effortlessness*) — M0–M6 + V3-A..V3-D + 33-bug audit + `v3.2` complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
 - **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
 - **Deployment Gate**: **PAUSED** until explicitly triggered by user
 - **Workspace Rules & Skills**: [AGENTS.md](../AGENTS.md) | `.agents/skills/{token-efficient-dev,doc-sync-guardian,preset-pipeline-authoring,s25u-camera2-engine}`

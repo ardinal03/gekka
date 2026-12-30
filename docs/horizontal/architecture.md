@@ -12,6 +12,7 @@ max_lines: 180
 ---
 # Horizontal Architecture — Gekka (`com.aex.gekka`)
 
+> **Product Positioning**: **Gekka** is designed specifically for **everyday smartphone newbies who know nothing about camera settings (ISO, shutter speed, Kelvin, RAW, LUTs) yet want effortless, pro-photographer-grade film & editorial results** with a single tap — *"Pro Engine, Point-and-Shoot Simplicity"*. Every advanced color-science, optical bloom, and anti-oversharpening pipeline runs automatically behind the scenes while the surface stays 100% beginner-friendly and jargon-free.
 > **Scope**: Compiler-enforced 4-module Clean Architecture, end-to-end runtime pipeline, 3-Tier Galaxy support model, locked stack, and explicit non-goals.
 
 ## 1. Compiler-Enforced 4-Module Dependency Rule (`ADR-011`)
@@ -39,15 +40,15 @@ flowchart TD
 flowchart LR
     C2["Camera2 + Extensions (:engine)<br/>EDGE_MODE_OFF, -0.3EV Daylight, ~12MP"] --> ST["SurfaceTexture (OES)"]
     C2 --> META["CaptureResult (<=2Hz)"] --> HINT["SmartHintEvaluator (:domain)"]
-    PRE["17 Presets + Optical FX (:domain)"] --> GPU["PresetGlRenderer (:engine)"]
+    PRE["17 Bundled 3D LUT Presets + Optical FX (:domain/:data)"] --> GPU["PresetGlRenderer + HalationBloomPass (:engine)"]
     PRE --> C2
     ST --> GPU
     GPU --> PREV["GekkaViewfinderSurface (:app)<br/>Frame-Synced + FreezeBuffer"]
     GPU --> VID["EglRecordingSurface -> LiveLutVideoRecorder (:engine) -> MediaStore (:data)"]
     C2 -->|"JPEG (<150ms)"| BGQ["BackgroundDevelopQueue (max 3 serial, :domain)"]
-    BGQ --> FBO["OffscreenBitmapProcessor (sRGB, :engine)"]
+    BGQ --> FBO["OffscreenBitmapProcessor + HalationBloomPass (sRGB, :engine)"]
     FBO -->|"Opt-in DateStamp + SignatureFrame"| SAVE["MediaStoreSaver (DCIM/Gekka, :data)"]
-    GAL["GalleryPhotoReader (sRGB, :data)"] --> FBO --> EDIT["Gallery Editor Export (:data)"]
+    GAL["GalleryPhotoReader (sRGB, :data)"] --> CROP["PhotoCropRenderer (:data)"] --> FBO --> EDIT["Gallery Editor Export (:data)"]
 ```
 
 ## 3. 3-Tier Device Compatibility (`ADR-008`)

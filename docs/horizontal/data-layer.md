@@ -19,10 +19,10 @@ max_lines: 180
 
 | Component | Storage Backend | Critical Invariants |
 | :--- | :--- | :--- |
-| **`GekkaSettingsDataStore`** | Jetpack DataStore Preferences (`applicationContext`) | Uses `ReplaceFileCorruptionHandler`, atomic `update(transform)`, backwards-compatible migration from legacy `shutter_sound_enabled` -> separate `photoShutterSoundEnabled` & `videoShutterSoundEnabled` (both default `false`). |
-| **`PresetCatalogDiskStore`** | Internal JSON file (`filesDir`) + Gson `2.15.0` | Atomic write via temp file + `FileDescriptor.sync()` + rename. All Gson DTO fields are nullable for forward/backward schema tolerance (`ColorGradeParamsDto.defaultLutIntensity: Float?` defaults to `1.0f`). Protected under R8 via `data/consumer-rules.pro`. |
-| **`.cube` LUT Storage** | Internal `filesDir/luts/<uuid>.cube` | Hard cap `12 MB`, canonical path containment validation (prevents traversal), portable relative paths stored in catalog JSON. |
-| **`LocalPresetRepository`** | Coordinates DataStore + `PresetCatalogDiskStore` | Thread-safe `catalogLock`, **strict FIFO `Channel<SettingsQueueOp>(Channel.UNLIMITED)`** single consumer for ordered settings mutations (`awaitSettingsSync()` barrier), reference-counted shared LUT deletion (never deletes a `.cube` still referenced by another custom preset), runs `LegacyPresetIdMigrator` on load. |
+| **`GekkaSettingsDataStore`** | Jetpack DataStore Preferences (`applicationContext`) | Uses `ReplaceFileCorruptionHandler`, atomic `update(transform)`, `hasSeenSwipeHint` 1-time newbie whisper flag, backwards-compatible migration from legacy `shutter_sound_enabled` -> separate photo & video toggles (default `false`). |
+| **`PresetCatalogDiskStore`** | Internal JSON file (`filesDir`) + Gson `2.15.0` | Atomic write via temp + `fd.sync()` + rename. All Gson DTO fields are nullable (`defaultLutIntensity`, `glowStyle`). Preserves & protects bundled `asset://luts/<id>.cube` paths on derived custom presets. Protected under R8 via `data/consumer-rules.pro`. |
+| **`.cube` LUT Storage & Bundled Assets** | Bundled `data/src/main/assets/luts/*.cube` (17× `17³`) + user `filesDir/luts/<uuid>.cube` | Hard cap `12 MB`, strict filename/canonical containment validation. Bundled `asset://luts/` files are read-only via `bundledLutOpener` and never deleted on custom preset removal. |
+| **`LocalPresetRepository`** | Coordinates DataStore + `PresetCatalogDiskStore` | Thread-safe `catalogLock`, **bounded 24-entry in-memory LUT cache** (`0ms` repeat switches across all 17 built-ins), **strict FIFO `Channel<SettingsQueueOp>`** settings queue, ref-counted user LUT deletion, runs `LegacyPresetIdMigrator`. |
 
 ## 2. Scoped MediaStore & Gallery IO (`data/media/`)
 
@@ -36,12 +36,11 @@ max_lines: 180
 ## 3. Decoupling Port & 2D Canvas Renderers (`data/media/`)
 
 - **`BitmapGrader`**: Single-method functional interface `(Bitmap, ResolvedShaderGrade, CubeLutData?) -> Bitmap` injected by `:app/di/GekkaAppContainer` (wrapping `:engine`'s `OffscreenBitmapProcessor`). Keeps `:data` 100% independent of `:engine`.
+- **`PhotoCropRenderer.applyIfNeeded(source, cropTransform)`**: Applies non-destructive 90° rotation, zero-black-corner inscribed-scale straightening, and orientation-aware aspect center-crop **before** `BitmapGrader` in both `GalleryPreviewLoader` and `AndroidMediaRepository` export for 100% WYSIWYG parity.
 - **`DateStampRenderer.applyIfEnabled(source, dateStampText)`**:
-  - Draws retro 90s/2000s amber-orange monospace `'YY MM DD` with subtle glow at bottom-right relative to upright photo orientation.
-  - Always applied **before** `SignatureFrameRenderer` so the stamp sits inside the photograph, independent of the border.
+  - Draws authentic 3-pass retro 90s/2000s quartz-back LED (`'YY MM DD` outer phosphor halo + amber body + warm-gold LED core) at bottom-right relative to upright orientation, strictly **before** `SignatureFrameRenderer`.
 - **`SignatureFrameRenderer`**:
-  - Renders opt-in Leica/Hasselblad white or black editorial frame (`GALAXY <MODEL> • <PRESET> • GEKKA`, or `"GEKKA"` alone when preset name is blank, e.g., `CameraPreset.ORIGINAL`).
-  - Auto-scales typography on narrow aspect crops (`9:16` / `16:9`) to prevent text collision.
+  - Renders clean zero-jargon opt-in White or Matte Black editorial frame (`GALAXY <MODEL> • <PRESET> • GEKKA`, or `"GEKKA"` on `ORIGINAL`) with subtle inner photo hairline rim and narrow-crop text auto-scaling.
 
 ## 4. R8 / ProGuard Contract
 - `data/consumer-rules.pro` MUST retain all Gson DTO classes in `com.aex.gekka.data.local.*` so `:app:minifyReleaseWithR8` never strips serialized JSON fields.

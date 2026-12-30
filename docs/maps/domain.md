@@ -17,7 +17,8 @@ max_lines: 120
 | :--- | :--- | :--- |
 | `model/GekkaConstants.kt` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized cross-module constants registry |
 | `model/GekkaPalette.kt` | `GekkaPalette` | Shared ARGB hex color registry for `:app` theme & `:data` frame renderer |
-| `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`), `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, Optical FX & Signature Frame models |
+| `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, per-preset `GlowStyle`, Optical FX & Signature Frame models |
+| `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, zero-black-corner straighten scale math & orientation-aware center crop |
 | `model/CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device, lens, Smart Hint & hidden Pro Mode models |
 | `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Runtime camera capability profile & live session state |
 | `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state |
@@ -33,7 +34,7 @@ max_lines: 120
 | `camera/AspectRatioCropMath.kt` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure GL center-crop scaling, orientation-aware JPEG crop & Camera2 orientation math |
 | `camera/WhiteBalanceKelvinMapper.kt` | `WhiteBalanceKelvinMapper`, `RggbGains` | Pure Tanner-curve Kelvin (`2500K..8000K`) -> normalized RGGB gains |
 | `device/DeviceTierClassifier.kt` | `DeviceTierClassifier` | Pure 3-Tier classifier (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`) |
-| `preset/BuiltInPresets.kt` | `BuiltInPresets` (`ALL`, `DAILY_PICKS`, `DEFAULT`, `findById`) | 17 curated v3 presets (`ANALOG`/`CCD_2000S`/`MODERN`), 5 Daily Picks & Optical FX auto-pairing |
+| `preset/BuiltInPresets.kt` | `BuiltInPresets` (`ALL`, `DAILY_PICKS`, `DEFAULT`, `findById`) | 17 curated presets backed by bundled `17³` `.cube` LUTs (`asset://luts/`), `GlowStyle` & Optical FX auto-pairing |
 | `preset/LegacyPresetIdMigrator.kt` | `LegacyPresetIdMigrator` | Pure 12 → 17 legacy preset ID migrator |
 | `preset/DateStampFormatter.kt` | `DateStampFormatter` | Pure `GregorianCalendar` retro `'YY MM DD` formatter (immune to Buddhist locales) |
 | `preset/SliderMapper.kt` | `SliderMapper` | Maps 4 human sliders + `OpticalFxState` + `defaultLutIntensity` to clamped `ResolvedShaderGrade` |
@@ -59,6 +60,7 @@ max_lines: 120
 | `preset/BuiltInPresetsTest.kt` | 17 unique presets, tab metadata, Daily Picks & B&W saturation |
 | `preset/CubeLutParserTest.kt` | Valid `.cube` parse, incomplete table, 1D rejection, missing header |
 | `preset/DateStampFormatterTest.kt` | Gregorian `'YY MM DD` formatting under Buddhist-calendar locales (`th-TH`) |
+| `preset/PhotoCropTransformTest.kt` | Crop identity, modulo-4 rotation, zero-black-corner inscribed scale & orientation-aware aspect bounds |
 | `preset/SignatureFrameLayoutTest.kt` | Disabled no-op & enabled Leica geometry/metadata formatting |
 | `preset/SliderMapperTest.kt` | Neutral tweak, `defaultLutIntensity`, brightness/warmth/clarity math & Optical FX |
 | `usecase/DomainUseCasesTest.kt` | `SaveCustomPresetUseCase` (`.cube` & neutral intensity), `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` |

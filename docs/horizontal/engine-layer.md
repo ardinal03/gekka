@@ -18,18 +18,19 @@ max_lines: 180
 
 `ShaderSources.kt` builds both `samplerExternalOES` (live viewfinder & video) and `sampler2D` (still JPEG capture & Gallery Editor) from **one** `GRADE_COMMON_GLSL` source (`ADR-004`).
 
-### Complete Uniform Contract (20 Uniforms)
+### Complete Uniform Contract (25 Uniforms)
 | Group | Uniforms | Notes / Invariants |
 | :--- | :--- | :--- |
 | **Mix & Exposure** | `uIntensity`, `uExposure`, `uContrast`, `uHighlights`, `uShadows` | `mix(originalRgb, gradedRgb, uIntensity)` — Editor keeps internal `uIntensity = 1.0` on `ORIGINAL` so `Atur`/`Efek` adjustments render |
-| **Color & Tone** | `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uFadeBlack` | Perceptual WB shift + matte black lift |
-| **Optical & Detail** | `uClarity`, `uHalation`, `uGrain`, `uVignette`, `uViewportAspect`, `uTimeSec`, `uTexelSize` | 4-tap neighbor sampling **auto-skipped** when `uClarity == 0 && uHalation == 0`; `uGrain` scales by `uViewportAspect` for crop-consistent grain across all 5 ratios & Editor |
-| **3D LUT** | `uHasLut`, `uLutSize`, `uLutDomainMin`, `uLutDomainMax`, `uLutTex` (`sampler3D`, unit `1`) | Half-texel coordinate `(N-1)/N + 0.5/N`; binds dummy `1x1x1` 3D LUT when `uHasLut == 0` for Adreno ES 3.0 compliance |
+| **Color & Tone** | `uWarmth`, `uTint`, `uSaturation`, `uVibrance`, `uFadeBlack` | Perceptual WB shift + matte black lift; `uSaturation` runs **post-LUT** so RGB-channel-filtered B&W 3D LUTs receive full color input before enforcing pure monochrome |
+| **Optical Halation & Grain** | `uClarity`, `uHalation`, `uHalationTint`, `uHasHalationTex`, `uHalationTex` (unit `2`), `uBlurDirection`, `uGrain`, `uGrainChroma`, `uVignette`, `uViewportAspect`, `uTimeSec`, `uTexelSize` | True multi-pass `1/8-res` separable Gaussian bloom FBO (`HalationBloomPass`) tinted per `GlowStyle` with thermal single-pass fallback; 2-octave clumped organic silver-halide grain (`uGrainChroma = 0` on B&W, `0.28` on color); 4-tap neighbor fetch auto-skipped when not needed |
+| **3D LUT** | `uHasLut`, `uLutSize`, `uLutDomainMin`, `uLutDomainMax`, `uLutTex` (`sampler3D`, unit `1`) | Half-texel coordinate `(N-1)/N + 0.5/N`; binds dummy `1x1x1` 3D LUT & `1x1` 2D halation texture when inactive for Adreno ES 3.0 compliance |
 | **Flip Transition** | `uBlurAmount` | Conditional 25-tap Vogel-spiral frosted blur strictly during camera flip animation (`0.0` at idle/capture/video) |
 
 ### GPU Surface & Offscreen Components
-- **`PresetGlRenderer` / `GekkaShaderProgram` / `LutTextureLoader`**: Live OES rendering to viewfinder & secondary `EglRecordingSurface` with monotonic `st.timestamp` PTS; uploads `CubeLutData` to `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`).
-- **`OffscreenBitmapProcessor`**: Headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader; validates `GL_MAX_TEXTURE_SIZE`, copies hardware bitmaps to software `ARGB_8888`, outputs explicit `ColorSpace.Named.SRGB`.
+- **`HalationBloomPass`**: Reusable `1/8-res` (clamped `48..256px`) 3-pass FBO bloom pipeline (highlight threshold extract -> 9-tap separable H blur -> V blur) restoring caller's active FBO (`0` for live/video, `fboId` for offscreen capture/Editor).
+- **`PresetGlRenderer` / `GekkaShaderProgram` / `LutTextureLoader`**: Live OES rendering to viewfinder & secondary `EglRecordingSurface` with monotonic `st.timestamp` PTS, multi-pass `HalationBloomPass`, and `GL_TEXTURE_3D` upload (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`).
+- **`OffscreenBitmapProcessor`**: Headless EGL14 ES3 `1x1` pbuffer + `GL_FRAMEBUFFER` (FBO) bitmap grader running identical `HalationBloomPass` + `GekkaShaderProgram` (`ColorSpace.Named.SRGB`).
 - **`ViewfinderFreezeBuffer`**: GPU-to-GPU FBO snapshot + `glBlitFramebuffer` hold eliminating black viewfinder flashes across translucent `GalleryActivity` return and Camera2 cold-open warmup.
 - **`GekkaViewfinderSurface`**: Fixed full-screen `GLSurfaceView` running frame-synced `RENDERMODE_WHEN_DIRTY` (1:1 camera frame pacing; bursts 120Hz only during 3D flip). Handles `pendingLutUpload` flush on start/resume/`onDrawFrame`, `pendingRecordingDetach` flush across `preserveEGLContextOnPause`, attach-timeout cancellation, and bounded latch wait in `onDetachedFromWindow()` to prevent `SurfaceTexture` leaks. Always renders unthrottled base grade to `EglRecordingSurface`.
 

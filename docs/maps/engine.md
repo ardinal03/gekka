@@ -15,11 +15,12 @@ max_lines: 100
 ## Source Files
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `shader/ShaderSources.kt` | `ShaderSources` | Single-source GLSL ES 3.00 OES/2D color grading, 3D LUT, crop-aware grain, 4-tap skip & flip blur |
+| `shader/ShaderSources.kt` | `ShaderSources` | Single-source GLSL ES 3.00 OES/2D grading, multi-pass Halation extract/blur, 2-octave organic grain, post-LUT B&W saturation & 3D LUT |
+| `shader/HalationBloomPass.kt` | `HalationBloomPass` | Shared `1/8-res` 3-pass separable Gaussian Halation/Pro-Mist FBO pipeline for live OES & offscreen 2D |
 | `shader/LutTextureLoader.kt` | `LutTextureLoader` | Uploads `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`) |
-| `shader/GekkaShaderProgram.kt` | `GekkaShaderProgram` | Compiled GLSL program, 20 uniform bindings, dummy `1x1x1` 3D LUT fallback & fullscreen quad draw |
-| `shader/PresetGlRenderer.kt` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & secondary `EglRecordingSurface` renderer |
-| `shader/OffscreenBitmapProcessor.kt` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer + FBO sRGB bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
+| `shader/GekkaShaderProgram.kt` | `GekkaShaderProgram` | Compiled GLSL program, 25 uniform bindings, dummy `1x1x1` 3D LUT & `1x1` 2D halation fallbacks |
+| `shader/PresetGlRenderer.kt` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & secondary `EglRecordingSurface` renderer with multi-pass Halation |
+| `shader/OffscreenBitmapProcessor.kt` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer + FBO sRGB bitmap grader with identical multi-pass Halation |
 | `shader/ViewfinderFreezeBuffer.kt` | `ViewfinderFreezeBuffer` | GPU-to-GPU FBO snapshot & `glBlitFramebuffer` hold eliminating black viewfinder flashes on pause/resume |
 | `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` (`RENDERMODE_WHEN_DIRTY`, paused LUT flush, recording detach safety, dynamic sub-viewport) |
 | `video/EglRecordingSurface.kt` | `EglRecordingSurface` | Secondary EGL14 window surface matching `EGL_CONFIG_ID` (ES3->ES2 fallback) for `MediaRecorder` |

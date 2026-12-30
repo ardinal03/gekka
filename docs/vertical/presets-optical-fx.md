@@ -21,15 +21,15 @@ max_lines: 180
 ---
 # Vertical Slice — Presets, `.cube` LUTs, Human Sliders & Optical FX
 
-> **User Promise**: Curated film & digicam looks with zero technical jargon, 1-line Indonesian situation hints, 100% WYSIWYG parity across Camera, Video, and Gallery Editor, plus decoupled Optical FX (`Grain`, `Glow`, `Date Stamp`).
-> **Contracts**: Schemas in [domain-layer.md](../horizontal/domain-layer.md), storage in [data-layer.md](../horizontal/data-layer.md), GLSL uniforms in [engine-layer.md](../horizontal/engine-layer.md).
+> **User Promise**: Built for **beginners who want authentic film & editorial looks with 1 tap** — every built-in preset runs a precision bundled **`17³` `.cube` 3D Film LUT** (`asset://luts/<id>.cube`) + automatic optical glow profile + organic silver-halide grain, paired with 2-word situation micro-tags directly on every card (`Sore & Orang`, `Lampu Malam`, `Makanan & Travel`) so newbies immediately know what to pick before tapping.
+> **Contracts**: Schemas in [domain-layer.md](../horizontal/domain-layer.md), storage in [data-layer.md](../horizontal/data-layer.md), GLSL/Halation FBO in [engine-layer.md](../horizontal/engine-layer.md).
 
 ## 1. Tab Navigation & Editor Neutral Identity
 - **Camera `LookDrawer` Tabs**: `★ Pilihan` (default landing: 5 Daily Picks `⭐` + user favorites) | `Analog` (7) | `2000-an` (`CCD_2000S`, 5) | `Modern` (5) | conditional `Kustom` (shown only when user has saved custom presets or imported `.cube` LUTs).
 - **Editor `Original / Asli` (`ADR-021`)**: `CameraPreset.ORIGINAL` (`gekka_original`) is pinned at index `0` in **every** Editor preset tab (never shown in Camera `LookDrawer`). When selected, the `Kekuatan` slider dims at `0%` while internal `tweak.intensity` stays `1.0f` so `Atur` & `Efek` still render.
 
-## 2. Master 17-Preset Catalog & Optical FX Auto-Pairing (`BuiltInPresets.kt`)
-Selecting a preset automatically applies its default `Grain`, `Glow`, and `Date Stamp`. Manual user overrides to Optical FX persist until preset switch or `Reset`. All built-ins default to `ExtensionMode.AUTO` for 0ms zero-freeze switching.
+## 2. Master 17-Preset Catalog, Bundled 3D LUTs & Optical FX Auto-Pairing (`BuiltInPresets.kt`)
+Every built-in preset binds a bundled precision `17³` `.cube` film LUT (`data/src/main/assets/luts/<id>.cube`, split-toning + film shoulder + hue matrix + RGB-filtered B&W stocks) cached in RAM (`0ms` switch) plus a tailored `GlowStyle` (`EMULSION_RED`, `GOLDEN_BLOOM`, `PRO_MIST`, `NEON_MIST`) behind the 1-tap toggle. Selecting a preset applies its default Optical FX; manual overrides persist until preset switch or `Reset`. All built-ins default to `ExtensionMode.AUTO` for 0ms zero-freeze switching.
 
 | # | ID | Name (EN) | Tab | ⭐ | 1-Line Situation Hint (ID) | Grain | Glow | Date |
 | :-: | :--- | :--- | :--- | :-: | :--- | :--- | :-: | :-: |
@@ -62,11 +62,11 @@ Runs transparently on `LocalPresetRepository` load so existing `lastSelectedPres
 | `SimpleTweak.brightness` | **Terang / Gelap** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` (clear-scrim `scrimAlpha = 0f` in Camera) |
 | `SimpleTweak.warmth` | **Hangat / Dingin** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` perceptual WB shift (no Kelvin numbers) |
 | `SimpleTweak.clarity` | **Tajam / Lembut** | `SimpleTweakSheet` & `EditorAdjustPane` | `-100..+100` (negative = dreamy softness taming ISP sharpening) |
-| `OpticalFxState.grain` | **Grain** | `OpticalFxRow` (`LookDrawer`, `QuickControlTray`, `EditorEffectsPane`) | `Mati` (`0.00`) / `Halus` (`0.07`) / `Kasar` (`0.18`), crop-aware via `uViewportAspect` |
-| `OpticalFxState.glowEnabled` | **Glow** | `OpticalFxRow` | `OFF` / `ON` soft highlight halation (`~0.22` or preset profile) |
-| `OpticalFxState.dateStampEnabled` | **Tanggal** | `OpticalFxRow` | `OFF` / `ON` retro amber Gregorian `'YY MM DD` (independent of Signature Frame; OFF in Video) |
+| `OpticalFxState.grain` | **Tekstur** *(EN: Grain)* | `OpticalFxRow`, `QuickControlTray`, `EditorEffectsPane` | `Mati` (`0.00`) / `Halus` (`0.075`) / `Kasar` (`0.18`), 2-octave organic clumped silver-halide emulsion (subtle color grain vs pure monochrome silver on B&W) |
+| `OpticalFxState.glowEnabled` | **Pendar** *(EN: Glow)* | `OpticalFxRow`, `QuickControlTray`, `EditorEffectsPane` | `OFF` / `ON` multi-pass `1/8-res` optical bloom FBO tinted automatically per preset (`EMULSION_RED` CineStill halation vs `PRO_MIST` diffusion vs `GOLDEN_BLOOM` vs `NEON_MIST`) |
+| `OpticalFxState.dateStampEnabled` | **Tanggal** *(EN: Date)* | `OpticalFxRow`, `EditorEffectsPane` | `OFF` / `ON` layered retro quartz-LED Gregorian `'YY MM DD` (independent of Signature Frame; OFF in Video) |
 
-## 5. Custom Preset Saving & `.cube` LUT Fidelity (`ADR-021`)
+## 5. Custom Preset Saving & `.cube` LUT Fidelity (`ADR-021`, `ADR-023`)
 - **`SaveCustomPresetDialog`** pre-fills a smart Indonesian mood name (e.g., `Gold 200 · Hangat`) for 1-tap saving; protected against double-tap (`isSavingCustomPreset`).
-- **`SaveCustomPresetUseCase`** persists exact resolved shader params + `defaultLutIntensity` + `OpticalFxState` so reloading a saved `.cube` preset or Optical FX preset matches bit-for-bit. When `effectiveIntensity <= 0.001f`, neutralizes `ColorGradeParams()`, `OpticalFxState.OFF`, and `lutAssetPath = null`.
-- **`.cube` Import**: Available in Editor `⋮` menu and `Settings > Lanjutan & Lab`. Streaming parsed on `Dispatchers.IO`, validated (`2..65` 3D grid, `<= 12 MB`), uploaded as `GL_TEXTURE_3D`, and reference-counted on delete.
+- **`SaveCustomPresetUseCase`** persists exact resolved shader params + `defaultLutIntensity` + `glowStyle` + `OpticalFxState` (and `asset://luts/...` when derived from a built-in LUT, never deleted on custom removal). When `effectiveIntensity <= 0.001f`, neutralizes `ColorGradeParams()`, `OpticalFxState.OFF`, and `lutAssetPath = null`.
+- **`.cube` Import**: Kept strictly inside **`Settings > Lanjutan & Lab`** (removed from Photo Editor `⋮` menu so beginners never see `.cube` jargon). Streaming parsed on `Dispatchers.IO`, validated (`2..65` 3D grid, `<= 12 MB`), uploaded as `GL_TEXTURE_3D`, and reference-counted on delete.

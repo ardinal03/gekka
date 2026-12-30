@@ -40,7 +40,7 @@ max_lines: 180
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
 | **`GekkaEditorialDialog`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer, auto-focused `GekkaDialogTextField` with inline clear & counter). |
-| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp color-swatch strip with frame-0 active centering; 3 decoupled Optical FX toggles). |
+| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp color-swatch strip with **2-word localized situation micro-tag** under every preset name & frame-0 active centering; 3 decoupled Optical FX toggles labeled **Tekstur/Pendar/Tanggal** in ID and **Grain/Glow/Date** in EN). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 
@@ -58,6 +58,7 @@ MainActivity (CameraScreen + Volume Shutter + CameraPermissionGate)
 
 - **`GekkaApplication` / `GekkaAppContainer`**: Manual singleton Composition Root wiring `:data` (`GekkaSettingsDataStore`, `LocalPresetRepository`, `AndroidMediaRepository`) and `:engine` (`OffscreenBitmapProcessor`, `CameraEngine`, `LiveLutVideoRecorder`, `ThermalMonitor`, `GekkaShutterSound`) into `:domain` Use Cases.
 - **Localization (`values/strings.xml` EN + `values-in/strings.xml` ID + `xml/locales_config.xml`)**:
-  - Aesthetic concise **English** preset names (`Gold 200`, `Cine 800T`, `Docu Neutral`), with `Original` (EN) / `Asli` (ID) for Editor neutral identity.
+  - Aesthetic concise **English** preset names paired with localized 2-word situation micro-tags (`Sore & Orang`, `Lampu Malam`, `Makanan & Travel`) + `Original` (EN) / `Asli` (ID) for Editor neutral identity.
+  - Zero-jargon newbie surface copy: Indonesian uses everyday words (`Tekstur`, `Pendar`, `Tanggal`, `Potong`, `Luruskan`, `Standar/Film/Kotak/Story`, `Lebar/Jalanan/Potret`); `.cube` import stays hidden inside `Settings > Lanjutan & Lab`.
   - 100% EN/ID string & plural parity enforced by `WholeAppIntegrityTest.kt` alongside offline TTF verification, zero production `Log`/`println`/GPS leaks, and Manifest privacy checks.
 - **Branding (`ADR-020`)**: Golden Gecko-Camera emblem (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`) — stealthy gecko perched on minimalist camera body with vertical 3-pinhole Gecko Eye lens (`#E5A93B` on `#000000`).

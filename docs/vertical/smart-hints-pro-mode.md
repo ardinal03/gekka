@@ -35,10 +35,11 @@ max_lines: 180
 | Face detected (`faceCount >= 1`, area `>= 8%`) on `1x` & not portrait preset | `SwitchLensAndPreset(TELE_3X, "dslr_classic")` *(fallback `gold_200` if no 3x lens)* | `"Foto orang? Coba Portrait 3x"` |
 | Very close subject (`focusDistanceDiopters >= 7.0f`, `< ~14 cm`) on `1x` | `SwitchLens(ULTRAWIDE)` | `"Objek dekat — pindah ke Wide Macro"` |
 | High zoom (`>= 4.5x`) in dark scene & not `cine_800t`/`neon_night` | `ApplyPreset("cine_800t")` | `"Zoom malam — coba Cine 800T"` |
+| Very low light (`iso >= 3200` / brightness `< 0.14`) on slow-shutter night preset (`cine_800t` / `neon_night`) | `Acknowledge` *(informational whisper, no `Pakai` CTA)* | `"Cahaya redup — tahan sebentar agar tidak blur"` |
 
-### Whisper UI (`SmartHintChip`)
-- 100% background-free top-viewfinder floating chip with pulsing Warm Amber dot, zero `×` button.
-- Tap applies the suggested lens/preset/flash immediately; horizontal swipe `> 56dp` dismisses for the session.
+### Whisper UI (`SmartHintChip` & 1-Time Swipe Whisper)
+- 100% background-free top-viewfinder floating chip with pulsing Warm Amber dot, zero `×` button. Actionable hints show `Pakai`; `Acknowledge` whispers omit the CTA and dismiss cleanly on tap or horizontal swipe (`> 56dp`).
+- First-launch non-blocking swipe whisper (`AppSettings.hasSeenSwipeHint`): quietly shows *"Geser layar kiri/kanan untuk ganti gaya"* once at viewfinder bottom, auto-dismissing on first swipe or after `5.5s`.
 - Hidden automatically whenever `SimpleTweakSheet` or `SettingsSheet` is open.
 
 ## 2. Hidden Mode Pro (`AdvancedLabSection` + `HiddenProBar`)

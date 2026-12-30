@@ -16,12 +16,14 @@ max_lines: 80
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
 | `local/GekkaSettingsDataStore.kt` | `GekkaSettingsDataStore` | Jetpack DataStore Preferences (`ReplaceFileCorruptionHandler`, atomic `update(transform)`) |
-| `local/PresetCatalogDiskStore.kt` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog (`defaultLutIntensity`) + 12 MB bounded `.cube` storage |
-| `local/LocalPresetRepository.kt` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, strict FIFO `Channel` settings queue, ref-counted LUT delete) |
+| `local/PresetCatalogDiskStore.kt` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog (`defaultLutIntensity`, `glowStyle`) + bundled `asset://luts/` & 12 MB user `.cube` loader |
+| `local/LocalPresetRepository.kt` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, 24-entry RAM LUT cache, strict FIFO `Channel` settings queue, ref-counted delete protecting `asset://`) |
+| `assets/luts/*.cube` (17 files) | Bundled `17³` Film LUTs | Offline precision 3D `.cube` film stock LUTs for all 17 built-in presets (~1.96 MB raw) |
 | `data/consumer-rules.pro` | R8 Keep Rules | Retains Gson DTOs in `com.aex.gekka.data.local.*` under `:app:minifyReleaseWithR8` |
 | `media/BitmapGrader.kt` | `BitmapGrader` | Decoupled functional port injected by `:app/di` so `:data` never depends on `:engine` |
-| `media/DateStampRenderer.kt` | `DateStampRenderer` | Retro amber monospace `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` |
-| `media/SignatureFrameRenderer.kt` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text auto-scaling |
+| `media/PhotoCropRenderer.kt` | `PhotoCropRenderer` | Non-destructive 90° rotation, zero-black-corner straighten & aspect crop for Editor preview + export |
+| `media/DateStampRenderer.kt` | `DateStampRenderer` | 3-pass retro quartz-LED amber `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` |
+| `media/SignatureFrameRenderer.kt` | `SignatureFrameRenderer` | Clean zero-jargon White/Black editorial frame renderer with inner hairline rim & text auto-scaling |
 | `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` JPEG/MP4 writer (`QUERY_ARG_MATCH_PENDING = MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
 | `media/GalleryPhotoReader.kt` | `GalleryPhotoReader`, `SafeExifMetadata` | `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN`, 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF |
 | `media/GalleryPreviewLoader.kt` | `GalleryPreviewLoader` | Fast `<=1280px` original + GPU-graded + Date Stamp + Signature Frame loader with cancellation recycling |

@@ -44,7 +44,7 @@ max_lines: 140
 | `components/PresetTabRow.kt` | `PresetTabRow` | Shared `48dp` underlined tab bar (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, `Kustom`) |
 | `components/OpticalFxRow.kt` | `OpticalFxRow` | Shared 3-toggle Optical FX strip (`Grain`, `Glow`, `Tanggal`) |
 | `components/DateStampOverlayPreview.kt` | `DateStampOverlayPreview` | Live orientation-aware retro amber `'YY MM DD` Compose viewfinder overlay (Photo only) |
-| `components/PresetCarousel.kt` | `PresetCarousel` | Shared `96dp` multi-stop color-swatch strip with Warm Amber active border & frame-0 centering |
+| `components/PresetCarousel.kt` | `PresetCarousel` | Shared `96dp` multi-stop color-swatch strip with 2-word situation micro-tags, Warm Amber border & frame-0 centering |
 | `components/LookDrawer.kt` | `LookDrawer` | Compact 3-row Camera Filter Studio (`PresetTabRow` + `Atur`, `PresetCarousel`, `GekkaExpressiveSlider`) |
 | `components/SmartHintChip.kt` | `SmartHintChip` | Background-free whisper Smart Hint (pulsing Amber dot, tap-apply, swipe-dismiss) |
 | `components/CameraBottomDock.kt` | `BottomLookAndMenuRow`, `BottomModeRow`, `BottomThumbBar` | Zero-pill thumb deck (immovable `78dp` Shutter, Flip `180°`, Preview + progress ring, `FOTO VIDEO`) |
@@ -66,12 +66,13 @@ max_lines: 140
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap & floating scrubber strip |
 | `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, parted filmstrip & `Share · Edit · Info · Delete` bar |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
-| `components/EditorTopBar.kt` | `EditorTopBar` | Floating `Undo · Redo` (left) \| `Kembalikan · Simpan · ⋮` obsidian dropdown (right) |
-| `components/EditorPhotoCanvas.kt` | `EditorPhotoCanvas` | Edge-to-edge canvas with 120Hz split-wipe (clamped to `innerPhotoRect`), Pinch-Zoom & Pan |
-| `components/EditorControlDock.kt` | `EditorBottomTabBar`, `EditorControlDock`, `EditorToolTab` | Collapsed-by-default 3-tab selector (`Preset · Atur · Efek`) with Amber LED & override dots |
+| `components/EditorTopBar.kt` | `EditorTopBar` | Floating `Undo · Redo` (left) \| `Kembalikan · Simpan · ⋮` obsidian dropdown (right; zero `.cube` jargon) |
+| `components/EditorPhotoCanvas.kt` | `EditorPhotoCanvas` | Edge-to-edge canvas with 120Hz split-wipe (auto-gated during crop/rotate), Pinch-Zoom & Pan |
+| `components/EditorControlDock.kt` | `EditorBottomTabBar`, `EditorControlDock`, `EditorToolTab` | 4-tab selector (`Preset · Atur · Efek · Potong`, defaults open to `Preset`) with Amber LED & override dots |
 | `components/EditorPresetPane.kt` | `EditorPresetPane` | Tab 1 (`Preset`): pinned `Original / Asli`, `PresetTabRow`, `PresetCarousel`, `Kekuatan` slider |
 | `components/EditorAdjustPane.kt` | `EditorAdjustPane` | Tab 2 (`Atur`): 3-column hardware strip (`Terang · Hangat · Tajam`) + bipolar slider & per-param reset |
-| `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Grain · Glow · Tanggal` tiles + 3-segment `Frame Signature` (`Mati · Putih · Hitam`) |
+| `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Tekstur · Pendar · Tanggal` (`Grain · Glow · Date`) tiles + 3-segment `Frame Signature` |
+| `components/EditorCropPane.kt` | `EditorCropPane` | Tab 4 (`Potong`/`Crop`): `Asli · 4:3 · 3:2 · 1:1 · 16:9` ratio chips, `Putar 90°` & `Luruskan` (`-45°..+45°`) |
 
 ## Settings (`ui/settings/`) & Unit Tests (`app/src/test/java/com/aex/gekka/`)
 | File | Primary Symbols / Coverage | 1-Line Responsibility |

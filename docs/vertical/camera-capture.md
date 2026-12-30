@@ -16,7 +16,7 @@ max_lines: 180
 ---
 # Vertical Slice — Camera Viewfinder & Photo Capture
 
-> **User Promise**: *"Pro Engine, Point-and-Shoot Simplicity"* — zero camera jargon on the main surface while S25U anti-oversharpening, `-0.3 EV` daylight balance, ~12MP sizing, sRGB color, and non-blocking Background Develop run automatically behind the shutter.
+> **User Promise**: *"Pro Engine, Point-and-Shoot Simplicity"* — crafted for **camera newbies who know nothing about settings yet want pro-photographer-grade shots effortlessly**. Precision 3D film LUTs, multi-pass optical halation, S25U anti-oversharpening, `-0.3 EV` daylight balance, ~12MP sizing, sRGB color, and Background Develop run automatically behind the shutter.
 > **Contracts**: See [domain-layer.md](../horizontal/domain-layer.md), [engine-layer.md](../horizontal/engine-layer.md), [app-ui-system.md](../horizontal/app-ui-system.md).
 
 ## 1. End-to-End Capture Pipeline
@@ -46,19 +46,19 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
 | `Selfie` | `FRONT` | **Depan** | Selfie & Vlog (2-phase 3D GPU frosted-blur flip, 450ms cooldown) | 12MP Front AF |
 
 ## 3. Classic Aspect Ratios (`PhotoAspectRatio`)
-- Labels standardized to classic photography conventions (automatically rotated for portrait/landscape via `DeviceOrientationTracker` 15° hysteresis + `AspectRatioCropMath`):
-  - **`4:3`** (`RATIO_3_4`, default classic digicam) | **`3:2`** (`RATIO_2_3`, 35mm film) | **`1:1`** (`RATIO_1_1`, square) | **`16:9`** (`RATIO_9_16`, cinematic) | **`Full`** (`FULL`, screen-filling).
+- Labels pair classic photography ratios with beginner context subtitles in the top selector (`4:3 Standar`, `3:2 Film`, `1:1 Kotak`, `16:9 Story`, `Full Penuh`), automatically rotated for portrait/landscape via `DeviceOrientationTracker` 15° hysteresis + `AspectRatioCropMath`.
 - `GekkaViewfinderSurface.updateFramingRect()` adjusts GPU sub-viewport cleanly with `0dp` edge-to-edge letterboxing and zero shutter shift.
 
 ## 4. Camera Screen Layout & Gestures (`CameraScreen`)
 - **Top Bar (`CameraTopBar`)**: Clean 48dp beginner controls (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`) + `StandardModeBanner` (Tier 3) + `FeedbackBanner`. Tapping anywhere on the bottom deck or root letterbox dismisses `expandedTopMenu`, `QuickControlTray`, `LookDrawer`, or `HiddenProBar`.
 - **Viewfinder HUD (`ViewfinderOverlay`)**:
-  - 4 gestures: Pinch zoom, Tap-to-Focus + 1:1 vertical Sun EV drag (with smart edge-flip), horizontal preset swipe, vertical camera flip.
+  - 4 gestures: Pinch zoom (showing zoom readout + beginner role subtitle `Lebar/Normal/Jalanan/Potret/Zoom`), Tap-to-Focus + 1:1 vertical Sun EV drag (with smart edge-flip), horizontal preset swipe, vertical camera flip.
+  - 1-Time Gentle Beginner Whisper (`hasSeenSwipeHint`): on first launch only (no popup modal), shows quiet bottom-viewfinder whisper *"Geser layar kiri/kanan untuk ganti gaya"* and auto-dismisses on first swipe or after `5.5s`.
   - Tap-to-Focus temporarily engages `CONTROL_AF_MODE_AUTO` active scan (`CaptureRequestConfigurator`) and resets to continuous AF after `4s`.
   - 3×3 Grid + low-power gravity Horizon Level (`DeviceTiltTracker`, active only when `Grid + Level` is ON & resumed).
-  - `DateStampOverlayPreview` renders live upright retro amber `'YY MM DD` in Photo mode only and auto-hides while panels/sheets are open.
+  - `DateStampOverlayPreview` renders layered retro quartz-LED amber `'YY MM DD` in Photo mode only and auto-hides while panels/sheets are open.
 - **Bottom Thumb Deck (`CameraBottomDock`, `QuickControlTray`)**:
-  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only `Frame`, contextual preset `Grain`/`Glow` — **zero `Mode Pro` tile** (moved to `Settings > Lanjutan & Lab`).
+  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only `Frame`, contextual preset `Tekstur`/`Pendar` (EN: `Grain`/`Glow`) — **zero `Mode Pro` tile** (hidden in `Settings > Lanjutan & Lab`).
   - `BottomThumbBar`: Pop-in preview thumbnail (with Background Develop progress ring) | immovable `78dp` Shutter | `180°` Flip.
   - `BottomModeRow`: Borderless spring-underlined `FOTO     VIDEO` anchored quietly below Shutter.
 
