@@ -20,15 +20,15 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | :--- | :--- | :--- | :--- |
 | `model/GekkaConstants.kt` | `[ACTIVE]` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized registry of cross-module constants (zero scattered magic values) |
 | `model/GekkaPalette.kt` | `[ACTIVE]` | `GekkaPalette` | Shared ARGB color hex registry consumed by `:app` `GekkaTheme` & `:data` `SignatureFrameRenderer` |
-| `model/PresetModels.kt` | `[ACTIVE]` | `CameraPreset`, `ColorGradeParams`, `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core immutable preset, decoupled Optical FX (`Grain`/`Glow`/`Date Stamp`), tab taxonomy & Signature Frame entities |
+| `model/PresetModels.kt` | `[ACTIVE]` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`), `SimpleTweak`, `ResolvedShaderGrade`, `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core immutable preset, Editor neutral `Original` identity preset, `.cube` LUT intensity preservation, decoupled Optical FX (`Grain`/`Glow`/`Date Stamp`), tab taxonomy & Signature Frame entities |
 | `model/CameraModels.kt` | `[ACTIVE]` | `LensType`, `CaptureMode`, `ExtensionMode`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device support, lens, hint & hidden Pro Mode entities |
 | `model/CameraProfileModels.kt` | `[ACTIVE]` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Discovered camera capability & live session state entities |
 | `model/VideoRecordingModels.kt` | `[ACTIVE]` | `VideoRecordingConfig`, `VideoRecordingState` | Pure video recording config & live REC state entities |
 | `model/ThermalModels.kt` | `[ACTIVE]` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy protecting viewfinder & video FPS |
 | `model/SettingsModels.kt` | `[ACTIVE]` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings (incl. `photoAspectRatio` `4:3/3:2/1:1/16:9/Full`, `gridEnabled`, `dateStampEnabled` default OFF, `volumeShutterEnabled`, separate `photoShutterSoundEnabled` & `videoShutterSoundEnabled` default OFF, `proModeEnabled`, `signatureFrame`, `videoQuality`) & framework-free media value objects |
 | `repository/PresetRepository.kt` | `[ACTIVE]` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
-| `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads & Photo Picker export |
-| `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
+| `repository/MediaRepository.kt` | `[ACTIVE]` | `MediaRepository` | Domain port for captured JPEG grading/saving, app-owned gallery reads, Photo Picker export & `Boolean` `commitPendingVideo` verification |
+| `repository/CameraGateway.kt` | `[ACTIVE]` | `CameraGateway` | Domain port abstracting Camera2 hardware probing, session ownership tokens (`acquireSessionToken`/`releaseSession`), lens/smooth-zoom/extension/EV/flash/video-FPS/focus control & JPEG capture |
 | `repository/VideoRecorderGateway.kt` | `[ACTIVE]` | `VideoRecorderGateway` | Domain port abstracting GPU live-LUT video recording |
 | `camera/BackgroundDevelopQueue.kt` | `[ACTIVE]` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3 jobs`) non-blocking background photo develop queue with synchronized `countLock` & `NonCancellable` safe flush |
 | `camera/ExposureBiasPolicy.kt` | `[ACTIVE]` | `ExposureBiasPolicy.computeDefaultEvSteps(...)` | Computes automatic daylight `-0.3 EV` baseline steps from `CONTROL_AE_COMPENSATION_STEP` (skipped on `NIGHT` Extension) |
@@ -54,13 +54,13 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | :--- | :--- | :--- | :--- |
 | `local/GekkaSettingsDataStore.kt` | `[ACTIVE]` | `GekkaSettingsDataStore` | Jetpack DataStore Preferences adapter (`applicationContext`, `ReplaceFileCorruptionHandler`, atomic `update(transform)`) |
 | `local/PresetCatalogDiskStore.kt` | `[ACTIVE]` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog I/O + portable relative 12 MB bounded `.cube` LUT storage & canonical containment |
-| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, `CoroutineExceptionHandler`, ref-counted shared LUT delete, race-free DataStore sync) |
+| `local/LocalPresetRepository.kt` | `[ACTIVE]` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, strict FIFO `Channel` settings write queue, ref-counted shared LUT delete, `defaultLutIntensity` persistence) |
 | `data/consumer-rules.pro` | `[ACTIVE]` | Consumer R8 rules | Protects nullable Gson catalog DTOs under `:app:minifyReleaseWithR8` |
 | `media/BitmapGrader.kt` | `[ACTIVE]` | `BitmapGrader` | Decoupled functional port injected by `:app/di` so `:data` never depends on `:engine` |
 | `media/DateStampRenderer.kt` | `[ACTIVE]` | `DateStampRenderer.applyIfEnabled(source, dateStampText)` | Retro amber-orange monospace `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` (upright portrait/landscape) |
 | `media/SignatureFrameRenderer.kt` | `[ACTIVE]` | `SignatureFrameRenderer` | Opt-in Leica/Hasselblad frame renderer with narrow-crop text collision auto-scaling |
-| `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Gekka` JPEG/MP4 MediaStore writer (zero storage permissions) |
-| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` (`readPhotoDateTakenMs`) | App-owned `DCIM/Gekka` unified photo + MP4 video query, video frame extractor (`MediaMetadataRetriever`), EXIF/MediaStore capture-date reader & Photo Picker / JPEG byte 8-way sRGB EXIF decoder |
+| `media/MediaStoreSaver.kt` | `[ACTIVE]` | `MediaStoreSaver` | Scoped Android 12+ `DCIM/Gekka` JPEG/MP4 MediaStore writer (`QUERY_ARG_MATCH_PENDING = MATCH_ONLY` stale cleanup, `Boolean` `commitPendingVideo`) |
+| `media/GalleryPhotoReader.kt` | `[ACTIVE]` | `GalleryPhotoReader` (`readPhotoDateTakenMs`, `computeSampleSize`) | App-owned `DCIM/Gekka` unified photo + MP4 video query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN` reader, 50MP/200MP RAM-safe downsampling & 8-way sRGB EXIF decoder |
 | `media/GalleryPreviewLoader.kt` | `[ACTIVE]` | `GalleryPreviewLoader` | Fast downsampled (`<=1280px`) original + GPU-graded + Signature Frame bitmap preview loader |
 | `media/AndroidMediaRepository.kt` | `[ACTIVE]` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, `BitmapGrader`, `SignatureFrameRenderer`, & saver |
 
@@ -86,7 +86,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `camera/ThermalMonitor.kt` | `[ACTIVE]` | `ThermalMonitor` | Android 12+ `PowerManager.OnThermalStatusChangedListener` exposing `:domain` `ThermalLevel` `StateFlow` |
 | `camera/GekkaShutterPcmSynthesizer.kt` | `[ACTIVE]` | `GekkaShutterPcmSynthesizer` | Pure deterministic 48kHz 16-bit mono PCM synthesizer producing Gekka's ~48ms soft Leica/leaf-shutter mechanical click (`0.85` FS, smartphone-speaker tuned `220–400Hz` + `1280/2150Hz`, raised-cosine zero-pop fades) |
 | `camera/GekkaShutterSound.kt` | `[ACTIVE]` | `GekkaShutterSound` | Ringer-aware & API 33+ region-compliant shutter controller playing bespoke soft mechanical PCM via static `AudioTrack` (`USAGE_MEDIA` without audio focus theft so One UI muted `STREAM_SYSTEM` doesn't silence it) and `MediaActionSound` chimes for video |
-| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock`, `captureMutex`, frameNumber-synchronized `AE_PRECAPTURE_TRIGGER` flash metering + automatic Extension bypass when Flash ON/AUTO, `targetVideoFps`, `sessionGeneration`, async `CameraExtensionSession.onClosed()` handoff + 650ms watchdog, Extension `setRepeatingRequest` deduplication/70ms throttling, Extension sizes & API 33+ key filtering, crop-aware sensor-oriented tap-AF + 4s auto-cancel, fatal `CameraAccessException` surfacing) |
+| `camera/AePrecaptureTracker.kt` | `[ACTIVE]` | `AePrecaptureTracker` | Deterministic Camera2 flash AE precapture state machine ignoring HAL3 `null`-AE partial results and counting post-trigger frames once per unique total frame |
+| `camera/CameraEngine.kt` | `[ACTIVE]` | `CameraEngine` | Hardened Camera2 `CameraGateway` (`threadLock` + session ownership tokens, `captureMutex`, `AePrecaptureTracker` flash metering, loop-safe Extension fallback + automatic Extension bypass for Flash ON/AUTO & manual Pro overrides, in-flight stream rebuild, `CONTROL_AF_MODE_AUTO` active-scan tap-AF + 4s reset, Extension `setRepeatingRequest` throttling & fatal error surfacing) |
 
 ## `:app` — Presentation & Composition Root (`app/src/main/java/com/aex/gekka/...`)
 
@@ -159,6 +160,7 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `BuiltInPresetsTest.kt` | `[ACTIVE]` | 12 unique presets, metadata & Noir B&W saturation |
 | `:domain` `SliderMapperTest.kt` | `[ACTIVE]` | Neutral tweak, brightness/warmth/clarity math & clamping |
 | `:domain` `CubeLutParserTest.kt` | `[ACTIVE]` | Valid `.cube` parse, incomplete table, 1D LUT rejection, missing header |
+| `:domain` `DateStampFormatterTest.kt` | `[ACTIVE]` | Gregorian two-digit year formatting even under Buddhist-calendar locales (`th-TH`) |
 | `:domain` `SignatureFrameLayoutTest.kt` | `[ACTIVE]` | Disabled no-op & enabled Leica geometry/metadata formatting |
 | `:domain` `SmartHintEvaluatorTest.kt` | `[ACTIVE]` | Dwell debounce, cooldown, dismiss, adaptive 3x/non-3x portrait, concert, 0.6x macro |
 | `:domain` `DomainUseCasesTest.kt` | `[ACTIVE]` | `SaveCustomPresetUseCase`, `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` with fakes |
@@ -171,6 +173,8 @@ Status Legend: `[ACTIVE]` = implemented | `[PLANNED]` = scheduled in roadmap
 | `:domain` `WhiteBalanceKelvinMapperTest.kt` | `[ACTIVE]` | Warm/cool RGGB gain physics & out-of-range Kelvin clamping |
 | `:data` `LocalPresetStoreTest.kt` | `[ACTIVE]` | Disk reload persistence, favorites, custom CRUD, `.cube` import/cleanup, settings |
 | `:data` `MediaStoreSaverTest.kt` | `[ACTIVE]` | Filename slug sanitization for `DCIM/Gekka` |
+| `:data` `GalleryPhotoReaderSampleSizeTest.kt` | `[ACTIVE]` | 12MP/50MP (`8160×6120`)/200MP (`16320×12240`) & 1280px preview `computeSampleSize` bounds |
+| `:engine` `AePrecaptureTrackerTest.kt` | `[ACTIVE]` | HAL3 partial `null`-AE result ignoring, unique total frame counting & legacy HAL fallback |
 | `:engine` `ShaderSourcesTest.kt` | `[ACTIVE]` | OES & 2D single-source GLSL ES 3.00 parity & all 20 uniforms |
 | `:engine` `FpsRangeSelectorTest.kt` | `[ACTIVE]` | Photo `null` auto-FPS, fixed `[60,60]`/`[30,30]`, variable `[30,60]` & 30fps-capped fallbacks |
 | `:engine` `GekkaShutterSoundPolicyTest.kt` | `[ACTIVE]` | User toggle OFF/ON, ringer Silent/Vibrate/Normal & mandatory shutter region compliance |
