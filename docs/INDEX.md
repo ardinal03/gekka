@@ -1,33 +1,57 @@
-# Documentation Index — Gekka (by AEX)
+---
+id: index
+axis: index
+modules: [domain, data, engine, app]
+applies_to: ["**"]
+depends_on: []
+max_lines: 90
+---
+# Gekka Documentation Index — Context Matrix Router
 
-> **Token Rule**: Always start here. Open **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** first as the single canonical specification, or the targeted operational doc below instead of scanning source files.
+> **Token Rule**: Start here. Load **only** the 1 Vertical + 1 Horizontal + 1 Module Map matching your task (~8–12 KB) instead of reading source files blindly. Or run: `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <file-path>`
 
-## Quick Router
+## 1. Vertical Slices (End-to-End Features)
+| Feature / User Journey | Primary Doc | Cross-Cutting Horizontal Deps |
+| :--- | :--- | :--- |
+| Camera viewfinder, 3-Tier lenses, 5 ratios, Tap-AF, Bg Develop, Thermal, Shutter Sound, Signature Frame | [camera-capture.md](./vertical/camera-capture.md) | [engine-layer.md](./horizontal/engine-layer.md), [domain-layer.md](./horizontal/domain-layer.md) |
+| 17 presets, `Original`, custom presets, `.cube` 3D LUT, sliders, Optical FX (`Grain`/`Glow`/`Date Stamp`) | [presets-optical-fx.md](./vertical/presets-optical-fx.md) | [domain-layer.md](./horizontal/domain-layer.md), [engine-layer.md](./horizontal/engine-layer.md), [data-layer.md](./horizontal/data-layer.md) |
+| 4K/FHD Live-LUT video recording, audio focus, mid-REC preset switching, MP4 commit/discard | [video-recording.md](./vertical/video-recording.md) | [engine-layer.md](./horizontal/engine-layer.md), [data-layer.md](./horizontal/data-layer.md) |
+| In-app Gallery pager, video playback, Photo Picker, Re-Preset Editor, split-wipe, Undo/Redo, export | [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) | [app-ui-system.md](./horizontal/app-ui-system.md), [data-layer.md](./horizontal/data-layer.md) |
+| Smart Hints (`<=2Hz`, debounce/dismiss), `Party Flash` prompt, hidden `Mode Pro` & Extension bypass | [smart-hints-pro-mode.md](./vertical/smart-hints-pro-mode.md) | [domain-layer.md](./horizontal/domain-layer.md), [engine-layer.md](./horizontal/engine-layer.md) |
+| `SettingsSheet`, `Lanjutan & Lab`, custom preset manager, Device Tier card, EN/ID localization | [settings-localization.md](./vertical/settings-localization.md) | [app-ui-system.md](./horizontal/app-ui-system.md), [data-layer.md](./horizontal/data-layer.md) |
 
-| If your task involves... | Read this doc first |
+## 2. Horizontal Slices (Architecture Layers & Module Maps)
+| Layer / Scope | Architecture & Contracts | Symbol & Test Map |
+| :--- | :--- | :--- |
+| Cross-module architecture, 4-module dependency rule, 3-Tier Galaxy support, stack & non-goals | [architecture.md](./horizontal/architecture.md) | — |
+| `:domain` — Pure JVM models, policies, math, Use Cases, repository/gateway ports | [domain-layer.md](./horizontal/domain-layer.md) | [domain.md](./maps/domain.md) |
+| `:data` — DataStore, atomic JSON catalog, `.cube` IO, MediaStore, Gallery/EXIF, renderers | [data-layer.md](./horizontal/data-layer.md) | [data.md](./maps/data.md) |
+| `:engine` — Camera2 HAL, Extensions, GLES 3.2 shaders/FBO, MediaRecorder, Thermal, Shutter PCM | [engine-layer.md](./horizontal/engine-layer.md) | [engine.md](./maps/engine.md) |
+| `:app` — Compose theme, zero-pill UI kit, Activities, DI (`GekkaAppContainer`), EN/ID resources | [app-ui-system.md](./horizontal/app-ui-system.md) | [app.md](./maps/app.md) |
+
+## 3. Operational Docs (`docs/ops/`)
+| Purpose | Doc |
 | :--- | :--- |
-| **Canonical Master Spec (v3 Final)** — Product, Architecture, 17 Presets, Optical FX, S25U Automation, UI/UX, `Lanjutan & Lab`, Verification Ledger & Diff | **[GEKKA_CAMERA_SPEC.md](./GEKKA_CAMERA_SPEC.md)** |
-| **UI Component Map & Newbie UX Audit** — Atomic-to-screen UI inventory, verified behaviors, newbie UX improvements & `[TBD]` ledger | **[UI_COMPONENT_AUDIT.md](./UI_COMPONENT_AUDIT.md)** |
-| **Mode Edit Gallery UI Breakdown (`E1`–`E7`)** — Atomic component-by-component design & decision doc for Gallery Editor | **[EDITOR_UI_BREAKDOWN.md](./EDITOR_UI_BREAKDOWN.md)** |
-| Finding files, classes, interfaces, key functions | [CODEBASE_MAP.md](./CODEBASE_MAP.md) |
-| Dev loop, milestones, verification, deployment gate | [WORKFLOW.md](./WORKFLOW.md) |
-| What is done, what is next, recent changes | [PROGRESS.md](./PROGRESS.md) |
-| Full 4-module audit & hardening findings (58 items) | [AUDIT_REPORT.md](./AUDIT_REPORT.md) |
-| Whole-app surgical hardening, EN/ID localization & typography audit (38 items, all DONE) | [SURGICAL_HARDENING_AUDIT.md](./SURGICAL_HARDENING_AUDIT.md) |
-| Why a technical/product decision was made (ADRs) | [DECISIONS.md](./DECISIONS.md) |
-| *Historical / Superseded domain specs & draft RFC (archived)* | [PROJECT_BRIEF.md](./PROJECT_BRIEF.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [PRESET_SPEC.md](./PRESET_SPEC.md), [CAMERA2_S25U_SPEC.md](./CAMERA2_S25U_SPEC.md), [UI_UX_SPEC.md](./UI_UX_SPEC.md), [NEW_RFC.md](./NEW_RFC.md) |
+| Checkpoint baseline, milestone status & latest 10 changelog entries (FIFO cap) | [PROGRESS.md](./ops/PROGRESS.md) |
+| Feature dev loop, local verification, ephemeral audit/RFC hygiene & deployment gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
+| Architectural Decision Records (`ADR-001`..`ADR-022`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
 
-## Workspace Customizations
-- **Always-on Rule**: [AGENTS.md](../AGENTS.md)
-- **Skills**:
-  - `token-efficient-dev` — Core feature dev & doc-sync workflow
-  - `preset-pipeline-authoring` — Presets, shaders, `.cube` LUTs, Gallery Editor parity
-  - `s25u-camera2-engine` — Camera2, multi-lens, extensions, Smart Hints, Pro Mode
-  - `doc-sync-guardian` — Mandatory post-task doc & workflow updater
+## 4. Path-to-Context Quick Routing
+- `domain/src/main/kotlin/.../preset/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
+- `domain/src/main/kotlin/.../camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
+- `domain/src/main/kotlin/.../hints/**` -> [smart-hints-pro-mode.md](./vertical/smart-hints-pro-mode.md) + [domain-layer.md](./horizontal/domain-layer.md)
+- `data/src/main/java/.../local/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [data-layer.md](./horizontal/data-layer.md) + [data.md](./maps/data.md)
+- `data/src/main/java/.../media/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [data-layer.md](./horizontal/data-layer.md) + [data.md](./maps/data.md)
+- `engine/src/main/java/.../camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
+- `engine/src/main/java/.../shader/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
+- `engine/src/main/java/.../video/**` -> [video-recording.md](./vertical/video-recording.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
+- `app/src/main/java/.../ui/camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
+- `app/src/main/java/.../ui/editor/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
+- `app/src/main/java/.../ui/settings/**` -> [settings-localization.md](./vertical/settings-localization.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
 
-## Current Project State
-- **Brand & ID**: **Gekka** (*by AEX*) | App ID: `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (gecko perched on camera + pinhole-slit eye lens)
-- **Supported Devices**: Tier 1 Hero (`Galaxy S25 Ultra`) | Tier 2 Verified (`Galaxy S22–S25 & Z Fold/Flip`) | Tier 3 Standard Android (`minSdk 31`)
-- **Current Phase**: **M0–M6 + V3-A..V3-D 100% Complete & Live-Verified on Galaxy S25 Ultra (`SM-S938B` / Android 17)** (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
-- **Local Verify Command**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :app:compileDebugKotlin`
-- **Deployment Status**: **PAUSED** (Feature-first only until user triggers deployment)
+## 5. Project Snapshot
+- **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (`#E5A93B` on `#000000`)
+- **Baseline**: `checkpoint/v3.1-clean-docs` — M0–M6 + V3-A..V3-D + 33-bug audit complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
+- **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
+- **Deployment Gate**: **PAUSED** until explicitly triggered by user
+- **Workspace Rules & Skills**: [AGENTS.md](../AGENTS.md) | `.agents/skills/{token-efficient-dev,doc-sync-guardian,preset-pipeline-authoring,s25u-camera2-engine}`

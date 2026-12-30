@@ -1,0 +1,59 @@
+---
+id: vertical/video-recording
+axis: vertical
+modules: [domain, data, engine, app]
+applies_to:
+  - "domain/src/main/kotlin/com/aex/gekka/domain/model/VideoRecordingModels.kt"
+  - "domain/src/main/kotlin/com/aex/gekka/domain/repository/VideoRecorderGateway.kt"
+  - "domain/src/main/kotlin/com/aex/gekka/domain/usecase/VideoRecordingUseCases.kt"
+  - "engine/src/main/java/com/aex/gekka/engine/video/**"
+  - "app/src/main/java/com/aex/gekka/ui/camera/components/RecordingTimerPill.kt"
+depends_on:
+  - horizontal/domain-layer
+  - horizontal/data-layer
+  - horizontal/engine-layer
+max_lines: 180
+---
+# Vertical Slice — Live-LUT Video Recording
+
+> **User Promise**: Record 4K or 1080p (30/60fps) video with real-time GPU color grading, `.cube` 3D LUTs, and Optical FX baked directly into the MP4 stream — with zero post-render wait and zero frame skips.
+> **Contracts**: Recorder & EGL details in [engine-layer.md](../horizontal/engine-layer.md), MediaStore commit/discard in [data-layer.md](../horizontal/data-layer.md).
+
+## 1. End-to-End Video Recording Flow
+```text
+BottomModeRow ("VIDEO") -> CameraViewModel
+  -> Forces ExtensionMode.AUTO + fixed [60,60] or [30,30] Camera2 FPS (FpsRangeSelector)
+  -> Shutter Tap (or Volume Key):
+       1. Guard isTransitioningVideo = true; optional video chime if videoShutterSoundEnabled
+       2. StartVideoRecordingUseCase -> MediaRepository.createPendingVideoUri() [DCIM/Gekka/GEKKA_*.mp4]
+       3. LiveLutVideoRecorder.startRecording() [VideoEncoderSelector -> MediaRecorder -> EglRecordingSurface]
+       4. PresetGlRenderer dual-renders every OES frame (unthrottled base grade) to Preview + MediaRecorder surface
+       5. Clear isTransitioningVideo = false atomically; display RecordingTimerPill (pulsing red dot + MM:SS)
+  -> Stop Tap (or Error / Audio Focus Loss):
+       1. StopVideoRecordingUseCase -> LiveLutVideoRecorder.stopRecording()
+       2. Detach EglRecordingSurface (pendingRecordingDetach flushed even across preserveEGLContextOnPause)
+       3. MediaRepository.commitPendingVideo(uri): Boolean
+            - true  -> update latest gallery thumbnail & emit saved feedback
+            - false -> MediaRepository.discardPendingMedia(uri) & return null (never leaves corrupt MP4)
+```
+
+## 2. Quality & Frame Rate Options (`VideoQualityOption`)
+Configurable via `CameraTopBar` (`Kualitas` in Video mode) or `SettingsSheet` (`VideoQualitySelectorRow`):
+- `FHD_30` (`1920×1080 @ 30fps`)
+- `FHD_60` (`1920×1080 @ 60fps`)
+- `UHD_30` (`3840×2160 @ 30fps`, default)
+- `UHD_60` (`3840×2160 @ 60fps`)
+
+`VideoEncoderSelector` probes hardware AVC capabilities via `MediaCodecList` with graceful fallback (`4K -> 1080p -> 720p`) and sets exact right-angle MP4 `orientationHint` from `DeviceOrientationTracker`.
+
+## 3. Mid-Recording Live Preset Switching (`ADR-021`)
+- **Allowed during active REC**: User can switch presets / adjust live GPU LUT & sliders smoothly mid-recording (`PresetGlRenderer` updates uniforms immediately on the next frame).
+- **Hardware-Locked during active REC**: `CameraViewModel` strictly locks Camera2 FPS, Camera2 Extension switches, and Flash Smart Hints while `state.isRecordingVideo == true` — including guarding `syncCameraTargetVideoFps()` and `observeCatalogAndSettings()` so persisting `lastSelectedPresetId` never drops a 60fps recording down to 30fps mid-clip.
+
+## 4. Resilience & Edge-Case Rules
+- **Unthrottled Video Output**: Even under `MODERATE`/`SEVERE` thermal status, `GekkaViewfinderSurface` always renders the full unthrottled grade to `EglRecordingSurface` with monotonic `st.timestamp` PTS.
+- **Audio & Mic Fallback**: Requests `RECORD_AUDIO` gracefully; if denied or unavailable, records clean silent video without blocking capture.
+- **Error / Audio-Focus Self-Teardown**: On `MediaRecorder.OnErrorListener` or permanent audio-focus loss, `LiveLutVideoRecorder` triggers `abortActiveRecorderAsync()`, explicitly releases `activeInputSurface`, retains `abortedUriPendingDiscard` for `stopRecording()` cleanup, and emits `VideoRecordingState.Error` — which `CameraViewModel` handles even while `isTransitioningVideo == true`.
+- **EGL Surface Safety**: `GekkaViewfinderSurface` cancels attach timeouts cleanly and flushes `pendingRecordingDetach` across pause/resume so no `Surface.release` leaks occur.
+- **Clean Video Overlays**: `Date Stamp` and `Signature Frame` are OFF by default during video recording (photo-only editorial framing).
+- **Separate Video Sound Toggle**: `AppSettings.videoShutterSoundEnabled` (default `false`) independently controls `MediaActionSound` start/stop chimes without affecting photo shutter sound.

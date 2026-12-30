@@ -1,0 +1,63 @@
+---
+id: horizontal/app-ui-system
+axis: horizontal
+modules: [app]
+applies_to:
+  - "app/src/main/java/com/aex/gekka/ui/theme/**"
+  - "app/src/main/java/com/aex/gekka/ui/resources/**"
+  - "app/src/main/java/com/aex/gekka/di/**"
+  - "app/src/main/res/**"
+  - "app/src/main/AndroidManifest.xml"
+depends_on:
+  - horizontal/architecture
+  - horizontal/domain-layer
+max_lines: 180
+---
+# Horizontal Layer — `:app` (Design System, Activities, DI & Resources)
+
+> **Scope**: Dark Pro-Minimalist visual language, typography, shared atomic Compose controls, multi-Activity topology, manual DI container, EN/ID resource rules, and Manifest compliance. Symbol map: [maps/app.md](../maps/app.md).
+
+## 1. Visual Language & Design Tokens (`ui/theme/GekkaTheme.kt`)
+
+| Token | Value | Usage Rule |
+| :--- | :--- | :--- |
+| **Background / Canvas** | `#000000` (AMOLED Pure Black) | Primary viewfinder letterbox, Editor canvas, flat sheets |
+| **Accent Primary** | `#E5A93B` (Warm Amber / Gold) | Active LED bars (`16×2dp`/`18×2dp`), active slider fill, active override dots, `Simpan` CTA, Gecko emblem |
+| **Elevated Surface** | `#121214` | Obsidian dropdowns, dialogs (`0.5dp` hairline rim), subtle tonal tracks |
+| **Text Primary / Secondary** | `#F5F5F7` / `#9A9AA3` | High-contrast legible copy over dark scrims |
+| **Recording Accent** | `#E53935` (Shutter Red) | Pulsing REC indicator & video shutter morph |
+
+### Zero-Pill Editorial Ergonomics (`ADR-017`)
+- **No capsule/pill chrome or busy outline borders**: HUD elements float cleanly with crisp drop shadows over ultra-whisper gradient veils (`0% -> 45%` idle, `82%` open drawer).
+- **Zero Shutter Shift**: Opening `QuickControlTray`, `LookDrawer`, or `HiddenProBar` MUST never move the `78dp` primary shutter button by even `1px`.
+- **Accessibility & Touch**: Minimum `48dp` touch targets; offline-bundled **Plus Jakarta Sans** (UI) + **JetBrains Mono** (`tnum` tabular figures for readouts) in `res/font/*.ttf`; all percentage/numeric slots use `widthIn(min = 44.dp)` + `softWrap = false` and `heightIn(min = 36.dp)` so `1.3×` font scale never clips.
+
+## 2. Shared Atomic UI Kit (`ui/theme/` & `ui/camera/components/`)
+
+| Component | Purpose & Contract |
+| :--- | :--- |
+| **`GekkaExpressiveSlider`** | Material 3 Expressive `16dp` split-track vertical-bar slider (`4dp×32dp` -> `3dp×36dp` on drag, 5 stop dots + haptic detents, unipolar `0..1` & bipolar `-1..1` with magnetic snap-to-zero, disabled/dimmed state support for Editor `Original`). |
+| **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
+| **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
+| **`GekkaEditorialDialog`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer, auto-focused `GekkaDialogTextField` with inline clear & counter). |
+| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp color-swatch strip with frame-0 active centering; 3 decoupled Optical FX toggles). |
+
+## 3. Multi-Activity Topology & Lifecycle
+
+```text
+MainActivity (CameraScreen + Volume Shutter + CameraPermissionGate)
+  └── launches -> GalleryActivity (translucent window, GalleryCircleRevealHost 54dp morph -> GalleryEditorScreen)
+                    └── launches (FLAG_ACTIVITY_SINGLE_TOP, launchMode="singleTop", isLaunchingEditor guard)
+                          -> EditorActivity (opaque #000000, cutout-always, PhotoEditorScreen -> RESULT_OK URI)
+```
+- **Frame-0 RAM Seed**: `MainActivity` -> `GalleryActivity` -> `EditorActivity` pass a 1-shot in-memory bitmap seed for instant 0-frame visual handoff before disk decode finishes.
+- **Android 17 Back Safety**: `enableOnBackInvokedCallback="false"` in `AndroidManifest.xml` prevents Android 17 `BackProgressAnimator` crash on custom translucent/cutout transitions.
+- **Camera Session Ownership**: `CameraViewModel` acquires a `cameraSessionToken` from `CameraGateway` and calls `releaseSession(token)` in `onCleared()` so Activity recreation cannot tear down a newer instance's Camera2 session.
+
+## 4. DI Composition Root & Resources (`di/`, `ui/resources/`, `res/`)
+
+- **`GekkaApplication` / `GekkaAppContainer`**: Manual singleton Composition Root wiring `:data` (`GekkaSettingsDataStore`, `LocalPresetRepository`, `AndroidMediaRepository`) and `:engine` (`OffscreenBitmapProcessor`, `CameraEngine`, `LiveLutVideoRecorder`, `ThermalMonitor`, `GekkaShutterSound`) into `:domain` Use Cases.
+- **Localization (`values/strings.xml` EN + `values-in/strings.xml` ID + `xml/locales_config.xml`)**:
+  - Aesthetic concise **English** preset names (`Gold 200`, `Cine 800T`, `Docu Neutral`), with `Original` (EN) / `Asli` (ID) for Editor neutral identity.
+  - 100% EN/ID string & plural parity enforced by `WholeAppIntegrityTest.kt` alongside offline TTF verification, zero production `Log`/`println`/GPS leaks, and Manifest privacy checks.
+- **Branding (`ADR-020`)**: Golden Gecko-Camera emblem (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`) — stealthy gecko perched on minimalist camera body with vertical 3-pinhole Gecko Eye lens (`#E5A93B` on `#000000`).

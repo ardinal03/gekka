@@ -1,0 +1,46 @@
+---
+id: maps/engine
+axis: map
+modules: [engine]
+applies_to:
+  - "engine/**"
+depends_on:
+  - horizontal/engine-layer
+max_lines: 100
+---
+# Module Map — `:engine` (Camera2, OpenGL ES 3.2 & MediaRecorder)
+
+> Base path: `engine/src/main/java/com/aex/gekka/engine/` | Sync via `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh`
+
+## Source Files
+| File | Primary Symbols | 1-Line Responsibility |
+| :--- | :--- | :--- |
+| `shader/ShaderSources.kt` | `ShaderSources` | Single-source GLSL ES 3.00 OES/2D color grading, 3D LUT, crop-aware grain, 4-tap skip & flip blur |
+| `shader/LutTextureLoader.kt` | `LutTextureLoader` | Uploads `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`) |
+| `shader/GekkaShaderProgram.kt` | `GekkaShaderProgram` | Compiled GLSL program, 20 uniform bindings, dummy `1x1x1` 3D LUT fallback & fullscreen quad draw |
+| `shader/PresetGlRenderer.kt` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder & secondary `EglRecordingSurface` renderer |
+| `shader/OffscreenBitmapProcessor.kt` | `OffscreenBitmapProcessor` | Hardened headless EGL14 ES3 pbuffer + FBO sRGB bitmap grader (`GL_MAX_TEXTURE_SIZE` validated) |
+| `shader/ViewfinderFreezeBuffer.kt` | `ViewfinderFreezeBuffer` | GPU-to-GPU FBO snapshot & `glBlitFramebuffer` hold eliminating black viewfinder flashes on pause/resume |
+| `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` (`RENDERMODE_WHEN_DIRTY`, paused LUT flush, recording detach safety, dynamic sub-viewport) |
+| `video/EglRecordingSurface.kt` | `EglRecordingSurface` | Secondary EGL14 window surface matching `EGL_CONFIG_ID` (ES3->ES2 fallback) for `MediaRecorder` |
+| `video/VideoEncoderSelector.kt` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) 4K/1080p/720p prober + right-angle MP4 `orientationHint` selector |
+| `video/LiveLutVideoRecorder.kt` | `LiveLutVideoRecorder` | Thread-safe Android 12+ `MediaRecorder` (`@Volatile`, error/audio-focus async self-teardown, mic fallback) |
+| `camera/DeviceCameraProfile.kt` | `CameraCapabilityProber` | Runtime adaptive lens (`0.6x–10x/Selfie`), zoom, OIS, ISO/EV/shutter/focus & Extension discovery |
+| `camera/CameraSizeSelector.kt` | `CameraSizeSelector` | Optimal preview & ~12MP flagship still JPEG stream (`MAX_STILL_EDGE = 4096`) picker |
+| `camera/FpsRangeSelector.kt` | `FpsRangeSelector` | Selects `CONTROL_AE_TARGET_FPS_RANGE` (photo preview 60fps / still auto / video fixed 30 or 60fps) |
+| `camera/CaptureRequestConfigurator.kt` | `CaptureRequestConfigurator`, `RequestConfigSnapshot` | Camera2 request builder (`EDGE_MODE_OFF`, `CONTROL_AF_MODE_AUTO` tap-AF, zoom, OIS, flash, EV, Pro overrides) |
+| `camera/SceneMetricsExtractor.kt` | `SceneMetricsExtractor` | Throttled `<= 2 Hz` `TotalCaptureResult` -> `:domain` `SceneMetrics` extractor |
+| `camera/ThermalMonitor.kt` | `ThermalMonitor` | Android 12+ `PowerManager.OnThermalStatusChangedListener` -> `StateFlow<ThermalLevel>` |
+| `camera/GekkaShutterPcmSynthesizer.kt` | `GekkaShutterPcmSynthesizer` | Deterministic 48kHz 16-bit mono ~48ms soft Leica/leaf-shutter mechanical PCM synthesizer |
+| `camera/GekkaShutterSound.kt` | `GekkaShutterSound` | Ringer-aware & API 33+ region-compliant static `AudioTrack` (`USAGE_MEDIA`) shutter + video chimes |
+| `camera/AePrecaptureTracker.kt` | `AePrecaptureTracker` | Flash AE precapture state machine ignoring HAL3 `null`-AE partial results & unique frame counting |
+| `camera/CameraEngine.kt` | `CameraEngine` | Hardened Camera2 `CameraGateway` (session tokens, `threadEpoch`, loop-safe Ext fallback, Flash/Pro Ext bypass, tap-AF 4s reset) |
+
+## Unit Tests (`engine/src/test/java/com/aex/gekka/engine/`)
+| Test File | Coverage |
+| :--- | :--- |
+| `camera/AePrecaptureTrackerTest.kt` | HAL3 partial `null`-AE ignoring, unique total frame counting & legacy HAL fallback |
+| `camera/FpsRangeSelectorTest.kt` | Photo preview/still FPS, fixed `[60,60]`/`[30,30]`, variable & 30fps-capped fallbacks |
+| `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic ~48ms PCM waveform bounds, peak level & zero-pop edge tapers |
+| `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, ringer Silent/Vibrate/Normal & mandatory region compliance |
+| `shader/ShaderSourcesTest.kt` | Single-source OES & 2D GLSL ES 3.00 parity & all 20 uniforms |

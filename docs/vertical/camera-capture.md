@@ -1,0 +1,71 @@
+---
+id: vertical/camera-capture
+axis: vertical
+modules: [domain, data, engine, app]
+applies_to:
+  - "app/src/main/java/com/aex/gekka/MainActivity.kt"
+  - "app/src/main/java/com/aex/gekka/ui/camera/**"
+  - "domain/src/main/kotlin/com/aex/gekka/domain/camera/**"
+  - "domain/src/main/kotlin/com/aex/gekka/domain/usecase/CameraUseCases.kt"
+  - "engine/src/main/java/com/aex/gekka/engine/camera/**"
+depends_on:
+  - horizontal/domain-layer
+  - horizontal/engine-layer
+  - horizontal/app-ui-system
+max_lines: 180
+---
+# Vertical Slice — Camera Viewfinder & Photo Capture
+
+> **User Promise**: *"Pro Engine, Point-and-Shoot Simplicity"* — zero camera jargon on the main surface while S25U anti-oversharpening, `-0.3 EV` daylight balance, ~12MP sizing, sRGB color, and non-blocking Background Develop run automatically behind the shutter.
+> **Contracts**: See [domain-layer.md](../horizontal/domain-layer.md), [engine-layer.md](../horizontal/engine-layer.md), [app-ui-system.md](../horizontal/app-ui-system.md).
+
+## 1. End-to-End Capture Pipeline
+```text
+Shutter Tap / Volume Key -> CameraViewModel
+  -> Optional Timer (0s / 3s / 10s) + Optical Shutter Curtain Pulse (170ms) + GekkaShutterSound
+  -> CameraGateway.captureJpeg() [~12MP, EDGE_MODE_OFF, 2-stage AePrecaptureTracker when Flash ON/AUTO]
+  -> BackgroundDevelopQueue.enqueue() [max 3 serial jobs; thumbnail progress ring]
+       -> DevelopCapturedJpegUseCase -> AndroidMediaRepository.saveCapturedJpeg()
+            -> 8-way EXIF + AspectRatioCropMath + sRGB decode
+            -> OffscreenBitmapProcessor (shared GLSL LUT + Grain + Glow)
+            -> Opt-in DateStampRenderer -> Opt-in SignatureFrameRenderer
+            -> MediaStoreSaver -> DCIM/Gekka/GEKKA_*.jpg (EXIF Software=Gekka)
+```
+
+## 2. Adaptive Multi-Lens Mapping & Zoom Rail
+Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Zoom Rail** (`AdaptiveLensPills`, `10x` top -> `0.6x` bottom + vertical precision tick ruler):
+
+| Zoom Pill | `LensType` | Beginner Readout (ID) | Role | S25 Ultra Hardware |
+| :--- | :--- | :--- | :--- | :--- |
+| `0.6x` | `ULTRAWIDE` | **Wide** | Landscapes & Macro | 50MP Ultrawide AF |
+| `1x` | `WIDE` | **Normal** | Daily primary | 200MP Main (12MP binned) |
+| `1.5x` | `STREET_1_5X` | **Street** *(35mm)* | Cafe & Street (replaces `2x` pill; `2x` still reachable via pinch/ruler) | 1.5× in-sensor Main crop |
+| `3x` | `TELE_3X` | **Portrait** *(67mm)* | People & Portraits | 10MP 3x Telephoto |
+| `5x` | `PERISCOPE_5X` | **Zoom** *(115mm)* | Distant subjects | 50MP 5x Periscope |
+| `10x` | `ZOOM_10X` | **Super Zoom** *(230mm)* | Far telephoto (Periscope devices only) | 10× crop on 5x Periscope |
+| `Selfie` | `FRONT` | **Depan** | Selfie & Vlog (2-phase 3D GPU frosted-blur flip, 450ms cooldown) | 12MP Front AF |
+
+## 3. Classic Aspect Ratios (`PhotoAspectRatio`)
+- Labels standardized to classic photography conventions (automatically rotated for portrait/landscape via `DeviceOrientationTracker` 15° hysteresis + `AspectRatioCropMath`):
+  - **`4:3`** (`RATIO_3_4`, default classic digicam) | **`3:2`** (`RATIO_2_3`, 35mm film) | **`1:1`** (`RATIO_1_1`, square) | **`16:9`** (`RATIO_9_16`, cinematic) | **`Full`** (`FULL`, screen-filling).
+- `GekkaViewfinderSurface.updateFramingRect()` adjusts GPU sub-viewport cleanly with `0dp` edge-to-edge letterboxing and zero shutter shift.
+
+## 4. Camera Screen Layout & Gestures (`CameraScreen`)
+- **Top Bar (`CameraTopBar`)**: Clean 48dp beginner controls (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`) + `StandardModeBanner` (Tier 3) + `FeedbackBanner`. Tapping anywhere on the bottom deck or root letterbox dismisses `expandedTopMenu`, `QuickControlTray`, `LookDrawer`, or `HiddenProBar`.
+- **Viewfinder HUD (`ViewfinderOverlay`)**:
+  - 4 gestures: Pinch zoom, Tap-to-Focus + 1:1 vertical Sun EV drag (with smart edge-flip), horizontal preset swipe, vertical camera flip.
+  - Tap-to-Focus temporarily engages `CONTROL_AF_MODE_AUTO` active scan (`CaptureRequestConfigurator`) and resets to continuous AF after `4s`.
+  - 3×3 Grid + low-power gravity Horizon Level (`DeviceTiltTracker`, active only when `Grid + Level` is ON & resumed).
+  - `DateStampOverlayPreview` renders live upright retro amber `'YY MM DD` in Photo mode only and auto-hides while panels/sheets are open.
+- **Bottom Thumb Deck (`CameraBottomDock`, `QuickControlTray`)**:
+  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only `Frame`, contextual preset `Grain`/`Glow` — **zero `Mode Pro` tile** (moved to `Settings > Lanjutan & Lab`).
+  - `BottomThumbBar`: Pop-in preview thumbnail (with Background Develop progress ring) | immovable `78dp` Shutter | `180°` Flip.
+  - `BottomModeRow`: Borderless spring-underlined `FOTO     VIDEO` anchored quietly below Shutter.
+
+## 5. Key Lifecycle & Edge-Case Acceptance Rules
+- **First-Time `CAMERA` Permission**: Immediately triggers `onHostResumed()` + `keepScreenOn` once granted (no black screen requiring app restart).
+- **Zero-Blink Return**: `ViewfinderFreezeBuffer` holds last GPU frame across translucent `GalleryActivity` return and Camera2 cold-open warmup.
+- **Daylight `-0.3 EV` Baseline**: Applied automatically on `AUTO`/`HDR` via `ExposureBiasPolicy` using real `CONTROL_AE_COMPENSATION_STEP`; skipped on `NIGHT` Extension; user EV Sun rail overrides freely.
+- **Thermal Policy**: `drawEveryNthFrame = 1` always (never drops viewfinder FPS); `MODERATE`/`SEVERE` thermal status relaxes heavy preview FX while full JPEG capture still grades 100%.
+- **Volume Shutter & Sound**: Physical Volume Up/Down triggers shutter when `volumeShutterEnabled == true` (default ON). Photo shutter plays bespoke soft mechanical PCM only when `photoShutterSoundEnabled == true` (default OFF) OR API 33+ mandatory shutter region requires it.
+- **Overlay Gating**: `LookDrawer`, `SmartHintChip`, `AdaptiveLensPills`, and `BackHandler` are strictly gated behind `!isTweakSheetOpen && !isSettingsSheetOpen`.
