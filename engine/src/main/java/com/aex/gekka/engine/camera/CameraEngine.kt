@@ -65,6 +65,8 @@ class CameraEngine(
     private var cameraThread: HandlerThread? = null
     private var cameraHandler: Handler? = null
     private var cameraExecutor: Executor? = null
+    private var activeSessionOwnerToken: Long = 0L
+    private var threadEpoch: Long = 0L
 
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -85,6 +87,7 @@ class CameraEngine(
     private var activeSupportsOis: Boolean = false
     private var activeSupportsEdgeOff: Boolean = true
     private var activeSupportsContinuousVideoAf: Boolean = false
+    private var activeSupportsAutoAf: Boolean = true
     private var activeMaxAfRegions: Int = 1
     private var activeMaxAeRegions: Int = 1
     private var activeEvRange: IntRange = -2..2
@@ -102,6 +105,8 @@ class CameraEngine(
     private var openGeneration: Long = 0L
     private var sessionGeneration: Long = 0L
     private var configuringExtension: ExtensionMode? = null
+    private var failedExtension: ExtensionMode? = null
+    private var streamsBuiltForExtension: ExtensionMode = ExtensionMode.AUTO
     private var isClosingExtensionSession: Boolean = false
     private var pendingReconfigureAfterClose: Boolean = false
     private var pendingCameraReopenAfterClose: Boolean = false
@@ -136,27 +141,24 @@ class CameraEngine(
     @Volatile
     private var proOverrides: ProOverrides = ProOverrides()
     private var pendingAfRegion: MeteringRectangle? = null
+    private var isTapAfActive: Boolean = false
 
     private val afResetRunnable = Runnable {
-        if (pendingAfRegion != null) {
+        if (pendingAfRegion != null || isTapAfActive) {
             pendingAfRegion = null
+            isTapAfActive = false
             cancelAfLockLocked()
             updateRepeatingRequestLocked()
         }
     }
 
     private val metricsExtractor = SceneMetricsExtractor()
+    private val aePrecaptureTracker = AePrecaptureTracker()
 
     @Volatile
     private var pendingCapture: CompletableDeferred<ByteArray?>? = null
     @Volatile
     private var pendingAePrecapture: CompletableDeferred<Unit>? = null
-    @Volatile
-    private var precaptureTriggerFrameNumber: Long = -1L
-    @Volatile
-    private var precapturePostTriggerFrames: Int = 0
-    @Volatile
-    private var sawAePrecaptureState: Boolean = false
 
     private val _capabilities = MutableStateFlow(DeviceCameraCapabilities(null, null))
     override val capabilities: StateFlow<DeviceCameraCapabilities> = _capabilities.asStateFlow()
@@ -211,6 +213,8 @@ class CameraEngine(
             isSurfaceAttached = false
             openGeneration++
             sessionGeneration++
+            isTapAfActive = false
+            pendingAfRegion = null
             cancelPendingAfResetLocked()
             closeSessionAndDeviceLocked()
             previewSurface?.release()
@@ -229,16 +233,22 @@ class CameraEngine(
             activeLens = resolved
             customZoomRatio = null
             pendingAfRegion = null
+            isTapAfActive = false
             cancelPendingAfResetLocked()
 
             if (!isSurfaceAttached) return@postToCamera
-            if (wasFront != isNowFront || cameraDevice == null) {
+            val targetCameraId = resolveTargetCameraId(resolved)
+            val alreadyOpeningSameCamera = cameraDevice == null &&
+                _sessionState.value == CameraSessionState.Opening &&
+                targetCameraId != null &&
+                activeCameraId == targetCameraId
+            if (wasFront != isNowFront || (cameraDevice == null && !alreadyOpeningSameCamera)) {
                 if (extensionSession != null || isClosingExtensionSession) {
                     beginExtensionCloseForTransitionLocked(reopenCamera = true)
                 } else {
                     openOrReconfigureLocked(forceSurfaceRebuild = true)
                 }
-            } else {
+            } else if (cameraDevice != null) {
                 cancelAfLockLocked()
                 updateRepeatingRequestLocked()
             }
@@ -263,6 +273,7 @@ class CameraEngine(
         postToCamera {
             val resolved = LensSelectionPolicy.resolveExtension(mode, _capabilities.value)
             requestedExtension = resolved
+            failedExtension = null
             reconcileSessionExtensionLocked()
         }
     }
@@ -294,8 +305,21 @@ class CameraEngine(
     }
 
     override fun setProOverrides(overrides: ProOverrides) {
-        proOverrides = overrides
-        postIfAlive { updateRepeatingRequestLocked() }
+        postToCamera {
+            if (proOverrides == overrides) return@postToCamera
+            proOverrides = overrides
+            if (overrides.enabled && overrides.manualFocusDiopters != null) {
+                isTapAfActive = false
+                pendingAfRegion = null
+                cancelPendingAfResetLocked()
+            }
+            if (!isSurfaceAttached || cameraDevice == null) return@postToCamera
+            // Camera2 Extensions strip manual ISO/shutter/MF overrides; seamlessly bypass to
+            // standard Camera2 while manual Pro controls are active and restore when Auto.
+            if (!reconcileSessionExtensionLocked()) {
+                updateRepeatingRequestLocked()
+            }
+        }
     }
 
     override fun setDeviceRotationDegrees(degrees: Int) {
@@ -344,6 +368,7 @@ class CameraEngine(
                 sensorOrientationDegrees = sensorOrientationDegrees,
                 isFrontFacing = activeLens == LensType.FRONT
             )
+            isTapAfActive = true
             updateRepeatingRequestLocked()
             triggerSingleAfLockLocked()
             scheduleAfResetLocked()
@@ -448,9 +473,7 @@ class CameraEngine(
             }
 
             triggered = true
-            sawAePrecaptureState = false
-            precaptureTriggerFrameNumber = -1L
-            precapturePostTriggerFrames = 0
+            aePrecaptureTracker.reset()
             pendingAePrecapture = precapture
             runCatching {
                 val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -470,8 +493,8 @@ class CameraEngine(
                             timestamp: Long,
                             frameNumber: Long
                         ) {
-                            if (pendingAePrecapture === precapture && precaptureTriggerFrameNumber < 0L) {
-                                precaptureTriggerFrameNumber = frameNumber
+                            if (pendingAePrecapture === precapture) {
+                                aePrecaptureTracker.onTriggerStarted(frameNumber)
                             }
                         }
 
@@ -480,7 +503,7 @@ class CameraEngine(
                             request: CaptureRequest,
                             partialResult: CaptureResult
                         ) {
-                            processAePrecaptureResult(partialResult)
+                            processAePrecaptureResult(partialResult, isTotalResult = false)
                         }
 
                         override fun onCaptureCompleted(
@@ -488,7 +511,7 @@ class CameraEngine(
                             request: CaptureRequest,
                             result: TotalCaptureResult
                         ) {
-                            processAePrecaptureResult(result)
+                            processAePrecaptureResult(result, isTotalResult = true)
                         }
                     },
                     localHandler
@@ -503,8 +526,7 @@ class CameraEngine(
         if (pendingAePrecapture === precapture) {
             pendingAePrecapture = null
         }
-        precaptureTriggerFrameNumber = -1L
-        precapturePostTriggerFrames = 0
+        postIfAlive { aePrecaptureTracker.reset() }
         return triggered
     }
 
@@ -528,10 +550,25 @@ class CameraEngine(
         }
     }
 
+    override fun acquireSessionToken(): Long = synchronized(threadLock) {
+        ++activeSessionOwnerToken
+    }
+
+    override fun releaseSession(token: Long) {
+        val isCurrentOwner = synchronized(threadLock) {
+            token == activeSessionOwnerToken
+        }
+        if (isCurrentOwner) {
+            release()
+        }
+    }
+
     override fun release() {
         val oldThread: HandlerThread?
         val oldHandler: Handler?
+        val releaseEpoch: Long
         synchronized(threadLock) {
+            releaseEpoch = ++threadEpoch
             oldThread = cameraThread
             oldHandler = cameraHandler
             cameraThread = null
@@ -539,9 +576,12 @@ class CameraEngine(
             cameraExecutor = null
         }
         oldHandler?.post {
+            val stillCurrentEpoch = synchronized(threadLock) { threadEpoch == releaseEpoch }
+            if (!stillCurrentEpoch) return@post
             isSurfaceAttached = false
             openGeneration++
             sessionGeneration++
+            isTapAfActive = false
             cancelPendingAfResetLocked()
             closeSessionAndDeviceLocked()
             previewSurface?.release()
@@ -551,11 +591,14 @@ class CameraEngine(
             customZoomRatio = null
             requestedExtension = ExtensionMode.AUTO
             activeExtension = ExtensionMode.AUTO
+            failedExtension = null
+            streamsBuiltForExtension = ExtensionMode.AUTO
             exposureOffset = 0
             flashMode = FlashMode.OFF
             proOverrides = ProOverrides()
             targetVideoFps = null
             pendingAfRegion = null
+            aePrecaptureTracker.reset()
             _sessionState.value = CameraSessionState.Idle
         }
         oldThread?.quitSafely()
@@ -564,6 +607,7 @@ class CameraEngine(
     private fun postToCamera(block: () -> Unit) {
         val handler = synchronized(threadLock) {
             if (cameraThread == null || cameraHandler == null) {
+                ++threadEpoch
                 val thread = HandlerThread(CAMERA_THREAD_NAME).apply { start() }
                 val h = Handler(thread.looper)
                 cameraThread = thread
@@ -580,15 +624,19 @@ class CameraEngine(
         return handler.post(block)
     }
 
-    @SuppressLint("MissingPermission")
-    private fun openOrReconfigureLocked(forceSurfaceRebuild: Boolean) {
-        if (!isSurfaceAttached || previewSurfaceTexture == null) return
+    private fun resolveTargetCameraId(lens: LensType): String? {
         val caps = _capabilities.value
-        val targetCameraId = if (activeLens == LensType.FRONT) {
+        return if (lens == LensType.FRONT) {
             caps.frontCameraId ?: caps.backCameraId
         } else {
             caps.backCameraId ?: caps.frontCameraId
-        } ?: run {
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun openOrReconfigureLocked(forceSurfaceRebuild: Boolean) {
+        if (!isSurfaceAttached || previewSurfaceTexture == null) return
+        val targetCameraId = resolveTargetCameraId(activeLens) ?: run {
             _sessionState.value = CameraSessionState.Error("No camera available on device.")
             return
         }
@@ -604,6 +652,7 @@ class CameraEngine(
 
         closeSessionAndDeviceLocked()
         activeCameraId = targetCameraId
+        failedExtension = null
         val generation = ++openGeneration
         _sessionState.value = CameraSessionState.Opening
 
@@ -623,6 +672,20 @@ class CameraEngine(
                             return
                         }
                         cameraDevice = camera
+                        // If Extension/Flash/Pro state changed while openCamera() was in flight,
+                        // rebuild streams so createExtensionSession receives Extension-compliant sizes.
+                        val desiredExt = effectiveSessionExtension()
+                        val extConst = mapExtensionConstant(desiredExt)
+                        val expectedStreamExt = if (extConst != null &&
+                            isExtensionSupportedOnCamera(camera.id, extConst)
+                        ) {
+                            desiredExt
+                        } else {
+                            ExtensionMode.AUTO
+                        }
+                        if (streamsBuiltForExtension != expectedStreamExt) {
+                            rebuildStreamsForCurrentConfigLocked()
+                        }
                         configureCaptureSessionLocked(camera)
                     }
 
@@ -662,6 +725,7 @@ class CameraEngine(
         activeSupportsEdgeOff = edgeModes?.contains(CameraCharacteristics.EDGE_MODE_OFF) != false
         val afModes = chars?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
         activeSupportsContinuousVideoAf = afModes?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) == true
+        activeSupportsAutoAf = afModes == null || afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO)
         val evRaw = chars?.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
         activeEvRange = if (evRaw != null) evRaw.lower..evRaw.upper else -2..2
         val isoRaw = chars?.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
@@ -677,14 +741,28 @@ class CameraEngine(
         activeHasFlashUnit = chars?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         activeFpsRanges = chars?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
         pendingAfRegion = null
+        isTapAfActive = false
     }
 
-    private fun effectiveSessionExtension(): ExtensionMode =
-        if (activeLens == LensType.FRONT || flashMode != FlashMode.OFF) {
+    private fun hasManualProOverrides(overrides: ProOverrides = proOverrides): Boolean =
+        overrides.enabled && (
+            overrides.iso != null ||
+                overrides.shutterTimeNanos != null ||
+                overrides.manualFocusDiopters != null ||
+                overrides.whiteBalanceKelvin != null
+            )
+
+    private fun effectiveSessionExtension(): ExtensionMode {
+        if (activeLens == LensType.FRONT || flashMode != FlashMode.OFF || hasManualProOverrides()) {
+            return ExtensionMode.AUTO
+        }
+        val requested = requestedExtension
+        return if (requested != ExtensionMode.AUTO && requested == failedExtension) {
             ExtensionMode.AUTO
         } else {
-            requestedExtension
+            requested
         }
+    }
 
     /**
      * Reconciles the active session with [effectiveSessionExtension].
@@ -722,6 +800,7 @@ class CameraEngine(
         val desiredExt = effectiveSessionExtension()
         val extConstant = mapExtensionConstant(desiredExt)
         val useExtSizes = cameraId != null && extConstant != null && isExtensionSupportedOnCamera(cameraId, extConstant)
+        streamsBuiltForExtension = if (useExtSizes) desiredExt else ExtensionMode.AUTO
 
         val extPreviewSizes = if (useExtSizes) {
             runCatching {
@@ -831,7 +910,7 @@ class CameraEngine(
                     override fun onConfigureFailed(session: CameraExtensionSession) {
                         if (isSurfaceAttached && cameraDevice === camera && currentSessionGen == sessionGeneration) {
                             configuringExtension = null
-                            configureStandardSessionLocked(camera, prevSurface, stillSurface, localExecutor, currentSessionGen)
+                            fallbackToStandardAfterExtensionFailureLocked(camera, targetExtension, localExecutor)
                         }
                     }
 
@@ -850,11 +929,28 @@ class CameraEngine(
             runCatching { camera.createExtensionSession(extConfig) }
                 .onFailure {
                     configuringExtension = null
-                    configureStandardSessionLocked(camera, prevSurface, stillSurface, localExecutor, currentSessionGen)
+                    fallbackToStandardAfterExtensionFailureLocked(camera, targetExtension, localExecutor)
                 }
         } else {
             configureStandardSessionLocked(camera, prevSurface, stillSurface, localExecutor, currentSessionGen)
         }
+    }
+
+    private fun fallbackToStandardAfterExtensionFailureLocked(
+        camera: CameraDevice,
+        failed: ExtensionMode,
+        executor: Executor
+    ) {
+        // Record the failed Extension so standard session onConfigured() does not re-enter
+        // createExtensionSession in an infinite loop, and rebuild standard-compliant streams.
+        failedExtension = failed
+        if (streamsBuiltForExtension != ExtensionMode.AUTO) {
+            rebuildStreamsForCurrentConfigLocked()
+        }
+        val prevSurface = previewSurface ?: return
+        val stillSurface = imageReader?.surface ?: return
+        val fallbackGen = ++sessionGeneration
+        configureStandardSessionLocked(camera, prevSurface, stillSurface, executor, fallbackGen)
     }
 
     private fun configureStandardSessionLocked(
@@ -1038,6 +1134,8 @@ class CameraEngine(
         supportsOis = activeSupportsOis,
         supportsEdgeOff = activeSupportsEdgeOff,
         supportsContinuousVideoAf = activeSupportsContinuousVideoAf,
+        supportsAutoAf = activeSupportsAutoAf,
+        tapAfLockActive = isTapAfActive,
         reduceEdgeSharpening = reduceEdgeSharpening,
         maxAfRegions = activeMaxAfRegions,
         maxAeRegions = activeMaxAeRegions,
@@ -1063,7 +1161,7 @@ class CameraEngine(
             request: CaptureRequest,
             partialResult: CaptureResult
         ) {
-            processAePrecaptureResult(partialResult)
+            processAePrecaptureResult(partialResult, isTotalResult = false)
         }
 
         override fun onCaptureCompleted(
@@ -1071,40 +1169,23 @@ class CameraEngine(
             request: CaptureRequest,
             result: TotalCaptureResult
         ) {
-            processAePrecaptureResult(result)
+            processAePrecaptureResult(result, isTotalResult = true)
             metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
                 _sceneMetrics.value = metrics
             }
         }
     }
 
-    private fun processAePrecaptureResult(result: CaptureResult) {
+    private fun processAePrecaptureResult(result: CaptureResult, isTotalResult: Boolean) {
         val precapture = pendingAePrecapture ?: return
-        val triggerFrame = precaptureTriggerFrameNumber
-        // Ignore stale in-flight preview frames captured BEFORE CONTROL_AE_PRECAPTURE_TRIGGER_START
-        if (triggerFrame < 0L || result.frameNumber < triggerFrame) return
-
-        precapturePostTriggerFrames++
-        when (result.get(CaptureResult.CONTROL_AE_STATE)) {
-            null -> precapture.complete(Unit)
-            CaptureResult.CONTROL_AE_STATE_PRECAPTURE,
-            CaptureResult.CONTROL_AE_STATE_SEARCHING -> {
-                sawAePrecaptureState = true
-            }
-            CaptureResult.CONTROL_AE_STATE_CONVERGED,
-            CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED,
-            CaptureResult.CONTROL_AE_STATE_LOCKED -> {
-                val settledWithoutPrecapture = when (flashMode) {
-                    FlashMode.ON -> precapturePostTriggerFrames >= PRECAPTURE_ON_FALLBACK_FRAMES
-                    else -> precapturePostTriggerFrames >= PRECAPTURE_AUTO_SETTLE_FRAMES
-                }
-                if (sawAePrecaptureState || settledWithoutPrecapture) {
-                    precapture.complete(Unit)
-                }
-            }
-            else -> {
-                if (sawAePrecaptureState) precapture.complete(Unit)
-            }
+        val ready = aePrecaptureTracker.onResult(
+            frameNumber = result.frameNumber,
+            aeState = result.get(CaptureResult.CONTROL_AE_STATE),
+            flashMode = flashMode,
+            isTotalResult = isTotalResult
+        )
+        if (ready) {
+            precapture.complete(Unit)
         }
     }
 
@@ -1231,8 +1312,6 @@ class CameraEngine(
         private const val CAPTURE_TIMEOUT_MS = 8_000L
         private const val NIGHT_CAPTURE_TIMEOUT_MS = 15_000L
         private const val AE_PRECAPTURE_TIMEOUT_MS = 2_500L
-        private const val PRECAPTURE_AUTO_SETTLE_FRAMES = 5
-        private const val PRECAPTURE_ON_FALLBACK_FRAMES = 12
         private const val AF_LOCK_RESET_DELAY_MS = 4_000L
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L

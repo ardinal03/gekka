@@ -16,6 +16,8 @@ internal data class RequestConfigSnapshot(
     val supportsOis: Boolean,
     val supportsEdgeOff: Boolean,
     val supportsContinuousVideoAf: Boolean = true,
+    val supportsAutoAf: Boolean = true,
+    val tapAfLockActive: Boolean = false,
     val reduceEdgeSharpening: Boolean,
     val maxAfRegions: Int,
     val maxAeRegions: Int,
@@ -49,14 +51,15 @@ internal object CaptureRequestConfigurator {
         }
 
         setIfSupported(CaptureRequest.CONTROL_ZOOM_RATIO, config.zoomRatio)
-        // Prefer CONTINUOUS_VIDEO for smooth hysteresis-damped 60fps PDAF without CONTINUOUS_PICTURE
-        // contrast-sweep focus hunting ("fokus maju-mundur") in indoor lighting.
-        val continuousAfMode = if (config.supportsContinuousVideoAf) {
-            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-        } else {
-            CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+        // Prefer CONTINUOUS_VIDEO for smooth hysteresis-damped 60fps PDAF without indoor focus
+        // hunting, but switch temporarily to CONTROL_AF_MODE_AUTO during Tap-to-Focus so
+        // CONTROL_AF_TRIGGER_START performs a genuine ACTIVE_SCAN instead of locking the old focus.
+        val afMode = when {
+            config.tapAfLockActive && config.supportsAutoAf -> CaptureRequest.CONTROL_AF_MODE_AUTO
+            config.supportsContinuousVideoAf -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+            else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
         }
-        setIfSupported(CaptureRequest.CONTROL_AF_MODE, continuousAfMode)
+        setIfSupported(CaptureRequest.CONTROL_AF_MODE, afMode)
         setIfSupported(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)
 
         if (config.supportsOis) {

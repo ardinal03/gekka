@@ -51,9 +51,13 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
     @Volatile
     private var hasUploadedInitialLut: Boolean = false
     @Volatile
+    private var pendingLutUpload: Boolean = false
+    @Volatile
     private var isGlThreadPaused: Boolean = false
     @Volatile
     private var hasActiveRecordingSurface: Boolean = false
+    @Volatile
+    private var pendingRecordingDetach: Boolean = false
     @Volatile
     private var isResumeWarmupActive: Boolean = false
     @Volatile
@@ -148,25 +152,31 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
     }
 
     fun updateLut(lutData: CubeLutData?) {
-        if (hasUploadedInitialLut && lutData === lastUploadedLut) return
+        if (hasUploadedInitialLut && lutData === lastUploadedLut && !pendingLutUpload) return
         lastUploadedLut = lutData
         hasUploadedInitialLut = true
-        if (!isGlThreadPaused) {
-            queueEvent {
-                renderer.applyLutOnGlThread(lutData)
-                if (!isResumeWarmupActive) {
-                    requestRender()
-                }
+        if (isGlThreadPaused) {
+            pendingLutUpload = true
+            return
+        }
+        pendingLutUpload = false
+        queueEvent {
+            renderer.applyLutOnGlThread(lutData)
+            if (!isResumeWarmupActive) {
+                requestRender()
             }
         }
     }
 
     fun attachRecordingSurfaceBlocking(surface: Surface, width: Int, height: Int): Boolean {
         if (isGlThreadPaused) return false
+        pendingRecordingDetach = false
         val latch = CountDownLatch(1)
         val attached = AtomicBoolean(false)
+        val cancelled = AtomicBoolean(false)
         queueEvent {
             try {
+                if (cancelled.get()) return@queueEvent
                 val ok = renderer.attachRecordingOnGlThread(surface, width, height)
                 attached.set(ok)
                 hasActiveRecordingSurface = ok
@@ -174,18 +184,39 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 latch.countDown()
             }
         }
-        try {
+        val completed = try {
             latch.await(ATTACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
+            false
+        }
+        if (!completed) {
+            cancelled.set(true)
+            hasActiveRecordingSurface = false
+            pendingRecordingDetach = true
+            if (!isGlThreadPaused) {
+                queueEvent {
+                    if (pendingRecordingDetach) {
+                        pendingRecordingDetach = false
+                        renderer.detachRecordingOnGlThread()
+                    }
+                }
+            }
+            return false
         }
         return attached.get()
     }
 
     fun detachRecordingSurfaceBlocking() {
-        if (!hasActiveRecordingSurface) return
+        if (!hasActiveRecordingSurface && !pendingRecordingDetach) return
         hasActiveRecordingSurface = false
-        if (isGlThreadPaused) return
+        if (isGlThreadPaused) {
+            // Defer EGLSurface teardown until GLThread resumes so preserveEGLContextOnPause
+            // never renders onto a destroyed MediaRecorder surface.
+            pendingRecordingDetach = true
+            return
+        }
+        pendingRecordingDetach = false
         val latch = CountDownLatch(1)
         queueEvent {
             try {
@@ -206,6 +237,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             isGlThreadPaused = false
             onResume()
         }
+        flushPendingGlUpdatesIfResumed()
     }
 
     fun onHostResume() {
@@ -216,7 +248,28 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             isGlThreadPaused = false
             onResume()
         }
+        flushPendingGlUpdatesIfResumed()
         renderer.reattachIfReady()
+    }
+
+    private fun flushPendingGlUpdatesIfResumed() {
+        if (isGlThreadPaused) return
+        val needsDetach = pendingRecordingDetach
+        val needsLut = pendingLutUpload
+        if (!needsDetach && !needsLut) return
+        queueEvent {
+            if (pendingRecordingDetach) {
+                pendingRecordingDetach = false
+                renderer.detachRecordingOnGlThread()
+            }
+            if (pendingLutUpload) {
+                pendingLutUpload = false
+                renderer.applyLutOnGlThread(lastUploadedLut)
+                if (!isResumeWarmupActive) {
+                    requestRender()
+                }
+            }
+        }
     }
 
     /**
@@ -276,7 +329,23 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(true)
         if (!isGlThreadPaused) {
-            queueEvent { renderer.releaseOnGlThread() }
+            val latch = CountDownLatch(1)
+            queueEvent {
+                try {
+                    renderer.releaseOnGlThread()
+                } finally {
+                    latch.countDown()
+                }
+            }
+            val released = try {
+                latch.await(RELEASE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            }
+            if (!released) {
+                renderer.releaseSurfaceTextureIfPaused()
+            }
         } else {
             renderer.releaseSurfaceTextureIfPaused()
         }
@@ -354,6 +423,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 }
             }
             surfaceTexture = st
+            pendingLutUpload = false
+            pendingRecordingDetach = false
             lastUploadedLut?.let { glRenderer.setActiveLut(it) }
         }
 
@@ -383,6 +454,14 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            if (pendingRecordingDetach) {
+                pendingRecordingDetach = false
+                detachRecordingOnGlThread()
+            }
+            if (pendingLutUpload) {
+                pendingLutUpload = false
+                glRenderer.setActiveLut(lastUploadedLut)
+            }
             val st = surfaceTexture ?: return
             var frameUpdated = false
             try {
@@ -692,6 +771,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
     companion object {
         private const val ATTACH_TIMEOUT_MS = 600L
         private const val DETACH_TIMEOUT_MS = 400L
+        private const val RELEASE_TIMEOUT_MS = 200L
         private const val FREEZE_CAPTURE_TIMEOUT_MS = 80L
         private const val RESUME_WARMUP_FRAMES = 3
         private const val FLIP_ANIM_DURATION_MS = 480L

@@ -37,5 +37,7 @@ interface CameraGateway {
         viewportHeight: Int
     ) = triggerTapToFocus(normalizedX, normalizedY)
     suspend fun captureJpegBytes(): ByteArray?
+    fun acquireSessionToken(): Long = 0L
+    fun releaseSession(token: Long) = release()
     fun release()
 }
