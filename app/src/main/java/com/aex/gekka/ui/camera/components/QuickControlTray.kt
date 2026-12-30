@@ -32,8 +32,10 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Portrait
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import com.aex.gekka.R
 import com.aex.gekka.domain.model.CaptureMode
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.ui.resources.GekkaStringMapper
@@ -81,9 +84,10 @@ private data class QuickTileSpec(
 )
 
 /**
- * Symmetrical 3-Column (`3×2`) Quick Control Grid (`⊞` menu):
+ * Symmetrical 3-Column (`3×2`) Beginner Quick Control Grid (`⊞` menu):
  * - Every tile occupies an identical 1/3 column width across both rows (`Terang`, `Garis & Level`,
- *   Photo-only `Frame`, contextual preset `Grain`/`Glow`, & `Mode Pro`).
+ *   Photo-only `Mode Foto` [`Standar/Malam/Potret`], `Frame`, & contextual preset `Tekstur`/`Pendar`).
+ * - Zero `Mode Pro` tile here (hidden strictly inside `Settings > Lanjutan & Lab`).
  */
 @Composable
 fun QuickControlTray(
@@ -93,14 +97,15 @@ fun QuickControlTray(
     evRange: IntRange,
     gridEnabled: Boolean,
     signatureFrame: SignatureFrameConfig,
-    proModeEnabled: Boolean,
+    sceneBoost: PhotoSceneBoost,
+    availableSceneBoosts: List<PhotoSceneBoost>,
     opticalFx: OpticalFxState,
     showGrain: Boolean,
     showGlow: Boolean,
     onExposureOffsetChange: (Int) -> Unit,
     onToggleGrid: () -> Unit,
+    onCycleSceneBoost: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
-    onToggleProMode: () -> Unit,
     onCycleGrain: () -> Unit,
     onToggleGlow: () -> Unit
 ) {
@@ -126,6 +131,21 @@ fun QuickControlTray(
                 onClick = onToggleGrid
             )
         )
+        if (captureMode == CaptureMode.PHOTO && availableSceneBoosts.size > 1) {
+            add(
+                QuickTileSpec(
+                    icon = when (sceneBoost) {
+                        PhotoSceneBoost.STANDARD -> Icons.Outlined.PhotoCamera
+                        PhotoSceneBoost.NIGHT -> Icons.Outlined.NightsStay
+                        PhotoSceneBoost.PORTRAIT -> Icons.Outlined.Portrait
+                    },
+                    label = stringResource(R.string.quick_scene_boost),
+                    value = stringResource(GekkaStringMapper.photoSceneBoostRes(sceneBoost)),
+                    active = sceneBoost != PhotoSceneBoost.STANDARD,
+                    onClick = onCycleSceneBoost
+                )
+            )
+        }
         if (captureMode == CaptureMode.PHOTO) {
             add(
                 QuickTileSpec(
@@ -141,15 +161,6 @@ fun QuickControlTray(
                 )
             )
         }
-        add(
-            QuickTileSpec(
-                icon = Icons.Outlined.Tune,
-                label = stringResource(R.string.tray_pro),
-                value = stringResource(if (proModeEnabled) R.string.gekka_state_on else R.string.gekka_state_off),
-                active = proModeEnabled,
-                onClick = onToggleProMode
-            )
-        )
         if (showGrain) {
             add(
                 QuickTileSpec(

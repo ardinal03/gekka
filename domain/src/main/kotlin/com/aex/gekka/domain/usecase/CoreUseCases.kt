@@ -5,12 +5,14 @@ import com.aex.gekka.domain.hints.SmartHintEvaluator
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity
+import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoCropTransform
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SimpleTweak
@@ -42,8 +44,17 @@ class EvaluateSmartHintUseCase(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
         availableLenses: Set<LensType>,
-        nowMs: Long
-    ): SmartHint? = evaluator.evaluate(metrics, activePreset, availableLenses, nowMs)
+        nowMs: Long,
+        supportedExtensions: Set<ExtensionMode> = emptySet(),
+        activeSceneBoost: PhotoSceneBoost = PhotoSceneBoost.STANDARD
+    ): SmartHint? = evaluator.evaluate(
+        metrics = metrics,
+        activePreset = activePreset,
+        availableLenses = availableLenses,
+        nowMs = nowMs,
+        supportedExtensions = supportedExtensions,
+        activeSceneBoost = activeSceneBoost
+    )
 
     fun partyFlashPrompt(activePreset: CameraPreset, flashMode: FlashMode): SmartHint? =
         evaluator.partyFlashPrompt(activePreset, flashMode)

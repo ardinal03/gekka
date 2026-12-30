@@ -81,6 +81,14 @@ class SettingsViewModel(
         updateAppSettings { it.copy(dateStampEnabled = enabled) }
     }
 
+    fun setMirrorFrontCamera(enabled: Boolean) {
+        updateAppSettings { it.copy(mirrorFrontCamera = enabled) }
+    }
+
+    fun setKeepOriginalPhoto(enabled: Boolean) {
+        updateAppSettings { it.copy(keepOriginalPhoto = enabled) }
+    }
+
     fun setProModeEnabled(enabled: Boolean) {
         updateAppSettings { it.copy(proModeEnabled = enabled) }
     }

@@ -55,7 +55,6 @@
     <string name="tray_frame">Frame</string>
     <string name="tray_grain">Tekstur</string>
     <string name="tray_glow">Pendar</string>
-    <string name="tray_pro">Mode Pro</string>
     <string name="tray_settings">Setelan</string>
     <string name="flash_off">Mati</string>
     <string name="flash_auto">Auto</string>
@@ -316,4 +315,17 @@
     <string name="sit_editorial_matte">Outfit &amp; Kafe</string>
     <string name="sit_neon_night">Kota Malam</string>
     <string name="sit_leica_mono_bw">B&amp;W Tajam</string>
+
+    <!-- v3.3 Anti-Fail Shooting & Scene Boost -->
+    <string name="settings_mirror_selfie_title">Selfie Seperti Layar</string>
+    <string name="settings_mirror_selfie_subtitle">Foto kamera depan tidak terbalik (tanggal &amp; frame tetap normal)</string>
+    <string name="settings_keep_original_title">Simpan Foto Asli</string>
+    <string name="settings_keep_original_subtitle">Salinan polos tersimpan rapi di DCIM/Gekka/Originals</string>
+    <string name="quick_scene_boost">Mode Foto</string>
+    <string name="scene_boost_standard">Standar</string>
+    <string name="scene_boost_night">Malam</string>
+    <string name="scene_boost_portrait">Potret</string>
+    <string name="hint_boost_night_mode">Sangat gelap — aktifkan Mode Malam?</string>
+    <string name="hint_boost_portrait_blur">Foto orang? Aktifkan Blur Potret</string>
+    <string name="feedback_scene_boost_reset">Kembali ke Mode Standar</string>
 </resources>

@@ -1,8 +1,10 @@
 package com.aex.gekka.data.media
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.GalleryPhotoItem
+import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoCropTransform
@@ -62,7 +64,9 @@ class AndroidMediaRepository(
         deviceMarketingName: String,
         aspectRatio: PhotoAspectRatio,
         fullAspectOverride: Float?,
-        dateStampText: String?
+        dateStampText: String?,
+        mirrorHorizontal: Boolean,
+        saveOriginalCopy: Boolean
     ): MediaUri? = withContext(Dispatchers.IO) {
         val targetAspect = if (aspectRatio == PhotoAspectRatio.FULL &&
             fullAspectOverride != null &&
@@ -78,8 +82,25 @@ class AndroidMediaRepository(
             jpegBytes = jpegBytes,
             portraitTargetAspect = targetAspect
         ) ?: return@withContext null
+        val prepared = if (mirrorHorizontal) {
+            mirrorBitmapHorizontally(decoded)
+        } else {
+            decoded
+        }
+        if (saveOriginalCopy) {
+            try {
+                saver.saveJpeg(
+                    bitmap = prepared,
+                    presetSlug = Storage.ORIGINAL_SUFFIX,
+                    exifMetadata = exifMetadata,
+                    relativePath = MediaStoreSaver.GEKKA_ORIGINALS_RELATIVE_PATH
+                )
+            } catch (_: Throwable) {
+                // Best-effort original backup; never block primary graded save
+            }
+        }
         gradeFrameAndSave(
-            decoded = decoded,
+            decoded = prepared,
             grade = grade,
             lutData = lutData,
             presetName = presetName,
@@ -88,6 +109,18 @@ class AndroidMediaRepository(
             dateStampText = dateStampText,
             exifMetadata = exifMetadata
         )
+    }
+
+    private fun mirrorBitmapHorizontally(source: Bitmap): Bitmap {
+        if (source.isRecycled) return source
+        val matrix = Matrix().apply { postScale(-1f, 1f, source.width * 0.5f, source.height * 0.5f) }
+        val mirrored = runCatching {
+            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+        }.getOrNull() ?: return source
+        if (mirrored !== source && !source.isRecycled) {
+            source.recycle()
+        }
+        return mirrored
     }
 
     override fun hasEnoughStorageBytes(minBytes: Long): Boolean =

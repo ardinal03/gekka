@@ -1,9 +1,13 @@
 package com.aex.gekka.ui.camera.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,7 +40,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,7 +71,8 @@ private val PRESET_CARD_SHAPE = RoundedCornerShape(12.dp)
 fun PresetCarousel(
     presets: List<CameraPreset>,
     activePresetId: String,
-    onSelectPreset: (CameraPreset) -> Unit
+    onSelectPreset: (CameraPreset) -> Unit,
+    previewThumbnails: Map<String, Bitmap> = emptyMap()
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -109,6 +117,7 @@ fun PresetCarousel(
                 PresetSwatchCard(
                     preset = preset,
                     isSelected = preset.id == activePresetId,
+                    thumbnail = previewThumbnails[preset.id],
                     onClick = { onSelectPreset(preset) }
                 )
             }
@@ -120,6 +129,7 @@ fun PresetCarousel(
 private fun PresetSwatchCard(
     preset: CameraPreset,
     isSelected: Boolean,
+    thumbnail: Bitmap?,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -170,15 +180,33 @@ private fun PresetSwatchCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
+                .height(48.dp)
                 .background(
                     Brush.linearGradient(
                         colors = swatchColors,
                         start = Offset.Zero,
-                        end = Offset(240f, 96f)
+                        end = Offset(240f, 128f)
                     )
                 )
-        )
+        ) {
+            val validThumb = thumbnail?.takeIf { !it.isRecycled }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = validThumb != null,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(100)),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                validThumb?.let { bmp ->
+                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
 
         val labelText = if (preset.isOriginal) {
             stringResource(R.string.preset_original_name)

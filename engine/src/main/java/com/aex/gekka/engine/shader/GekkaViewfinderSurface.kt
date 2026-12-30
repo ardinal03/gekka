@@ -1,6 +1,7 @@
 package com.aex.gekka.engine.shader
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
@@ -133,6 +134,22 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         if (!isResumeWarmupActive) {
             requestRender()
         }
+    }
+
+    /**
+     * Captures a single lightweight (`~144×144`) raw ungraded square snapshot of the active OES
+     * camera frame on the GL thread for `LookDrawer` visual preset card thumbnails.
+     */
+    fun captureRawPreviewSnapshot(
+        edgePx: Int = 144,
+        onCaptured: (Bitmap?) -> Unit
+    ) {
+        if (isGlThreadPaused) {
+            onCaptured(null)
+            return
+        }
+        renderer.requestRawSnapshot(edgePx, onCaptured)
+        requestRender()
     }
 
     fun updateGrade(grade: ResolvedShaderGrade) {
@@ -356,8 +373,14 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
     private inner class ViewfinderGlRenderer : Renderer {
         private val glRenderer = PresetGlRenderer()
         private val freezeBuffer = ViewfinderFreezeBuffer()
+        private val snapshotCapturer = PreviewSnapshotCapturer()
         private var recordingSurface: EglRecordingSurface? = null
         private var lastVideoPtsNs: Long = 0L
+
+        @Volatile
+        private var pendingSnapshotEdgePx: Int = 144
+        @Volatile
+        private var pendingSnapshotCallback: ((Bitmap?) -> Unit)? = null
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
@@ -410,6 +433,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             recordingSurface = null
             hasActiveRecordingSurface = false
             freezeBuffer.releaseOnGlThread()
+            snapshotCapturer.onContextLost()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
@@ -628,6 +652,22 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                 blurAmount = blurAmount
             )
 
+            // 1b. Optional 1-shot raw ungraded square snapshot for LookDrawer preset cards
+            val snapCb = pendingSnapshotCallback
+            if (snapCb != null && hasEverReceivedFrame && flipAnimStartMs == 0L) {
+                pendingSnapshotCallback = null
+                val edge = pendingSnapshotEdgePx
+                computeCroppedTexMatrix(targetW = edge, targetH = edge)
+                val snapshot = snapshotCapturer.captureOnGlThread(edge) { w, h ->
+                    glRenderer.drawNeutralFrame(
+                        texMatrix = finalTexMatrix,
+                        viewportWidth = w,
+                        viewportHeight = h
+                    )
+                }
+                snapCb(snapshot)
+            }
+
             // 2. Feed MediaRecorder ONLY when a real new camera frame arrived, using monotonic
             // CLOCK_MONOTONIC timestamps aligned with AudioRecord (zero boottime A/V desync or duplicate PTS)
             val rec = recordingSurface
@@ -747,13 +787,20 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             requestRender()
         }
 
+        fun requestRawSnapshot(edgePx: Int, onCaptured: (Bitmap?) -> Unit) {
+            pendingSnapshotEdgePx = edgePx.coerceIn(64, 256)
+            pendingSnapshotCallback = onCaptured
+        }
+
         fun applyLutOnGlThread(lutData: CubeLutData?) {
             glRenderer.setActiveLut(lutData)
         }
 
         fun releaseOnGlThread() {
+            pendingSnapshotCallback = null
             detachRecordingOnGlThread()
             freezeBuffer.releaseOnGlThread()
+            snapshotCapturer.releaseOnGlThread()
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null

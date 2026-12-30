@@ -118,6 +118,20 @@ fun SettingsSheet(
                 checked = state.settings.videoShutterSoundEnabled,
                 onCheckedChange = viewModel::setVideoShutterSoundEnabled
             )
+            SettingsHairlineDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_mirror_selfie_title),
+                subtitle = stringResource(R.string.settings_mirror_selfie_subtitle),
+                checked = state.settings.mirrorFrontCamera,
+                onCheckedChange = viewModel::setMirrorFrontCamera
+            )
+            SettingsHairlineDivider()
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_keep_original_title),
+                subtitle = stringResource(R.string.settings_keep_original_subtitle),
+                checked = state.settings.keepOriginalPhoto,
+                onCheckedChange = viewModel::setKeepOriginalPhoto
+            )
 
             Spacer(modifier = Modifier.height(26.dp))
 

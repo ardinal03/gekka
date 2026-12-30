@@ -80,6 +80,7 @@ import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.SmartHintAction
 import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.engine.shader.GekkaViewfinderSurface
@@ -98,6 +99,7 @@ import com.aex.gekka.ui.camera.components.ProControlTab
 import com.aex.gekka.ui.camera.components.QuickControlTray
 import com.aex.gekka.ui.camera.components.RecordingTimerPill
 import com.aex.gekka.ui.camera.components.SaveCustomPresetDialog
+import com.aex.gekka.ui.camera.components.SelfieScreenFlashOverlay
 import com.aex.gekka.ui.camera.components.SimpleTweakSheet
 import com.aex.gekka.ui.camera.components.suggestLocalizedPresetName
 import com.aex.gekka.ui.camera.components.SmartHintChip
@@ -287,6 +289,15 @@ fun CameraScreen(
         }
     }
 
+    // 1-shot raw GPU snapshot when LookDrawer opens or active lens changes while open
+    LaunchedEffect(state.isLookDrawerOpen, state.activeLens) {
+        if (state.isLookDrawerOpen) {
+            viewfinderHolder[0]?.captureRawPreviewSnapshot { rawSnapshot ->
+                viewModel.onLookDrawerSnapshotCaptured(rawSnapshot)
+            }
+        }
+    }
+
     LaunchedEffect(
         state.isLookDrawerOpen,
         state.isQuickTrayOpen,
@@ -394,7 +405,7 @@ fun CameraScreen(
 
     val hasActiveQuickOverrides = state.exposureOffset != state.baselineExposureOffset ||
         state.gridEnabled ||
-        state.proModeEnabled ||
+        (isPhotoMode && state.activeSceneBoost != PhotoSceneBoost.STANDARD) ||
         (isPhotoMode && state.signatureFrame.enabled) ||
         hasFilmFxOverride
 
@@ -810,7 +821,8 @@ fun CameraScreen(
                             evRange = state.evRange,
                             gridEnabled = state.gridEnabled,
                             signatureFrame = state.signatureFrame,
-                            proModeEnabled = state.proModeEnabled,
+                            sceneBoost = state.activeSceneBoost,
+                            availableSceneBoosts = state.availableSceneBoosts,
                             opticalFx = state.opticalFx,
                             showGrain = showGrainTile,
                             showGlow = showGlowTile,
@@ -819,16 +831,13 @@ fun CameraScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.toggleGrid()
                             },
+                            onCycleSceneBoost = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.cycleSceneBoost()
+                            },
                             onCycleSignatureFrame = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.cycleSignatureFrameQuick()
-                            },
-                            onToggleProMode = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                val enabling = !state.proModeEnabled
-                                activeProTab = null
-                                viewModel.toggleProModeQuick()
-                                if (enabling) viewModel.closeQuickTray()
                             },
                             onCycleGrain = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -860,7 +869,8 @@ fun CameraScreen(
                             onOpenTweakSheet = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.openTweakSheet()
-                            }
+                            },
+                            previewThumbnails = state.presetThumbnails
                         )
                     }
 
@@ -979,6 +989,12 @@ fun CameraScreen(
             onSaveNewPresetClick = viewModel::openSavePresetDialog,
             onDismiss = viewModel::closeTweakSheet
         )
+
+        // Full-screen warm softbox screen flash for front-camera selfies
+        SelfieScreenFlashOverlay(
+            visible = state.isSelfieScreenFlashActive,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 
     if (state.isSavePresetDialogOpen) {
@@ -1000,5 +1016,6 @@ private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedba
     CameraFeedback.LowStorage -> stringResource(R.string.feedback_low_storage)
     CameraFeedback.DevelopQueueFull -> stringResource(R.string.feedback_develop_queue_full)
     CameraFeedback.ThermalThrottle -> stringResource(R.string.feedback_thermal_throttle)
+    CameraFeedback.SceneBoostReset -> stringResource(R.string.feedback_scene_boost_reset)
     is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
 }

@@ -37,7 +37,9 @@ interface MediaRepository {
         deviceMarketingName: String,
         aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
         fullAspectOverride: Float? = null,
-        dateStampText: String? = null
+        dateStampText: String? = null,
+        mirrorHorizontal: Boolean = false,
+        saveOriginalCopy: Boolean = false
     ): MediaUri? = saveCapturedJpeg(
         jpegBytes = jpegBytes,
         grade = grade,

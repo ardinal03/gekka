@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.camera.ExposureBiasPolicy
+import com.aex.gekka.domain.camera.PhotoSceneBoostPolicy
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.CaptureMode
@@ -15,6 +16,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.SignatureFrameConfig
@@ -91,7 +93,8 @@ class CameraViewModel(
     private val loadLut: (String) -> CubeLutData?,
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
     private val teardownScope: CoroutineScope,
-    private val clockMs: () -> Long = SystemClock::elapsedRealtime
+    private val clockMs: () -> Long = SystemClock::elapsedRealtime,
+    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() }
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
@@ -108,6 +111,8 @@ class CameraViewModel(
     private var captureJob: Job? = null
     private var lutLoadJob: Job? = null
     private var thumbnailLoadJob: Job? = null
+    private var presetThumbJob: Job? = null
+    private var latestRawSnapshot: Bitmap? = null
     private var loadedLutPath: String? = null
     private var hasUserSelectedPreset: Boolean = false
     private var hasAppliedInitialPreset: Boolean = false
@@ -258,6 +263,16 @@ class CameraViewModel(
             evRange = caps.exposureCompRange
         )
         _uiState.update { state ->
+            val availableBoosts = PhotoSceneBoostPolicy.availableBoosts(
+                supportedExtensions = caps.supportedExtensions,
+                captureMode = state.captureMode,
+                flashMode = state.flashMode,
+                hasManualProOverrides = hasManualProOverrides(state.proOverrides)
+            )
+            val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
+                requested = state.activeSceneBoost,
+                available = availableBoosts
+            )
             state.copy(
                 availableBackLenses = caps.availableBackLenses,
                 hasFrontCamera = caps.hasFrontCamera,
@@ -268,7 +283,9 @@ class CameraViewModel(
                 evRange = caps.exposureCompRange,
                 isoRange = caps.isoRange,
                 shutterRangeNanos = caps.shutterRangeNanos,
-                maxFocusDiopters = caps.maxFocusDiopters
+                maxFocusDiopters = caps.maxFocusDiopters,
+                availableSceneBoosts = availableBoosts,
+                activeSceneBoost = resolvedBoost
             )
         }
     }
@@ -331,6 +348,8 @@ class CameraViewModel(
                         photoAspectRatio = settings.photoAspectRatio,
                         signatureFrame = settings.signatureFrame,
                         videoQuality = settings.videoQuality,
+                        mirrorFrontCamera = settings.mirrorFrontCamera,
+                        keepOriginalPhoto = settings.keepOriginalPhoto,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
                             !settings.standardModeBannerDismissed,
                         showSwipeWhisper = !settings.hasSeenSwipeHint
@@ -338,14 +357,37 @@ class CameraViewModel(
                 }
 
                 cameraGateway.setProOverrides(proToApply)
-                if ((presetChanged || !hasAppliedInitialPreset) && !_uiState.value.isRecordingVideo) {
+                val postSettingsState = _uiState.value
+                val availableBoosts = PhotoSceneBoostPolicy.availableBoosts(
+                    supportedExtensions = cameraGateway.capabilities.value.supportedExtensions,
+                    captureMode = postSettingsState.captureMode,
+                    flashMode = postSettingsState.flashMode,
+                    hasManualProOverrides = hasManualProOverrides(proToApply)
+                )
+                val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
+                    requested = postSettingsState.activeSceneBoost,
+                    available = availableBoosts
+                )
+                val boostChanged = resolvedBoost != postSettingsState.activeSceneBoost
+                if (availableBoosts != postSettingsState.availableSceneBoosts || boostChanged) {
+                    _uiState.update {
+                        it.copy(
+                            availableSceneBoosts = availableBoosts,
+                            activeSceneBoost = resolvedBoost
+                        )
+                    }
+                }
+                if ((presetChanged || !hasAppliedInitialPreset || boostChanged) &&
+                    !_uiState.value.isRecordingVideo
+                ) {
                     hasAppliedInitialPreset = true
                     val applied = applyPresetToCamera.applyWithResult(
                         preset = resolvedActive,
                         currentLens = _uiState.value.activeLens,
                         deviceIdentity = deviceIdentity,
                         respectPreferredLens = false,
-                        forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
+                        forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO,
+                        extensionOverride = resolvedBoost.extensionMode
                     )
                     _uiState.update { state ->
                         val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
@@ -378,11 +420,17 @@ class CameraViewModel(
                 ) {
                     return@collect
                 }
+                val caps = cameraGateway.capabilities.value
+                val allowExtensionHints = state.captureMode == CaptureMode.PHOTO &&
+                    state.flashMode == FlashMode.OFF &&
+                    !hasManualProOverrides(state.proOverrides)
                 val hint = evaluateSmartHint(
                     metrics = metrics,
                     activePreset = state.activePreset,
-                    availableLenses = cameraGateway.capabilities.value.allAvailableLenses,
-                    nowMs = clockMs()
+                    availableLenses = caps.allAvailableLenses,
+                    nowMs = clockMs(),
+                    supportedExtensions = if (allowExtensionHints) caps.supportedExtensions else emptySet(),
+                    activeSceneBoost = state.activeSceneBoost
                 )
                 if (hint != null) {
                     _uiState.update { it.copy(activeHint = hint) }
@@ -393,6 +441,118 @@ class CameraViewModel(
 
     fun selectPresetTab(tab: PresetTab) {
         _uiState.update { it.copy(activePresetTab = tab) }
+        if (_uiState.value.isLookDrawerOpen) {
+            generatePresetThumbnailsForActiveTab()
+        }
+    }
+
+    fun onLookDrawerSnapshotCaptured(rawSnapshot: Bitmap?) {
+        if (rawSnapshot == null || rawSnapshot.isRecycled) return
+        presetThumbJob?.cancel()
+        latestRawSnapshot = rawSnapshot
+        _uiState.update { it.copy(presetThumbnails = emptyMap()) }
+        if (_uiState.value.isLookDrawerOpen) {
+            generatePresetThumbnailsForActiveTab()
+        }
+    }
+
+    private fun generatePresetThumbnailsForActiveTab() {
+        val seed = latestRawSnapshot?.takeIf { !it.isRecycled } ?: return
+        val state = _uiState.value
+        val tabPresets = state.activePresetTab.filterPresets(state.presets)
+        val missing = tabPresets.filter { it.id !in state.presetThumbnails }
+        if (missing.isEmpty()) return
+
+        presetThumbJob?.cancel()
+        presetThumbJob = viewModelScope.launch {
+            val rendered = runCatching { renderPresetThumbnails(seed, missing) }
+                .getOrDefault(emptyMap())
+            if (!isActive || rendered.isEmpty() || latestRawSnapshot !== seed) return@launch
+            _uiState.update { current ->
+                current.copy(presetThumbnails = current.presetThumbnails + rendered)
+            }
+        }
+    }
+
+    fun cycleSceneBoost() {
+        val state = _uiState.value
+        if (state.isRecordingVideo || state.isCapturing) return
+        val next = PhotoSceneBoostPolicy.nextBoost(state.activeSceneBoost, state.availableSceneBoosts)
+        setSceneBoost(next)
+    }
+
+    fun setSceneBoost(boost: PhotoSceneBoost) {
+        val state = _uiState.value
+        if (state.isRecordingVideo || state.isCapturing) return
+        val effective = PhotoSceneBoostPolicy.resolveEffectiveBoost(boost, state.availableSceneBoosts)
+        if (effective == state.activeSceneBoost) return
+        val applied = applyPresetToCamera.applyWithResult(
+            preset = state.activePreset,
+            currentLens = state.activeLens,
+            deviceIdentity = deviceIdentity,
+            respectPreferredLens = false,
+            forceAutoExtension = state.captureMode == CaptureMode.VIDEO,
+            extensionOverride = effective.extensionMode
+        )
+        _uiState.update {
+            it.copy(
+                activeSceneBoost = effective,
+                exposureOffset = applied.baselineEvSteps,
+                baselineExposureOffset = applied.baselineEvSteps
+            )
+        }
+    }
+
+    private fun hasManualProOverrides(overrides: ProOverrides): Boolean =
+        overrides.enabled && (
+            overrides.iso != null ||
+                overrides.shutterTimeNanos != null ||
+                overrides.manualFocusDiopters != null ||
+                overrides.whiteBalanceKelvin != null
+            )
+
+    private fun syncSceneBoostAvailability(notifyOnReset: Boolean) {
+        val state = _uiState.value
+        val available = PhotoSceneBoostPolicy.availableBoosts(
+            supportedExtensions = cameraGateway.capabilities.value.supportedExtensions,
+            captureMode = state.captureMode,
+            flashMode = state.flashMode,
+            hasManualProOverrides = hasManualProOverrides(state.proOverrides)
+        )
+        val resolved = PhotoSceneBoostPolicy.resolveEffectiveBoost(state.activeSceneBoost, available)
+        val wasActiveBoostReset = resolved == PhotoSceneBoost.STANDARD &&
+            state.activeSceneBoost != PhotoSceneBoost.STANDARD
+        if (available == state.availableSceneBoosts && resolved == state.activeSceneBoost) return
+        val applied = if (!state.isRecordingVideo && wasActiveBoostReset) {
+            applyPresetToCamera.applyWithResult(
+                preset = state.activePreset,
+                currentLens = state.activeLens,
+                deviceIdentity = deviceIdentity,
+                respectPreferredLens = false,
+                forceAutoExtension = state.captureMode == CaptureMode.VIDEO,
+                extensionOverride = resolved.extensionMode
+            )
+        } else {
+            null
+        }
+        _uiState.update { current ->
+            current.copy(
+                availableSceneBoosts = available,
+                activeSceneBoost = resolved,
+                exposureOffset = applied?.baselineEvSteps ?: current.exposureOffset,
+                baselineExposureOffset = applied?.baselineEvSteps ?: current.baselineExposureOffset,
+                feedback = if (notifyOnReset && wasActiveBoostReset) {
+                    CameraFeedback.SceneBoostReset
+                } else {
+                    current.feedback
+                },
+                feedbackId = if (notifyOnReset && wasActiveBoostReset) {
+                    ++feedbackSeq
+                } else {
+                    current.feedbackId
+                }
+            )
+        }
     }
 
     fun selectPreset(preset: CameraPreset, respectPreferredLens: Boolean = false) {
@@ -431,7 +591,8 @@ class CameraViewModel(
             currentLens = prevLens,
             deviceIdentity = deviceIdentity,
             respectPreferredLens = respectPreferredLens,
-            forceAutoExtension = currentState.captureMode == CaptureMode.VIDEO
+            forceAutoExtension = currentState.captureMode == CaptureMode.VIDEO,
+            extensionOverride = currentState.activeSceneBoost.extensionMode
         )
         val nextLens = applied.lens
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
@@ -518,6 +679,7 @@ class CameraViewModel(
                 activeHint = null
             )
         }
+        syncSceneBoostAvailability(notifyOnReset = true)
     }
 
     fun onPinchZoomBy(zoomFactor: Float) {
@@ -580,7 +742,12 @@ class CameraViewModel(
             currentLens = current.activeLens,
             deviceIdentity = deviceIdentity,
             respectPreferredLens = false,
-            forceAutoExtension = mode == CaptureMode.VIDEO
+            forceAutoExtension = mode == CaptureMode.VIDEO,
+            extensionOverride = if (mode == CaptureMode.VIDEO) {
+                com.aex.gekka.domain.model.ExtensionMode.AUTO
+            } else {
+                current.activeSceneBoost.extensionMode
+            }
         )
         _uiState.update {
             it.copy(
@@ -588,6 +755,7 @@ class CameraViewModel(
                 baselineExposureOffset = applied.baselineEvSteps
             )
         }
+        syncSceneBoostAvailability(notifyOnReset = false)
         syncCameraTargetVideoFps()
     }
 
@@ -604,15 +772,24 @@ class CameraViewModel(
     fun closeQuickTray() = _uiState.update { it.copy(isQuickTrayOpen = false) }
 
     fun toggleLookDrawer() {
+        val willOpen = !_uiState.value.isLookDrawerOpen
+        if (!willOpen) {
+            presetThumbJob?.cancel()
+            latestRawSnapshot = null
+        }
         _uiState.update {
             it.copy(
-                isLookDrawerOpen = !it.isLookDrawerOpen,
+                isLookDrawerOpen = willOpen,
                 isQuickTrayOpen = false
             )
         }
     }
 
-    fun closeLookDrawer() = _uiState.update { it.copy(isLookDrawerOpen = false) }
+    fun closeLookDrawer() {
+        presetThumbJob?.cancel()
+        latestRawSnapshot = null
+        _uiState.update { it.copy(isLookDrawerOpen = false) }
+    }
 
     fun toggleGrid() {
         updateAppSettings { it.copy(gridEnabled = !it.gridEnabled) }
@@ -642,6 +819,7 @@ class CameraViewModel(
             }
             state.copy(flashMode = mode, activeHint = clearedHint)
         }
+        syncSceneBoostAvailability(notifyOnReset = mode != FlashMode.OFF)
     }
 
     fun setTimerOption(option: TimerOption) {
@@ -706,6 +884,7 @@ class CameraViewModel(
             state.copy(proOverrides = updated)
         }
         cameraGateway.setProOverrides(applied)
+        syncSceneBoostAvailability(notifyOnReset = hasManualProOverrides(applied))
     }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
@@ -776,6 +955,9 @@ class CameraViewModel(
                 _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
                     selectPreset(it, respectPreferredLens = false)
                 }
+            }
+            is SmartHintAction.EnableSceneBoost -> {
+                setSceneBoost(action.boost)
             }
             SmartHintAction.Acknowledge -> {
                 evaluateSmartHint.dismiss(hint.id, clockMs())
@@ -883,10 +1065,23 @@ class CameraViewModel(
                 } else {
                     null
                 }
+                val triggerSelfieFlash = PhotoSceneBoostPolicy.shouldTriggerSelfieScreenFlash(
+                    activeLens = current.activeLens,
+                    captureMode = current.captureMode,
+                    flashMode = current.flashMode,
+                    metrics = cameraGateway.sceneMetrics.value
+                )
+                if (triggerSelfieFlash) {
+                    _uiState.update { it.copy(isSelfieScreenFlashActive = true) }
+                    delay(SELFIE_FLASH_PRE_CAPTURE_MS)
+                }
                 if (current.photoShutterSoundEnabled || isShutterSoundMandatory()) {
                     onPlayShutterSound()
                 }
                 val rawJpeg = cameraGateway.captureJpegBytes()
+                if (triggerSelfieFlash) {
+                    _uiState.update { it.copy(isSelfieScreenFlashActive = false) }
+                }
                 if (rawJpeg == null) {
                     if (!pendingPauseStop) {
                         _uiState.update {
@@ -898,6 +1093,8 @@ class CameraViewModel(
                     }
                 } else {
                     val fullAspectSnapshot = activeFullAspectRatio
+                    val shouldMirror = current.activeLens == LensType.FRONT && current.mirrorFrontCamera
+                    val shouldSaveOriginal = current.keepOriginalPhoto
                     val enqueued = backgroundDevelopQueue.tryEnqueue {
                         developCapturedJpeg(
                             rawJpegBytes = rawJpeg,
@@ -908,7 +1105,9 @@ class CameraViewModel(
                             aspectRatio = current.photoAspectRatio,
                             opticalFx = current.opticalFx,
                             dateStampText = dateStampText,
-                            fullAspectOverride = fullAspectSnapshot
+                            fullAspectOverride = fullAspectSnapshot,
+                            mirrorHorizontal = shouldMirror,
+                            saveOriginalCopy = shouldSaveOriginal
                         )
                     }
                     if (!enqueued) {
@@ -921,7 +1120,13 @@ class CameraViewModel(
                     }
                 }
             } finally {
-                _uiState.update { it.copy(isCapturing = false, countdownSeconds = 0) }
+                _uiState.update {
+                    it.copy(
+                        isCapturing = false,
+                        countdownSeconds = 0,
+                        isSelfieScreenFlashActive = false
+                    )
+                }
             }
         }
     }
@@ -949,6 +1154,10 @@ class CameraViewModel(
     fun onHostPaused() {
         pendingPauseStop = true
         onStopThermalMonitor()
+        presetThumbJob?.cancel()
+        if (_uiState.value.isSelfieScreenFlashActive) {
+            _uiState.update { it.copy(isSelfieScreenFlashActive = false) }
+        }
         // Cancel any pending photo countdown timer so it never fires against a detached camera
         if (_uiState.value.countdownSeconds > 0) {
             captureJob?.cancel()
@@ -1125,6 +1334,7 @@ class CameraViewModel(
 
     private companion object {
         private const val FLIP_COOLDOWN_MS = 450L
+        private const val SELFIE_FLASH_PRE_CAPTURE_MS = 140L
         private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
         private const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
     }

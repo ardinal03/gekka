@@ -178,7 +178,8 @@ fun PhotoEditorScreen(
                         intensity = state.tweak.intensity,
                         onSelectTab = viewModel::selectPresetTab,
                         onSelectPreset = viewModel::selectPreset,
-                        onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } }
+                        onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+                        previewThumbnails = state.presetThumbnails
                     )
 
                     EditorToolTab.ADJUST -> EditorAdjustPane(

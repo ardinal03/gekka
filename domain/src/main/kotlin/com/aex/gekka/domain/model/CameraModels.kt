@@ -22,6 +22,15 @@ enum class ExtensionMode {
     HDR
 }
 
+/**
+ * Beginner-friendly hardware scene boost mapped to Camera2 Extensions (`Standar / Malam / Potret`).
+ */
+enum class PhotoSceneBoost(val extensionMode: ExtensionMode) {
+    STANDARD(ExtensionMode.AUTO),
+    NIGHT(ExtensionMode.NIGHT),
+    PORTRAIT(ExtensionMode.BOKEH)
+}
+
 enum class DeviceTier {
     HERO_S25_ULTRA,
     VERIFIED_GALAXY_FLAGSHIP,
@@ -56,6 +65,8 @@ enum class SmartHintType {
     PORTRAIT_3X,
     PORTRAIT_SOFT,
     LOW_LIGHT_NIGHT,
+    BOOST_NIGHT_MODE,
+    BOOST_PORTRAIT_BLUR,
     HOLD_STEADY_LOW_LIGHT
 }
 
@@ -64,6 +75,7 @@ sealed interface SmartHintAction {
     data class ApplyPreset(val presetId: String) : SmartHintAction
     data class SwitchLens(val lens: LensType) : SmartHintAction
     data class SwitchLensAndPreset(val lens: LensType, val presetId: String) : SmartHintAction
+    data class EnableSceneBoost(val boost: PhotoSceneBoost) : SmartHintAction
     data object Acknowledge : SmartHintAction
 }
 

@@ -94,7 +94,9 @@ class GekkaSettingsDataStore(
             ),
             videoQuality = videoQuality,
             standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false,
-            hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false
+            hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false,
+            mirrorFrontCamera = prefs[KEY_MIRROR_FRONT_CAMERA] ?: true,
+            keepOriginalPhoto = prefs[KEY_KEEP_ORIGINAL_PHOTO] ?: false
         )
     }
 
@@ -114,6 +116,8 @@ class GekkaSettingsDataStore(
         prefs[KEY_VIDEO_QUALITY] = settings.videoQuality.name
         prefs[KEY_STANDARD_BANNER_DISMISSED] = settings.standardModeBannerDismissed
         prefs[KEY_HAS_SEEN_SWIPE_HINT] = settings.hasSeenSwipeHint
+        prefs[KEY_MIRROR_FRONT_CAMERA] = settings.mirrorFrontCamera
+        prefs[KEY_KEEP_ORIGINAL_PHOTO] = settings.keepOriginalPhoto
     }
 
     companion object {
@@ -133,6 +137,8 @@ class GekkaSettingsDataStore(
         private val KEY_VIDEO_QUALITY = stringPreferencesKey("video_quality")
         private val KEY_STANDARD_BANNER_DISMISSED = booleanPreferencesKey("standard_mode_banner_dismissed")
         private val KEY_HAS_SEEN_SWIPE_HINT = booleanPreferencesKey("has_seen_swipe_hint")
+        private val KEY_MIRROR_FRONT_CAMERA = booleanPreferencesKey("mirror_front_camera")
+        private val KEY_KEEP_ORIGINAL_PHOTO = booleanPreferencesKey("keep_original_photo")
 
         private val corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 

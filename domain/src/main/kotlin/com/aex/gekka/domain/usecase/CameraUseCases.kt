@@ -43,7 +43,8 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         currentLens: LensType,
         deviceIdentity: DeviceIdentity,
         respectPreferredLens: Boolean = false,
-        forceAutoExtension: Boolean = false
+        forceAutoExtension: Boolean = false,
+        extensionOverride: com.aex.gekka.domain.model.ExtensionMode? = null
     ): AppliedCameraRecipe {
         val caps = cameraGateway.capabilities.value
         val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
@@ -54,10 +55,10 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
         if (resolvedLens != currentLens) {
             cameraGateway.setLens(resolvedLens)
         }
-        val effectiveExt = if (forceAutoExtension) {
-            com.aex.gekka.domain.model.ExtensionMode.AUTO
-        } else {
-            resolvedExt
+        val effectiveExt = when {
+            forceAutoExtension -> com.aex.gekka.domain.model.ExtensionMode.AUTO
+            extensionOverride != null -> LensSelectionPolicy.resolveExtension(extensionOverride, caps)
+            else -> resolvedExt
         }
         val defaultEvSteps = ExposureBiasPolicy.computeDefaultEvSteps(
             extensionMode = effectiveExt,
@@ -91,7 +92,9 @@ class DevelopCapturedJpegUseCase(
         aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
         opticalFx: OpticalFxState = preset.defaultOpticalFx,
         dateStampText: String? = null,
-        fullAspectOverride: Float? = null
+        fullAspectOverride: Float? = null,
+        mirrorHorizontal: Boolean = false,
+        saveOriginalCopy: Boolean = false
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
@@ -106,7 +109,9 @@ class DevelopCapturedJpegUseCase(
             deviceMarketingName = deviceMarketingName,
             aspectRatio = aspectRatio,
             fullAspectOverride = fullAspectOverride,
-            dateStampText = dateStampText
+            dateStampText = dateStampText,
+            mirrorHorizontal = mirrorHorizontal,
+            saveOriginalCopy = saveOriginalCopy
         )
     }
 }

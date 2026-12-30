@@ -33,29 +33,33 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
     fun cleanupStalePendingMedia(olderThanMs: Long = DEFAULT_STALE_PENDING_AGE_MS) {
         val cutoffSeconds = ((System.currentTimeMillis() - olderThanMs) / 1_000L).coerceAtLeast(0L)
-        val deleteArgs = Bundle().apply {
-            putString(
-                ContentResolver.QUERY_ARG_SQL_SELECTION,
-                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-                    "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
-                    "${MediaStore.MediaColumns.DATE_ADDED} < ?"
-            )
-            putStringArray(
-                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                arrayOf(GEKKA_RELATIVE_PATH, cutoffSeconds.toString())
-            )
-            // Required on Android 11+ (minSdk 31): collection URIs hide IS_PENDING=1 rows by default.
-            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
-        }
-        try {
-            contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-        } catch (_: Exception) {
-            // Best-effort stale image cleanup
-        }
-        try {
-            contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-        } catch (_: Exception) {
-            // Best-effort stale video cleanup
+        for (relativePath in listOf(GEKKA_RELATIVE_PATH, GEKKA_ORIGINALS_RELATIVE_PATH)) {
+            val deleteArgs = Bundle().apply {
+                putString(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION,
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                        "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
+                        "${MediaStore.MediaColumns.DATE_ADDED} < ?"
+                )
+                putStringArray(
+                    ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                    arrayOf(relativePath, cutoffSeconds.toString())
+                )
+                // Required on Android 11+ (minSdk 31): collection URIs hide IS_PENDING=1 rows by default.
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+            }
+            try {
+                contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, deleteArgs)
+            } catch (_: Exception) {
+                // Best-effort stale image cleanup
+            }
+            if (relativePath == GEKKA_RELATIVE_PATH) {
+                try {
+                    contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, deleteArgs)
+                } catch (_: Exception) {
+                    // Best-effort stale video cleanup
+                }
+            }
         }
     }
 
@@ -64,7 +68,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         presetSlug: String = Storage.DEFAULT_SLUG,
         quality: Int = Storage.DEFAULT_JPEG_QUALITY,
         timestampMs: Long = System.currentTimeMillis(),
-        exifMetadata: SafeExifMetadata? = null
+        exifMetadata: SafeExifMetadata? = null,
+        relativePath: String = GEKKA_RELATIVE_PATH
     ): Uri? {
         if (bitmap.isRecycled) return null
         val fileName = buildFileName(
@@ -76,7 +81,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, Storage.MIME_JPEG)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, GEKKA_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
             put(MediaStore.MediaColumns.DATE_TAKEN, timestampMs)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -209,6 +214,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
     companion object {
         val GEKKA_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/"
+        val GEKKA_ORIGINALS_RELATIVE_PATH: String =
+            "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/${Storage.ORIGINALS_SUBFOLDER}/"
         private val SAFE_SLUG_REGEX = Regex("[^a-z0-9]+")
         private const val MAX_SLUG_LENGTH = 48
         private const val DEFAULT_STALE_PENDING_AGE_MS = 10L * 60L * 1_000L

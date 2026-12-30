@@ -9,6 +9,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.ResolvedShaderGrade
@@ -30,6 +31,7 @@ sealed interface CameraFeedback {
     data object LowStorage : CameraFeedback
     data object DevelopQueueFull : CameraFeedback
     data object ThermalThrottle : CameraFeedback
+    data object SceneBoostReset : CameraFeedback
     data class PresetSaved(val name: String) : CameraFeedback
 }
 
@@ -62,6 +64,12 @@ data class CameraUiState(
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
+    val mirrorFrontCamera: Boolean = true,
+    val keepOriginalPhoto: Boolean = false,
+    val activeSceneBoost: PhotoSceneBoost = PhotoSceneBoost.STANDARD,
+    val availableSceneBoosts: List<PhotoSceneBoost> = listOf(PhotoSceneBoost.STANDARD),
+    val isSelfieScreenFlashActive: Boolean = false,
+    val presetThumbnails: Map<String, Bitmap> = emptyMap(),
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
     val showSwipeWhisper: Boolean = false,

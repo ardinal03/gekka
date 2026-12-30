@@ -170,6 +170,7 @@ class FakeCameraGateway(
     var jpegToReturn: ByteArray? = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
     var captureCalls: Int = 0
     var lastLens: LensType = LensType.WIDE
+    var lastExtensionMode: ExtensionMode = ExtensionMode.AUTO
     var lastFlashMode: FlashMode = FlashMode.OFF
     var lastTargetVideoFps: Int? = null
     var targetVideoFpsChanges: Int = 0
@@ -179,7 +180,7 @@ class FakeCameraGateway(
     override fun probeCapabilities(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = _capabilities.value
     override fun setLens(lens: LensType) { lastLens = lens }
     override fun setZoomRatio(zoomRatio: Float) = Unit
-    override fun setExtensionMode(mode: ExtensionMode) = Unit
+    override fun setExtensionMode(mode: ExtensionMode) { lastExtensionMode = mode }
     override fun setExposureOffset(evSteps: Int) = Unit
     override fun setReduceEdgeSharpening(enabled: Boolean) = Unit
     override fun setFlashMode(mode: FlashMode) { lastFlashMode = mode }
@@ -239,6 +240,8 @@ class FakeMediaRepository(
     var deleteResult: Boolean = true
     var deleteCalls: Int = 0
     var lastSavedFullAspectOverride: Float? = null
+    var lastMirrorHorizontal: Boolean? = null
+    var lastSaveOriginalCopy: Boolean? = null
     var nextSavedPhotoUri: MediaUri? = MediaUri("content://media/external/images/media/9001")
     var nextExportUri: MediaUri? = MediaUri("content://media/external/images/media/9002")
     var nextVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9100")
@@ -275,9 +278,13 @@ class FakeMediaRepository(
         deviceMarketingName: String,
         aspectRatio: PhotoAspectRatio,
         fullAspectOverride: Float?,
-        dateStampText: String?
+        dateStampText: String?,
+        mirrorHorizontal: Boolean,
+        saveOriginalCopy: Boolean
     ): MediaUri? {
         lastSavedFullAspectOverride = fullAspectOverride
+        lastMirrorHorizontal = mirrorHorizontal
+        lastSaveOriginalCopy = saveOriginalCopy
         return nextSavedPhotoUri
     }
 

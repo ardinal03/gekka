@@ -5,10 +5,13 @@ import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.CaptureMode
+import com.aex.gekka.domain.model.DeviceCameraCapabilities
+import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.ThermalLevel
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingState
@@ -50,10 +53,10 @@ class CameraViewModelTest {
 
     private class Fixture(
         initialSettings: AppSettings = AppSettings(),
-        var mandatorySound: Boolean = false
+        var mandatorySound: Boolean = false,
+        val cameraGateway: FakeCameraGateway = FakeCameraGateway()
     ) {
         val presetRepo = FakePresetRepository(initialSettings = initialSettings)
-        val cameraGateway = FakeCameraGateway()
         val videoGateway = FakeVideoRecorderGateway()
         val mediaRepo = FakeMediaRepository()
         val thermalFlow = MutableStateFlow(ThermalLevel.NORMAL)
@@ -316,6 +319,60 @@ class CameraViewModelTest {
                 fixture.close()
             }
         }
+
+    @Test
+    fun `forwards mirrorFrontCamera only on front lens and forwards keepOriginalPhoto`() = runBlocking {
+        val fixture = Fixture(
+            initialSettings = AppSettings(mirrorFrontCamera = true, keepOriginalPhoto = true)
+        )
+        try {
+            fixture.viewModel.onPhotoShutterClicked()
+            awaitCondition { fixture.mediaRepo.lastMirrorHorizontal != null }
+            assertEquals(false, fixture.mediaRepo.lastMirrorHorizontal)
+            assertEquals(true, fixture.mediaRepo.lastSaveOriginalCopy)
+
+            fixture.mediaRepo.lastMirrorHorizontal = null
+            fixture.viewModel.selectLens(LensType.FRONT)
+            fixture.viewModel.onPhotoShutterClicked()
+            awaitCondition { fixture.mediaRepo.lastMirrorHorizontal != null }
+            assertEquals(true, fixture.mediaRepo.lastMirrorHorizontal)
+            assertEquals(true, fixture.mediaRepo.lastSaveOriginalCopy)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `cycles S25U scene boosts and resets cleanly to standard when flash is turned on`() {
+        val caps = DeviceCameraCapabilities(
+            backCameraId = "0",
+            frontCameraId = "1",
+            availableBackLenses = listOf(LensType.WIDE, LensType.TELE_3X),
+            hasFrontCamera = true,
+            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH)
+        )
+        val fixture = Fixture(cameraGateway = FakeCameraGateway(initialCapabilities = caps))
+        try {
+            assertEquals(
+                listOf(PhotoSceneBoost.STANDARD, PhotoSceneBoost.NIGHT, PhotoSceneBoost.PORTRAIT),
+                fixture.viewModel.uiState.value.availableSceneBoosts
+            )
+            fixture.viewModel.cycleSceneBoost()
+            assertEquals(PhotoSceneBoost.NIGHT, fixture.viewModel.uiState.value.activeSceneBoost)
+            assertEquals(ExtensionMode.NIGHT, fixture.cameraGateway.lastExtensionMode)
+
+            fixture.viewModel.cycleSceneBoost()
+            assertEquals(PhotoSceneBoost.PORTRAIT, fixture.viewModel.uiState.value.activeSceneBoost)
+            assertEquals(ExtensionMode.BOKEH, fixture.cameraGateway.lastExtensionMode)
+
+            fixture.viewModel.setFlashMode(FlashMode.ON)
+            assertEquals(PhotoSceneBoost.STANDARD, fixture.viewModel.uiState.value.activeSceneBoost)
+            assertEquals(ExtensionMode.AUTO, fixture.cameraGateway.lastExtensionMode)
+            assertEquals(CameraFeedback.SceneBoostReset, fixture.viewModel.uiState.value.feedback)
+        } finally {
+            fixture.close()
+        }
+    }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs

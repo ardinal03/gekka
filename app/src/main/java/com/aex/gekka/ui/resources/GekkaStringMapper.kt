@@ -10,6 +10,7 @@ import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.DeviceTier
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.PhotoAspectRatio
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.SmartHintType
@@ -122,6 +123,13 @@ object GekkaStringMapper {
     }
 
     @StringRes
+    fun photoSceneBoostRes(boost: PhotoSceneBoost): Int = when (boost) {
+        PhotoSceneBoost.STANDARD -> R.string.scene_boost_standard
+        PhotoSceneBoost.NIGHT -> R.string.scene_boost_night
+        PhotoSceneBoost.PORTRAIT -> R.string.scene_boost_portrait
+    }
+
+    @StringRes
     fun smartHintRes(type: SmartHintType): Int = when (type) {
         SmartHintType.ENABLE_FLASH_PARTY -> R.string.hint_party_flash
         SmartHintType.CONCERT_5X -> R.string.hint_concert_5x
@@ -129,6 +137,8 @@ object GekkaStringMapper {
         SmartHintType.PORTRAIT_3X -> R.string.hint_portrait_3x
         SmartHintType.PORTRAIT_SOFT -> R.string.hint_portrait_soft
         SmartHintType.LOW_LIGHT_NIGHT -> R.string.hint_low_light_night
+        SmartHintType.BOOST_NIGHT_MODE -> R.string.hint_boost_night_mode
+        SmartHintType.BOOST_PORTRAIT_BLUR -> R.string.hint_boost_portrait_blur
         SmartHintType.HOLD_STEADY_LOW_LIGHT -> R.string.hint_hold_steady_low_light
     }
 

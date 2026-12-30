@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.camera.components
 
+import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -61,7 +62,8 @@ fun LookDrawer(
     onSelectTab: (PresetTab) -> Unit,
     onSelectPreset: (CameraPreset) -> Unit,
     onIntensityChange: (Float) -> Unit,
-    onOpenTweakSheet: () -> Unit
+    onOpenTweakSheet: () -> Unit,
+    previewThumbnails: Map<String, Bitmap> = emptyMap()
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
     val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
@@ -157,11 +159,12 @@ fun LookDrawer(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Row 2: Color-Swatch Preset Strip directly below parent category tabs
+        // Row 2: Live-Thumbnail + Swatch Preset Strip directly below parent category tabs
         PresetCarousel(
             presets = filteredPresets,
             activePresetId = activePresetId,
-            onSelectPreset = onSelectPreset
+            onSelectPreset = onSelectPreset,
+            previewThumbnails = previewThumbnails
         )
 
         Spacer(modifier = Modifier.height(6.dp))

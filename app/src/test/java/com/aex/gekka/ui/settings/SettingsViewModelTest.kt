@@ -57,6 +57,8 @@ class SettingsViewModelTest {
         vm.setSignatureFrameStyle(SignatureFrameStyle.MATTE_BLACK)
         vm.setVolumeShutterEnabled(false)
         vm.setDateStampEnabled(true)
+        vm.setMirrorFrontCamera(false)
+        vm.setKeepOriginalPhoto(true)
         vm.setProModeEnabled(true)
 
         val s = vm.uiState.value.settings
@@ -65,6 +67,8 @@ class SettingsViewModelTest {
         assertEquals(SignatureFrameStyle.MATTE_BLACK, s.signatureFrame.style)
         assertFalse(s.volumeShutterEnabled)
         assertTrue(s.dateStampEnabled)
+        assertFalse(s.mirrorFrontCamera)
+        assertTrue(s.keepOriginalPhoto)
         assertTrue(s.proModeEnabled)
     }
 

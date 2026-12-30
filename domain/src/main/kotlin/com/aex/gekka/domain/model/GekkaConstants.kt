@@ -13,6 +13,7 @@ object GekkaConstants {
 
     object Storage {
         const val ALBUM_SUBFOLDER = "Gekka"
+        const val ORIGINALS_SUBFOLDER = "Originals"
         const val PRESET_STORE_DIR = "gekka_store"
         const val PRESET_CATALOG_FILE = "gekka_presets.json"
         const val PRESET_CATALOG_TEMP_FILE = "gekka_presets.json.tmp"
@@ -20,6 +21,7 @@ object GekkaConstants {
         const val SETTINGS_DATASTORE_FILE = "gekka_settings.preferences_pb"
         const val LUTS_SUBDIR = "luts"
         const val PHOTO_PREFIX = "GEKKA"
+        const val ORIGINAL_SUFFIX = "orig"
         const val VIDEO_PREFIX = "GEKKA_VID"
         const val JPEG_EXT = "jpg"
         const val MP4_EXT = "mp4"
@@ -32,6 +34,7 @@ object GekkaConstants {
         const val MAX_JPEG_QUALITY = 100
         const val DEFAULT_GALLERY_LIMIT = 60
         const val DEFAULT_DECODE_MAX_EDGE_PX = 4096
+        const val PRESET_THUMB_EDGE_PX = 144
         const val CUSTOM_PRESET_ID_PREFIX = "custom_"
         const val LUT_FILE_PREFIX = "lut_"
         const val LUT_FILE_EXT = ".cube"
@@ -98,8 +101,12 @@ object GekkaConstants {
         const val DEFAULT_COOLDOWN_MS = 8_000L
         const val LOW_LIGHT_ISO = 1600
         const val LOW_LIGHT_BRIGHTNESS = 0.22f
+        const val NIGHT_BOOST_ISO = 2400
+        const val NIGHT_BOOST_BRIGHTNESS = 0.17f
         const val VERY_LOW_LIGHT_ISO = 3200
         const val VERY_LOW_LIGHT_BRIGHTNESS = 0.14f
+        const val SELFIE_FLASH_AUTO_ISO = 1400
+        const val SELFIE_FLASH_AUTO_BRIGHTNESS = 0.28f
         const val MACRO_DIOPTERS = 7.0f
         const val PORTRAIT_FACE_AREA = 0.08f
         const val CONCERT_MIN_ZOOM = 4.5f

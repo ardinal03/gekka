@@ -81,13 +81,16 @@ class GalleryEditorViewModel(
     ) -> Bitmap?,
     private val openContentStream: (String) -> InputStream?,
     private val resolveDisplayName: (String) -> String? = { null },
-    private val resolveFileSizeBytes: (String) -> Long? = { null }
+    private val resolveFileSizeBytes: (String) -> Long? = { null },
+    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() }
 ) : ViewModel() {
 
     private var previewRenderJob: Job? = null
     private var photoLoadJob: Job? = null
     private var galleryLoadJob: Job? = null
     private var carouselPreloadJob: Job? = null
+    private var presetThumbJob: Job? = null
+    private var presetThumbSeedSource: Bitmap? = null
     private var isDeletingPhoto: Boolean = false
     private var sourceDateTakenMs: Long? = null
     private var activeLutCache: Pair<String?, CubeLutData?> = null to null
@@ -203,6 +206,7 @@ class GalleryEditorViewModel(
                 viewModelScope.launch {
                     sourceDateTakenMs = loadPhotoDateTakenMs(sourceUri)
                 }
+                generateEditorPresetThumbnailsForActiveTab()
             } else {
                 loadPhotoInternal(sourceUri)
             }
@@ -556,12 +560,43 @@ class GalleryEditorViewModel(
                 if (needsRerender) {
                     schedulePreviewRender(debounceMs = 0L)
                 }
+                if (_uiState.value.isEditing) {
+                    generateEditorPresetThumbnailsForActiveTab()
+                }
             }
         }
     }
 
     fun selectPresetTab(tab: PresetTab) {
         _uiState.update { it.copy(activePresetTab = tab) }
+        if (_uiState.value.isEditing) {
+            generateEditorPresetThumbnailsForActiveTab()
+        }
+    }
+
+    private fun generateEditorPresetThumbnailsForActiveTab() {
+        val state = _uiState.value
+        val source = state.originalBitmap?.takeIf { !it.isRecycled } ?: return
+        val existingCache = if (presetThumbSeedSource === source) {
+            state.presetThumbnails
+        } else {
+            presetThumbSeedSource = source
+            _uiState.update { it.copy(presetThumbnails = emptyMap()) }
+            emptyMap()
+        }
+        val tabPresets = listOf(CameraPreset.ORIGINAL) + state.activePresetTab.filterPresets(state.presets)
+        val missing = tabPresets.filter { it.id !in existingCache }
+        if (missing.isEmpty()) return
+
+        presetThumbJob?.cancel()
+        presetThumbJob = viewModelScope.launch {
+            val rendered = runCatching { renderPresetThumbnails(source, missing) }
+                .getOrDefault(emptyMap())
+            if (rendered.isEmpty() || presetThumbSeedSource !== source) return@launch
+            _uiState.update { current ->
+                current.copy(presetThumbnails = current.presetThumbnails + rendered)
+            }
+        }
     }
 
     fun selectPreset(preset: CameraPreset) {

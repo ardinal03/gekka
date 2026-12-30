@@ -1,9 +1,11 @@
 package com.aex.gekka.domain.hints
 
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.GekkaConstants.SmartHint as HintConfig
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SmartHint
 import com.aex.gekka.domain.model.SmartHintAction
@@ -32,9 +34,17 @@ class SmartHintEvaluator(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
         availableLenses: Set<LensType>,
-        nowMs: Long
+        nowMs: Long,
+        supportedExtensions: Set<ExtensionMode> = emptySet(),
+        activeSceneBoost: PhotoSceneBoost = PhotoSceneBoost.STANDARD
     ): SmartHint? {
-        val candidate = detectCandidate(metrics, activePreset, availableLenses)
+        val candidate = detectCandidate(
+            metrics = metrics,
+            activePreset = activePreset,
+            availableLenses = availableLenses,
+            supportedExtensions = supportedExtensions,
+            activeSceneBoost = activeSceneBoost
+        )
         if (candidate == null) {
             pendingCandidateId = null
             return null
@@ -107,7 +117,9 @@ class SmartHintEvaluator(
     private fun detectCandidate(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
-        availableLenses: Set<LensType>
+        availableLenses: Set<LensType>,
+        supportedExtensions: Set<ExtensionMode>,
+        activeSceneBoost: PhotoSceneBoost
     ): SmartHint? {
         val isLowLight = metrics.iso >= HintConfig.LOW_LIGHT_ISO ||
             metrics.aeBrightness < HintConfig.LOW_LIGHT_BRIGHTNESS
@@ -173,12 +185,43 @@ class SmartHintEvaluator(
             }
         }
 
+        if (metrics.faceCount >= 1 &&
+            metrics.largestFaceAreaRatio >= HintConfig.PORTRAIT_FACE_AREA &&
+            ExtensionMode.BOKEH in supportedExtensions &&
+            activeSceneBoost != PhotoSceneBoost.PORTRAIT
+        ) {
+            val action = SmartHintAction.EnableSceneBoost(PhotoSceneBoost.PORTRAIT)
+            if (!isDismissed("hint_boost_portrait_blur", action)) {
+                return SmartHint(
+                    id = "hint_boost_portrait_blur",
+                    type = SmartHintType.BOOST_PORTRAIT_BLUR,
+                    action = action
+                )
+            }
+        }
+
         if (isLowLight && !isNightPreset) {
             val action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
             if (!isDismissed("hint_low_light_night", action)) {
                 return SmartHint(
                     id = "hint_low_light_night",
                     type = SmartHintType.LOW_LIGHT_NIGHT,
+                    action = action
+                )
+            }
+        }
+
+        val isNightBoostDark = metrics.iso >= HintConfig.NIGHT_BOOST_ISO ||
+            metrics.aeBrightness < HintConfig.NIGHT_BOOST_BRIGHTNESS
+        if (isNightBoostDark &&
+            ExtensionMode.NIGHT in supportedExtensions &&
+            activeSceneBoost != PhotoSceneBoost.NIGHT
+        ) {
+            val action = SmartHintAction.EnableSceneBoost(PhotoSceneBoost.NIGHT)
+            if (!isDismissed("hint_boost_night_mode", action)) {
+                return SmartHint(
+                    id = "hint_boost_night_mode",
+                    type = SmartHintType.BOOST_NIGHT_MODE,
                     action = action
                 )
             }

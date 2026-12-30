@@ -16,6 +16,7 @@ import com.aex.gekka.data.media.DateStampRenderer
 import com.aex.gekka.data.media.GalleryPhotoReader
 import com.aex.gekka.data.media.GalleryPreviewLoader
 import com.aex.gekka.data.media.MediaStoreSaver
+import com.aex.gekka.data.media.PresetThumbnailRenderer
 import com.aex.gekka.data.media.SignatureFrameRenderer
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.model.MediaUri
@@ -112,6 +113,13 @@ class GekkaAppContainer(private val appContext: Context) {
         GalleryPreviewLoader(
             reader = galleryPhotoReader,
             bitmapGrader = offscreenBitmapProcessor::render
+        )
+    }
+
+    private val presetThumbnailRenderer by lazy {
+        PresetThumbnailRenderer(
+            bitmapGrader = offscreenBitmapProcessor::render,
+            presetRepository = presetRepository
         )
     }
 
@@ -237,7 +245,10 @@ class GekkaAppContainer(private val appContext: Context) {
         listGalleryPhotos = listGalleryPhotos,
         loadLut = presetRepository::loadLut,
         loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 160) },
-        teardownScope = appScope
+        teardownScope = appScope,
+        renderPresetThumbnails = { rawSnapshot, presets ->
+            presetThumbnailRenderer.renderThumbnails(rawSnapshot, presets)
+        }
     )
 
     @Volatile
@@ -332,7 +343,16 @@ class GekkaAppContainer(private val appContext: Context) {
                 runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
             },
             resolveDisplayName = ::resolveContentDisplayName,
-            resolveFileSizeBytes = ::resolveContentSizeBytes
+            resolveFileSizeBytes = ::resolveContentSizeBytes,
+            renderPresetThumbnails = { fullBitmap, presets ->
+                val seed = presetThumbnailRenderer.createSquareSeed(fullBitmap)
+                    ?: return@GalleryEditorViewModel emptyMap()
+                try {
+                    presetThumbnailRenderer.renderThumbnails(seed, presets)
+                } finally {
+                    if (!seed.isRecycled) seed.recycle()
+                }
+            }
         )
 
     fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(

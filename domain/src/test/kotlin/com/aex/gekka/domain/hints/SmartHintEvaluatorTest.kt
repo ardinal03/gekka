@@ -1,7 +1,9 @@
 package com.aex.gekka.domain.hints
 
+import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SmartHintAction
 import com.aex.gekka.domain.preset.BuiltInPresets
@@ -132,5 +134,22 @@ class SmartHintEvaluatorTest {
         evaluator.dismiss(steadyHint!!.id, nowMs = 1_500L)
         evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 8_000L)
         assertNull(evaluator.evaluate(veryDarkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 10_000L))
+    }
+
+    @Test
+    fun `suggests Night Mode and Portrait Blur boosts when supported by hardware extensions`() {
+        val extensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH)
+
+        val nightEval = SmartHintEvaluator(dwellMs = 1_000L)
+        val darkScene = SceneMetrics(iso = 2800, aeBrightness = 0.14f)
+        nightEval.evaluate(darkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 0L, supportedExtensions = extensions)
+        val nightHint = nightEval.evaluate(darkScene, BuiltInPresets.CINE_800T, s25UltraLenses, nowMs = 1_000L, supportedExtensions = extensions)
+        assertEquals(SmartHintAction.EnableSceneBoost(PhotoSceneBoost.NIGHT), nightHint?.action)
+
+        val portraitEval = SmartHintEvaluator(dwellMs = 1_000L)
+        val faceOn3x = SceneMetrics(faceCount = 1, largestFaceAreaRatio = 0.14f, activeLens = LensType.TELE_3X)
+        portraitEval.evaluate(faceOn3x, BuiltInPresets.DSLR_CLASSIC, s25UltraLenses, nowMs = 0L, supportedExtensions = extensions)
+        val bokehHint = portraitEval.evaluate(faceOn3x, BuiltInPresets.DSLR_CLASSIC, s25UltraLenses, nowMs = 1_000L, supportedExtensions = extensions)
+        assertEquals(SmartHintAction.EnableSceneBoost(PhotoSceneBoost.PORTRAIT), bokehHint?.action)
     }
 }

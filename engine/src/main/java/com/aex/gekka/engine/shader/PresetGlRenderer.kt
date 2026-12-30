@@ -2,8 +2,12 @@ package com.aex.gekka.engine.shader
 
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
+import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.ResolvedShaderGrade
+import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.preset.CubeLutData
+import com.aex.gekka.domain.preset.SliderMapper
 
 /**
  * Live OpenGL ES 3.2 renderer for Camera2 OES SurfaceTexture viewfinder & secondary MediaCodec surface.
@@ -93,6 +97,34 @@ class PresetGlRenderer {
         )
     }
 
+    /**
+     * Renders an ungraded identity pass of the current OES camera texture into the caller's bound
+     * FBO (used for 1-shot preset card live thumbnail snapshots without double-grading).
+     */
+    fun drawNeutralFrame(
+        texMatrix: FloatArray,
+        viewportWidth: Int,
+        viewportHeight: Int
+    ) {
+        if (oesTextureId == 0) return
+        oesProgram.draw(
+            inputTextureId = oesTextureId,
+            texMatrix = texMatrix,
+            grade = NEUTRAL_IDENTITY_GRADE,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
+            lutTextureId = 0,
+            lutSize = 0,
+            lutDomainMin = DEFAULT_DOMAIN_MIN,
+            lutDomainMax = DEFAULT_DOMAIN_MAX,
+            timeSec = 0f,
+            viewportX = 0,
+            viewportY = 0,
+            blurAmount = 0f,
+            halationTextureId = 0
+        )
+    }
+
     fun release() {
         LutTextureLoader.deleteTexture(lutTextureId)
         lutTextureId = 0
@@ -103,5 +135,15 @@ class PresetGlRenderer {
         }
         halationPass.release()
         oesProgram.release()
+    }
+
+    companion object {
+        private val NEUTRAL_IDENTITY_GRADE = SliderMapper.resolveGrade(
+            preset = CameraPreset.ORIGINAL,
+            tweak = SimpleTweak.DEFAULT,
+            opticalFx = OpticalFxState.OFF
+        ).copy(intensity = 0f)
+        private val DEFAULT_DOMAIN_MIN = floatArrayOf(0f, 0f, 0f)
+        private val DEFAULT_DOMAIN_MAX = floatArrayOf(1f, 1f, 1f)
     }
 }
