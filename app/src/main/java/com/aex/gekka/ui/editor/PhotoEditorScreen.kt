@@ -251,8 +251,13 @@ fun PhotoEditorScreen(
     }
 
     if (state.isSavePresetDialogOpen) {
+        val basePresetLabel = if (state.activePreset.isOriginal) {
+            stringResource(R.string.preset_original_name)
+        } else {
+            state.activePreset.name
+        }
         SaveCustomPresetDialog(
-            suggestedName = suggestLocalizedPresetName(state.activePreset.name, state.tweak),
+            suggestedName = suggestLocalizedPresetName(basePresetLabel, state.tweak),
             onConfirm = viewModel::confirmSaveCustomPreset,
             onDismiss = viewModel::closeSavePresetDialog
         )

@@ -193,6 +193,7 @@
     <string name="editor_empty_gallery">No Gekka photos yet</string>
     <string name="cd_pick_other_photo">Pick another photo from Gallery</string>
     <string name="editor_badge_original">ORIG</string>
+    <string name="preset_original_name">Original</string>
     <string name="editor_badge_edited">EDIT</string>
     <string name="editor_tab_preset">Preset</string>
     <string name="editor_tab_adjust">Adjust</string>
@@ -260,6 +261,7 @@
 
     <!-- Built-In 17 Preset Title + Situation Hints (Title; Description) -->
     <string name="tagline_custom_default">Personal preset; custom color look crafted by you</string>
+    <string name="tagline_original">Original colors; untouched photo without preset grading</string>
     <string name="tagline_gold_200">Golden warmth; flattering for afternoon light &amp; portraits</string>
     <string name="tagline_superia_400">Fresh &amp; crisp; great for streets &amp; overcast days</string>
     <string name="tagline_cine_800t">Night cinema mood; red halation glow on city lights</string>

@@ -458,12 +458,13 @@ fun EditorPhotoCanvas(
                     }
 
                     // Floating zero-background ASLI (left) & EDIT (right) labels safely below status bar + EditorTopBar
+                    val clampedSplitX = splitXPx.coerceIn(leftEdge, rightEdge)
                     val labelClearancePx = with(density) { 54.dp.toPx() }
                     val labelGapPx = with(density) { 10.dp.toPx() }
                     val topBarSafeY = WindowInsets.statusBars.getTop(density) + with(density) { 60.dp.toPx() }
                     val labelTopPx = maxOf(topY + with(density) { 14.dp.toPx() }, topBarSafeY).roundToInt()
 
-                    if (splitXPx - leftEdge >= labelClearancePx) {
+                    if (clampedSplitX - leftEdge >= labelClearancePx) {
                         Text(
                             text = stringResource(R.string.editor_badge_original),
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -477,7 +478,7 @@ fun EditorPhotoCanvas(
                                 .align(Alignment.TopStart)
                                 .offset {
                                     IntOffset(
-                                        x = (splitXPx - labelClearancePx).roundToInt().coerceAtLeast(leftEdge.roundToInt() + 12),
+                                        x = (clampedSplitX - labelClearancePx).roundToInt().coerceAtLeast(leftEdge.roundToInt() + 12),
                                         y = labelTopPx
                                     )
                                 }
@@ -485,7 +486,7 @@ fun EditorPhotoCanvas(
                         )
                     }
 
-                    if (rightEdge - splitXPx >= labelClearancePx) {
+                    if (rightEdge - clampedSplitX >= labelClearancePx) {
                         Text(
                             text = stringResource(R.string.editor_badge_edited),
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -499,7 +500,7 @@ fun EditorPhotoCanvas(
                                 .align(Alignment.TopStart)
                                 .offset {
                                     IntOffset(
-                                        x = (splitXPx + labelGapPx).roundToInt(),
+                                        x = (clampedSplitX + labelGapPx).roundToInt(),
                                         y = labelTopPx
                                     )
                                 }

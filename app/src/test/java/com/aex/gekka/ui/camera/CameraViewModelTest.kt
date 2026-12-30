@@ -5,11 +5,14 @@ import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.CaptureMode
+import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.ThermalLevel
+import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingState
+import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
@@ -281,6 +284,38 @@ class CameraViewModelTest {
             fixture.close()
         }
     }
+
+    @Test
+    fun `switching presets during active video updates live GPU look while locking Camera2 FPS and flash hints`() =
+        runBlocking {
+            val fixture = Fixture(
+                initialSettings = AppSettings(videoQuality = VideoQualityOption.UHD_4K_60)
+            )
+            try {
+                fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+                fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+                awaitCondition {
+                    fixture.viewModel.uiState.value.isRecordingVideo &&
+                        !fixture.viewModel.uiState.value.isTransitioningVideo
+                }
+
+                val fpsBeforeSwitch = fixture.cameraGateway.lastTargetVideoFps
+                val fpsChangesBefore = fixture.cameraGateway.targetVideoFpsChanges
+
+                // Switching to 30fps-preferring Cinema 2383 mid-60fps clip must update GPU look without dropping Camera2 FPS
+                fixture.viewModel.selectPreset(BuiltInPresets.CINEMA_2383)
+                assertEquals(BuiltInPresets.CINEMA_2383.id, fixture.viewModel.uiState.value.activePreset.id)
+                assertEquals(fpsBeforeSwitch, fixture.cameraGateway.lastTargetVideoFps)
+                assertEquals(fpsChangesBefore, fixture.cameraGateway.targetVideoFpsChanges)
+
+                // Switching to Party Flash mid-video must NOT prompt or enable Flash
+                fixture.viewModel.selectPreset(BuiltInPresets.PARTY_FLASH)
+                assertEquals(null, fixture.viewModel.uiState.value.activeHint)
+                assertEquals(FlashMode.OFF, fixture.cameraGateway.lastFlashMode)
+            } finally {
+                fixture.close()
+            }
+        }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs

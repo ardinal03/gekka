@@ -26,6 +26,9 @@ internal class GalleryVideoPlayerController {
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     private var isPrepared: Boolean = false
+    private var desiredMuted: Boolean = true
+    private var desiredPaused: Boolean = false
+    private var pendingSeekMs: Int? = null
 
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
@@ -56,6 +59,9 @@ internal class GalleryVideoPlayerController {
         release()
         audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         onFocusLostPause = onFocusPaused
+        desiredMuted = muted
+        desiredPaused = startPaused
+        pendingSeekMs = resumePositionMs.takeIf { it > 0 }
         val surface = Surface(surfaceTexture)
         videoSurface = surface
         val mp = MediaPlayer()
@@ -82,11 +88,20 @@ internal class GalleryVideoPlayerController {
                 }
                 false
             }
+            mp.setOnSeekCompleteListener {
+                if (mediaPlayer === mp) {
+                    onFirstFrameRendered()
+                }
+            }
             mp.setOnPreparedListener { prepared ->
                 if (mediaPlayer !== prepared) return@setOnPreparedListener
                 isPrepared = true
-                val vol = if (muted) 0f else 1f
-                if (!muted) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
+                // Read live desiredMuted / desiredPaused / pendingSeekMs so user actions or ON_PAUSE
+                // arriving while prepareAsync() was in flight are honored instead of clobbered.
+                val liveMuted = desiredMuted
+                val livePaused = desiredPaused
+                val vol = if (liveMuted) 0f else 1f
+                if (!liveMuted && !livePaused) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
                 prepared.setVolume(vol, vol)
                 if (prepared.videoWidth > 0 && prepared.videoHeight > 0) {
                     videoWidth = prepared.videoWidth
@@ -99,10 +114,15 @@ internal class GalleryVideoPlayerController {
                     )
                 }
                 onPreparedDuration(prepared.duration)
-                if (resumePositionMs > 0 && resumePositionMs < prepared.duration) {
-                    prepared.seekTo(resumePositionMs)
+                val targetSeek = pendingSeekMs
+                pendingSeekMs = null
+                if (targetSeek != null && targetSeek > 0 && targetSeek < prepared.duration) {
+                    prepared.seekTo(targetSeek.toLong(), MediaPlayer.SEEK_CLOSEST)
+                } else if (livePaused) {
+                    // Decode & present frame 0 so paused scrubbing reveals TextureView cleanly
+                    prepared.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
                 }
-                if (!startPaused) {
+                if (!livePaused) {
                     prepared.start()
                     onPlaybackStarted()
                 }
@@ -151,6 +171,7 @@ internal class GalleryVideoPlayerController {
     }
 
     fun pause() {
+        desiredPaused = true
         runSafely {
             val mp = mediaPlayer
             if (mp != null && isPrepared && mp.isPlaying) mp.pause()
@@ -159,25 +180,33 @@ internal class GalleryVideoPlayerController {
     }
 
     fun resume(muted: Boolean = true) {
+        desiredPaused = false
+        desiredMuted = muted
         runSafely {
             val mp = mediaPlayer
             if (mp != null && isPrepared && !mp.isPlaying) {
-                if (!muted) requestPlaybackAudioFocus()
+                val vol = if (muted) 0f else 1f
+                mp.setVolume(vol, vol)
+                if (!muted) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
                 mp.start()
             }
         }
     }
 
     fun seekTo(targetMs: Int) {
+        if (!isPrepared) {
+            pendingSeekMs = targetMs
+            return
+        }
         runSafely {
-            val mp = mediaPlayer
-            if (mp != null && isPrepared) mp.seekTo(targetMs)
+            mediaPlayer?.seekTo(targetMs.toLong(), MediaPlayer.SEEK_CLOSEST)
         }
     }
 
     fun setMuted(muted: Boolean) {
+        desiredMuted = muted
         runSafely {
-            if (!muted) {
+            if (!muted && !desiredPaused) {
                 requestPlaybackAudioFocus()
             } else {
                 abandonPlaybackAudioFocus()
@@ -203,6 +232,7 @@ internal class GalleryVideoPlayerController {
         if (mp != null) {
             runSafely { mp.setOnPreparedListener(null) }
             runSafely { mp.setOnInfoListener(null) }
+            runSafely { mp.setOnSeekCompleteListener(null) }
             runSafely { mp.setOnErrorListener(null) }
             runSafely { mp.setOnVideoSizeChangedListener(null) }
             if (wasPrepared) {

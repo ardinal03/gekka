@@ -105,6 +105,9 @@ class GalleryEditorViewModel(
         val hasAppliedEdit: Boolean
     )
 
+    private var galleryFocusSeq: Long = 0L
+    private var isSavingCustomPreset: Boolean = false
+
     private val _uiState = MutableStateFlow(
         buildInitialUiState(
             sourceUri = sourceUri,
@@ -168,10 +171,12 @@ class GalleryEditorViewModel(
 
         viewModelScope.launch {
             observePresets().collect { presetList ->
-                val activeId = _uiState.value.activePreset.id
-                val current = presetList.firstOrNull { it.id == activeId }
-                    ?: presetList.firstOrNull()
-                    ?: BuiltInPresets.DEFAULT
+                val currentActive = _uiState.value.activePreset
+                val resolvedActive = if (currentActive.isOriginal) {
+                    CameraPreset.ORIGINAL
+                } else {
+                    presetList.firstOrNull { it.id == currentActive.id } ?: CameraPreset.ORIGINAL
+                }
                 _uiState.update { state ->
                     val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
                         PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
@@ -182,7 +187,7 @@ class GalleryEditorViewModel(
                     }
                     state.copy(
                         presets = presetList,
-                        activePreset = current,
+                        activePreset = resolvedActive,
                         activePresetTab = nextTab
                     )
                 }
@@ -275,6 +280,7 @@ class GalleryEditorViewModel(
                 state.copy(
                     galleryPhotos = resolvedList,
                     currentPhotoIndex = resolvedIndex,
+                    galleryFocusEpoch = ++galleryFocusSeq,
                     sourceUri = activeItem?.uri ?: focusUri,
                     isLoadingGallery = false
                 )
@@ -395,6 +401,7 @@ class GalleryEditorViewModel(
             _uiState.update {
                 it.copy(
                     currentPhotoIndex = existingIdx,
+                    galleryFocusEpoch = ++galleryFocusSeq,
                     sourceUri = newUri,
                     originalBitmap = cached,
                     gradedBitmap = cached,
@@ -402,6 +409,7 @@ class GalleryEditorViewModel(
                     loadFailed = false,
                     hasAppliedEdit = false,
                     isComparingOriginal = false,
+                    activePreset = CameraPreset.ORIGINAL,
                     tweak = SimpleTweak.DEFAULT,
                     opticalFx = OpticalFxState.OFF,
                     signatureFrame = it.signatureFrame.copy(enabled = false)
@@ -427,6 +435,7 @@ class GalleryEditorViewModel(
                 current.copy(
                     galleryPhotos = listOf(externalItem) + current.galleryPhotos,
                     currentPhotoIndex = 0,
+                    galleryFocusEpoch = ++galleryFocusSeq,
                     sourceUri = newUri,
                     originalBitmap = null,
                     gradedBitmap = null,
@@ -434,6 +443,7 @@ class GalleryEditorViewModel(
                     loadFailed = false,
                     hasAppliedEdit = false,
                     isComparingOriginal = false,
+                    activePreset = CameraPreset.ORIGINAL,
                     tweak = SimpleTweak.DEFAULT,
                     opticalFx = OpticalFxState.OFF,
                     signatureFrame = current.signatureFrame.copy(enabled = false)
@@ -528,15 +538,19 @@ class GalleryEditorViewModel(
             if (loaded == null) {
                 _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
             } else {
-                _uiState.update {
-                    it.copy(
-                        previewBitmaps = it.previewBitmaps + (uri.value to loaded),
+                var needsRerender = false
+                _uiState.update { current ->
+                    needsRerender = current.hasAppliedEdit
+                    current.copy(
+                        previewBitmaps = current.previewBitmaps + (uri.value to loaded),
                         originalBitmap = loaded,
-                        gradedBitmap = loaded,
+                        gradedBitmap = if (current.hasAppliedEdit) current.gradedBitmap else loaded,
                         isLoadingPhoto = false,
-                        loadFailed = false,
-                        hasAppliedEdit = false
+                        loadFailed = false
                     )
+                }
+                if (needsRerender) {
+                    schedulePreviewRender(debounceMs = 0L)
                 }
             }
         }
@@ -547,6 +561,36 @@ class GalleryEditorViewModel(
     }
 
     fun selectPreset(preset: CameraPreset) {
+        val current = _uiState.value
+        if (preset.isOriginal) {
+            if (current.activePreset.isOriginal) return
+            pushUndoSnapshot()
+            val nextTweak = current.tweak.copy(intensity = 1.0f)
+            val nextFx = OpticalFxState.OFF.copy(dateStampEnabled = current.opticalFx.dateStampEnabled)
+            val stillHasEdits = hasNonDefaultEdits(
+                preset = CameraPreset.ORIGINAL,
+                tweak = nextTweak,
+                opticalFx = nextFx,
+                signatureFrame = current.signatureFrame
+            )
+            _uiState.update { state ->
+                state.copy(
+                    activePreset = CameraPreset.ORIGINAL,
+                    tweak = nextTweak,
+                    opticalFx = nextFx,
+                    hasAppliedEdit = stillHasEdits,
+                    gradedBitmap = if (stillHasEdits) state.gradedBitmap else state.originalBitmap,
+                    canUndo = undoStack.isNotEmpty(),
+                    canRedo = false
+                )
+            }
+            if (stillHasEdits) {
+                schedulePreviewRender(debounceMs = 0L)
+            } else {
+                previewRenderJob?.cancel()
+            }
+            return
+        }
         pushUndoSnapshot()
         _uiState.update {
             it.copy(
@@ -561,6 +605,20 @@ class GalleryEditorViewModel(
         }
         schedulePreviewRender(debounceMs = 0L)
     }
+
+    private fun hasNonDefaultEdits(
+        preset: CameraPreset,
+        tweak: SimpleTweak,
+        opticalFx: OpticalFxState,
+        signatureFrame: SignatureFrameConfig
+    ): Boolean = !preset.isOriginal ||
+        abs(tweak.brightness) > 0.005f ||
+        abs(tweak.warmth) > 0.005f ||
+        abs(tweak.clarity) > 0.005f ||
+        opticalFx.grain != com.aex.gekka.domain.model.GrainLevel.OFF ||
+        opticalFx.glowEnabled ||
+        opticalFx.dateStampEnabled ||
+        signatureFrame.enabled
 
     fun cycleGrainLevel() {
         pushUndoSnapshot()
@@ -670,6 +728,7 @@ class GalleryEditorViewModel(
         lastTweakSnapshotMs = 0L
         _uiState.update { current ->
             current.copy(
+                activePreset = CameraPreset.ORIGINAL,
                 tweak = SimpleTweak.DEFAULT,
                 opticalFx = OpticalFxState.OFF,
                 signatureFrame = current.signatureFrame.copy(enabled = false),
@@ -826,29 +885,35 @@ class GalleryEditorViewModel(
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
     fun confirmSaveCustomPreset(name: String) {
+        if (isSavingCustomPreset) return
+        isSavingCustomPreset = true
         val state = _uiState.value
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                saveCustomPreset(
-                    name = name,
-                    basePreset = state.activePreset,
-                    tweak = state.tweak,
-                    opticalFx = state.opticalFx
-                )
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    saveCustomPreset(
+                        name = name,
+                        basePreset = state.activePreset,
+                        tweak = state.tweak,
+                        opticalFx = state.opticalFx
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        activePreset = saved,
+                        activePresetTab = PresetTab.CUSTOM,
+                        tweak = SimpleTweak.DEFAULT,
+                        opticalFx = state.opticalFx,
+                        isSavePresetDialogOpen = false,
+                        isTweakSheetOpen = false,
+                        feedback = EditorFeedback.PresetSaved(saved.name),
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                schedulePreviewRender(debounceMs = 0L)
+            } finally {
+                isSavingCustomPreset = false
             }
-            _uiState.update {
-                it.copy(
-                    activePreset = saved,
-                    activePresetTab = PresetTab.CUSTOM,
-                    tweak = SimpleTweak.DEFAULT,
-                    opticalFx = state.opticalFx,
-                    isSavePresetDialogOpen = false,
-                    isTweakSheetOpen = false,
-                    feedback = EditorFeedback.PresetSaved(saved.name),
-                    feedbackId = ++feedbackSeq
-                )
-            }
-            schedulePreviewRender(debounceMs = 0L)
         }
     }
 
@@ -862,6 +927,7 @@ class GalleryEditorViewModel(
                 }.getOrNull()
             }
             if (imported != null) {
+                pushUndoSnapshot()
                 _uiState.update {
                     it.copy(
                         activePreset = imported,
@@ -869,6 +935,8 @@ class GalleryEditorViewModel(
                         tweak = SimpleTweak.DEFAULT,
                         opticalFx = imported.defaultOpticalFx,
                         hasAppliedEdit = true,
+                        canUndo = undoStack.isNotEmpty(),
+                        canRedo = false,
                         feedback = EditorFeedback.LutImported(imported.name),
                         feedbackId = ++feedbackSeq
                     )
@@ -897,9 +965,10 @@ class GalleryEditorViewModel(
             }
             return
         }
+        // Flip isExporting synchronously on the calling thread to block rapid double-tap duplicates
+        _uiState.update { it.copy(isExporting = true) }
         val exportScope = teardownScope ?: viewModelScope
         exportScope.launch {
-            _uiState.update { it.copy(isExporting = true) }
             try {
                 val dateStampText = if (state.opticalFx.dateStampEnabled) {
                     DateStampFormatter.format(sourceDateTakenMs ?: System.currentTimeMillis())

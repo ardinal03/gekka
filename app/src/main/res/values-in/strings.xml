@@ -192,6 +192,7 @@
     <string name="editor_empty_gallery">Belum ada foto Gekka</string>
     <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
     <string name="editor_badge_original">ASLI</string>
+    <string name="preset_original_name">Asli</string>
     <string name="editor_badge_edited">EDIT</string>
     <string name="editor_tab_preset">Preset</string>
     <string name="editor_tab_adjust">Atur</string>
@@ -259,6 +260,7 @@
 
     <!-- Built-In 17 Preset Title + Situation Hints (Title; Description) -->
     <string name="tagline_custom_default">Preset pribadi; racikan warna sesuai seleramu</string>
+    <string name="tagline_original">Warna asli; foto original tanpa preset warna</string>
     <string name="tagline_gold_200">Hangat keemasan; paling aman untuk sore hari &amp; foto orang</string>
     <string name="tagline_superia_400">Warna segar &amp; kontras; cocok untuk jalanan &amp; cuaca mendung</string>
     <string name="tagline_cine_800t">Nuansa film malam; memunculkan pendar merah pada lampu kota</string>

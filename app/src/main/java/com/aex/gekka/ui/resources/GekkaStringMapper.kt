@@ -110,6 +110,7 @@ object GekkaStringMapper {
 
     @StringRes
     private fun builtInTaglineRes(presetId: String): Int? = when (presetId) {
+        CameraPreset.ORIGINAL_ID -> R.string.tagline_original
         BuiltInPresets.GOLD_200.id -> R.string.tagline_gold_200
         BuiltInPresets.SUPERIA_400.id -> R.string.tagline_superia_400
         BuiltInPresets.CINE_800T.id -> R.string.tagline_cine_800t

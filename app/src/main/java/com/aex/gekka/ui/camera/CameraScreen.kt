@@ -221,6 +221,7 @@ fun CameraScreen(
                     if (nowGranted && !hasCameraPermission) {
                         hasCameraPermission = true
                         viewModel.onCameraPermissionGranted()
+                        viewModel.onHostResumed()
                     } else if (!nowGranted && hasCameraPermission) {
                         hasCameraPermission = false
                         hasDeniedCameraOnce = true
@@ -463,7 +464,12 @@ fun CameraScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                createViewfinderSurface(ctx).also { viewfinderHolder[0] = it }
+                createViewfinderSurface(ctx).also { surface ->
+                    viewfinderHolder[0] = surface
+                    if (isHostResumed) {
+                        surface.onHostResume()
+                    }
+                }
             },
             update = { surface ->
                 surface.updateGrade(state.resolvedGrade)
@@ -736,6 +742,7 @@ fun CameraScreen(
                 .pointerInput(Unit) {
                     detectTapGestures {
                         if (isAnyOverlayOpen) {
+                            expandedTopMenu = null
                             activeProTab = null
                             viewModel.closeQuickTray()
                             viewModel.closeLookDrawer()

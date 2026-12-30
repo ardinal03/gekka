@@ -130,6 +130,9 @@ class CameraViewModel(
     )
     val uiState: StateFlow<CameraUiState> = _uiState.asStateFlow()
 
+    private val cameraSessionToken: Long = cameraGateway.acquireSessionToken()
+    private var isSavingCustomPreset: Boolean = false
+
     init {
         probeHardwareCapabilities()
         observeCatalogAndSettings()
@@ -156,8 +159,7 @@ class CameraViewModel(
         viewModelScope.launch {
             videoRecordingStateFlow.collect { recState ->
                 if (recState is VideoRecordingState.Error &&
-                    _uiState.value.isRecordingVideo &&
-                    !_uiState.value.isTransitioningVideo
+                    (_uiState.value.isRecordingVideo || _uiState.value.isTransitioningVideo)
                 ) {
                     stopActiveRecordingAsync()
                 }
@@ -335,7 +337,7 @@ class CameraViewModel(
                 }
 
                 cameraGateway.setProOverrides(proToApply)
-                if (presetChanged || !hasAppliedInitialPreset) {
+                if ((presetChanged || !hasAppliedInitialPreset) && !_uiState.value.isRecordingVideo) {
                     hasAppliedInitialPreset = true
                     val applied = applyPresetToCamera.applyWithResult(
                         preset = resolvedActive,
@@ -393,24 +395,52 @@ class CameraViewModel(
     }
 
     fun selectPreset(preset: CameraPreset, respectPreferredLens: Boolean = false) {
+        val currentState = _uiState.value
+        if (currentState.isCapturing) return
+
         hasUserSelectedPreset = true
         hasAppliedInitialPreset = true
-        val prevLens = _uiState.value.activeLens
+        val prevLens = currentState.activeLens
         val nextTweak = SimpleTweak.DEFAULT
-        val nextOpticalFx = preset.defaultOpticalFx.copy(dateStampEnabled = _uiState.value.opticalFx.dateStampEnabled)
+        val nextOpticalFx = preset.defaultOpticalFx.copy(dateStampEnabled = currentState.opticalFx.dateStampEnabled)
         val nextGrade = resolveShaderGrade(preset, nextTweak, nextOpticalFx)
+
+        // During active video recording, keep live GPU color/LUT preset switching fluid while
+        // locking Camera2 hardware recipe changes (FPS, Extension, Flash hints, lens switches).
+        if (currentState.isRecordingVideo) {
+            _uiState.update { state ->
+                val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
+                    .any { it.id == preset.id }
+                state.copy(
+                    activePreset = preset,
+                    activePresetTab = if (tabHasPreset) state.activePresetTab else PresetTab.tabForPreset(preset),
+                    tweak = nextTweak,
+                    opticalFx = nextOpticalFx,
+                    resolvedGrade = nextGrade,
+                    activeHint = null
+                )
+            }
+            updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
+            loadActiveLutAsync(preset.lutAssetPath)
+            return
+        }
+
         val applied = applyPresetToCamera.applyWithResult(
             preset = preset,
             currentLens = prevLens,
             deviceIdentity = deviceIdentity,
-            respectPreferredLens = respectPreferredLens && !_uiState.value.isRecordingVideo,
-            forceAutoExtension = _uiState.value.captureMode == CaptureMode.VIDEO
+            respectPreferredLens = respectPreferredLens,
+            forceAutoExtension = currentState.captureMode == CaptureMode.VIDEO
         )
         val nextLens = applied.lens
         if (nextLens != LensType.FRONT) lastBackLens = nextLens
 
         _uiState.update { state ->
-            val flashPrompt = evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
+            val flashPrompt = if (nextLens != LensType.FRONT && state.captureMode == CaptureMode.PHOTO) {
+                evaluateSmartHint.partyFlashPrompt(preset, state.flashMode)
+            } else {
+                null
+            }
             val lensChanged = nextLens != prevLens
             val nextZoom = when {
                 nextLens == LensType.FRONT -> 1.0f
@@ -685,38 +715,49 @@ class CameraViewModel(
     }
 
     fun confirmSaveCustomPreset(name: String) {
+        if (isSavingCustomPreset) return
+        isSavingCustomPreset = true
         val state = _uiState.value
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                saveCustomPreset(
-                    name = name,
-                    basePreset = state.activePreset,
-                    tweak = state.tweak,
-                    opticalFx = state.opticalFx
-                )
+            try {
+                val saved = withContext(Dispatchers.IO) {
+                    saveCustomPreset(
+                        name = name,
+                        basePreset = state.activePreset,
+                        tweak = state.tweak,
+                        opticalFx = state.opticalFx
+                    )
+                }
+                hasUserSelectedPreset = true
+                _uiState.update {
+                    it.copy(
+                        activePreset = saved,
+                        activePresetTab = PresetTab.CUSTOM,
+                        tweak = SimpleTweak.DEFAULT,
+                        opticalFx = state.opticalFx,
+                        resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT, state.opticalFx),
+                        isSavePresetDialogOpen = false,
+                        isTweakSheetOpen = false,
+                        feedback = CameraFeedback.PresetSaved(saved.name),
+                        feedbackId = ++feedbackSeq
+                    )
+                }
+                updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
+            } finally {
+                isSavingCustomPreset = false
             }
-            hasUserSelectedPreset = true
-            _uiState.update {
-                it.copy(
-                    activePreset = saved,
-                    activePresetTab = PresetTab.CUSTOM,
-                    tweak = SimpleTweak.DEFAULT,
-                    opticalFx = state.opticalFx,
-                    resolvedGrade = resolveShaderGrade(saved, SimpleTweak.DEFAULT, state.opticalFx),
-                    isSavePresetDialogOpen = false,
-                    isTweakSheetOpen = false,
-                    feedback = CameraFeedback.PresetSaved(saved.name),
-                    feedbackId = ++feedbackSeq
-                )
-            }
-            updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
         }
     }
 
     fun applySmartHint() {
-        val hint = _uiState.value.activeHint ?: return
+        val state = _uiState.value
+        val hint = state.activeHint ?: return
         when (val action = hint.action) {
             SmartHintAction.EnableFlash -> {
+                if (state.isRecordingVideo || state.activeLens == LensType.FRONT) {
+                    _uiState.update { it.copy(activeHint = null) }
+                    return
+                }
                 cameraGateway.setFlashMode(FlashMode.ON)
                 _uiState.update { it.copy(flashMode = FlashMode.ON) }
             }
@@ -917,13 +958,15 @@ class CameraViewModel(
         recordingTimerJob?.cancel()
         captureJob?.cancel()
         val wasRecording = _uiState.value.isRecordingVideo
-        // Perform blocking teardown off the Main Thread on application-scoped IO dispatcher
+        val token = cameraSessionToken
+        // Perform blocking teardown off the Main Thread on application-scoped IO dispatcher;
+        // releaseSession(token) no-ops if a newly relaunched MainActivity already owns CameraEngine.
         teardownScope.launch {
             if (wasRecording) {
                 stopVideoRecording()
             }
             onReleaseShutterSound()
-            cameraGateway.release()
+            cameraGateway.releaseSession(token)
         }
     }
 
@@ -1014,7 +1057,8 @@ class CameraViewModel(
 
     private fun syncCameraTargetVideoFps() {
         val state = _uiState.value
-        val fps = if (state.captureMode == CaptureMode.VIDEO || state.isRecordingVideo) {
+        if (state.isRecordingVideo) return
+        val fps = if (state.captureMode == CaptureMode.VIDEO) {
             state.activePreset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
         } else {
             null

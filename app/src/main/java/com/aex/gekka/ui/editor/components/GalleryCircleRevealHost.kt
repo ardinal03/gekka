@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -51,14 +52,18 @@ fun GalleryCircleRevealHost(
     val fallbackLeftPx = with(density) { 24.dp.toPx() }
     val fallbackBottomPadPx = with(density) { 120.dp.toPx() }
 
-    val progress = remember { Animatable(0f) }
+    var hasCompletedOpenReveal by rememberSaveable { mutableStateOf(false) }
+    val progress = remember { Animatable(if (hasCompletedOpenReveal) 1f else 0f) }
     var isExiting by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 330, easing = CircleExpandEasing)
-        )
+        if (!hasCompletedOpenReveal) {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 330, easing = CircleExpandEasing)
+            )
+            hasCompletedOpenReveal = true
+        }
     }
 
     val requestExit: () -> Unit = {

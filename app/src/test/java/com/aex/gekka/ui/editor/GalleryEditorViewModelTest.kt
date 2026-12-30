@@ -1,10 +1,13 @@
 package com.aex.gekka.ui.editor
 
 import com.aex.gekka.domain.device.DeviceTierClassifier
+import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.preset.BuiltInPresets
+import java.io.ByteArrayInputStream
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
@@ -35,7 +38,8 @@ class GalleryEditorViewModelTest {
         presetRepo: FakePresetRepository = FakePresetRepository(),
         mediaRepo: FakeMediaRepository = FakeMediaRepository(),
         startInEditMode: Boolean = false,
-        onPreviewRequested: (MediaUri) -> Unit = {}
+        onPreviewRequested: (MediaUri) -> Unit = {},
+        openContentStream: (String) -> java.io.InputStream? = { null }
     ): GalleryEditorViewModel = GalleryEditorViewModel(
         sourceUri = sourceUri,
         deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
@@ -58,7 +62,7 @@ class GalleryEditorViewModelTest {
         },
         loadThumbnail = { null },
         renderPreview = { _, _, _, _, _, _, _ -> null },
-        openContentStream = { null }
+        openContentStream = openContentStream
     )
 
     @Test
@@ -154,6 +158,81 @@ class GalleryEditorViewModelTest {
         val saved = presetRepo.presets.value.first { it.name == "Mono Halus" }
         assertEquals(GrainLevel.SOFT, saved.defaultOpticalFx.grain)
         assertTrue(saved.defaultOpticalFx.glowEnabled)
+    }
+
+    @Test
+    fun `editor opens on ORIGINAL neutral preset, revert resets to ORIGINAL, and cube import pushes undo`() =
+        runBlocking {
+            val cubePayload = """
+                TITLE "Cinema Test"
+                LUT_3D_SIZE 2
+                0.0 0.0 0.0
+                1.0 0.0 0.0
+                0.0 1.0 0.0
+                1.0 1.0 0.0
+                0.0 0.0 1.0
+                1.0 0.0 1.0
+                0.0 1.0 1.0
+                1.0 1.0 1.0
+            """.trimIndent()
+            val presetRepo = FakePresetRepository()
+            val vm = createViewModel(
+                sourceUri = MediaUri("content://media/external/images/media/77"),
+                presetRepo = presetRepo,
+                startInEditMode = true,
+                openContentStream = { ByteArrayInputStream(cubePayload.toByteArray()) }
+            )
+
+            // Fresh open starts on neutral ORIGINAL (never secretly Docu Neutral)
+            assertEquals(CameraPreset.ORIGINAL_ID, vm.uiState.value.activePreset.id)
+            assertEquals("", vm.uiState.value.activePreset.name)
+
+            // Select B&W, revert all edits -> activePreset MUST return to ORIGINAL
+            vm.selectPreset(BuiltInPresets.TRIX_400_BW)
+            assertEquals(BuiltInPresets.TRIX_400_BW.id, vm.uiState.value.activePreset.id)
+            vm.revertAllEdits()
+            assertEquals(CameraPreset.ORIGINAL_ID, vm.uiState.value.activePreset.id)
+            assertFalse(vm.uiState.value.hasAppliedEdit)
+
+            // Enabling Signature Frame after revert must keep activePreset == ORIGINAL (not B&W)
+            vm.setSignatureFrame(enabled = true, style = SignatureFrameStyle.CLEAN_WHITE)
+            assertEquals(CameraPreset.ORIGINAL_ID, vm.uiState.value.activePreset.id)
+            assertTrue(vm.uiState.value.hasAppliedEdit)
+
+            // Selecting ORIGINAL after a preset preserves Atur edits while clearing color preset
+            vm.selectPreset(BuiltInPresets.GOLD_200)
+            vm.updateTweak { it.copy(brightness = 0.25f) }
+            vm.selectPreset(CameraPreset.ORIGINAL)
+            assertEquals(CameraPreset.ORIGINAL_ID, vm.uiState.value.activePreset.id)
+            assertEquals(0.25f, vm.uiState.value.tweak.brightness, 0.001f)
+            assertTrue(vm.uiState.value.hasAppliedEdit)
+
+            // Importing a .cube LUT pushes Undo snapshot cleanly
+            val preImportPresetId = vm.uiState.value.activePreset.id
+            vm.importCubeLutFromUri("content://picker/film.cube", "Cinema Test")
+            awaitCondition { vm.uiState.value.feedback is EditorFeedback.LutImported }
+            assertTrue(vm.uiState.value.canUndo)
+            assertFalse(vm.uiState.value.canRedo)
+            vm.undo()
+            assertEquals(preImportPresetId, vm.uiState.value.activePreset.id)
+            assertTrue(vm.uiState.value.canRedo)
+        }
+
+    @Test
+    fun `programmatic gallery refresh and picker import increment galleryFocusEpoch`() = runBlocking {
+        val photo0 = GalleryPhotoItem(1L, MediaUri("content://media/external/images/media/1"), "IMG_1.jpg", 2000L, 3000, 4000)
+        val mediaRepo = FakeMediaRepository(mutableListOf(photo0))
+        val vm = createViewModel(sourceUri = photo0.uri, mediaRepo = mediaRepo)
+        awaitCondition { vm.uiState.value.galleryPhotos.size == 1 }
+        val epochAfterInit = vm.uiState.value.galleryFocusEpoch
+        assertTrue(epochAfterInit > 0L)
+
+        // Prepending an external photo increments galleryFocusEpoch and focuses index 0
+        val extUri = MediaUri("content://picker/external/55")
+        vm.loadNewSourcePhoto(extUri)
+        awaitCondition { vm.uiState.value.galleryPhotos.size == 2 }
+        assertEquals(0, vm.uiState.value.currentPhotoIndex)
+        assertTrue(vm.uiState.value.galleryFocusEpoch > epochAfterInit)
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

@@ -26,12 +26,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,9 +77,12 @@ fun GalleryEditorScreen(
     val scope = rememberCoroutineScope()
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
+    var isLaunchingEditor by remember { mutableStateOf(false) }
+
     val editorLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        isLaunchingEditor = false
         if (result.resultCode == Activity.RESULT_OK) {
             val savedUri = result.data
                 ?.getStringExtra(EditorActivity.EXTRA_EXPORTED_URI)
@@ -144,14 +150,27 @@ fun GalleryEditorScreen(
         pageCount = { state.galleryPhotos.size }
     )
 
-    LaunchedEffect(state.currentPhotoIndex, state.galleryPhotos.size) {
-        if (!pagerState.isScrollInProgress &&
-            state.galleryPhotos.isNotEmpty() &&
-            state.currentPhotoIndex in state.galleryPhotos.indices &&
-            pagerState.currentPage != state.currentPhotoIndex
-        ) {
-            pagerState.scrollToPage(state.currentPhotoIndex)
+    // Guard against HorizontalPager's automatic key-shift moving currentPage by +1 when a newly
+    // exported or Photo Picker photo is prepended at index 0.
+    var syncedFocusEpoch by remember { mutableLongStateOf(state.galleryFocusEpoch) }
+    val latestFocusEpoch by rememberUpdatedState(state.galleryFocusEpoch)
+
+    LaunchedEffect(state.galleryFocusEpoch, state.currentPhotoIndex, state.galleryPhotos.size) {
+        val targetEpoch = state.galleryFocusEpoch
+        if (state.galleryPhotos.isNotEmpty() && state.currentPhotoIndex in state.galleryPhotos.indices) {
+            if (pagerState.currentPage != state.currentPhotoIndex) {
+                pagerState.scrollToPage(state.currentPhotoIndex)
+            }
+            if (syncedFocusEpoch != targetEpoch) {
+                withFrameNanos {}
+                if (pagerState.currentPage != state.currentPhotoIndex &&
+                    state.currentPhotoIndex in state.galleryPhotos.indices
+                ) {
+                    pagerState.scrollToPage(state.currentPhotoIndex)
+                }
+            }
         }
+        syncedFocusEpoch = targetEpoch
     }
 
     LaunchedEffect(pagerState) {
@@ -159,6 +178,7 @@ fun GalleryEditorScreen(
             .distinctUntilChanged()
             .drop(1)
             .collect { page ->
+                if (syncedFocusEpoch != latestFocusEpoch) return@collect
                 viewModel.onGalleryPageSelected(page)
             }
     }
@@ -231,7 +251,8 @@ fun GalleryEditorScreen(
                 onShare = shareActivePhoto,
                 onEnterEditMode = {
                     val photo = activePhoto ?: return@GalleryPreviewBottomBar
-                    if (!photo.isVideo) {
+                    if (!photo.isVideo && !isLaunchingEditor) {
+                        isLaunchingEditor = true
                         val fullBmp = state.previewBitmaps[photo.uri.value]
                         val fallbackThumb = state.thumbnailBitmaps[photo.uri.value]
                         val intent = onOpenPhotoEditor(
@@ -239,7 +260,11 @@ fun GalleryEditorScreen(
                             fullBmp ?: fallbackThumb,
                             fullBmp != null
                         )
-                        editorLauncher.launch(intent)
+                        try {
+                            editorLauncher.launch(intent)
+                        } catch (_: Exception) {
+                            isLaunchingEditor = false
+                        }
                     }
                 },
                 onShowInfo = viewModel::openInfoSheet,

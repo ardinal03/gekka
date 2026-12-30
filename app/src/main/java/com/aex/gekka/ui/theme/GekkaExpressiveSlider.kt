@@ -58,7 +58,8 @@ fun GekkaExpressiveSlider(
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     formatValue: (Float) -> String = { "${(it * 100f).roundToInt()}%" },
-    showValueLabel: Boolean = true
+    showValueLabel: Boolean = true,
+    enabled: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
@@ -97,13 +98,16 @@ fun GekkaExpressiveSlider(
                 .height(GekkaDimens.MinTouchTarget)
                 .semantics(mergeDescendants = true) {
                     progressBarRangeInfo = ProgressBarRangeInfo(clamped, valueRange)
-                    setProgress { target ->
-                        val next = target.coerceIn(valueRange.start, valueRange.endInclusive)
-                        latestOnChange(next)
-                        true
+                    if (enabled) {
+                        setProgress { target ->
+                            val next = target.coerceIn(valueRange.start, valueRange.endInclusive)
+                            latestOnChange(next)
+                            true
+                        }
                     }
                 }
-                .pointerInput(valueRange.start, valueRange.endInclusive) {
+                .pointerInput(valueRange.start, valueRange.endInclusive, enabled) {
+                    if (!enabled) return@pointerInput
                     val insetPx = 8.dp.toPx()
                     fun xToMappedValue(xPx: Float): Pair<Float, Float> {
                         val usable = (size.width - insetPx * 2f).coerceAtLeast(1f)
@@ -161,7 +165,12 @@ fun GekkaExpressiveSlider(
             val hH = handleHeight.toPx()
             val gap = 6.dp.toPx()
             val halfClearance = hW / 2f + gap
-            val matteTrackColor = Color.White.copy(alpha = 0.14f)
+            val matteTrackColor = Color.White.copy(alpha = if (enabled) 0.14f else 0.08f)
+            val activeAccentColor = if (enabled) {
+                GekkaColors.AccentAmber
+            } else {
+                Color.White.copy(alpha = 0.24f)
+            }
 
             // 1. Left split segment (`0..leftEnd`)
             val leftEnd = (handleX - halfClearance).coerceIn(0f, size.width)
@@ -180,13 +189,13 @@ fun GekkaExpressiveSlider(
                     )
                 )
                 if (!isBipolar) {
-                    drawPath(path = leftPath, color = GekkaColors.AccentAmber)
+                    drawPath(path = leftPath, color = activeAccentColor)
                 } else {
                     drawPath(path = leftPath, color = matteTrackColor)
                     if (clamped > 0f && leftEnd > zeroX) {
                         clipPath(leftPath) {
                             drawRect(
-                                color = GekkaColors.AccentAmber,
+                                color = activeAccentColor,
                                 topLeft = Offset(zeroX, trackTop),
                                 size = Size(leftEnd - zeroX, trackH)
                             )
@@ -215,7 +224,7 @@ fun GekkaExpressiveSlider(
                 if (isBipolar && clamped < 0f && zeroX > rightStart) {
                     clipPath(rightPath) {
                         drawRect(
-                            color = GekkaColors.AccentAmber,
+                            color = activeAccentColor,
                             topLeft = Offset(rightStart, trackTop),
                             size = Size(zeroX - rightStart, trackH)
                         )
@@ -248,9 +257,9 @@ fun GekkaExpressiveSlider(
                 }
             }
 
-            // 4. Vertical pill handle (Warm Amber)
+            // 4. Vertical pill handle (Warm Amber when enabled, muted graphite when disabled)
             drawRoundRect(
-                color = GekkaColors.AccentAmber,
+                color = activeAccentColor,
                 topLeft = Offset(handleX - hW / 2f, centerY - hH / 2f),
                 size = Size(hW, hH),
                 cornerRadius = CornerRadius(hW / 2f, hW / 2f)
@@ -266,10 +275,10 @@ fun GekkaExpressiveSlider(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = if (isDragging || (isBipolar && abs(clamped) > 0.005f)) {
-                    GekkaColors.AccentAmber
-                } else {
-                    GekkaColors.TextPrimary.copy(alpha = 0.90f)
+                color = when {
+                    !enabled -> GekkaColors.TextPrimary.copy(alpha = 0.36f)
+                    isDragging || (isBipolar && abs(clamped) > 0.005f) -> GekkaColors.AccentAmber
+                    else -> GekkaColors.TextPrimary.copy(alpha = 0.90f)
                 },
                 textAlign = TextAlign.End,
                 maxLines = 1,

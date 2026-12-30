@@ -169,6 +169,11 @@ class FakeCameraGateway(
     var jpegToReturn: ByteArray? = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
     var captureCalls: Int = 0
     var lastLens: LensType = LensType.WIDE
+    var lastFlashMode: FlashMode = FlashMode.OFF
+    var lastTargetVideoFps: Int? = null
+    var targetVideoFpsChanges: Int = 0
+    var releaseCalls: Int = 0
+    private var tokenSeq: Long = 0L
 
     override fun probeCapabilities(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = _capabilities.value
     override fun setLens(lens: LensType) { lastLens = lens }
@@ -176,16 +181,25 @@ class FakeCameraGateway(
     override fun setExtensionMode(mode: ExtensionMode) = Unit
     override fun setExposureOffset(evSteps: Int) = Unit
     override fun setReduceEdgeSharpening(enabled: Boolean) = Unit
-    override fun setFlashMode(mode: FlashMode) = Unit
+    override fun setFlashMode(mode: FlashMode) { lastFlashMode = mode }
     override fun setProOverrides(overrides: ProOverrides) = Unit
     override fun setDeviceRotationDegrees(degrees: Int) = Unit
-    override fun setTargetVideoFps(fps: Int?) = Unit
+    override fun setTargetVideoFps(fps: Int?) {
+        if (lastTargetVideoFps != fps) {
+            lastTargetVideoFps = fps
+            targetVideoFpsChanges++
+        }
+    }
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) = Unit
     override suspend fun captureJpegBytes(): ByteArray? {
         captureCalls++
         return jpegToReturn
     }
-    override fun release() = Unit
+    override fun acquireSessionToken(): Long = ++tokenSeq
+    override fun releaseSession(token: Long) {
+        if (token == tokenSeq) release()
+    }
+    override fun release() { releaseCalls++ }
 }
 
 class FakeVideoRecorderGateway : VideoRecorderGateway {

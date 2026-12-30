@@ -75,6 +75,7 @@ class EditorActivity : ComponentActivity() {
 
         fun createIntent(context: Context, sourceUri: MediaUri): Intent =
             Intent(context, EditorActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(EXTRA_SOURCE_URI, sourceUri.value)
             }
     }

@@ -49,7 +49,10 @@ internal fun EditorPresetPane(
     onIntensityChange: (Float) -> Unit
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
-    val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
+    val filteredPresets = remember(presets, activeTab) {
+        listOf(CameraPreset.ORIGINAL) + activeTab.filterPresets(presets)
+    }
+    val isOriginalActive = activePresetId == CameraPreset.ORIGINAL_ID
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -115,8 +118,9 @@ internal fun EditorPresetPane(
         Spacer(modifier = Modifier.height(6.dp))
 
         GekkaExpressiveSlider(
-            value = intensity,
+            value = if (isOriginalActive) 0f else intensity,
             onValueChange = onIntensityChange,
+            enabled = !isOriginalActive,
             modifier = Modifier.padding(horizontal = GekkaDimens.SpaceMd)
         )
     }
