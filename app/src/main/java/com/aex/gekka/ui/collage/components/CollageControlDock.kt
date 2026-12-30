@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -68,51 +70,63 @@ internal fun CollageControlDock(
     onSelectUnifiedPreset: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bottomVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.18f to GekkaColors.BackgroundPure.copy(alpha = 0.78f),
+                1.0f to GekkaColors.BackgroundPure.copy(alpha = 0.96f)
+            )
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(GekkaColors.BackgroundPure)
+            .background(bottomVeil)
             .navigationBarsPadding()
-            .padding(top = 6.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(top = if (isExpanded) 12.dp else 4.dp, bottom = 8.dp)
     ) {
-        // Fixed-height pane container guarantees 0px canvas jump across all 3 tabs;
-        // tapping the active tab collapses smoothly just like PhotoEditorScreen.
+        // Fixed-height pane container guarantees 0px jump across all 3 tabs;
+        // tapping the active tab collapses smoothly over the immutable full-screen canvas.
         AnimatedVisibility(
             visible = isExpanded,
             enter = expandVertically(tween(180)) + fadeIn(tween(160)),
             exit = shrinkVertically(tween(160)) + fadeOut(tween(120))
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(94.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = selectedTab,
-                    transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
-                    label = "collage_dock_pane"
-                ) { tab ->
-                    when (tab) {
-                        CollageToolTab.LAYOUT -> LayoutControlsPane(
-                            spec = spec,
-                            onSelectLayout = onSelectLayout,
-                            onSelectAspectRatio = onSelectAspectRatio
-                        )
-                        CollageToolTab.PAPER -> PaperControlsPane(
-                            spec = spec,
-                            onSelectPaper = onSelectPaper,
-                            onSelectSpacing = onSelectSpacing,
-                            onToggleFooterStamp = onToggleFooterStamp
-                        )
-                        CollageToolTab.LOOK -> LookControlsPane(
-                            selectedPresetId = spec.unifiedPresetId,
-                            presets = presets,
-                            onSelectPreset = onSelectUnifiedPreset
-                        )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(94.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                        label = "collage_dock_pane"
+                    ) { tab ->
+                        when (tab) {
+                            CollageToolTab.LAYOUT -> LayoutControlsPane(
+                                spec = spec,
+                                onSelectLayout = onSelectLayout,
+                                onSelectAspectRatio = onSelectAspectRatio
+                            )
+                            CollageToolTab.PAPER -> PaperControlsPane(
+                                spec = spec,
+                                onSelectPaper = onSelectPaper,
+                                onSelectSpacing = onSelectSpacing,
+                                onToggleFooterStamp = onToggleFooterStamp
+                            )
+                            CollageToolTab.LOOK -> LookControlsPane(
+                                selectedPresetId = spec.unifiedPresetId,
+                                presets = presets,
+                                onSelectPreset = onSelectUnifiedPreset
+                            )
+                        }
                     }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
 

@@ -5,13 +5,14 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,88 +85,111 @@ fun CollageScreen(
         }
     }
 
+    val topVeil = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to GekkaColors.BackgroundPure.copy(alpha = 0.80f),
+                0.72f to GekkaColors.BackgroundPure.copy(alpha = 0.34f),
+                1.0f to Color.Transparent
+            )
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            CollageTopBar(
-                canSave = state.spec.isReadyToExport && !state.isExporting,
-                isExporting = state.isExporting,
-                onBack = onClose,
-                onSave = {
-                    haptics.shutterPress()
-                    viewModel.exportCollage()
-                }
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                CollageCanvas(
-                    spec = state.spec,
-                    displayBitmaps = state.displayBitmaps,
-                    activePresetName = state.activePresetName,
-                    onSlotClick = { slotIdx ->
-                        haptics.presetDetent()
-                        viewModel.openSlotPicker(slotIdx)
-                    },
-                    onSlotDrag = viewModel::updateSlotOffset
-                )
-
-                if (state.isGradingPreview) {
-                    CircularProgressIndicator(
-                        color = GekkaColors.AccentAmber,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-            }
-
-            CollageControlDock(
+        // 1. Fixed-bounds Collage Canvas (0px jump/rescale when toggling dock or switching tabs)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 56.dp, bottom = 52.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) {
+                    isDockExpanded = !isDockExpanded
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            CollageCanvas(
                 spec = state.spec,
-                presets = state.presets,
-                selectedTab = state.selectedTab,
-                isExpanded = isDockExpanded,
-                onSelectTab = { tab ->
-                    haptics.dialTick()
-                    if (isDockExpanded && state.selectedTab == tab) {
-                        isDockExpanded = false
-                    } else {
-                        viewModel.selectTab(tab)
-                        isDockExpanded = true
-                    }
-                },
-                onSelectLayout = { layout ->
+                displayBitmaps = state.displayBitmaps,
+                activePresetName = state.activePresetName,
+                onSlotClick = { slotIdx ->
                     haptics.presetDetent()
-                    viewModel.selectLayout(layout)
+                    viewModel.openSlotPicker(slotIdx)
                 },
-                onSelectAspectRatio = { ratio ->
-                    haptics.dialTick()
-                    viewModel.selectAspectRatio(ratio)
-                },
-                onSelectPaper = { paper ->
-                    haptics.dialTick()
-                    viewModel.selectPaper(paper)
-                },
-                onSelectSpacing = { spacing ->
-                    haptics.dialTick()
-                    viewModel.selectSpacing(spacing)
-                },
-                onToggleFooterStamp = {
-                    haptics.dialTick()
-                    viewModel.toggleFooterStamp()
-                },
-                onSelectUnifiedPreset = { presetId ->
-                    haptics.presetDetent()
-                    viewModel.selectUnifiedPreset(presetId)
-                }
+                onSlotDrag = viewModel::updateSlotOffset
             )
+
+            if (state.isGradingPreview) {
+                CircularProgressIndicator(
+                    color = GekkaColors.AccentAmber,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
+
+        // 2. Floating Top Bar over subtle top veil
+        CollageTopBar(
+            canSave = state.spec.isReadyToExport && !state.isExporting,
+            isExporting = state.isExporting,
+            onBack = onClose,
+            onSave = {
+                haptics.shutterPress()
+                viewModel.exportCollage()
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .background(topVeil)
+        )
+
+        // 3. Floating Bottom Dock over smooth AMOLED gradient veil
+        CollageControlDock(
+            spec = state.spec,
+            presets = state.presets,
+            selectedTab = state.selectedTab,
+            isExpanded = isDockExpanded,
+            onSelectTab = { tab ->
+                haptics.dialTick()
+                if (isDockExpanded && state.selectedTab == tab) {
+                    isDockExpanded = false
+                } else {
+                    viewModel.selectTab(tab)
+                    isDockExpanded = true
+                }
+            },
+            onSelectLayout = { layout ->
+                haptics.presetDetent()
+                viewModel.selectLayout(layout)
+            },
+            onSelectAspectRatio = { ratio ->
+                haptics.dialTick()
+                viewModel.selectAspectRatio(ratio)
+            },
+            onSelectPaper = { paper ->
+                haptics.dialTick()
+                viewModel.selectPaper(paper)
+            },
+            onSelectSpacing = { spacing ->
+                haptics.dialTick()
+                viewModel.selectSpacing(spacing)
+            },
+            onToggleFooterStamp = {
+                haptics.dialTick()
+                viewModel.toggleFooterStamp()
+            },
+            onSelectUnifiedPreset = { presetId ->
+                haptics.presetDetent()
+                viewModel.selectUnifiedPreset(presetId)
+            },
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
         state.feedback?.let { fb ->
             val message = when (fb) {
@@ -222,10 +247,11 @@ private fun CollageTopBar(
     canSave: Boolean,
     isExporting: Boolean,
     onBack: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .displayCutoutPadding()
