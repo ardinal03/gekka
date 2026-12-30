@@ -1,38 +1,37 @@
 ---
 name: token-efficient-dev
 description: >-
-  Standard feature-development workflow for the S25 Ultra Camera Preset App.
-  Use when starting any feature, refactor, or bugfix task to analyze via docs
-  without full-source reads, implement cleanly without premature deployment,
-  and synchronize all project docs and workflows upon completion.
+  Standard context-aware feature-development workflow for Gekka. Use when starting
+  any feature, refactor, or bugfix task to resolve minimal Vertical/Horizontal/Map
+  docs without full-source reads, implement cleanly without premature deployment,
+  and synchronize + validate docs upon completion.
 ---
 
-# Token-Efficient Feature Development Runbook
+# Token-Efficient Context-Aware Development Runbook
 
-Follow this exact sequence for every development task to minimize token usage and keep project knowledge permanently synchronized.
+Follow this sequence for every coding task to minimize token usage and keep project knowledge synchronized.
 
-## Step 1: Index-First Context Loading (No Full-Source Reads)
-1. Read `docs/INDEX.md` to locate the exact spec file(s) for the task.
-2. Read only the relevant spec(s):
-   - Architecture / wiring -> `docs/ARCHITECTURE.md`
-   - File locations & symbols -> `docs/CODEBASE_MAP.md`
-   - Presets / LUTs / sliders / shaders -> `docs/PRESET_SPEC.md`
-   - Camera2 / lenses / extensions / Smart Hints / Pro Mode -> `docs/CAMERA2_S25U_SPEC.md`
-   - Screens / Compose UI / copy / theme -> `docs/UI_UX_SPEC.md`
-3. Only open source files for the exact lines you need to modify (use `StartLine`/`EndLine` or search symbols first).
+## Step 1: Context-Aware Slice Loading (Zero Full-Source Reads)
+1. Read `docs/INDEX.md` OR run the context resolver for the file(s) you plan to touch:
+   `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <target-file-path>`
+2. Load **only** the returned Vertical slice (`docs/vertical/*.md`), Horizontal layer contract (`docs/horizontal/*.md`), and per-module map (`docs/maps/<module>.md`).
+3. Only open source files at targeted line ranges (`StartLine`/`EndLine`) when editing or debugging.
 
-## Step 2: Scoped Implementation (No Deployment Distractions)
-1. Implement strictly within the target Clean Architecture layer defined in `docs/ARCHITECTURE.md`.
-2. Reuse shared contracts (e.g., `CameraPreset`, `ColorGradeParams`, shared GLSL shader uniforms) rather than duplicating logic.
-3. Do NOT touch release signing, Play Store configs, or ADB deployment unless the user explicitly asks for deployment.
+## Step 2: Scoped SRP Implementation (No Premature Deployment)
+1. Implement strictly within the target Clean Architecture layer defined in `docs/horizontal/architecture.md`.
+2. Reuse shared contracts (`CameraPreset`, `ColorGradeParams`, `ShaderSources.kt`, `GekkaExpressiveSlider`) instead of duplicating logic.
+3. Keep files single-responsibility (`<= ~180 LOC`).
+4. Do NOT touch release signing, Play Store configs, or ADB deployment unless explicitly requested by the user.
 
 ## Step 3: Local Verification
-1. When Android Gradle project exists, verify with local compilation and unit tests only (single-line shell command):
-   `./gradlew testDebugUnitTest compileDebugKotlin`
-2. Fix all compile/test errors in a single batched pass before re-running.
+1. Verify with unit tests & Android Lint in one command:
+   `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
+2. Fix all compiler/test/lint warnings in a single batched pass before re-running.
 
-## Step 4: Mandatory Post-Task Sync
-1. Run the codebase map helper to extract a compact file/symbol summary without reading full files:
-   `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh`
-2. Update `docs/CODEBASE_MAP.md`, `docs/PROGRESS.md`, `docs/WORKFLOW.md`, and any modified domain spec (`docs/*.md`).
-3. If an architectural choice was made, append a 3-line ADR entry to `docs/DECISIONS.md`.
+## Step 4: Mandatory Post-Task Sync & Validation
+1. Verify changed files & symbols for touched modules:
+   `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh <module>`
+2. Update ONLY affected `docs/maps/<module>.md`, `docs/horizontal/*.md`, `docs/vertical/*.md`, `docs/ops/PROGRESS.md` (FIFO max 10 bullets), and `docs/ops/DECISIONS.md` (if a new architectural choice was made).
+3. Validate documentation integrity:
+   `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh`
+4. Commit cleanly on `main` (never push unless requested).

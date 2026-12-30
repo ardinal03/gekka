@@ -2,32 +2,30 @@
 name: preset-pipeline-authoring
 description: >-
   Guide for designing, implementing, or updating camera presets, 3D LUT (.cube)
-  parsing, OpenGL ES/AGSL color grading shaders, simple human sliders, and
-  Gallery Re-Preset Editor parity in the S25 Ultra Camera Preset App.
+  parsing, OpenGL ES color grading shaders, Optical FX, simple human sliders,
+  and Gallery Re-Preset Editor parity in Gekka.
 ---
 
 # Preset & Color Pipeline Authoring Skill
 
-Use this skill whenever adding or modifying built-in presets, custom preset persistence, `.cube` LUT imports, GPU shaders, or the Gallery Re-Preset Editor.
+Use this skill whenever adding or modifying built-in presets, `CameraPreset.ORIGINAL`, custom preset persistence, `.cube` LUT imports, Optical FX (`Grain`/`Glow`/`Date Stamp`), GPU shaders, or the Gallery Re-Preset Editor.
 
-## Before Editing
-1. Read `docs/PRESET_SPEC.md` (data schema, uniform contract, slider math, curated catalog).
-2. Read `docs/CODEBASE_MAP.md` (locate `domain/preset`, `engine/shader`, `data/lut`, `feature/editor`).
+## Before Editing (Context-Aware Load)
+1. Vertical specs: `docs/vertical/presets-optical-fx.md` (and `docs/vertical/gallery-photo-editor.md` if touching Editor).
+2. Horizontal contracts: `docs/horizontal/domain-layer.md`, `docs/horizontal/engine-layer.md`, `docs/horizontal/data-layer.md`.
+3. Module maps: `docs/maps/domain.md`, `docs/maps/engine.md`, `docs/maps/data.md`.
 
 ## Core Invariants
-1. **Single Color Truth**: Live viewfinder (`SurfaceTexture`), photo capture bitmap/JPEG export, video encoder surface (`MediaCodec`), and Gallery Re-Preset Editor MUST execute the exact same GLSL/AGSL shader uniform math.
-2. **Non-Destructive Human Sliders**:
-   - `intensity` (`0.0..1.0`) blends linearly between neutral original frame and full preset grade.
-   - `brightness` (`-1.0..1.0`, "Terang / Gelap") maps to subtle EV/gamma curve without clipping highlights harshly.
-   - `warmth` (`-1.0..1.0`, "Hangat / Dingin") maps to perceptual WB shift (temperature + subtle tint).
-   - `clarity` (`-1.0..1.0`, "Tajam / Lembut") blends subtle unsharp clarity vs. dreamy highlight softness (critical to tame Samsung over-sharpening).
-3. **`.cube` LUT Compatibility**:
-   - Support standard 1D & 3D `.cube` files (`LUT_3D_SIZE` 17, 32, 33, 64; optional `DOMAIN_MIN`/`DOMAIN_MAX`).
-   - Parse streaming on `Dispatchers.IO`, validate bounds, upload as `GL_TEXTURE_3D` with `GL_LINEAR` + `GL_CLAMP_TO_EDGE`.
-4. **Preset Naming, Copy & Optional Signature Frame**:
-   - Preset names use aesthetic concise English (e.g., `Leica Natural`, `Kyoto Night`).
-   - Short descriptions, tags, and hints use clear casual Indonesian without photography jargon.
-   - Optional Leica-style Signature Frame (`GALAXY <MODEL> • <PRESET> • GEKKA`) is strictly opt-in (default OFF) and rendered cleanly during export without mutating original source photos.
+1. **Single Color Truth (`ADR-004`)**: Live viewfinder (`SurfaceTexture` OES), photo capture FBO, live-LUT MP4 video surface, and Gallery Re-Preset Editor MUST compile identical `ShaderSources.GRADE_COMMON_GLSL` math (20 uniforms incl. crop-aware `uViewportAspect`).
+2. **Non-Destructive Human Sliders & `defaultLutIntensity` (`ADR-021`)**:
+   - `intensity` (`0.0..1.0`) multiplies `base.defaultLutIntensity` so saved custom `.cube` LUTs and Optical FX reload bit-for-bit.
+   - `brightness` (`-1..1`, `"Terang / Gelap"`), `warmth` (`-1..1`, `"Hangat / Dingin"`), `clarity` (`-1..1`, `"Tajam / Lembut"`).
+   - Editor opens & resets (`Kembalikan`) onto neutral `CameraPreset.ORIGINAL` (dimmed `0%` slider visually while internal `uIntensity = 1.0f` lets `Atur`/`Efek` render).
+3. **Decoupled Optical FX & Signature Frame**:
+   - `Grain` (`Mati`/`Halus`/`Kasar` via `uViewportAspect`), `Glow` (`OFF`/`ON`), and Gregorian `Date Stamp` (`'YY MM DD` via `DateStampFormatter` + `DateStampRenderer`, independent of Signature Frame, OFF in Video).
+   - Optional Leica Signature Frame (`GALAXY <MODEL> • <PRESET> • GEKKA`, or `"GEKKA"` when preset name is blank) defaults OFF and never mutates original photos.
+4. **`.cube` 3D LUT Compatibility**:
+   - Streaming parse on `Dispatchers.IO` (`LUT_3D_SIZE` 2..65, `<= 12 MB`, canonical containment, ref-counted delete), uploaded as `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`) with dummy `1x1x1` fallback.
 
 ## Post-Edit Sync
-- Update `docs/PRESET_SPEC.md` (catalog table or uniform spec) and `docs/CODEBASE_MAP.md` after changes.
+- Update affected `docs/vertical/presets-optical-fx.md`, `docs/horizontal/{domain,engine,data}-layer.md`, `docs/maps/*.md`, and run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh`.

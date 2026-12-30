@@ -1,31 +1,35 @@
 ---
 name: s25u-camera2-engine
 description: >-
-  Guide for implementing or modifying the S25 Ultra Camera2/CameraX engine,
-  multi-lens switching (0.6x/1x/3x/5x/Selfie), Camera2 Extensions (Night/HDR/Bokeh),
-  Smart Hint scene analysis, video recording, and hidden Pro Mode overrides.
+  Guide for implementing or modifying Gekka's Camera2 HAL engine, 3-Tier Galaxy
+  multi-lens switching (0.6x/1x/1.5x/3x/5x/10x/Selfie), Camera2 Extensions,
+  Smart Hints, live-LUT video recording, and hidden Pro Mode overrides.
 ---
 
 # Galaxy Flagship Camera2 & Hardware Engine Skill (Gekka)
 
-Use this skill when working on camera sessions, 3-Tier Galaxy Flagship device detection, lens switching, Camera2 Extensions, MediaStore capture, video recording, Smart Hints, or the hidden Pro Mode.
+Use this skill when working on camera sessions, 3-Tier Galaxy discovery, lens switching, Camera2 Extensions, AE precapture/flash, video recording, Smart Hints, thermal/background develop, or hidden Mode Pro.
 
-## Before Editing
-1. Read `docs/CAMERA2_S25U_SPEC.md` (lens strategy, extension capability checks, Smart Hint heuristics, Pro Mode bounds).
-2. Read `docs/CODEBASE_MAP.md` (locate `engine/camera`, `engine/hints`, `feature/camera`).
+## Before Editing (Context-Aware Load)
+1. Vertical specs: `docs/vertical/camera-capture.md` (plus `docs/vertical/video-recording.md` or `docs/vertical/smart-hints-pro-mode.md` as relevant).
+2. Horizontal contracts: `docs/horizontal/engine-layer.md` and `docs/horizontal/domain-layer.md`.
+3. Module maps: `docs/maps/engine.md` and `docs/maps/domain.md`.
 
 ## Core Invariants (Non-Root Stock One UI & Tiered Support)
-1. **Runtime Capability Probing & 3-Tier Support**: NEVER hardcode Samsung physical Camera IDs or hard-block non-flagship devices. Query `CameraManager.getCameraCharacteristics` and `CameraExtensionCharacteristics` dynamically, classify into `DeviceTier` (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP` for S22–S25 & Z Fold/Flip, or `STANDARD_ANDROID`), and adapt lens pills/extensions gracefully.
-2. **Graceful Extension Fallbacks**:
-   - If a preset requests `NIGHT` or `BOKEH` extension on a lens that does not expose it, seamlessly fall back to standard Camera2 session + preset GPU shader tuning (never crash or block shutter).
-3. **Hidden Hardware Tuning from Presets**:
-   - Every preset carries an optional `HardwareRecipe` (preferred zoom/lens, preferred extension mode, subtle EV bias, metering bias, stabilization mode for video).
-   - User manually switching lens or toggling hidden Pro Mode overrides the preset's hardware recipe for that session without mutating the saved preset.
-4. **Smart Hint Restraint**:
-   - Run lightweight frame/metadata analysis (`CONTROL_AE_EXPOSURE_COMPENSATION`, `SENSOR_SENSITIVITY`, `LENS_FOCUS_DISTANCE`, `STATISTICS_FACES`) throttled to `<= 2 Hz`.
-   - Apply debounce + cooldown (`>= 8s`) so hint chips never flicker or spam the viewfinder.
-5. **No Premature ADB / Deployment**:
-   - Write unit-testable capability mappers and mockable `CameraCapabilityProvider` interfaces so logic is verified locally without requiring a connected device until the user triggers deployment/testing.
+1. **Dynamic 3-Tier Discovery (`ADR-005`, `ADR-008`)**: NEVER hardcode Samsung physical Camera IDs or block non-flagships. Probe `CameraManager` & `CameraExtensionCharacteristics` dynamically (`HERO_S25_ULTRA`, `VERIFIED_GALAXY_FLAGSHIP`, `STANDARD_ANDROID`).
+2. **Hardened Extensions & Flash/Pro Bypass (`ADR-021`)**:
+   - Loop-safe Extension fallback (`failedExtension` + standard stream rebuild) when a lens rejects an Extension.
+   - Automatically bypass Camera2 Extensions to `ExtensionMode.AUTO` whenever `Flash = ON/AUTO` OR any manual `ProOverrides` field is active (`hasManualProOverrides()`).
+   - Use `AePrecaptureTracker` (ignores HAL3 `null`-AE partial results) for reliable 2-stage flash metering.
+3. **Session Ownership & Tap-AF Safety**:
+   - Guard teardown with `acquireSessionToken()` / `releaseSession(token)` + `threadEpoch` so stale ViewModels never close a live session.
+   - Temporarily switch to `CONTROL_AF_MODE_AUTO` during tap-to-focus active scan and reset to damped continuous AF after `4s`.
+4. **Mid-Recording Lock & Zero-Frame-Skip Thermal Policy**:
+   - Live GPU LUT preset switching is allowed during video REC, while Camera2 FPS, Extension, and Flash Smart Hints stay strictly locked until recording stops.
+   - `drawEveryNthFrame = 1` always (never drop viewfinder/video FPS); `MODERATE`/`SEVERE` thermal relaxes preview FX only.
+5. **Smart Hint Restraint & No Premature ADB**:
+   - `SceneMetricsExtractor` throttled `<= 2 Hz`, `1.5s` dwell, `8s` cooldown, per-action dismiss fallthrough.
+   - Keep logic unit-testable via `CameraGateway`/`VideoRecorderGateway` mocks; no unsolicited ADB installs/probes.
 
 ## Post-Edit Sync
-- Update `docs/CAMERA2_S25U_SPEC.md` and `docs/CODEBASE_MAP.md` after changes.
+- Update affected `docs/vertical/{camera-capture,video-recording,smart-hints-pro-mode}.md`, `docs/horizontal/engine-layer.md`, `docs/maps/engine.md`, and run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh`.
