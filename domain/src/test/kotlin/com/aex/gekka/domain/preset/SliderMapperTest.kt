@@ -1,5 +1,6 @@
 package com.aex.gekka.domain.preset
 
+import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.ColorGradeParams
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.GekkaConstants.OpticalFx
@@ -67,5 +68,20 @@ class SliderMapperTest {
         assertTrue(resolved.warmth <= 1.0f)
         assertTrue(resolved.clarity >= -1.0f)
         assertTrue(resolved.exposure >= -1.5f)
+    }
+
+    @Test
+    fun `defaultLutIntensity scales resolved intensity and ORIGINAL preset stays neutral`() {
+        val scaledBase = ColorGradeParams(defaultLutIntensity = 0.4f)
+        val resolvedScaled = SliderMapper.resolveGrade(scaledBase, SimpleTweak(intensity = 0.5f))
+        assertEquals(0.2f, resolvedScaled.intensity, 0.001f)
+
+        val original = SliderMapper.resolveGrade(CameraPreset.ORIGINAL, SimpleTweak.DEFAULT)
+        assertTrue(CameraPreset.ORIGINAL.isOriginal)
+        assertEquals(0f, original.exposure, 0.001f)
+        assertEquals(1f, original.contrast, 0.001f)
+        assertEquals(1f, original.saturation, 0.001f)
+        assertEquals(0f, original.grain, 0.001f)
+        assertEquals(0f, original.halation, 0.001f)
     }
 }

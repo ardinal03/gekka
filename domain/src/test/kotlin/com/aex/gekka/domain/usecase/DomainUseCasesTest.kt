@@ -5,8 +5,10 @@ import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.ColorGradeParams
 import com.aex.gekka.domain.model.DeviceTier
 import com.aex.gekka.domain.model.GalleryPhotoItem
+import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.model.ResolvedShaderGrade
@@ -14,6 +16,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
+import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +49,22 @@ class DomainUseCasesTest {
             grade: ColorGradeParams,
             hardware: HardwareRecipe,
             lutAssetPath: String?
+        ): CameraPreset = saveCustomPresetWithFx(
+            name = name,
+            taglineId = taglineId,
+            grade = grade,
+            hardware = hardware,
+            defaultOpticalFx = OpticalFxState.OFF,
+            lutAssetPath = lutAssetPath
+        )
+
+        override fun saveCustomPresetWithFx(
+            name: String,
+            taglineId: String,
+            grade: ColorGradeParams,
+            hardware: HardwareRecipe,
+            defaultOpticalFx: OpticalFxState,
+            lutAssetPath: String?
         ): CameraPreset {
             val created = CameraPreset(
                 id = "custom_1",
@@ -54,6 +73,7 @@ class DomainUseCasesTest {
                 category = PresetCategory.CUSTOM,
                 grade = grade,
                 hardware = hardware,
+                defaultOpticalFx = defaultOpticalFx,
                 lutAssetPath = lutAssetPath,
                 isBuiltIn = false,
                 isFavorite = true
@@ -127,6 +147,53 @@ class DomainUseCasesTest {
         assertEquals("Hangat Sore", saved.name)
         assertEquals(BuiltInPresets.DOCU_NEUTRAL.grade.warmth + 0.45f, saved.grade.warmth, 0.001f)
         assertNotNull(repo.lastSavedPreset)
+    }
+
+    @Test
+    fun `SaveCustomPresetUseCase preserves cube LUT intensity and Optical FX identically on reload`() {
+        val repo = FakePresetRepository()
+        val useCase = SaveCustomPresetUseCase(repo)
+        val lutPreset = CameraPreset(
+            id = "custom_lut_base",
+            name = "My Film LUT",
+            taglineId = "",
+            category = PresetCategory.CUSTOM,
+            grade = ColorGradeParams(),
+            lutAssetPath = "luts/my_film.cube",
+            isBuiltIn = false
+        )
+        val tweak = SimpleTweak(intensity = 0.35f, brightness = 0.2f, warmth = 0.3f)
+        val fx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true, dateStampEnabled = true)
+
+        val expectedBeforeSave = SliderMapper.resolveGrade(lutPreset, tweak, fx)
+        val saved = useCase(
+            name = "Soft Film",
+            basePreset = lutPreset,
+            tweak = tweak,
+            opticalFx = fx
+        )
+        val reloaded = SliderMapper.resolveGrade(saved, SimpleTweak.DEFAULT, saved.defaultOpticalFx)
+
+        assertEquals(expectedBeforeSave, reloaded)
+        assertEquals(false, saved.defaultOpticalFx.dateStampEnabled)
+        assertEquals("luts/my_film.cube", saved.lutAssetPath)
+    }
+
+    @Test
+    fun `SaveCustomPresetUseCase at zero intensity saves neutral preset without LUT or Optical FX`() {
+        val repo = FakePresetRepository()
+        val useCase = SaveCustomPresetUseCase(repo)
+
+        val saved = useCase(
+            name = "Zeroed",
+            basePreset = BuiltInPresets.CINE_800T.copy(lutAssetPath = "luts/cine.cube"),
+            tweak = SimpleTweak(intensity = 0f),
+            opticalFx = OpticalFxState(grain = GrainLevel.COARSE, glowEnabled = true)
+        )
+
+        assertEquals(ColorGradeParams(), saved.grade)
+        assertEquals(OpticalFxState.OFF, saved.defaultOpticalFx)
+        assertEquals(null, saved.lutAssetPath)
     }
 
     @Test

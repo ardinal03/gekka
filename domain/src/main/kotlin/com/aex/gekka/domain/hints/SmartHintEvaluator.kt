@@ -24,6 +24,8 @@ class SmartHintEvaluator(
     private var candidateFirstSeenMs: Long = 0L
     private var lastEmittedMs: Long? = null
     private val dismissedHintIds = mutableSetOf<String>()
+    private val dismissedActions = mutableSetOf<SmartHintAction>()
+    private val emittedActionsById = mutableMapOf<String, SmartHintAction>()
 
     @Synchronized
     fun evaluate(
@@ -33,7 +35,7 @@ class SmartHintEvaluator(
         nowMs: Long
     ): SmartHint? {
         val candidate = detectCandidate(metrics, activePreset, availableLenses)
-        if (candidate == null || candidate.id in dismissedHintIds) {
+        if (candidate == null) {
             pendingCandidateId = null
             return null
         }
@@ -59,6 +61,7 @@ class SmartHintEvaluator(
         if ((nowMs - candidateFirstSeenMs) >= safeDwellMs) {
             lastEmittedMs = nowMs
             pendingCandidateId = null
+            emittedActionsById[candidate.id] = candidate.action
             return candidate
         }
 
@@ -71,7 +74,8 @@ class SmartHintEvaluator(
             return null
         }
         val hintId = "hint_party_flash"
-        if (hintId in dismissedHintIds) return null
+        if (isDismissed(hintId, SmartHintAction.EnableFlash)) return null
+        emittedActionsById[hintId] = SmartHintAction.EnableFlash
         return SmartHint(
             id = hintId,
             type = SmartHintType.ENABLE_FLASH_PARTY,
@@ -82,6 +86,7 @@ class SmartHintEvaluator(
     @Synchronized
     fun dismiss(hintId: String, nowMs: Long) {
         dismissedHintIds += hintId
+        emittedActionsById[hintId]?.let { dismissedActions += it }
         lastEmittedMs = nowMs
         pendingCandidateId = null
     }
@@ -92,7 +97,12 @@ class SmartHintEvaluator(
         candidateFirstSeenMs = 0L
         lastEmittedMs = null
         dismissedHintIds.clear()
+        dismissedActions.clear()
+        emittedActionsById.clear()
     }
+
+    private fun isDismissed(hintId: String, action: SmartHintAction): Boolean =
+        hintId in dismissedHintIds || action in dismissedActions
 
     private fun detectCandidate(
         metrics: SceneMetrics,
@@ -112,22 +122,28 @@ class SmartHintEvaluator(
             metrics.currentZoomRatio >= HintConfig.CONCERT_MIN_ZOOM &&
             !isNightPreset
         ) {
-            return SmartHint(
-                id = "hint_concert_5x",
-                type = SmartHintType.CONCERT_5X,
-                action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
-            )
+            val action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
+            if (!isDismissed("hint_concert_5x", action)) {
+                return SmartHint(
+                    id = "hint_concert_5x",
+                    type = SmartHintType.CONCERT_5X,
+                    action = action
+                )
+            }
         }
 
         if (metrics.focusDistanceDiopters >= HintConfig.MACRO_DIOPTERS &&
             metrics.activeLens == LensType.WIDE &&
             LensType.ULTRAWIDE in availableLenses
         ) {
-            return SmartHint(
-                id = "hint_macro_ultrawide",
-                type = SmartHintType.MACRO_ULTRAWIDE,
-                action = SmartHintAction.SwitchLens(LensType.ULTRAWIDE)
-            )
+            val action = SmartHintAction.SwitchLens(LensType.ULTRAWIDE)
+            if (!isDismissed("hint_macro_ultrawide", action)) {
+                return SmartHint(
+                    id = "hint_macro_ultrawide",
+                    type = SmartHintType.MACRO_ULTRAWIDE,
+                    action = action
+                )
+            }
         }
 
         if (metrics.faceCount >= 1 &&
@@ -136,7 +152,7 @@ class SmartHintEvaluator(
             !isPortraitPreset
         ) {
             val has3x = LensType.TELE_3X in availableLenses
-            return if (has3x) {
+            val portraitCandidate = if (has3x) {
                 SmartHint(
                     id = "hint_portrait_3x",
                     type = SmartHintType.PORTRAIT_3X,
@@ -152,14 +168,20 @@ class SmartHintEvaluator(
                     action = SmartHintAction.ApplyPreset(BuiltInPresets.GOLD_200.id)
                 )
             }
+            if (!isDismissed(portraitCandidate.id, portraitCandidate.action)) {
+                return portraitCandidate
+            }
         }
 
         if (isLowLight && !isNightPreset) {
-            return SmartHint(
-                id = "hint_low_light_night",
-                type = SmartHintType.LOW_LIGHT_NIGHT,
-                action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
-            )
+            val action = SmartHintAction.ApplyPreset(BuiltInPresets.CINE_800T.id)
+            if (!isDismissed("hint_low_light_night", action)) {
+                return SmartHint(
+                    id = "hint_low_light_night",
+                    type = SmartHintType.LOW_LIGHT_NIGHT,
+                    action = action
+                )
+            }
         }
 
         return null

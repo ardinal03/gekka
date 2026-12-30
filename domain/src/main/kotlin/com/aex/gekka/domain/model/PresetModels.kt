@@ -85,7 +85,33 @@ data class CameraPreset(
     val isBuiltIn: Boolean = true,
     val isDailyPick: Boolean = false,
     val isFavorite: Boolean = false
-)
+) {
+    val isOriginal: Boolean
+        get() = id == ORIGINAL_ID
+
+    companion object {
+        const val ORIGINAL_ID: String = "gekka_original"
+
+        /**
+         * Neutral 1:1 identity preset used by Gallery Photo Editor on fresh open and after
+         * "Kembalikan" (Revert), so `Atur` / `Efek` / `Frame` edits never apply hidden color
+         * grading or stamp an unintended preset name onto Signature Frame.
+         */
+        val ORIGINAL = CameraPreset(
+            id = ORIGINAL_ID,
+            name = "",
+            taglineId = "",
+            category = PresetCategory.MODERN,
+            grade = ColorGradeParams(),
+            hardware = HardwareRecipe(),
+            defaultOpticalFx = OpticalFxState.OFF,
+            lutAssetPath = null,
+            isBuiltIn = true,
+            isDailyPick = false,
+            isFavorite = false
+        )
+    }
+}
 
 data class ColorGradeParams(
     val exposureBias: Float = 0f,
@@ -100,7 +126,8 @@ data class ColorGradeParams(
     val grainAmount: Float = 0f,
     val halationAmount: Float = 0f,
     val vignetteAmount: Float = 0f,
-    val fadeBlack: Float = 0f
+    val fadeBlack: Float = 0f,
+    val defaultLutIntensity: Float = 1.0f
 )
 
 data class SimpleTweak(

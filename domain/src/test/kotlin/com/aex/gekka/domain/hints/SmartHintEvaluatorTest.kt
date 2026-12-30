@@ -95,4 +95,27 @@ class SmartHintEvaluatorTest {
         evaluator.evaluate(darkScene, BuiltInPresets.PARTY_FLASH, s25UltraLenses, nowMs = 0L)
         assertNull(evaluator.evaluate(darkScene, BuiltInPresets.PARTY_FLASH, s25UltraLenses, nowMs = 2_000L))
     }
+
+    @Test
+    fun `dismissing portrait hint in a dim room still allows lower-priority low-light hint to surface`() {
+        val evaluator = SmartHintEvaluator(dwellMs = 1_000L, cooldownMs = 5_000L)
+        val dimPortraitScene = SceneMetrics(
+            iso = 2400,
+            aeBrightness = 0.15f,
+            faceCount = 1,
+            largestFaceAreaRatio = 0.15f,
+            activeLens = LensType.WIDE
+        )
+
+        evaluator.evaluate(dimPortraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 0L)
+        val portraitHint = evaluator.evaluate(dimPortraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 1_000L)
+        assertEquals("hint_portrait_3x", portraitHint?.id)
+
+        evaluator.dismiss(portraitHint!!.id, nowMs = 1_500L)
+
+        // After cooldown + dwell, low-light night hint should surface instead of being shadowed
+        assertNull(evaluator.evaluate(dimPortraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 7_000L))
+        val lowLightHint = evaluator.evaluate(dimPortraitScene, BuiltInPresets.DOCU_NEUTRAL, s25UltraLenses, nowMs = 8_000L)
+        assertEquals("hint_low_light_night", lowLightHint?.id)
+    }
 }

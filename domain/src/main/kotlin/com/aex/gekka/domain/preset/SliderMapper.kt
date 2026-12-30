@@ -64,8 +64,11 @@ object SliderMapper {
             base.halationAmount
         }.safeClamp(0.0f, Slider.HALATION_MAX, 0f)
 
+        val baseIntensity = base.defaultLutIntensity.safeClamp(0.0f, 1.0f, 1.0f)
+        val resolvedIntensity = (safeTweak.intensity * baseIntensity).safeClamp(0.0f, 1.0f, 1.0f)
+
         return ResolvedShaderGrade(
-            intensity = safeTweak.intensity,
+            intensity = resolvedIntensity,
             exposure = finalExposure,
             contrast = base.contrast.safeClamp(Slider.CONTRAST_MIN, Slider.CONTRAST_MAX, 1.0f),
             highlights = base.highlights.safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f),

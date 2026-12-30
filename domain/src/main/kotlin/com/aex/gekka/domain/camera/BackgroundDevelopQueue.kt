@@ -3,6 +3,8 @@ package com.aex.gekka.domain.camera
 import com.aex.gekka.domain.model.MediaUri
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -12,6 +14,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,11 +29,11 @@ data class DevelopResult(
  * Bounded serial background develop queue (`maxPendingJobs = 3` default per ADR-019):
  * - Releases the camera shutter immediately after raw Camera2 JPEG acquisition while GPU grading,
  *   Date Stamp, Signature Frame, and MediaStore persistence execute serially in the background.
- * - Uses `NonCancellable` inside the app-scoped worker so queued photos flush safely if the user
- *   navigates away or backgrounds the app mid-develop.
+ * - Uses `CoroutineStart.ATOMIC` + `NonCancellable` around `serialMutex.withLock` so accepted
+ *   photos always flush safely and never leak `inFlightCount` if the host scope cancels.
  * - Synchronizes in-flight counter & `_pendingCount` under [countLock] so progress rings never race.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 class BackgroundDevelopQueue(
     private val scope: CoroutineScope,
     private val maxPendingJobs: Int = DEFAULT_MAX_PENDING_JOBS,
@@ -49,16 +52,16 @@ class BackgroundDevelopQueue(
 
     fun tryEnqueue(developBlock: suspend () -> MediaUri?): Boolean {
         synchronized(countLock) {
-            if (inFlightCount >= safeMaxJobs) return false
+            if (!scope.isActive || inFlightCount >= safeMaxJobs) return false
             inFlightCount++
             _pendingCount.value = inFlightCount
         }
 
-        scope.launch(workerDispatcher) {
+        scope.launch(context = workerDispatcher, start = CoroutineStart.ATOMIC) {
             var savedUri: MediaUri? = null
             try {
-                serialMutex.withLock {
-                    savedUri = withContext(NonCancellable) {
+                savedUri = withContext(NonCancellable) {
+                    serialMutex.withLock {
                         runCatching { developBlock() }.getOrNull()
                     }
                 }

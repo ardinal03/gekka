@@ -28,30 +28,44 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
         opticalFx: OpticalFxState = basePreset.defaultOpticalFx
     ): CameraPreset {
         val resolved = SliderMapper.resolveGrade(basePreset, tweak, opticalFx)
-        val alpha = resolved.intensity.coerceIn(0f, 1f)
-        // Bake user's "Kekuatan" (intensity) slider linearly from neutral identity into ColorGradeParams
-        val bakedGrade = ColorGradeParams(
-            exposureBias = resolved.exposure * alpha,
-            contrast = 1.0f + (resolved.contrast - 1.0f) * alpha,
-            highlights = resolved.highlights * alpha,
-            shadows = resolved.shadows * alpha,
-            warmth = resolved.warmth * alpha,
-            tint = resolved.tint * alpha,
-            saturation = 1.0f + (resolved.saturation - 1.0f) * alpha,
-            vibrance = resolved.vibrance * alpha,
-            clarity = resolved.clarity * alpha,
-            grainAmount = resolved.grain * alpha,
-            halationAmount = resolved.halation * alpha,
-            vignetteAmount = resolved.vignette * alpha,
-            fadeBlack = resolved.fadeBlack * alpha
-        )
+        val effectiveIntensity = resolved.intensity.coerceIn(0f, 1f)
+        // Preserve exact preview fidelity on reload for both .cube 3D LUTs and Optical FX:
+        // when saved at ~0% strength, persist a clean neutral preset; otherwise keep the exact
+        // shader parameters and store effectiveIntensity in defaultLutIntensity so reloading at
+        // SimpleTweak.DEFAULT (intensity = 1.0) executes bit-for-bit identical shader math.
+        val isZeroStrength = effectiveIntensity <= 0.001f
+        val bakedGrade = if (isZeroStrength) {
+            ColorGradeParams()
+        } else {
+            ColorGradeParams(
+                exposureBias = resolved.exposure,
+                contrast = resolved.contrast,
+                highlights = resolved.highlights,
+                shadows = resolved.shadows,
+                warmth = resolved.warmth,
+                tint = resolved.tint,
+                saturation = resolved.saturation,
+                vibrance = resolved.vibrance,
+                clarity = resolved.clarity,
+                grainAmount = resolved.grain,
+                halationAmount = resolved.halation,
+                vignetteAmount = resolved.vignette,
+                fadeBlack = resolved.fadeBlack,
+                defaultLutIntensity = effectiveIntensity
+            )
+        }
+        val savedOpticalFx = if (isZeroStrength) {
+            OpticalFxState.OFF
+        } else {
+            opticalFx.copy(dateStampEnabled = false)
+        }
         return repository.saveCustomPresetWithFx(
             name = name,
             taglineId = taglineId,
             grade = bakedGrade,
             hardware = basePreset.hardware,
-            defaultOpticalFx = opticalFx.copy(dateStampEnabled = false),
-            lutAssetPath = basePreset.lutAssetPath
+            defaultOpticalFx = savedOpticalFx,
+            lutAssetPath = if (isZeroStrength) null else basePreset.lutAssetPath
         )
     }
 
