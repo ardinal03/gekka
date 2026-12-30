@@ -6,16 +6,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
@@ -26,12 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,19 +40,17 @@ import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.GekkaExpressiveSlider
 
 /**
- * Compact 3-Row Symmetrical Inline Filter Studio with Transient Situation Hint:
- * - Quiet top transient caption (zero layout shift): fades in when opening or switching preset,
- *   then auto-fades out after 2.6s so the viewfinder stays uncluttered and never occluded by thumb.
- * - Row 1: Preset category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern`) + `Atur`.
- * - Row 2: Color-swatch [PresetCarousel] directly beneath its parent tabs.
- * - Row 3: Material 3 Expressive split-track [GekkaExpressiveSlider] in the prime thumb zone.
+ * Ultra-Minimal 3-Row Leica Filter Studio:
+ * - Zero floating multi-line text over the live viewfinder.
+ * - Row 1: Category tabs (`★ Pilihan` · `Analog` · `2000-an` · `Modern`) + `Atur` tune icon.
+ * - Row 2: Compact 1-line [PresetCarousel] filmstrip.
+ * - Row 3: Active preset's quiet 2-word situation hint inline beside the sleek hairline intensity slider.
  */
 @Composable
 fun LookDrawer(
     presets: List<CameraPreset>,
     activePresetId: String,
     activeTab: PresetTab,
-    tagline: String,
     tweak: SimpleTweak,
     onSelectTab: (PresetTab) -> Unit,
     onSelectPreset: (CameraPreset) -> Unit,
@@ -67,69 +60,19 @@ fun LookDrawer(
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
     val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
-    val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
-
-    val hintShadow = remember {
-        Shadow(
-            color = Color.Black.copy(alpha = 0.90f),
-            offset = Offset(0f, 1.5f),
-            blurRadius = 8f
-        )
+    val activePreset = remember(presets, activePresetId) {
+        presets.firstOrNull { it.id == activePresetId }
     }
+    val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
+    val activeSituation = activePreset?.let { stringResource(GekkaStringMapper.presetSituationRes(it)) }.orEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 4.dp),
+            .padding(top = 2.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Persistent Title + Description hint while LookDrawer is open (crossfades cleanly on switch)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 36.dp)
-                .padding(horizontal = GekkaDimens.SpaceMd),
-            contentAlignment = Alignment.Center
-        ) {
-            AnimatedContent(
-                targetState = tagline,
-                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
-                label = "look_drawer_tagline"
-            ) { hintText ->
-                val (hintTitle, hintDesc) = GekkaStringMapper.splitTagline(hintText)
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = hintTitle,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            shadow = hintShadow
-                        ),
-                        color = GekkaColors.TextPrimary.copy(alpha = 0.94f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (hintDesc.isNotEmpty()) {
-                        Text(
-                            text = hintDesc,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 11.5.sp,
-                                shadow = hintShadow
-                            ),
-                            color = GekkaColors.TextSecondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        // Row 1: Symmetrically aligned `16dp` tabs + right-flush `Atur` button
+        // Row 1: Symmetrically aligned category tabs + right-flush `Atur` button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -159,7 +102,7 @@ fun LookDrawer(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Row 2: Live-Thumbnail + Swatch Preset Strip directly below parent category tabs
+        // Row 2: Slim 1-line Leica filmstrip carousel
         PresetCarousel(
             presets = filteredPresets,
             activePresetId = activePresetId,
@@ -167,13 +110,38 @@ fun LookDrawer(
             previewThumbnails = previewThumbnails
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Row 3: M3 Expressive Split-Track Intensity Slider in prime thumb reach
-        GekkaExpressiveSlider(
-            value = tweak.intensity,
-            onValueChange = onIntensityChange,
-            modifier = Modifier.padding(horizontal = GekkaDimens.SpaceMd)
-        )
+        // Row 3: Quiet active 2-word situation hint + sleek Leica hairline intensity slider
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GekkaDimens.SpaceMd),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (activeSituation.isNotEmpty()) {
+                AnimatedContent(
+                    targetState = activeSituation,
+                    transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                    label = "look_drawer_situation"
+                ) { hint ->
+                    Text(
+                        text = hint,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = GekkaColors.TextSecondary.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 104.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+
+            GekkaExpressiveSlider(
+                value = tweak.intensity,
+                onValueChange = onIntensityChange,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }

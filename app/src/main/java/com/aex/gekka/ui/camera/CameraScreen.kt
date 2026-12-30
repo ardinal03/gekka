@@ -839,7 +839,6 @@ fun CameraScreen(
                             presets = state.presets,
                             activePresetId = state.activePreset.id,
                             activeTab = state.activePresetTab,
-                            tagline = GekkaStringMapper.presetTagline(state.activePreset),
                             tweak = state.tweak,
                             onSelectTab = { tab ->
                                 gekkaHaptics.dialTick()

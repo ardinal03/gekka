@@ -24,11 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -39,17 +37,18 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Material 3 Expressive Split-Track Vertical-Bar Slider (supports both unipolar `0f..1f` and
+ * Ultra-Minimal Leica/Halide Precision Hairline Slider (supports both unipolar `0f..1f` and
  * bipolar `-1f..1f` ranges):
- * - `16dp` split track (`8dp` outer semicircular caps, `2dp` inner cut corners separated by a
- *   crisp `6dp` gap around the vertical Amber handle) + 5 subtle stop dots.
- * - In bipolar mode, Warm Amber highlights outward from the neutral `0` center with a gentle
- *   magnetic snap-to-zero (`±0.035`) and mechanical micro-haptic detents.
- * - Clean right-aligned tabular readout.
+ * - Sleek `2.5dp` hairline track with Warm Amber active fill and crisp neutral center tick in
+ *   bipolar mode (zero chunky blocks or visual dot clutter).
+ * - Compact `12dp` precision circular thumb (`15dp` on drag) with pure-black separation ring,
+ *   magnetic snap-to-zero (`±0.018 * span`), and mechanical micro-haptic detents.
+ * - Quiet right-aligned tabular monospace readout.
  */
 @Composable
 fun GekkaExpressiveSlider(
@@ -72,30 +71,22 @@ fun GekkaExpressiveSlider(
     var isDragging by remember { mutableStateOf(false) }
     var lastHapticBucket by remember { mutableIntStateOf((fraction * 4f).roundToInt()) }
 
-    val handleWidth by animateDpAsState(
-        targetValue = if (isDragging) 3.dp else 4.dp,
-        animationSpec = spring(dampingRatio = 0.70f, stiffness = 520f),
-        label = "expr_handle_w"
+    val thumbRadius by animateDpAsState(
+        targetValue = if (isDragging) 7.5.dp else 6.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 540f),
+        label = "leica_slider_thumb_r"
     )
-    val handleHeight by animateDpAsState(
-        targetValue = if (isDragging) 36.dp else 32.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 480f),
-        label = "expr_handle_h"
-    )
-
-    val leftPath = remember { Path() }
-    val rightPath = remember { Path() }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(GekkaDimens.MinTouchTarget),
+            .height(38.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(GekkaDimens.MinTouchTarget)
+                .height(38.dp)
                 .semantics(mergeDescendants = true) {
                     progressBarRangeInfo = ProgressBarRangeInfo(clamped, valueRange)
                     if (enabled) {
@@ -150,140 +141,94 @@ fun GekkaExpressiveSlider(
                     }
                 }
         ) {
-            val trackH = 16.dp.toPx()
-            val outerR = CornerRadius(trackH / 2f, trackH / 2f)
-            val innerR = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-            val trackTop = (size.height - trackH) / 2f
-            val trackBottom = trackTop + trackH
+            val inset = 8.dp.toPx()
+            val trackH = 2.5.dp.toPx()
             val centerY = size.height / 2f
-
-            val inset = trackH / 2f
             val usableW = (size.width - inset * 2f).coerceAtLeast(1f)
-            val handleX = inset + fraction * usableW
+            val thumbX = inset + fraction * usableW
             val zeroX = inset + zeroFraction * usableW
-            val hW = handleWidth.toPx()
-            val hH = handleHeight.toPx()
-            val gap = 6.dp.toPx()
-            val halfClearance = hW / 2f + gap
-            val matteTrackColor = Color.White.copy(alpha = if (enabled) 0.14f else 0.08f)
-            val activeAccentColor = if (enabled) {
+
+            val inactiveColor = Color.White.copy(alpha = if (enabled) 0.16f else 0.08f)
+            val activeColor = if (enabled) {
                 GekkaColors.AccentAmber
             } else {
                 Color.White.copy(alpha = 0.24f)
             }
 
-            // 1. Left split segment (`0..leftEnd`)
-            val leftEnd = (handleX - halfClearance).coerceIn(0f, size.width)
-            if (leftEnd > 2.dp.toPx()) {
-                leftPath.reset()
-                leftPath.addRoundRect(
-                    RoundRect(
-                        left = 0f,
-                        top = trackTop,
-                        right = leftEnd,
-                        bottom = trackBottom,
-                        topLeftCornerRadius = outerR,
-                        bottomLeftCornerRadius = outerR,
-                        topRightCornerRadius = innerR,
-                        bottomRightCornerRadius = innerR
-                    )
+            // 1. Hairline inactive track
+            drawLine(
+                color = inactiveColor,
+                start = Offset(inset, centerY),
+                end = Offset(size.width - inset, centerY),
+                strokeWidth = trackH,
+                cap = StrokeCap.Round
+            )
+
+            // 2. Active Warm Amber hairline segment
+            val activeStartX = if (isBipolar) minOf(zeroX, thumbX) else inset
+            val activeEndX = if (isBipolar) maxOf(zeroX, thumbX) else thumbX
+            if (activeEndX - activeStartX > 0.5f) {
+                drawLine(
+                    color = activeColor,
+                    start = Offset(activeStartX, centerY),
+                    end = Offset(activeEndX, centerY),
+                    strokeWidth = trackH,
+                    cap = StrokeCap.Round
                 )
-                if (!isBipolar) {
-                    drawPath(path = leftPath, color = activeAccentColor)
-                } else {
-                    drawPath(path = leftPath, color = matteTrackColor)
-                    if (clamped > 0f && leftEnd > zeroX) {
-                        clipPath(leftPath) {
-                            drawRect(
-                                color = activeAccentColor,
-                                topLeft = Offset(zeroX, trackTop),
-                                size = Size(leftEnd - zeroX, trackH)
-                            )
-                        }
-                    }
-                }
             }
 
-            // 2. Right split segment (`rightStart..size.width`)
-            val rightStart = (handleX + halfClearance).coerceIn(0f, size.width)
-            if (size.width - rightStart > 2.dp.toPx()) {
-                rightPath.reset()
-                rightPath.addRoundRect(
-                    RoundRect(
-                        left = rightStart,
-                        top = trackTop,
-                        right = size.width,
-                        bottom = trackBottom,
-                        topLeftCornerRadius = innerR,
-                        bottomLeftCornerRadius = innerR,
-                        topRightCornerRadius = outerR,
-                        bottomRightCornerRadius = outerR
-                    )
+            // 3. Crisp center zero-tick (bipolar only, zero extra stop dots)
+            if (isBipolar) {
+                val tickW = 1.5.dp.toPx()
+                val tickH = 8.dp.toPx()
+                drawRoundRect(
+                    color = Color.White.copy(alpha = if (enabled) 0.42f else 0.18f),
+                    topLeft = Offset(zeroX - tickW / 2f, centerY - tickH / 2f),
+                    size = Size(tickW, tickH),
+                    cornerRadius = CornerRadius(tickW / 2f, tickW / 2f)
                 )
-                drawPath(path = rightPath, color = matteTrackColor)
-                if (isBipolar && clamped < 0f && zeroX > rightStart) {
-                    clipPath(rightPath) {
-                        drawRect(
-                            color = activeAccentColor,
-                            topLeft = Offset(rightStart, trackTop),
-                            size = Size(zeroX - rightStart, trackH)
-                        )
-                    }
-                }
             }
 
-            // 3. Five subtle stop dots (`0%, 25%, 50%, 75%, 100%`)
-            val dotRadius = 2.dp.toPx()
-            val dotClearance = halfClearance + 3.dp.toPx()
-            for (step in 0..4) {
-                val frac = step / 4f
-                val dotX = inset + frac * usableW
-                if (abs(dotX - handleX) > dotClearance) {
-                    val isOnActive = if (!isBipolar) {
-                        dotX < handleX
-                    } else {
-                        (clamped > 0f && dotX in zeroX..leftEnd) ||
-                            (clamped < 0f && dotX in rightStart..zeroX)
-                    }
-                    drawCircle(
-                        color = if (isOnActive) {
-                            Color(0xFF14110B).copy(alpha = 0.72f)
-                        } else {
-                            Color.White.copy(alpha = 0.42f)
-                        },
-                        radius = dotRadius,
-                        center = Offset(dotX, centerY)
-                    )
-                }
+            // 4. Precision circular thumb with subtle dark separation halo
+            val r = thumbRadius.toPx()
+            if (isDragging && enabled) {
+                drawCircle(
+                    color = GekkaColors.AccentAmber.copy(alpha = 0.18f),
+                    radius = r + 5.dp.toPx(),
+                    center = Offset(thumbX, centerY)
+                )
             }
-
-            // 4. Vertical pill handle (Warm Amber when enabled, muted graphite when disabled)
-            drawRoundRect(
-                color = activeAccentColor,
-                topLeft = Offset(handleX - hW / 2f, centerY - hH / 2f),
-                size = Size(hW, hH),
-                cornerRadius = CornerRadius(hW / 2f, hW / 2f)
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.82f),
+                radius = r + 1.5.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+            drawCircle(
+                color = activeColor,
+                radius = r,
+                center = Offset(thumbX, centerY)
             )
         }
 
         if (showValueLabel) {
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
             Text(
                 text = formatValue(clamped),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
                     fontFeatureSettings = "tnum"
                 ),
                 color = when {
-                    !enabled -> GekkaColors.TextPrimary.copy(alpha = 0.36f)
+                    !enabled -> GekkaColors.TextPrimary.copy(alpha = 0.34f)
                     isDragging || (isBipolar && abs(clamped) > 0.005f) -> GekkaColors.AccentAmber
-                    else -> GekkaColors.TextPrimary.copy(alpha = 0.90f)
+                    else -> GekkaColors.TextPrimary.copy(alpha = 0.74f)
                 },
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.widthIn(min = 44.dp)
+                modifier = Modifier.widthIn(min = 38.dp)
             )
         }
     }

@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -29,7 +29,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,19 +52,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CameraPreset
-import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 
-private val PRESET_CARD_WIDTH = 96.dp
+private val PRESET_TILE_WIDTH = 74.dp
+private val PRESET_THUMB_HEIGHT = 54.dp
 private val PRESET_CARD_SPACING = 8.dp
-private val PRESET_CARD_SHAPE = RoundedCornerShape(12.dp)
+private val PRESET_THUMB_SHAPE = RoundedCornerShape(8.dp)
 
 /**
- * Compact Color-Swatch Preset Strip shared by [LookDrawer] & Gallery Re-Preset Editor:
- * - Each preset renders a curated multi-stop tone swatch reflecting its real color character
- *   plus a clean 1-line preset name (zero redundant category text).
- * - Opens centered on the active preset on frame 0 and animates smoothly on selection.
+ * Ultra-Minimal Leica Filmstrip Preset Carousel shared by [LookDrawer], Gallery Re-Preset Editor,
+ * and Batch Studio:
+ * - Compact frameless `74×54dp` live-graded thumbnail (or curated tone swatch fallback) with a
+ *   crisp `1.5dp` Warm Amber outline strictly on the active preset.
+ * - Single clean 1-line preset name underneath (zero stacked subtitles or heavy card boxes).
+ * - Opens centered on the active preset on frame 0 and glides smoothly on selection.
  */
 @Composable
 fun PresetCarousel(
@@ -76,7 +77,7 @@ fun PresetCarousel(
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
-        val cardWidthPx = with(density) { PRESET_CARD_WIDTH.roundToPx() }
+        val cardWidthPx = with(density) { PRESET_TILE_WIDTH.roundToPx() }
         val gapPx = with(density) { PRESET_CARD_SPACING.roundToPx() }
         val padPx = with(density) { GekkaDimens.SpaceMd.roundToPx() }
         val viewportWidthPx = with(density) { maxWidth.roundToPx() }
@@ -136,42 +137,37 @@ private fun PresetSwatchCard(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.94f else 1.0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 560f),
+        animationSpec = spring(dampingRatio = 0.64f, stiffness = 560f),
         label = "preset_card_scale"
     )
+    val thumbAlpha by animateFloatAsState(
+        targetValue = if (isSelected) 1.0f else 0.84f,
+        animationSpec = tween(150),
+        label = "preset_thumb_alpha"
+    )
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.09f),
-        animationSpec = tween(160),
+        targetValue = if (isSelected) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.08f),
+        animationSpec = tween(150),
         label = "preset_border_color"
     )
     val titleColor by animateColorAsState(
-        targetValue = if (isSelected) GekkaColors.AccentAmber else GekkaColors.TextPrimary.copy(alpha = 0.90f),
-        animationSpec = tween(160),
+        targetValue = if (isSelected) GekkaColors.AccentAmber else GekkaColors.TextPrimary.copy(alpha = 0.78f),
+        animationSpec = tween(150),
         label = "preset_title_color"
     )
     val swatchColors = remember(preset.id) { presetSwatchColors(preset.id) }
 
     Column(
         modifier = Modifier
-            .width(PRESET_CARD_WIDTH)
+            .width(PRESET_TILE_WIDTH)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(PRESET_CARD_SHAPE)
-            .background(if (isSelected) Color(0xFF1A1712) else Color(0xFF141417))
-            .border(
-                width = if (isSelected) 1.5.dp else 0.75.dp,
-                color = borderColor,
-                shape = PRESET_CARD_SHAPE
-            )
             .selectable(
                 selected = isSelected,
                 interactionSource = interaction,
-                indication = ripple(
-                    bounded = true,
-                    color = GekkaColors.AccentAmber.copy(alpha = 0.24f)
-                ),
+                indication = null,
                 role = Role.Tab,
                 onClick = onClick
             ),
@@ -180,13 +176,20 @@ private fun PresetSwatchCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(PRESET_THUMB_HEIGHT)
+                .graphicsLayer { alpha = thumbAlpha }
+                .clip(PRESET_THUMB_SHAPE)
                 .background(
                     Brush.linearGradient(
                         colors = swatchColors,
                         start = Offset.Zero,
-                        end = Offset(240f, 128f)
+                        end = Offset(200f, 150f)
                     )
+                )
+                .border(
+                    width = if (isSelected) 1.5.dp else 0.5.dp,
+                    color = borderColor,
+                    shape = PRESET_THUMB_SHAPE
                 )
         ) {
             val validThumb = thumbnail?.takeIf { !it.isRecycled }
@@ -208,44 +211,25 @@ private fun PresetSwatchCard(
             }
         }
 
+        Spacer(modifier = Modifier.height(5.dp))
+
         val labelText = if (preset.isOriginal) {
             stringResource(R.string.preset_original_name)
         } else {
             preset.name
         }
-        val situationTag = stringResource(GekkaStringMapper.presetSituationRes(preset))
         Text(
             text = labelText,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.5.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.5.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                letterSpacing = 0.1.sp
             ),
             color = titleColor,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 1.dp)
-        )
-        Text(
-            text = situationTag,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 0.1.sp
-            ),
-            color = if (isSelected) {
-                GekkaColors.AccentAmber.copy(alpha = 0.80f)
-            } else {
-                GekkaColors.TextSecondary.copy(alpha = 0.82f)
-            },
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 5.dp, end = 5.dp, bottom = 6.dp)
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }

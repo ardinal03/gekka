@@ -174,7 +174,6 @@ fun PhotoEditorScreen(
                         presets = state.presets,
                         activePresetId = state.activePreset.id,
                         activeTab = state.activePresetTab,
-                        tagline = GekkaStringMapper.presetTagline(state.activePreset),
                         intensity = state.tweak.intensity,
                         onSelectTab = viewModel::selectPresetTab,
                         onSelectPreset = viewModel::selectPreset,

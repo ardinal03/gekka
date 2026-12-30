@@ -192,7 +192,8 @@
     <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_video_delete_failed">Gagal menghapus video</string>
     <string name="editor_empty_gallery">Belum ada foto Gekka</string>
-    <string name="cd_pick_other_photo">Pilih foto lain dari Galeri</string>
+    <string name="cd_gallery_more_actions">Menu studio lainnya</string>
+    <string name="gallery_menu_pick_photo">Pilih Foto Lain</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="preset_original_name">Asli</string>
     <string name="editor_badge_edited">EDIT</string>
@@ -347,7 +348,6 @@
     <string name="collage_export_failed">Gagal menyimpan kolase</string>
 
     <!-- v3.6 Batch Preset Studio, External Share & App Shortcuts -->
-    <string name="cd_open_batch">Edit Banyak</string>
     <string name="batch_title">Edit Banyak</string>
     <string name="batch_count_badge">%1$d/%2$d</string>
     <plurals name="batch_photo_count">

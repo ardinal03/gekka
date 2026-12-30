@@ -4,6 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
@@ -58,12 +65,12 @@ import com.aex.gekka.ui.camera.components.FeedbackBanner
 import com.aex.gekka.ui.camera.components.PresetCarousel
 import com.aex.gekka.ui.camera.components.PresetTabRow
 import com.aex.gekka.ui.editor.components.EditorEffectsPane
+import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.GekkaExpressiveSlider
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /**
  * Full-screen Batch Preset Studio (`v3.6-C`):
@@ -136,7 +143,19 @@ fun BatchEditScreen(
                     )
                     if (state.photoUris.isNotEmpty()) {
                         Text(
-                            text = pluralStringResource(R.plurals.batch_photo_count, state.photoUris.size, state.photoUris.size),
+                            text = "${
+                                pluralStringResource(
+                                    R.plurals.batch_photo_count,
+                                    state.photoUris.size,
+                                    state.photoUris.size
+                                )
+                            } · ${
+                                stringResource(
+                                    R.string.batch_count_badge,
+                                    state.photoUris.size,
+                                    GekkaConstants.Storage.MAX_BATCH_PHOTOS
+                                )
+                            }",
                             style = MaterialTheme.typography.labelSmall,
                             color = GekkaColors.TextSecondary
                         )
@@ -266,26 +285,40 @@ fun BatchEditScreen(
                             },
                             previewThumbnails = state.presetThumbnails
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         val isOriginal = state.activePreset.isOriginal
+                        val activeSituation = stringResource(GekkaStringMapper.presetSituationRes(state.activePreset))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = GekkaDimens.SpaceMd),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AnimatedContent(
+                                targetState = activeSituation,
+                                transitionSpec = { fadeIn(tween(140)).togetherWith(fadeOut(tween(90))) },
+                                label = "batch_preset_situation"
+                            ) { hint ->
+                                Text(
+                                    text = hint,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = if (isOriginal) {
+                                        GekkaColors.TextSecondary.copy(alpha = 0.48f)
+                                    } else {
+                                        GekkaColors.TextSecondary.copy(alpha = 0.80f)
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 104.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
                             GekkaExpressiveSlider(
                                 value = if (isOriginal) 0f else state.intensity,
                                 onValueChange = viewModel::updateIntensity,
                                 valueRange = 0f..1f,
                                 enabled = !isOriginal,
                                 modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "${if (isOriginal) 0 else (state.intensity * 100f).roundToInt()}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isOriginal) GekkaColors.TextSecondary.copy(alpha = 0.45f) else GekkaColors.AccentAmber
                             )
                         }
                     }

@@ -36,12 +36,12 @@ max_lines: 180
 
 | Component | Purpose & Contract |
 | :--- | :--- |
-| **`GekkaExpressiveSlider`** | Material 3 Expressive `16dp` split-track vertical-bar slider (`4dp×32dp` -> `3dp×36dp` on drag, 5 stop dots + haptic detents, unipolar `0..1` & bipolar `-1..1` with magnetic snap-to-zero, disabled/dimmed state support for Editor `Original`). |
+| **`GekkaExpressiveSlider`** | Ultra-minimal Leica/Halide `2.5dp` hairline slider (`12dp` -> `15dp` circular Amber thumb with black separation halo, bipolar center tick with zero stop-dot clutter, magnetic snap-to-zero, haptic detents, disabled/dimmed state for Editor `Original`). |
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
 | **`GekkaEditorialDialog` / `ExternalSaveCompleteOverlay`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer) & post-save `Bagikan` / `Selesai` overlay shown when `EditorActivity`/`CollageActivity` finish an external Share/Shortcut session. |
 | **`GekkaHaptics`** | API 31+ linear X-axis motor micro-detents (`PRIMITIVE_LOW_TICK`/`PRIMITIVE_TICK`/`PRIMITIVE_CLICK` via `VibrationAttributes.USAGE_TOUCH`, strictly honoring system haptic settings) for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
-| **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp cards with **live-graded photo/viewfinder thumbnails** crossfading over fallback swatches, **2-word situation micro-tags**, & frame-0 active centering). |
+| **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer`, Editor `EditorPresetPane` & `BatchEditScreen` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; frameless `74×54dp` live-graded thumbnails + single 1-line preset name, with the active preset's 2-word situation hint shown quietly inline beside the hairline intensity slider). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 

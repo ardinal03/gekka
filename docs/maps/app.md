@@ -25,7 +25,7 @@ max_lines: 140
 | `BatchEditActivity.kt` | `BatchEditActivity` | Opaque AMOLED `#000000` `singleTop` Batch Preset Studio (`ACTION_SEND_MULTIPLE` share-all & Gallery handoff) |
 | `ui/theme/GekkaTheme.kt` | `GekkaTheme`, `GekkaColors`, `GekkaDimens`, `GekkaTypography` | Dark AMOLED palette, spacing & offline Plus Jakarta Sans + JetBrains Mono typography |
 | `ui/theme/GekkaSlider.kt` | `GekkaSlider` | Sleek 3dp Warm-Amber Leica/Halide slider |
-| `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | M3 Expressive split-track vertical-bar slider (unipolar/bipolar, disabled dimmed state, 1.3x safe) |
+| `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | Ultra-minimal `2.5dp` Leica hairline slider (unipolar/bipolar, circular Amber thumb, disabled state) |
 | `ui/theme/GekkaBottomSheet.kt` | `GekkaBottomSheet` | In-hierarchy editorial bottom sheet (`scrimAlpha`, `BackHandler`, drag dismiss) |
 | `ui/theme/GekkaDialog.kt` / `ExternalSaveCompleteOverlay.kt` | `GekkaEditorialDialog`, `ExternalSaveCompleteOverlay` | Bespoke obsidian modal & external-share post-save `Bagikan`/`Selesai` overlay |
 | `ui/theme/GekkaHaptics.kt` | `GekkaHaptics`, `rememberGekkaHaptics` | API 31+ linear X-axis motor micro-detents (`USAGE_TOUCH`, system haptic compliant) |
@@ -47,8 +47,8 @@ max_lines: 140
 | `components/AdaptiveLensPills.kt` | `AdaptiveLensPills` | Right-center thumb-zone Vertical Zoom Rail (`10x..0.6x`) + tactile haptic tick ruler |
 | `components/PresetTabRow.kt` | `PresetTabRow` | Shared `48dp` underlined tab bar (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, `Kustom`) |
 | `components/DateStampOverlayPreview.kt` | `DateStampOverlayPreview` | Live orientation-aware retro amber `'YY MM DD` Compose viewfinder overlay (Photo only) |
-| `components/PresetCarousel.kt` | `PresetCarousel` | Shared `96dp` preset strip with live-graded photo/viewfinder thumbnails (fallback swatch), 2-word situation tags & Warm Amber border |
-| `components/LookDrawer.kt` | `LookDrawer` | Compact 3-row Camera Filter Studio (`PresetTabRow` + `Atur`, `PresetCarousel`, `GekkaExpressiveSlider`) |
+| `components/PresetCarousel.kt` | `PresetCarousel` | Shared frameless `74×54dp` Leica filmstrip with live-graded thumbnails, 1-line name & Warm Amber active outline |
+| `components/LookDrawer.kt` | `LookDrawer` | Ultra-minimal 3-row Camera Filter Studio (`PresetTabRow` + `Atur`, `PresetCarousel`, active hint + hairline slider) |
 | `components/SmartHintChip.kt` | `SmartHintChip` | Background-free whisper Smart Hint (pulsing Amber dot, tap-apply, swipe-dismiss) |
 | `components/CameraBottomDock.kt` | `BottomLookAndMenuRow`, `BottomModeRow`, `BottomThumbBar` | Zero-pill thumb deck (immovable `78dp` Shutter, Flip `180°`, Preview + progress ring, `FOTO VIDEO`) |
 | `components/SimpleTweakSheet.kt` | `SimpleTweakSheet` | Clear-scrim (`scrimAlpha = 0f`) 3-slider fine-tune sheet with progressive `Reset` + `Simpan` |
@@ -68,7 +68,7 @@ max_lines: 140
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + `MediaPlayer` controller (`ContentScale.Fit` matrix, `prepareAsync` state sync, paused scrub frame reveal) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap & floating scrubber strip |
-| `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, Collage + Photo Picker actions, parted filmstrip & `Share · Edit · Info · Delete` bar |
+| `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, single `+` studio menu (Pick/Collage/Batch), parted filmstrip & 4-icon bar |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
 | `components/EditorTopBar.kt` | `EditorTopBar` | Floating `← · Undo · Redo` (left) \| `Kembalikan · Simpan Preset (when edited) · Simpan` (right, zero dropdowns) |
 | `components/EditorPhotoCanvas.kt` | `EditorPhotoCanvas` | Edge-to-edge canvas with 120Hz split-wipe (auto-gated during crop/rotate), Pinch-Zoom & Pan |

@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,7 +45,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -172,23 +176,86 @@ fun GalleryPreviewTopBar(
             }
         }
 
-        PreviewIconAction(
-            icon = Icons.Outlined.AutoAwesomeMotion,
-            contentDescription = stringResource(R.string.cd_open_batch),
-            onClick = onOpenBatch
-        )
+        var studioMenuExpanded by remember { mutableStateOf(false) }
+        Box {
+            PreviewIconAction(
+                icon = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.cd_gallery_more_actions),
+                onClick = { studioMenuExpanded = true }
+            )
 
-        PreviewIconAction(
-            icon = Icons.Outlined.DashboardCustomize,
-            contentDescription = stringResource(R.string.cd_open_collage),
-            onClick = onOpenCollage
-        )
-
-        PreviewIconAction(
-            icon = Icons.Outlined.PhotoLibrary,
-            contentDescription = stringResource(R.string.cd_pick_other_photo),
-            onClick = onPickOtherPhoto
-        )
+            DropdownMenu(
+                expanded = studioMenuExpanded,
+                onDismissRequest = { studioMenuExpanded = false },
+                containerColor = Color(0xFF141417),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f))
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.gallery_menu_pick_photo),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GekkaColors.TextPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    onClick = {
+                        studioMenuExpanded = false
+                        onPickOtherPhoto()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.cd_open_collage),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GekkaColors.TextPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.DashboardCustomize,
+                            contentDescription = null,
+                            tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    onClick = {
+                        studioMenuExpanded = false
+                        onOpenCollage()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = stringResource(R.string.batch_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GekkaColors.TextPrimary
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesomeMotion,
+                            contentDescription = null,
+                            tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                    },
+                    onClick = {
+                        studioMenuExpanded = false
+                        onOpenBatch()
+                    }
+                )
+            }
+        }
     }
 }
 
