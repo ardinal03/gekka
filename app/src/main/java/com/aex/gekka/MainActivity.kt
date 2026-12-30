@@ -97,7 +97,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyShortcutIntentIfPresent(launchIntent: Intent?) {
-        if (launchIntent?.action == ACTION_SHORTCUT_VIDEO) {
+        if (launchIntent?.action == ACTION_SHORTCUT_VIDEO &&
+            !cameraViewModel.uiState.value.isRecordingVideo
+        ) {
             cameraViewModel.setCaptureMode(CaptureMode.VIDEO)
         }
     }
@@ -120,11 +122,7 @@ class MainActivity : ComponentActivity() {
         ) {
             consumedVolumeKeys.add(keyCode)
             if (event?.repeatCount == 0) {
-                val hasAudio = ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-                cameraViewModel.onVolumeShutterPressed(hasAudioPermission = hasAudio)
+                cameraViewModel.requestVolumeShutter()
             }
             return true
         }

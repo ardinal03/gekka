@@ -30,6 +30,8 @@ internal data class RequestConfigSnapshot(
     val isoRange: IntRange,
     val shutterRangeNanos: LongRange,
     val maxFocusDiopters: Float,
+    val fallbackManualIso: Int = CaptureRequestConfigurator.FALLBACK_MANUAL_ISO,
+    val fallbackManualShutterNanos: Long = CaptureRequestConfigurator.FALLBACK_MANUAL_SHUTTER_NANOS,
     val flashMode: FlashMode,
     val proOverrides: ProOverrides,
     val afRegion: MeteringRectangle?,
@@ -47,8 +49,8 @@ internal data class RequestConfigSnapshot(
 internal object CaptureRequestConfigurator {
 
     private const val STILL_JPEG_QUALITY: Byte = 96
-    private const val FALLBACK_MANUAL_ISO = 200
-    private const val FALLBACK_MANUAL_SHUTTER_NANOS = 16_666_666L
+    const val FALLBACK_MANUAL_ISO = 200
+    const val FALLBACK_MANUAL_SHUTTER_NANOS = 16_666_666L
 
     fun applyPreviewParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
         val allowed = config.supportedKeys
@@ -186,8 +188,8 @@ internal object CaptureRequestConfigurator {
             val iso = config.proOverrides.iso
             val shutter = config.proOverrides.shutterTimeNanos
             if (iso != null || shutter != null) {
-                val safeIso = (iso ?: FALLBACK_MANUAL_ISO).coerceIn(config.isoRange.first, config.isoRange.last)
-                val safeShutter = (shutter ?: FALLBACK_MANUAL_SHUTTER_NANOS)
+                val safeIso = (iso ?: config.fallbackManualIso).coerceIn(config.isoRange.first, config.isoRange.last)
+                val safeShutter = (shutter ?: config.fallbackManualShutterNanos)
                     .coerceIn(config.shutterRangeNanos.first, config.shutterRangeNanos.last)
                 setIfSupported(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
                 setIfSupported(CaptureRequest.SENSOR_SENSITIVITY, safeIso)

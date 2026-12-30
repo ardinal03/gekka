@@ -258,7 +258,7 @@ class GekkaAppContainer(private val appContext: Context) {
         onPlayVideoStartSound = shutterSound::playVideoStart,
         onPlayVideoStopSound = shutterSound::playVideoStop,
         isShutterSoundMandatory = shutterSound::isMandatoryByRegion,
-        onReleaseShutterSound = shutterSound::release,
+        onReleaseShutterSound = {},
         startVideoRecording = startVideoRecording,
         pauseVideoRecording = pauseVideoRecording,
         resumeVideoRecording = resumeVideoRecording,
@@ -370,6 +370,7 @@ class GekkaAppContainer(private val appContext: Context) {
             },
             resolveDisplayName = ::resolveContentDisplayName,
             resolveFileSizeBytes = ::resolveContentSizeBytes,
+            resolveMediaDimensions = { uriStr -> galleryPhotoReader.readUprightDimensions(uriStr.toUri()) },
             renderPresetThumbnails = { fullBitmap, presets ->
                 val seed = presetThumbnailRenderer.createSquareSeed(fullBitmap)
                     ?: return@GalleryEditorViewModel emptyMap()

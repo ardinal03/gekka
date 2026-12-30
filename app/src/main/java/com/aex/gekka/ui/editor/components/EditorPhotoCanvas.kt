@@ -250,7 +250,7 @@ fun EditorPhotoCanvas(
                                 }
                             } else {
                                 val activePointer = event.changes.first { it.pressed }
-                                if (!splitActive) {
+                                if (!splitActive && latestAllowSplitCompare) {
                                     val dx = abs(activePointer.position.x - downPos.x)
                                     val dy = abs(activePointer.position.y - downPos.y)
                                     if (dx > touchSlop && dx >= dy) {

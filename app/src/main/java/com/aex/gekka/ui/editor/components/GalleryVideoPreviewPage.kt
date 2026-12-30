@@ -144,8 +144,8 @@ fun GalleryVideoPreviewPage(
                 userPaused = false
                 isMuted = true
             }
-        } else if (!surfaceMounted && !userPaused) {
-            delay(180L)
+        } else if (!surfaceMounted && (!userPaused || positionMs > 0)) {
+            delay(if (userPaused) 40L else 180L)
             surfaceMounted = true
         }
     }

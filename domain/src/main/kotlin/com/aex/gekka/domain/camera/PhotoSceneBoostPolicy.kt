@@ -23,11 +23,13 @@ object PhotoSceneBoostPolicy {
         supportedExtensions: Set<ExtensionMode>,
         captureMode: CaptureMode,
         flashMode: FlashMode,
-        hasManualProOverrides: Boolean
+        hasManualProOverrides: Boolean,
+        activeLens: LensType = LensType.WIDE
     ): List<PhotoSceneBoost> {
         if (captureMode != CaptureMode.PHOTO ||
             flashMode != FlashMode.OFF ||
-            hasManualProOverrides
+            hasManualProOverrides ||
+            activeLens == LensType.FRONT
         ) {
             return listOf(PhotoSceneBoost.STANDARD)
         }

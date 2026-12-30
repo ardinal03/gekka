@@ -131,7 +131,8 @@
     <string name="settings_rename_title">Ubah Nama Preset</string>
     <string name="settings_rename_hint">Nama baru preset</string>
     <string name="settings_delete_confirm_title">Hapus Preset?</string>
-    <string name="settings_delete_confirm_body">Preset \"%1$s\" dan file LUT terkait akan dihapus permanen.</string>
+    <string name="settings_delete_confirm_body">Preset \"%1$s\" akan dihapus permanen.</string>
+    <string name="settings_delete_confirm_body_lut">Preset \"%1$s\" dan file LUT .cube terkait akan dihapus permanen.</string>
     <string name="action_delete">Hapus</string>
     <string name="cd_rename_preset">Ubah nama preset</string>
     <string name="cd_delete_preset">Hapus preset</string>

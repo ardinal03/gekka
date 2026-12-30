@@ -98,6 +98,7 @@ data class CameraUiState(
     val isSettingsSheetOpen: Boolean = false,
     val presetSwipeBannerName: String? = null,
     val presetSwipeBannerId: Long = 0L,
+    val volumeShutterEventSeq: Long = 0L,
     val feedback: CameraFeedback? = null,
     val feedbackId: Long = 0L
 )

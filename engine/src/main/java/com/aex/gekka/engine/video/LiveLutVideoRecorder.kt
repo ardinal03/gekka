@@ -141,6 +141,14 @@ class LiveLutVideoRecorder(
                 _recordingState.value = VideoRecordingState.Error("Encoder error ($what/$extra)")
                 abortActiveRecorderAsync(mr)
             }
+            recorder.setOnInfoListener { mr, what, extra ->
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED ||
+                    what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
+                ) {
+                    _recordingState.value = VideoRecordingState.Error("Recording limit reached ($what/$extra)")
+                    abortActiveRecorderAsync(mr)
+                }
+            }
             if (withAudio) {
                 recorder.setAudioSource(MediaRecorder.AudioSource.CAMCORDER)
             }

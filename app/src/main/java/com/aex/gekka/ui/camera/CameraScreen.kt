@@ -179,6 +179,38 @@ fun CameraScreen(
         uri?.let { onOpenGalleryEditor(MediaUri(it.toString())) }
     }
 
+    val triggerPrimaryShutter = {
+        if (state.captureMode == CaptureMode.PHOTO) {
+            gekkaHaptics.shutterPress()
+            viewModel.onPhotoShutterClicked()
+        } else if (state.isRecordingVideo) {
+            gekkaHaptics.videoStop()
+            viewModel.toggleVideoRecording(hasAudioPermission = false)
+        } else {
+            gekkaHaptics.shutterPress()
+            if (!state.recordVideoAudio) {
+                viewModel.toggleVideoRecording(hasAudioPermission = false)
+            } else {
+                val hasAudio = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasAudio || audioDeclinedThisSession) {
+                    viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
+                } else {
+                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+    }
+    val latestTriggerPrimaryShutter by rememberUpdatedState(triggerPrimaryShutter)
+
+    LaunchedEffect(state.volumeShutterEventSeq) {
+        if (state.volumeShutterEventSeq > 0L && hasCameraPermission) {
+            latestTriggerPrimaryShutter()
+        }
+    }
+
     LaunchedEffect(pendingVideoWithAudio, isHostResumed) {
         val withAudio = pendingVideoWithAudio
         if (withAudio != null && isHostResumed) {
@@ -939,30 +971,7 @@ fun CameraScreen(
                     }
                 },
                 onGalleryThumbBoundsChanged = onGalleryThumbBoundsChanged,
-                onShutterClick = {
-                    if (state.captureMode == CaptureMode.PHOTO) {
-                        gekkaHaptics.shutterPress()
-                        viewModel.onPhotoShutterClicked()
-                    } else if (state.isRecordingVideo) {
-                        gekkaHaptics.videoStop()
-                        viewModel.toggleVideoRecording(hasAudioPermission = false)
-                    } else {
-                        gekkaHaptics.shutterPress()
-                        if (!state.recordVideoAudio) {
-                            viewModel.toggleVideoRecording(hasAudioPermission = false)
-                        } else {
-                            val hasAudio = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (hasAudio || audioDeclinedThisSession) {
-                                viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
-                            } else {
-                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        }
-                    }
-                },
+                onShutterClick = triggerPrimaryShutter,
                 onPauseResumeClick = {
                     gekkaHaptics.presetDetent()
                     viewModel.togglePauseVideoRecording()

@@ -116,6 +116,7 @@ class CameraViewModel(
     private var lastFlipTimestampMs: Long = 0L
     private var feedbackSeq: Long = 0L
     private var swipeBannerSeq: Long = 0L
+    private var volumeShutterSeq: Long = 0L
     private var recordingTimerJob: Job? = null
     private var captureJob: Job? = null
     private var lutLoadJob: Job? = null
@@ -290,7 +291,8 @@ class CameraViewModel(
                 supportedExtensions = caps.supportedExtensions,
                 captureMode = state.captureMode,
                 flashMode = state.flashMode,
-                hasManualProOverrides = hasManualProOverrides(state.proOverrides)
+                hasManualProOverrides = hasManualProOverrides(state.proOverrides),
+                activeLens = state.activeLens
             )
             val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
                 requested = state.activeSceneBoost,
@@ -394,7 +396,8 @@ class CameraViewModel(
                     supportedExtensions = cameraGateway.capabilities.value.supportedExtensions,
                     captureMode = postSettingsState.captureMode,
                     flashMode = postSettingsState.flashMode,
-                    hasManualProOverrides = hasManualProOverrides(proToApply)
+                    hasManualProOverrides = hasManualProOverrides(proToApply),
+                    activeLens = postSettingsState.activeLens
                 )
                 val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
                     requested = postSettingsState.activeSceneBoost,
@@ -575,7 +578,8 @@ class CameraViewModel(
             supportedExtensions = cameraGateway.capabilities.value.supportedExtensions,
             captureMode = state.captureMode,
             flashMode = state.flashMode,
-            hasManualProOverrides = hasManualProOverrides(state.proOverrides)
+            hasManualProOverrides = hasManualProOverrides(state.proOverrides),
+            activeLens = state.activeLens
         )
         val resolved = PhotoSceneBoostPolicy.resolveEffectiveBoost(state.activeSceneBoost, available)
         val wasActiveBoostReset = resolved == PhotoSceneBoost.STANDARD &&
@@ -1050,8 +1054,7 @@ class CameraViewModel(
                     _uiState.update { it.copy(activeHint = null) }
                     return
                 }
-                cameraGateway.setFlashMode(FlashMode.ON)
-                _uiState.update { it.copy(flashMode = FlashMode.ON) }
+                setFlashMode(FlashMode.ON)
             }
             is SmartHintAction.ApplyPreset -> {
                 _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
@@ -1080,6 +1083,11 @@ class CameraViewModel(
         return !s.isSettingsSheetOpen &&
             !s.isSavePresetDialogOpen &&
             !s.isTweakSheetOpen
+    }
+
+    fun requestVolumeShutter() {
+        if (!canHandleVolumeShutter()) return
+        _uiState.update { it.copy(volumeShutterEventSeq = ++volumeShutterSeq) }
     }
 
     fun onVolumeShutterPressed(hasAudioPermission: Boolean) {
@@ -1296,11 +1304,13 @@ class CameraViewModel(
                     val rot = ((rotationDeg % 360) + 360) % 360
                     if (rot != 0 || shouldUnmirrorFront) {
                         val matrix = Matrix().apply {
-                            if (shouldUnmirrorFront) {
-                                preScale(-1f, 1f, rawBitmap.width * 0.5f, rawBitmap.height * 0.5f)
-                            }
                             if (rot != 0) {
                                 postRotate(rot.toFloat())
+                            }
+                            if (shouldUnmirrorFront) {
+                                val rotW = if (rot == 90 || rot == 270) rawBitmap.height else rawBitmap.width
+                                val rotH = if (rot == 90 || rot == 270) rawBitmap.width else rawBitmap.height
+                                postScale(-1f, 1f, rotW * 0.5f, rotH * 0.5f)
                             }
                         }
                         oriented = Bitmap.createBitmap(

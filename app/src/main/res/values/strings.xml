@@ -131,7 +131,8 @@
     <string name="settings_rename_title">Rename Preset</string>
     <string name="settings_rename_hint">New preset name</string>
     <string name="settings_delete_confirm_title">Delete Preset?</string>
-    <string name="settings_delete_confirm_body">Preset \"%1$s\" and its linked LUT file will be permanently deleted.</string>
+    <string name="settings_delete_confirm_body">Preset \"%1$s\" will be permanently deleted.</string>
+    <string name="settings_delete_confirm_body_lut">Preset \"%1$s\" and its linked .cube LUT file will be permanently deleted.</string>
     <string name="action_delete">Delete</string>
     <string name="cd_rename_preset">Rename preset</string>
     <string name="cd_delete_preset">Delete preset</string>

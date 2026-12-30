@@ -134,6 +134,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             MediaStore.Video.Media.DATE_ADDED,
             MediaStore.Video.Media.WIDTH,
             MediaStore.Video.Media.HEIGHT,
+            MediaStore.Video.Media.ORIENTATION,
             MediaStore.Video.Media.DURATION
         )
         val queryArgs = buildGekkaQueryArgs(
@@ -155,6 +156,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                 val dateAddedIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
                 val widthIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.WIDTH)
                 val heightIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.HEIGHT)
+                val orientationIdx = cursor.getColumnIndex(MediaStore.Video.Media.ORIENTATION)
                 val durationIdx = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
 
                 while (cursor.moveToNext() && items.size < limit) {
@@ -164,6 +166,11 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     val rawAddedSec = cursor.getLong(dateAddedIdx)
                     val resolvedDateMs = if (rawTaken > 0L) rawTaken else rawAddedSec * 1_000L
                     val sortKeySec = if (rawAddedSec > 0L) rawAddedSec else resolvedDateMs / 1_000L
+                    val rawW = cursor.getInt(widthIdx)
+                    val rawH = cursor.getInt(heightIdx)
+                    val rot = if (orientationIdx >= 0) ((cursor.getInt(orientationIdx) % 360) + 360) % 360 else 0
+                    val uprightW = if (rot == 90 || rot == 270) rawH else rawW
+                    val uprightH = if (rot == 90 || rot == 270) rawW else rawH
                     items += IndexedGalleryItem(
                         dateAddedSec = sortKeySec,
                         item = GalleryPhotoItem(
@@ -171,8 +178,8 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                             uri = MediaUri(uri.toString()),
                             displayName = cursor.getString(nameIdx) ?: "VID_$id",
                             dateTakenMs = resolvedDateMs,
-                            width = cursor.getInt(widthIdx),
-                            height = cursor.getInt(heightIdx),
+                            width = uprightW,
+                            height = uprightH,
                             isVideo = true,
                             durationMs = cursor.getLong(durationIdx).coerceAtLeast(0L)
                         )
@@ -210,6 +217,64 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
     fun deleteAppOwnedPhoto(uri: Uri): Boolean = runCatching {
         contentResolver.delete(uri, null, null) > 0
     }.getOrDefault(false)
+
+    /**
+     * Reads true upright pixel dimensions for external photos (EXIF-adjusted `inJustDecodeBounds`)
+     * or videos (`MediaMetadataRetriever` rotation-adjusted) without allocating full bitmaps.
+     */
+    fun readUprightDimensions(uri: Uri): Pair<Int, Int>? {
+        val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
+        if (mime.startsWith("video/", ignoreCase = true) ||
+            uri.toString().contains("/video/", ignoreCase = true)
+        ) {
+            val retriever = android.media.MediaMetadataRetriever()
+            return try {
+                contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                } ?: return null
+                val rawW = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
+                )?.toIntOrNull() ?: 0
+                val rawH = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
+                )?.toIntOrNull() ?: 0
+                val rot = retriever.extractMetadata(
+                    android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+                )?.toIntOrNull() ?: 0
+                if (rawW <= 0 || rawH <= 0) return null
+                val normRot = ((rot % 360) + 360) % 360
+                if (normRot == 90 || normRot == 270) rawH to rawW else rawW to rawH
+            } catch (_: Throwable) {
+                null
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                    // Best-effort release
+                }
+            }
+        }
+        return runCatching {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, opts)
+            }
+            val rawW = opts.outWidth
+            val rawH = opts.outHeight
+            if (rawW <= 0 || rawH <= 0) return@runCatching null
+            val orient = contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+            val swapsAxes = orient == ExifInterface.ORIENTATION_ROTATE_90 ||
+                orient == ExifInterface.ORIENTATION_ROTATE_270 ||
+                orient == ExifInterface.ORIENTATION_TRANSPOSE ||
+                orient == ExifInterface.ORIENTATION_TRANSVERSE
+            if (swapsAxes) rawH to rawW else rawW to rawH
+        }.getOrNull()
+    }
 
     fun readPhotoDateTakenMs(uri: Uri): Long? {
         val exifDate = runCatching {

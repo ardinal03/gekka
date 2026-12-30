@@ -50,15 +50,21 @@ class GekkaShutterSound(context: Context) {
     }
 
     fun playShutterClick() {
+        if (released || audioExecutor.isShutdown) return
         val mandatory = isMandatoryByRegion()
         val mode = runCatching { audioManager?.ringerMode }.getOrNull()
         if (!resolveShouldPlay(userEnabled = true, isRegionMandatory = mandatory, ringerMode = mode)) {
             return
         }
-        if (shouldUseMandatorySystemShutter(isRegionMandatory = mandatory)) {
-            audioExecutor.execute { playSystemActionSound(MediaActionSound.SHUTTER_CLICK) }
+        val task: () -> Unit = if (shouldUseMandatorySystemShutter(isRegionMandatory = mandatory)) {
+            { playSystemActionSound(MediaActionSound.SHUTTER_CLICK) }
         } else {
-            audioExecutor.execute { playCrispOpticalShutter() }
+            { playCrispOpticalShutter() }
+        }
+        try {
+            audioExecutor.execute(task)
+        } catch (_: Exception) {
+            // Executor already shut down
         }
     }
 
@@ -197,12 +203,17 @@ class GekkaShutterSound(context: Context) {
     }
 
     private fun playVideoCueIfAllowed(soundType: Int) {
+        if (released || audioExecutor.isShutdown) return
         val mandatory = isMandatoryByRegion()
         val mode = runCatching { audioManager?.ringerMode }.getOrNull()
         if (!resolveShouldPlay(userEnabled = true, isRegionMandatory = mandatory, ringerMode = mode)) {
             return
         }
-        audioExecutor.execute { playSystemActionSound(soundType) }
+        try {
+            audioExecutor.execute { playSystemActionSound(soundType) }
+        } catch (_: Exception) {
+            // Executor already shut down
+        }
     }
 
     private fun playSystemActionSound(soundType: Int) {

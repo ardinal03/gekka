@@ -157,6 +157,8 @@ class CameraEngine(
     private var pendingAfRegion: MeteringRectangle? = null
     private var activeFaceMeteringRegion: MeteringRectangle? = null
     private var isTapAfActive: Boolean = false
+    private var lastMeteredIso: Int = CaptureRequestConfigurator.FALLBACK_MANUAL_ISO
+    private var lastMeteredExposureNanos: Long = CaptureRequestConfigurator.FALLBACK_MANUAL_SHUTTER_NANOS
 
     private val afResetRunnable = Runnable {
         if (pendingAfRegion != null || isTapAfActive) {
@@ -414,9 +416,13 @@ class CameraEngine(
             )
             activeFaceMeteringRegion = null
             faceMeteringTracker.reset()
-            isTapAfActive = true
+            val canTriggerAf = captureSession != null ||
+                (extensionSession != null && activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true)
+            isTapAfActive = canTriggerAf
             updateRepeatingRequestLocked()
-            triggerSingleAfLockLocked()
+            if (canTriggerAf) {
+                triggerSingleAfLockLocked()
+            }
             scheduleAfResetLocked()
         }
     }
@@ -1161,15 +1167,24 @@ class CameraEngine(
     private fun triggerSingleAfLockLocked() {
         val device = cameraDevice ?: return
         val prevSurface = previewSurface ?: return
-        val stdSession = captureSession ?: return
+        val stdSession = captureSession
+        val extSession = extensionSession
         val localHandler = synchronized(threadLock) { cameraHandler } ?: return
+        val localExecutor = synchronized(threadLock) { cameraExecutor }
         try {
             val afBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(prevSurface)
                 CaptureRequestConfigurator.applyPreviewParams(this, currentRequestConfig())
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }
-            stdSession.capture(afBuilder.build(), null, localHandler)
+            if (stdSession != null) {
+                stdSession.capture(afBuilder.build(), null, localHandler)
+            } else if (extSession != null &&
+                localExecutor != null &&
+                activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true
+            ) {
+                extSession.capture(afBuilder.build(), localExecutor, object : CameraExtensionSession.ExtensionCaptureCallback() {})
+            }
         } catch (_: Exception) {
             // Ignore transient AF trigger failures during lens or session switches
         }
@@ -1227,6 +1242,8 @@ class CameraEngine(
             isoRange = activeIsoRange,
             shutterRangeNanos = activeShutterRange,
             maxFocusDiopters = activeMaxFocusDiopters,
+            fallbackManualIso = lastMeteredIso,
+            fallbackManualShutterNanos = lastMeteredExposureNanos,
             flashMode = flashMode,
             proOverrides = proOverrides,
             afRegion = if (activeMaxAfRegions > 0) pendingAfRegion else null,
@@ -1257,6 +1274,14 @@ class CameraEngine(
             result: TotalCaptureResult
         ) {
             processAePrecaptureResult(result, isTotalResult = true)
+            if (!proOverrides.enabled || (proOverrides.iso == null && proOverrides.shutterTimeNanos == null)) {
+                result.get(CaptureResult.SENSOR_SENSITIVITY)?.takeIf { it > 0 }?.let {
+                    lastMeteredIso = it
+                }
+                result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.takeIf { it > 0L }?.let {
+                    lastMeteredExposureNanos = it
+                }
+            }
             val nowMs = SystemClock.elapsedRealtime()
             val polledFaces = pollFacesIfDueLocked(result, nowMs)
             metricsExtractor.extractIfDue(

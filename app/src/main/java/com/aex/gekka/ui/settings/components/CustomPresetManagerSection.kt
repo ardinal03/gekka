@@ -193,8 +193,16 @@ fun CustomPresetManagerSection(
             },
             onDismiss = { pendingDeleteId = null }
         ) {
+            val hasUserLut = target.lutAssetPath?.startsWith("luts/") == true
             Text(
-                text = stringResource(R.string.settings_delete_confirm_body, target.name),
+                text = stringResource(
+                    if (hasUserLut) {
+                        R.string.settings_delete_confirm_body_lut
+                    } else {
+                        R.string.settings_delete_confirm_body
+                    },
+                    target.name
+                ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = GekkaColors.TextSecondary
             )

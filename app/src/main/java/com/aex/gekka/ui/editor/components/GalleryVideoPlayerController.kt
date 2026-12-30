@@ -116,7 +116,7 @@ internal class GalleryVideoPlayerController {
                 onPreparedDuration(prepared.duration)
                 val targetSeek = pendingSeekMs
                 pendingSeekMs = null
-                if (targetSeek != null && targetSeek > 0 && targetSeek < prepared.duration) {
+                if (targetSeek != null && targetSeek > 0 && targetSeek <= prepared.duration) {
                     prepared.seekTo(targetSeek.toLong(), MediaPlayer.SEEK_CLOSEST)
                 } else if (livePaused) {
                     // Decode & present frame 0 so paused scrubbing reveals TextureView cleanly

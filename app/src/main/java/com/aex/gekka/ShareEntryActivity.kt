@@ -44,9 +44,11 @@ class ShareEntryActivity : ComponentActivity() {
         }
 
         if (intent?.action == ACTION_SHORTCUT_PICK_EDIT) {
-            pickSingleForEditor.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
+            if (savedInstanceState == null) {
+                pickSingleForEditor.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
             return
         }
 
