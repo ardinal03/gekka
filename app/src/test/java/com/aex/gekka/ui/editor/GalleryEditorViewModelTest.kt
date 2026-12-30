@@ -12,6 +12,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import java.io.ByteArrayInputStream
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
+import com.aex.gekka.domain.usecase.ExtractVideoFrameUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
@@ -56,6 +57,7 @@ class GalleryEditorViewModelTest {
         saveCustomPreset = SaveCustomPresetUseCase(presetRepo),
         importCubeLut = ImportCubeLutUseCase(presetRepo),
         exportGradedPhoto = ExportGradedPhotoUseCase(presetRepo, mediaRepo),
+        extractVideoFrame = ExtractVideoFrameUseCase(mediaRepo),
         hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
         loadLut = { null },
         loadOriginalPreview = { uri ->
@@ -262,6 +264,45 @@ class GalleryEditorViewModelTest {
         vm.revertAllEdits()
         assertEquals(PhotoCropTransform.IDENTITY, vm.uiState.value.cropTransform)
         assertFalse(vm.uiState.value.hasAppliedEdit)
+    }
+
+    @Test
+    fun `grabVideoFrame saves frame keeps video focused and handles low storage and errors`() = runBlocking {
+        val video0 = GalleryPhotoItem(
+            id = 20L,
+            uri = MediaUri("content://media/external/video/media/20"),
+            displayName = "GEKKA_vid.mp4",
+            dateTakenMs = 5_000L,
+            width = 1080,
+            height = 1920,
+            isVideo = true,
+            durationMs = 6_000L
+        )
+        val mediaRepo = FakeMediaRepository(mutableListOf(video0))
+        val vm = createViewModel(sourceUri = video0.uri, mediaRepo = mediaRepo)
+        awaitCondition { vm.uiState.value.galleryPhotos.size == 1 }
+
+        // Success: frame inserted at index 0, while active sourceUri remains on the video (now index 1)
+        vm.grabVideoFrame(video0.uri, positionMs = 2_450L)
+        awaitCondition {
+            !vm.uiState.value.isGrabbingVideoFrame &&
+                vm.uiState.value.galleryPhotos.size == 2
+        }
+        assertEquals(2_450L, mediaRepo.lastExtractedFramePosMs)
+        assertEquals(video0.uri, vm.uiState.value.sourceUri)
+        assertEquals(1, vm.uiState.value.currentPhotoIndex)
+        assertEquals(EditorFeedback.VideoFrameSaved, vm.uiState.value.feedback)
+
+        // Failure path
+        mediaRepo.nextExtractedFrameUri = null
+        vm.grabVideoFrame(video0.uri, positionMs = 1_000L)
+        awaitCondition { vm.uiState.value.feedback == EditorFeedback.VideoFrameFailed }
+        assertFalse(vm.uiState.value.isGrabbingVideoFrame)
+
+        // Low storage path
+        mediaRepo.enoughStorage = false
+        vm.grabVideoFrame(video0.uri, positionMs = 1_000L)
+        assertEquals(EditorFeedback.LowStorage, vm.uiState.value.feedback)
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

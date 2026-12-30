@@ -201,6 +201,7 @@ fun GalleryEditorScreen(
             onToggleChrome = { showChrome = !showChrome },
             onDismissProgressChange = { previewDismissProgress = it },
             onDismissGesture = onNavigateBack,
+            activeSourceUri = state.sourceUri,
             isGrabbingVideoFrame = state.isGrabbingVideoFrame,
             onGrabVideoFrame = viewModel::grabVideoFrame
         )

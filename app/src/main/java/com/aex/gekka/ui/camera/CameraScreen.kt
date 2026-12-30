@@ -320,18 +320,26 @@ fun CameraScreen(
         }
     }
 
-    // Clean system Back dismissal for inline drawers, TopBar morph menu, & active Pro slider
+    // Clean system Back dismissal for inline drawers, TopBar morph menu, active Pro slider, or active REC
     BackHandler(
         enabled = !state.isSettingsSheetOpen &&
             !state.isTweakSheetOpen &&
             !state.isSavePresetDialogOpen &&
-            (expandedTopMenu != null || state.isLookDrawerOpen || state.isQuickTrayOpen || activeProTab != null)
+            (expandedTopMenu != null ||
+                state.isLookDrawerOpen ||
+                state.isQuickTrayOpen ||
+                activeProTab != null ||
+                state.isRecordingVideo)
     ) {
         when {
             expandedTopMenu != null -> expandedTopMenu = null
             activeProTab != null -> activeProTab = null
             state.isLookDrawerOpen -> viewModel.closeLookDrawer()
             state.isQuickTrayOpen -> viewModel.closeQuickTray()
+            state.isRecordingVideo -> {
+                gekkaHaptics.videoStop()
+                viewModel.toggleVideoRecording(hasAudioPermission = false)
+            }
         }
     }
 
@@ -940,14 +948,18 @@ fun CameraScreen(
                         viewModel.toggleVideoRecording(hasAudioPermission = false)
                     } else {
                         gekkaHaptics.shutterPress()
-                        val hasAudio = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasAudio || audioDeclinedThisSession) {
-                            viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
+                        if (!state.recordVideoAudio) {
+                            viewModel.toggleVideoRecording(hasAudioPermission = false)
                         } else {
-                            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            val hasAudio = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasAudio || audioDeclinedThisSession) {
+                                viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
+                            } else {
+                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
                         }
                     }
                 },

@@ -73,16 +73,19 @@ class PreviewSnapshotCapturer {
         )
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
 
-        val rawArray = ByteArray(totalBytes)
+        val pixels = ByteArray(totalBytes)
         rawBuffer.rewind()
-        rawBuffer.get(rawArray)
+        rawBuffer.get(pixels)
 
-        // Flip GL bottom-origin rows into Android top-origin Bitmap rows.
-        val uprightArray = ByteArray(totalBytes)
-        for (y in 0 until h) {
-            val srcOffset = (h - 1 - y) * rowBytes
-            val dstOffset = y * rowBytes
-            System.arraycopy(rawArray, srcOffset, uprightArray, dstOffset, rowBytes)
+        // Flip GL bottom-origin rows into Android top-origin Bitmap rows in-place (1 row scratch).
+        val rowScratch = ByteArray(rowBytes)
+        val halfH = h / 2
+        for (y in 0 until halfH) {
+            val topOffset = y * rowBytes
+            val bottomOffset = (h - 1 - y) * rowBytes
+            System.arraycopy(pixels, topOffset, rowScratch, 0, rowBytes)
+            System.arraycopy(pixels, bottomOffset, pixels, topOffset, rowBytes)
+            System.arraycopy(rowScratch, 0, pixels, bottomOffset, rowBytes)
         }
 
         return runCatching {
@@ -93,7 +96,7 @@ class PreviewSnapshotCapturer {
                 hasAlpha = true,
                 colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
             ).also { bmp ->
-                bmp.copyPixelsFromBuffer(ByteBuffer.wrap(uprightArray))
+                bmp.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
             }
         }.getOrNull()
     }

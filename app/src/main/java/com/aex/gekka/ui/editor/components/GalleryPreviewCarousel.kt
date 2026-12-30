@@ -71,6 +71,7 @@ fun GalleryPreviewCarousel(
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
     modifier: Modifier = Modifier,
+    activeSourceUri: MediaUri? = null,
     isGrabbingVideoFrame: Boolean = false,
     onGrabVideoFrame: (videoUri: MediaUri, positionMs: Long) -> Unit = { _, _ -> }
 ) {
@@ -202,7 +203,8 @@ fun GalleryPreviewCarousel(
                         .clip(RoundedCornerShape(liftCornerDp))
                 ) { page ->
                     val item = photos.getOrNull(page) ?: return@HorizontalPager
-                    val isCurrent = page == pagerState.currentPage
+                    val isCurrent = page == pagerState.currentPage ||
+                        (!pagerState.isScrollInProgress && activeSourceUri == item.uri)
                     val bitmap = previewBitmaps[item.uri.value] ?: thumbnailBitmaps[item.uri.value]
 
                     if (item.isVideo) {

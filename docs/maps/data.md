@@ -26,7 +26,7 @@ max_lines: 80
 | `media/DateStampRenderer.kt` | `DateStampRenderer` | 3-pass retro quartz-LED amber `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` |
 | `media/SignatureFrameRenderer.kt` | `SignatureFrameRenderer` | 4-style zero-jargon editorial frame renderer (`Putih`, `Hitam`, `Polaroid`, `Film 35mm`) with hairline rim & auto-scaling |
 | `media/PolaroidAndFilmFrameDrawer.kt` | `PolaroidAndFilmFrameDrawer` | Dedicated Canvas drawers for warm cream Polaroid instant print & 35mm sprocket negative rebate |
-| `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` + `DCIM/Gekka/Originals` JPEG/MP4 writer (`QUERY_ARG_MATCH_PENDING = MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
+| `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` + `Originals` JPEG (`saveJpeg`/`saveRawJpegBytes`) & MP4 writer (`MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
 | `media/VideoFrameExtractor.kt` | `VideoFrameExtractor` | Extracts full-resolution upright frame at playback timestamp via `MediaMetadataRetriever` and saves to `DCIM/Gekka` |
 | `media/GalleryPhotoReader.kt` | `GalleryPhotoReader`, `SafeExifMetadata` | `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN`, 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF |
 | `media/GalleryPreviewLoader.kt` | `GalleryPreviewLoader` | Fast `<=1280px` original + GPU-graded + Date Stamp + Signature Frame loader with cancellation recycling |

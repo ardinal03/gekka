@@ -210,15 +210,37 @@ class FakeVideoRecorderGateway : VideoRecorderGateway {
 
     var startResult: Boolean = true
     var stopSucceeded: Boolean = true
+    var pauseResult: Boolean = true
+    var resumeResult: Boolean = true
     var activeUri: MediaUri? = null
+    var lastWithAudio: Boolean? = null
     var startCalls: Int = 0
+    var pauseCalls: Int = 0
+    var resumeCalls: Int = 0
     var stopCalls: Int = 0
 
     override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean {
         startCalls++
+        lastWithAudio = config.withAudio
         if (!startResult) return false
         activeUri = outputUri
-        mutableRecordingState.value = VideoRecordingState.Recording(outputUri)
+        mutableRecordingState.value = VideoRecordingState.Recording(outputUri, isPaused = false)
+        return true
+    }
+
+    override fun pauseRecording(): Boolean {
+        pauseCalls++
+        val uri = activeUri ?: return false
+        if (!pauseResult) return false
+        mutableRecordingState.value = VideoRecordingState.Recording(uri, isPaused = true)
+        return true
+    }
+
+    override fun resumeRecording(): Boolean {
+        resumeCalls++
+        val uri = activeUri ?: return false
+        if (!resumeResult) return false
+        mutableRecordingState.value = VideoRecordingState.Recording(uri, isPaused = false)
         return true
     }
 
@@ -245,6 +267,9 @@ class FakeMediaRepository(
     var nextSavedPhotoUri: MediaUri? = MediaUri("content://media/external/images/media/9001")
     var nextExportUri: MediaUri? = MediaUri("content://media/external/images/media/9002")
     var nextVideoUri: MediaUri? = MediaUri("content://media/external/video/media/9100")
+    var nextVideoSnapshotUri: MediaUri? = MediaUri("content://media/external/images/media/9200")
+    var nextExtractedFrameUri: MediaUri? = MediaUri("content://media/external/images/media/9300")
+    var lastExtractedFramePosMs: Long? = null
     val committedVideos = mutableListOf<MediaUri>()
     val discardedVideos = mutableListOf<MediaUri>()
 
@@ -300,6 +325,31 @@ class FakeMediaRepository(
         dateStampText: String?,
         cropTransform: PhotoCropTransform
     ): MediaUri? = nextExportUri
+
+    override suspend fun saveVideoSnapshotJpeg(
+        jpegBytes: ByteArray,
+        presetName: String
+    ): MediaUri? = if (jpegBytes.isNotEmpty()) nextVideoSnapshotUri else null
+
+    override suspend fun extractVideoFrameToGallery(
+        videoUri: MediaUri,
+        positionMs: Long
+    ): MediaUri? {
+        lastExtractedFramePosMs = positionMs
+        val saved = nextExtractedFrameUri ?: return null
+        galleryPhotos.add(
+            0,
+            GalleryPhotoItem(
+                id = 9300L,
+                uri = saved,
+                displayName = "GEKKA_frame.jpg",
+                dateTakenMs = System.currentTimeMillis(),
+                width = 1080,
+                height = 1920
+            )
+        )
+        return saved
+    }
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? = nextVideoUri
     override fun commitPendingVideo(uri: MediaUri): Boolean {

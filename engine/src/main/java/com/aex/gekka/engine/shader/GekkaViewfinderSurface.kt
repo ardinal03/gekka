@@ -361,6 +361,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        renderer.cancelPendingSnapshots()
         keepScreenOn = false
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
@@ -373,6 +374,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        renderer.cancelPendingSnapshots()
         keepScreenOn = false
         detachRecordingSurfaceBlocking()
         onSurfaceTextureDestroyed?.invoke(false)
@@ -495,8 +497,10 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // Release any prior SurfaceTexture / dead recording surface after EGL context recreation
+            cancelPendingSnapshots()
             recordingSurface = null
             hasActiveRecordingSurface = false
+            isRecordingPaused = false
             freezeBuffer.releaseOnGlThread()
             snapshotCapturer.onContextLost()
             gradedSnapshotCapturer.onContextLost()
@@ -818,6 +822,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         fun attachRecordingOnGlThread(surface: Surface, width: Int, height: Int): Boolean {
             recordingSurface?.releaseOnGlThread()
             lastVideoPtsNs = 0L
+            isRecordingPaused = false
             val next = EglRecordingSurface(surface, width, height)
             return if (next.initOnGlThread()) {
                 recordingSurface = next
@@ -832,6 +837,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             recordingSurface?.releaseOnGlThread()
             recordingSurface = null
             lastVideoPtsNs = 0L
+            isRecordingPaused = false
+            gradedSnapshotCapturer.releaseOnGlThread()
         }
 
         fun reattachIfReady() {
@@ -904,13 +911,21 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             isRecordingPaused = paused
         }
 
+        fun cancelPendingSnapshots() {
+            val rawCb = pendingSnapshotCallback
+            pendingSnapshotCallback = null
+            val gradedCb = pendingGradedSnapshotCallback
+            pendingGradedSnapshotCallback = null
+            rawCb?.invoke(null)
+            gradedCb?.invoke(null)
+        }
+
         fun applyLutOnGlThread(lutData: CubeLutData?) {
             glRenderer.setActiveLut(lutData)
         }
 
         fun releaseOnGlThread() {
-            pendingSnapshotCallback = null
-            pendingGradedSnapshotCallback = null
+            cancelPendingSnapshots()
             detachRecordingOnGlThread()
             freezeBuffer.releaseOnGlThread()
             snapshotCapturer.releaseOnGlThread()

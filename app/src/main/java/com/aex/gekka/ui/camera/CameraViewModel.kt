@@ -123,6 +123,10 @@ class CameraViewModel(
     private var presetThumbJob: Job? = null
     private var latestRawSnapshot: Bitmap? = null
     private var loadedLutPath: String? = null
+    @Volatile
+    private var pendingAtomicLutCommit: Boolean = false
+    @Volatile
+    private var isTogglingVideoPause: Boolean = false
     private var hasUserSelectedPreset: Boolean = false
     private var hasAppliedInitialPreset: Boolean = false
     @Volatile
@@ -176,7 +180,7 @@ class CameraViewModel(
             videoRecordingStateFlow.collect { recState ->
                 when (recState) {
                     is VideoRecordingState.Recording -> {
-                        if (_uiState.value.isVideoPaused != recState.isPaused) {
+                        if (!isTogglingVideoPause && _uiState.value.isVideoPaused != recState.isPaused) {
                             _uiState.update { it.copy(isVideoPaused = recState.isPaused) }
                         }
                     }
@@ -361,7 +365,11 @@ class CameraViewModel(
                         activePresetTab = nextTab,
                         tweak = nextTweak,
                         opticalFx = nextOpticalFx,
-                        resolvedGrade = resolveShaderGrade(nextActive, nextTweak, nextOpticalFx),
+                        resolvedGrade = if (!presetChanged && pendingAtomicLutCommit) {
+                            state.resolvedGrade
+                        } else {
+                            resolveShaderGrade(nextActive, nextTweak, nextOpticalFx)
+                        },
                         proModeEnabled = settings.proModeEnabled,
                         proOverrides = proToApply,
                         gridEnabled = settings.gridEnabled,
@@ -635,6 +643,7 @@ class CameraViewModel(
                     activeHint = null
                 )
             }
+            pendingAtomicLutCommit = !lutAlreadyLoaded
             updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
             loadActiveLutAsync(preset.lutAssetPath, commitGradeOnReady = !lutAlreadyLoaded)
             return
@@ -679,6 +688,7 @@ class CameraViewModel(
                 activeHint = flashPrompt
             )
         }
+        pendingAtomicLutCommit = !lutAlreadyLoaded
         updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
         syncCameraTargetVideoFps()
         loadActiveLutAsync(preset.lutAssetPath, commitGradeOnReady = !lutAlreadyLoaded)
@@ -1237,18 +1247,24 @@ class CameraViewModel(
 
     fun togglePauseVideoRecording() {
         val state = _uiState.value
-        if (!state.isRecordingVideo || state.isTransitioningVideo) return
+        if (!state.isRecordingVideo || state.isTransitioningVideo || isTogglingVideoPause) return
+        val wantPause = !state.isVideoPaused
+        isTogglingVideoPause = true
         viewModelScope.launch {
-            if (state.isVideoPaused) {
-                val ok = withContext(Dispatchers.IO) { resumeVideoRecording?.invoke() ?: false }
-                if (ok) {
-                    _uiState.update { it.copy(isVideoPaused = false) }
+            var ok = false
+            try {
+                ok = withContext(Dispatchers.IO) {
+                    if (wantPause) {
+                        pauseVideoRecording?.invoke() ?: false
+                    } else {
+                        resumeVideoRecording?.invoke() ?: false
+                    }
                 }
-            } else {
-                val ok = withContext(Dispatchers.IO) { pauseVideoRecording?.invoke() ?: false }
-                if (ok) {
-                    _uiState.update { it.copy(isVideoPaused = true) }
-                }
+            } finally {
+                isTogglingVideoPause = false
+            }
+            if (ok && _uiState.value.isRecordingVideo) {
+                _uiState.update { it.copy(isVideoPaused = wantPause) }
             }
         }
     }
@@ -1272,13 +1288,21 @@ class CameraViewModel(
         }
         val presetName = state.activePreset.name
         val rotationDeg = deviceRotationDegrees
+        val shouldUnmirrorFront = state.activeLens == LensType.FRONT && !state.mirrorFrontCamera
         viewModelScope.launch {
             val savedUri = withContext(Dispatchers.IO) {
                 var oriented: Bitmap = rawBitmap
                 try {
                     val rot = ((rotationDeg % 360) + 360) % 360
-                    if (rot != 0) {
-                        val matrix = Matrix().apply { postRotate(rot.toFloat()) }
+                    if (rot != 0 || shouldUnmirrorFront) {
+                        val matrix = Matrix().apply {
+                            if (shouldUnmirrorFront) {
+                                preScale(-1f, 1f, rawBitmap.width * 0.5f, rawBitmap.height * 0.5f)
+                            }
+                            if (rot != 0) {
+                                postRotate(rot.toFloat())
+                            }
+                        }
                         oriented = Bitmap.createBitmap(
                             rawBitmap,
                             0,
@@ -1347,8 +1371,13 @@ class CameraViewModel(
         pendingPauseStop = true
         onStopThermalMonitor()
         presetThumbJob?.cancel()
-        if (_uiState.value.isSelfieScreenFlashActive) {
-            _uiState.update { it.copy(isSelfieScreenFlashActive = false) }
+        if (_uiState.value.isSelfieScreenFlashActive || _uiState.value.isTakingVideoSnapshot) {
+            _uiState.update {
+                it.copy(
+                    isSelfieScreenFlashActive = false,
+                    isTakingVideoSnapshot = false
+                )
+            }
         }
         if (_uiState.value.captureMode == CaptureMode.VIDEO && _uiState.value.flashMode == FlashMode.ON) {
             cameraGateway.setFlashMode(FlashMode.OFF)
@@ -1434,10 +1463,19 @@ class CameraViewModel(
                 recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
+                    var activeElapsedMs = 0L
+                    var lastTickMs = clockMs()
                     while (isActive) {
-                        delay(1_000L)
+                        delay(RECORDING_TIMER_TICK_MS)
+                        val now = clockMs()
+                        val deltaMs = (now - lastTickMs).coerceAtLeast(0L)
+                        lastTickMs = now
                         if (!_uiState.value.isVideoPaused) {
-                            _uiState.update { it.copy(recordingSeconds = it.recordingSeconds + 1) }
+                            activeElapsedMs += deltaMs
+                            val nextSec = (activeElapsedMs / 1_000L).toInt()
+                            if (nextSec != _uiState.value.recordingSeconds) {
+                                _uiState.update { it.copy(recordingSeconds = nextSec) }
+                            }
                         }
                     }
                 }
@@ -1502,6 +1540,7 @@ class CameraViewModel(
         loadedLutPath = lutPath
         lutLoadJob?.cancel()
         if (lutPath == null) {
+            pendingAtomicLutCommit = false
             _uiState.update { state ->
                 state.copy(
                     activeLutData = null,
@@ -1514,9 +1553,11 @@ class CameraViewModel(
             }
             return
         }
+        pendingAtomicLutCommit = commitGradeOnReady
         lutLoadJob = viewModelScope.launch(Dispatchers.IO) {
             val loaded = loadLut(lutPath)
             if (isActive && loadedLutPath == lutPath) {
+                pendingAtomicLutCommit = false
                 _uiState.update { state ->
                     // Commit LUT & grade atomically in 1 state emission so GPU never blinks `newGrade + oldLut`
                     state.copy(
@@ -1558,6 +1599,7 @@ class CameraViewModel(
     internal companion object {
         private const val FLIP_COOLDOWN_MS = 450L
         private const val SELFIE_FLASH_PRE_CAPTURE_MS = 140L
+        private const val RECORDING_TIMER_TICK_MS = 200L
         private const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
         private const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
 

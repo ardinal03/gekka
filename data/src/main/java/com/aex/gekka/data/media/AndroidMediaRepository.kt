@@ -1,8 +1,6 @@
 package com.aex.gekka.data.media
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.ColorSpace
 import android.graphics.Matrix
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.GalleryPhotoItem
@@ -171,24 +169,10 @@ class AndroidMediaRepository(
         presetName: String
     ): MediaUri? = withContext(Dispatchers.IO) {
         if (jpegBytes.isEmpty()) return@withContext null
-        var decoded: Bitmap? = null
-        try {
-            val opts = BitmapFactory.Options().apply {
-                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-            }
-            decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, opts)
-                ?: return@withContext null
-            saver.saveJpeg(
-                bitmap = decoded,
-                presetSlug = presetName
-            )?.let { MediaUri(it.toString()) }
-        } catch (_: Throwable) {
-            null
-        } finally {
-            if (decoded != null && !decoded.isRecycled) {
-                decoded.recycle()
-            }
-        }
+        saver.saveRawJpegBytes(
+            jpegBytes = jpegBytes,
+            presetSlug = presetName
+        )?.let { MediaUri(it.toString()) }
     }
 
     override suspend fun extractVideoFrameToGallery(

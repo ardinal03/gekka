@@ -130,6 +130,54 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         }
     }
 
+    /**
+     * Writes pre-encoded sRGB JPEG bytes directly into `DCIM/Gekka/` without a redundant
+     * decode/re-encode cycle (used by live-LUT video snapshots).
+     */
+    fun saveRawJpegBytes(
+        jpegBytes: ByteArray,
+        presetSlug: String = Storage.DEFAULT_SLUG,
+        timestampMs: Long = System.currentTimeMillis(),
+        exifMetadata: SafeExifMetadata? = null,
+        relativePath: String = GEKKA_RELATIVE_PATH
+    ): Uri? {
+        if (jpegBytes.isEmpty()) return null
+        val fileName = buildFileName(
+            prefix = Storage.PHOTO_PREFIX,
+            slug = presetSlug,
+            ext = Storage.JPEG_EXT,
+            timestampMs = timestampMs
+        )
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, Storage.MIME_JPEG)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.DATE_TAKEN, timestampMs)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+
+        val uri = runCatching {
+            contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        }.getOrNull() ?: return null
+
+        return try {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(jpegBytes)
+                stream.flush()
+            } ?: error("MediaStore OutputStream unavailable.")
+
+            writeSafeNonGpsExif(uri = uri, exifMetadata = exifMetadata, timestampMs = timestampMs)
+
+            val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            val updatedRows = contentResolver.update(uri, committed, null, null)
+            if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore photo.")
+            uri
+        } catch (_: Throwable) {
+            discardPendingUri(uri)
+            null
+        }
+    }
+
     fun createPendingVideoUri(
         presetSlug: String = Storage.DEFAULT_SLUG,
         timestampMs: Long = System.currentTimeMillis()

@@ -40,7 +40,7 @@ max_lines: 140
 | `DeviceTiltTracker.kt` | `DeviceTiltTracker` | Low-power gravity/accelerometer roll tracker for Horizon Level (Waterpass) |
 | `components/CameraPermissionGate.kt` | `CameraPermissionGate` | Dark Gekka runtime `CAMERA` permission gate with Settings deep-link |
 | `components/CameraTopBar.kt` | `CameraTopBar`, `StandardModeBanner`, `FeedbackBanner` | 48dp beginner top bar (Photo `Flash/Timer/Rasio/Setelan`; Video 1-tap `Torch/Kualitas/Setelan`) & banners |
-| `components/QuickControlTray.kt` | `QuickControlTray` | Consistent `3×2` quick control grid (Photo: `Garis & Level · Mode Foto · Frame · Tanggal · Tekstur · Pendar`; Video: `3×1`) |
+| `components/QuickControlTray.kt` | `QuickControlTray` | Consistent quick control grid (Photo `3×2`: `Garis & Level · Mode Foto · Frame · Tanggal · Tekstur · Pendar`; Video `2×2`: `+ Suara Mic`) |
 | `components/ViewfinderOverlay.kt` | `ViewfinderHudOverlays`, `detectViewfinderGestures` | 4-way gestures, 3×3 Grid + Waterpass (`0°` haptic snap), Leica focus reticle + 1:1 EV Sun rail & zoom flash HUDs |
 | `components/AdaptiveLensPills.kt` | `AdaptiveLensPills` | Right-center thumb-zone Vertical Zoom Rail (`10x..0.6x`) + tactile haptic tick ruler |
 | `components/PresetTabRow.kt` | `PresetTabRow` | Shared `48dp` underlined tab bar (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, `Kustom`) |
@@ -52,7 +52,7 @@ max_lines: 140
 | `components/SimpleTweakSheet.kt` | `SimpleTweakSheet` | Clear-scrim (`scrimAlpha = 0f`) 3-slider fine-tune sheet with progressive `Reset` + `Simpan` |
 | `components/SaveCustomPresetDialog.kt` | `SaveCustomPresetDialog`, `suggestCustomPresetName` | Smart mood-prefilled 1-tap custom preset save dialog |
 | `components/SelfieScreenFlashOverlay.kt` | `SelfieScreenFlashOverlay` | Full-screen warm `#FFF4E4` softbox flash + safe window brightness boost/restore for front selfies |
-| `components/RecordingTimerPill.kt` | `RecordingTimerPill` | Background-free pulsing red REC dot + `MM:SS` live timer |
+| `components/RecordingTimerPill.kt` | `RecordingTimerPill` | Background-free pulsing red REC dot + `MM:SS` timer with Warm Amber `JEDA`/`PAUSED` state |
 | `components/HiddenProBar.kt` | `HiddenProBar`, `ProControlTab` | Opt-in 4-column Dark Leica manual Pro bar (`ISO`, `SS`, `MF`, `WB` + `Auto` reset) |
 
 ## Gallery & Photo Editor (`ui/editor/`)
@@ -65,7 +65,7 @@ max_lines: 140
 | `components/GalleryCircleRevealHost.kt` | `GalleryCircleRevealHost` | `54dp` circular thumbnail <-> full-screen morph (`rememberSaveable` open state) |
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + `MediaPlayer` controller (`ContentScale.Fit` matrix, `prepareAsync` state sync, paused scrub frame reveal) |
-| `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap & floating scrubber strip |
+| `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap, scrubber strip & 1-tap Frame Grab |
 | `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, 1-tap Photo Picker, parted filmstrip & 4-icon bar (`Share · Edit Pencil · Info · Delete`) |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
 | `components/EditorTopBar.kt` | `EditorTopBar` | Floating `← · Undo · Redo` (left) \| `Kembalikan · Simpan Preset (when edited) · Simpan` (right, zero dropdowns) |
@@ -85,7 +85,7 @@ max_lines: 140
 | `components/SettingsToggleRows.kt` | `SettingsSectionHeader`, `SettingsSlidingSegmentedBar`, `GekkaPrecisionSwitch`, ... | Flat editorial dividers, sliding segmented bars & ripple-free precision switches |
 | `components/CustomPresetManagerSection.kt` | `CustomPresetManagerSection`, `RenamePresetDialog` | Conditional `Preset Saya` accordion (auto-hidden when empty) with derived swatches & obsidian rename/delete modals |
 | `test/.../ui/TestFakes.kt` | `MainDispatcherRule`, `FakePresetRepository`, `FakeCameraGateway`, `FakeVideoRecorderGateway`, `FakeMediaRepository` | Shared JVM test doubles for `:app` ViewModel tests |
-| `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Shutter sound/region, storage, Camera2/Video errors, mid-REC preset lock, flip cooldown, volume shutter |
-| `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, fast-edit decode, delete feedback, focus epoch |
+| `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Sound/region, storage, Camera2/Video Pause/Resume/Snapshot/Mic/Quality, atomic LUT commit, flip cooldown, volume shutter |
+| `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, Crop, Video Frame Grab, delete feedback, focus epoch |
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
 | `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy & zero Log/GPS leaks |

@@ -17,14 +17,18 @@ import com.aex.gekka.domain.model.ThermalLevel
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.preset.BuiltInPresets
+import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
 import com.aex.gekka.domain.usecase.ListGalleryPhotosUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
+import com.aex.gekka.domain.usecase.PauseVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
+import com.aex.gekka.domain.usecase.ResumeVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
+import com.aex.gekka.domain.usecase.SaveVideoSnapshotUseCase
 import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
@@ -55,7 +59,9 @@ class CameraViewModelTest {
     private class Fixture(
         initialSettings: AppSettings = AppSettings(),
         var mandatorySound: Boolean = false,
-        val cameraGateway: FakeCameraGateway = FakeCameraGateway()
+        val cameraGateway: FakeCameraGateway = FakeCameraGateway(),
+        supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
+        loadLut: (String) -> CubeLutData? = { null }
     ) {
         val presetRepo = FakePresetRepository(initialSettings = initialSettings)
         val videoGateway = FakeVideoRecorderGateway()
@@ -92,10 +98,14 @@ class CameraViewModelTest {
             onReleaseShutterSound = {},
             startVideoRecording = StartVideoRecordingUseCase(mediaRepo, videoGateway),
             stopVideoRecording = StopVideoRecordingUseCase(mediaRepo, videoGateway),
+            pauseVideoRecording = PauseVideoRecordingUseCase(videoGateway),
+            resumeVideoRecording = ResumeVideoRecordingUseCase(videoGateway),
+            saveVideoSnapshot = SaveVideoSnapshotUseCase(mediaRepo),
+            supportedVideoQualities = supportedVideoQualities,
             videoRecordingStateFlow = videoGateway.recordingState,
             hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
             listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
-            loadLut = { null },
+            loadLut = loadLut,
             loadThumbnail = { null },
             teardownScope = appScope,
             clockMs = { nowMs }
@@ -370,6 +380,127 @@ class CameraViewModelTest {
             assertEquals(ExtensionMode.AUTO, fixture.cameraGateway.lastExtensionMode)
             assertEquals(CameraFeedback.SceneBoostReset, fixture.viewModel.uiState.value.feedback)
         } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `pauses resumes and stops video cleanly while muting mic honors setting`() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            assertTrue(fixture.viewModel.uiState.value.recordVideoAudio)
+            fixture.viewModel.toggleVideoAudio()
+            assertFalse(fixture.viewModel.uiState.value.recordVideoAudio)
+            assertFalse(fixture.presetRepo.settings.value.recordVideoAudio)
+
+            // Even when OS audio permission is true, user's mic mute toggle starts silent video
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+            awaitCondition {
+                fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertEquals(false, fixture.videoGateway.lastWithAudio)
+
+            // Pause then resume
+            fixture.viewModel.togglePauseVideoRecording()
+            awaitCondition { fixture.viewModel.uiState.value.isVideoPaused }
+            assertEquals(1, fixture.videoGateway.pauseCalls)
+
+            fixture.viewModel.togglePauseVideoRecording()
+            awaitCondition { !fixture.viewModel.uiState.value.isVideoPaused }
+            assertEquals(1, fixture.videoGateway.resumeCalls)
+
+            // Pause again and stop directly from paused state
+            fixture.viewModel.togglePauseVideoRecording()
+            awaitCondition { fixture.viewModel.uiState.value.isVideoPaused }
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            awaitCondition {
+                !fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+            assertFalse(fixture.viewModel.uiState.value.isVideoPaused)
+            assertEquals(CameraFeedback.VideoSaved, fixture.viewModel.uiState.value.feedback)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `clamps unsupported video quality and resets stuck snapshot flag on host pause`() = runBlocking {
+        val a73Qualities = listOf(
+            VideoQualityOption.FHD_1080_30,
+            VideoQualityOption.FHD_1080_60,
+            VideoQualityOption.UHD_4K_30
+        )
+        val fixture = Fixture(
+            initialSettings = AppSettings(videoQuality = VideoQualityOption.UHD_4K_60),
+            supportedVideoQualities = a73Qualities
+        )
+        try {
+            assertEquals(VideoQualityOption.UHD_4K_30, fixture.viewModel.uiState.value.videoQuality)
+            assertEquals(a73Qualities, fixture.viewModel.uiState.value.supportedVideoQualities)
+
+            fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+            fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+            awaitCondition {
+                fixture.viewModel.uiState.value.isRecordingVideo &&
+                    !fixture.viewModel.uiState.value.isTransitioningVideo
+            }
+
+            assertTrue(fixture.viewModel.markTakingVideoSnapshot())
+            assertTrue(fixture.viewModel.uiState.value.isTakingVideoSnapshot)
+            // Duplicate tap while in flight is ignored
+            assertFalse(fixture.viewModel.markTakingVideoSnapshot())
+
+            // Host pause clears stuck snapshot flag cleanly
+            fixture.viewModel.onHostPaused()
+            assertFalse(fixture.viewModel.uiState.value.isTakingVideoSnapshot)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `holds previous resolvedGrade across DataStore emission until async LUT commits atomically`() = runBlocking {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val loadedLatch = java.util.concurrent.CountDownLatch(1)
+        val identityLut = CubeLutData(
+            title = "Identity",
+            size = 2,
+            domainMin = floatArrayOf(0f, 0f, 0f),
+            domainMax = floatArrayOf(1f, 1f, 1f),
+            rgbData = FloatArray(2 * 2 * 2 * 3)
+        )
+        val targetPreset = BuiltInPresets.CINEMA_2383
+        val fixture = Fixture(
+            loadLut = { path ->
+                if (path == targetPreset.lutAssetPath) {
+                    loadedLatch.countDown()
+                    gate.await(1, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                identityLut
+            }
+        )
+        try {
+            val gradeBefore = fixture.viewModel.uiState.value.resolvedGrade
+            fixture.viewModel.selectPreset(targetPreset)
+            loadedLatch.await(1, java.util.concurrent.TimeUnit.SECONDS)
+
+            // Even though DataStore already emitted lastSelectedPresetId = targetPreset, resolvedGrade stays
+            // locked to the previous look until loadLut completes so GPU never blinks `newGrade + oldLut`.
+            assertEquals(targetPreset.id, fixture.presetRepo.settings.value.lastSelectedPresetId)
+            assertEquals(gradeBefore, fixture.viewModel.uiState.value.resolvedGrade)
+
+            gate.countDown()
+            val expectedGrade = ResolveShaderGradeUseCase()(
+                targetPreset,
+                com.aex.gekka.domain.model.SimpleTweak.DEFAULT,
+                targetPreset.defaultOpticalFx
+            )
+            awaitCondition { fixture.viewModel.uiState.value.resolvedGrade == expectedGrade }
+        } finally {
+            gate.countDown()
             fixture.close()
         }
     }
