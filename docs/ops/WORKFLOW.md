@@ -41,5 +41,6 @@ Every coding, refactor, or bugfix task follows this exact cycle (enforced by `AG
   - `maps/` owns file paths, top-level symbols, 1-line responsibilities, and test counterparts.
   - `ops/` owns active state (`PROGRESS.md`), SOP (`WORKFLOW.md`), and slice-tagged ADRs (`DECISIONS.md`).
 
-## 3. Deployment Gate (CURRENTLY PAUSED)
-- Do **NOT** work on APK release signing, Play Store configs, CI/CD release pipelines, or unsolicited ADB device installs/probes until the user explicitly triggers deployment.
+## 3. Release Signing & CI/CD Gate (`v1.0.0`)
+- Release `v1.0.0` (`versionCode = 1`) signing plumbing, `keystore.properties.example`, `.github/workflows/ci.yml`, and `.github/workflows/release.yml` are ready (see [RELEASE_GUIDE.md](./RELEASE_GUIDE.md)).
+- Never commit `.jks`/`.keystore`/`keystore.properties` files or secrets, and never `git push` or publish releases to GitHub/Play Store unless explicitly instructed by the user.

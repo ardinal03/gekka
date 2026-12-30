@@ -8,5 +8,12 @@ build/
 /captures
 .externalNativeBuild
 .cxx
+
+# Release signing secrets & keystores (NEVER commit!)
 *.keystore
 *.jks
+*.p12
+*.pepk
+keystore.properties
+release-signing.properties
+*-upload-key*

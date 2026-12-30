@@ -35,7 +35,8 @@ max_lines: 90
 | :--- | :--- |
 | Checkpoint baseline, milestone status & latest 10 changelog entries (FIFO cap) | [PROGRESS.md](./ops/PROGRESS.md) |
 | Feature dev loop, local verification, ephemeral audit/RFC hygiene & deployment gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
-| Architectural Decision Records (`ADR-001`..`ADR-030`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
+| Architectural Decision Records (`ADR-001`..`ADR-031`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
+| `v1.0.0` Keystore (`.jks`) creation, signed APK/AAB build & GitHub Release guide | [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md) |
 
 ## 4. Path-to-Context Quick Routing
 - `domain/src/main/kotlin/.../preset/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
@@ -52,7 +53,7 @@ max_lines: 90
 
 ## 5. Project Snapshot
 - **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (`#E5A93B` on `#000000`)
-- **Baseline**: `v3.8` (*100% Photo & Video Final Polish*) — M0–M6 + V3-A..V3-D + audits + `v3.2`–`v3.8` complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 GREEN)
+- **Baseline**: `v1.0.0` (*Release-Ready + 35-Issue Deep Hardening*) — M0–M6 + V3-A..V3-D + `v3.2`–`v3.8` + `v1.0.0` hardening complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 `4.5MB` APK / `5.8MB` AAB GREEN)
 - **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
-- **Deployment Gate**: **PAUSED** until explicitly triggered by user
+- **Release Readiness**: `v1.0.0` (`versionCode = 1`, optional `.jks` signing, `.github/workflows/{ci,release}.yml`; see [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md); remote push explicit)
 - **Workspace Rules & Skills**: [AGENTS.md](../AGENTS.md) | `.agents/skills/{token-efficient-dev,doc-sync-guardian,preset-pipeline-authoring,s25u-camera2-engine}`
