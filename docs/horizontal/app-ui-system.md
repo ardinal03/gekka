@@ -40,7 +40,7 @@ max_lines: 180
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
 | **`GekkaEditorialDialog`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer, auto-focused `GekkaDialogTextField` with inline clear & counter). |
-| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp color-swatch strip with **2-word localized situation micro-tag** under every preset name & frame-0 active centering; 3 decoupled Optical FX toggles labeled **Tekstur/Pendar/Tanggal** in ID and **Grain/Glow/Date** in EN). |
+| **`PresetTabRow` / `PresetCarousel` / `OpticalFxRow`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane`/`EditorEffectsPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; 96dp cards with **live-graded photo/viewfinder thumbnails** crossfading over fallback swatches, **2-word situation micro-tags**, & frame-0 active centering; 3 decoupled Optical FX toggles labeled **Tekstur/Pendar/Tanggal** in ID and **Grain/Glow/Date** in EN). |
 
 ## 3. Multi-Activity Topology & Lifecycle
 

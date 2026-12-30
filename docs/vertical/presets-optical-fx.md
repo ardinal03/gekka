@@ -21,7 +21,7 @@ max_lines: 180
 ---
 # Vertical Slice — Presets, `.cube` LUTs, Human Sliders & Optical FX
 
-> **User Promise**: Built for **beginners who want authentic film & editorial looks with 1 tap** — every built-in preset runs a precision bundled **`17³` `.cube` 3D Film LUT** (`asset://luts/<id>.cube`) + automatic optical glow profile + organic silver-halide grain, paired with 2-word situation micro-tags directly on every card (`Sore & Orang`, `Lampu Malam`, `Makanan & Travel`) so newbies immediately know what to pick before tapping.
+> **User Promise**: Built for **beginners who want authentic film & editorial looks with 1 tap** — every built-in preset runs a precision bundled **`17³` `.cube` 3D Film LUT** (`asset://luts/<id>.cube`) + automatic optical glow profile + organic silver-halide grain, paired with **live visual thumbnails** (1-shot GPU camera snapshot in `LookDrawer`, real photo in Photo Editor) and 2-word situation micro-tags directly on every card (`Sore & Orang`, `Lampu Malam`, `Makanan & Travel`) so newbies immediately see and know what to pick before tapping.
 > **Contracts**: Schemas in [domain-layer.md](../horizontal/domain-layer.md), storage in [data-layer.md](../horizontal/data-layer.md), GLSL/Halation FBO in [engine-layer.md](../horizontal/engine-layer.md).
 
 ## 1. Tab Navigation & Editor Neutral Identity

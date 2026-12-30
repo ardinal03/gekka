@@ -35,6 +35,8 @@ max_lines: 180
 | Face detected (`faceCount >= 1`, area `>= 8%`) on `1x` & not portrait preset | `SwitchLensAndPreset(TELE_3X, "dslr_classic")` *(fallback `gold_200` if no 3x lens)* | `"Foto orang? Coba Portrait 3x"` |
 | Very close subject (`focusDistanceDiopters >= 7.0f`, `< ~14 cm`) on `1x` | `SwitchLens(ULTRAWIDE)` | `"Objek dekat — pindah ke Wide Macro"` |
 | High zoom (`>= 4.5x`) in dark scene & not `cine_800t`/`neon_night` | `ApplyPreset("cine_800t")` | `"Zoom malam — coba Cine 800T"` |
+| Face detected (`>= 8%` area) & active lens supports `BOKEH` (`Flash = OFF`, no Pro overrides) | `EnableSceneBoost(PORTRAIT)` | `"Foto orang? Aktifkan Blur Potret"` |
+| Very dark (`iso >= 2400` / brightness `< 0.17`) & active lens supports `NIGHT` (`Flash = OFF`, no Pro overrides) | `EnableSceneBoost(NIGHT)` | `"Sangat gelap — aktifkan Mode Malam?"` |
 | Very low light (`iso >= 3200` / brightness `< 0.14`) on slow-shutter night preset (`cine_800t` / `neon_night`) | `Acknowledge` *(informational whisper, no `Pakai` CTA)* | `"Cahaya redup — tahan sebentar agar tidak blur"` |
 
 ### Whisper UI (`SmartHintChip` & 1-Time Swipe Whisper)

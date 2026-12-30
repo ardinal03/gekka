@@ -38,18 +38,19 @@ max_lines: 140
 | `DeviceTiltTracker.kt` | `DeviceTiltTracker` | Low-power gravity/accelerometer roll tracker for Horizon Level (Waterpass) |
 | `components/CameraPermissionGate.kt` | `CameraPermissionGate` | Dark Gekka runtime `CAMERA` permission gate with Settings deep-link |
 | `components/CameraTopBar.kt` | `CameraTopBar`, `StandardModeBanner`, `FeedbackBanner` | 48dp beginner top bar (`Flash · Timer · Rasio/Kualitas · Setelan`) & seamless banners |
-| `components/QuickControlTray.kt` | `QuickControlTray` | Uniform `3×2` quick control grid (`Terang`, `Garis & Level`, Photo-only `Frame`, `Grain`/`Glow`) |
+| `components/QuickControlTray.kt` | `QuickControlTray` | Uniform `3×2` quick control grid (`Terang`, `Garis & Level`, `Mode Foto`, Photo-only `Frame`, `Tekstur`/`Pendar`) |
 | `components/ViewfinderOverlay.kt` | `ViewfinderHudOverlays`, `detectViewfinderGestures` | 4-way gestures, 3×3 Grid + Waterpass, Leica focus reticle + 1:1 EV Sun rail & zoom flash HUDs |
 | `components/AdaptiveLensPills.kt` | `AdaptiveLensPills` | Right-center thumb-zone Vertical Zoom Rail (`10x..0.6x`) + vertical tick ruler |
 | `components/PresetTabRow.kt` | `PresetTabRow` | Shared `48dp` underlined tab bar (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, `Kustom`) |
 | `components/OpticalFxRow.kt` | `OpticalFxRow` | Shared 3-toggle Optical FX strip (`Grain`, `Glow`, `Tanggal`) |
 | `components/DateStampOverlayPreview.kt` | `DateStampOverlayPreview` | Live orientation-aware retro amber `'YY MM DD` Compose viewfinder overlay (Photo only) |
-| `components/PresetCarousel.kt` | `PresetCarousel` | Shared `96dp` multi-stop color-swatch strip with 2-word situation micro-tags, Warm Amber border & frame-0 centering |
+| `components/PresetCarousel.kt` | `PresetCarousel` | Shared `96dp` preset strip with live-graded photo/viewfinder thumbnails (fallback swatch), 2-word situation tags & Warm Amber border |
 | `components/LookDrawer.kt` | `LookDrawer` | Compact 3-row Camera Filter Studio (`PresetTabRow` + `Atur`, `PresetCarousel`, `GekkaExpressiveSlider`) |
 | `components/SmartHintChip.kt` | `SmartHintChip` | Background-free whisper Smart Hint (pulsing Amber dot, tap-apply, swipe-dismiss) |
 | `components/CameraBottomDock.kt` | `BottomLookAndMenuRow`, `BottomModeRow`, `BottomThumbBar` | Zero-pill thumb deck (immovable `78dp` Shutter, Flip `180°`, Preview + progress ring, `FOTO VIDEO`) |
 | `components/SimpleTweakSheet.kt` | `SimpleTweakSheet` | Clear-scrim (`scrimAlpha = 0f`) 3-slider fine-tune sheet with progressive `Reset` + `Simpan` |
 | `components/SaveCustomPresetDialog.kt` | `SaveCustomPresetDialog`, `suggestCustomPresetName` | Smart mood-prefilled 1-tap custom preset save dialog |
+| `components/SelfieScreenFlashOverlay.kt` | `SelfieScreenFlashOverlay` | Full-screen warm `#FFF4E4` softbox flash + safe window brightness boost/restore for front selfies |
 | `components/RecordingTimerPill.kt` | `RecordingTimerPill` | Background-free pulsing red REC dot + `MM:SS` live timer |
 | `components/HiddenProBar.kt` | `HiddenProBar`, `ProControlTab` | Opt-in 4-column Dark Leica manual Pro bar (`ISO`, `SS`, `MF`, `WB` + `Auto` reset) |
 

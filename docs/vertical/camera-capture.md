@@ -26,7 +26,7 @@ Shutter Tap / Volume Key -> CameraViewModel
   -> CameraGateway.captureJpeg() [~12MP, EDGE_MODE_OFF, 2-stage AePrecaptureTracker when Flash ON/AUTO]
   -> BackgroundDevelopQueue.enqueue() [max 3 serial jobs; thumbnail progress ring]
        -> DevelopCapturedJpegUseCase -> AndroidMediaRepository.saveCapturedJpeg()
-            -> 8-way EXIF + AspectRatioCropMath + sRGB decode
+            -> 8-way EXIF + AspectRatioCropMath + sRGB decode -> Opt-in Selfie Mirror -> Opt-in Clean Backup (`DCIM/Gekka/Originals`)
             -> OffscreenBitmapProcessor (shared GLSL LUT + Grain + Glow)
             -> Opt-in DateStampRenderer -> Opt-in SignatureFrameRenderer
             -> MediaStoreSaver -> DCIM/Gekka/GEKKA_*.jpg (EXIF Software=Gekka)
@@ -58,7 +58,9 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
   - 3×3 Grid + low-power gravity Horizon Level (`DeviceTiltTracker`, active only when `Grid + Level` is ON & resumed).
   - `DateStampOverlayPreview` renders layered retro quartz-LED amber `'YY MM DD` in Photo mode only and auto-hides while panels/sheets are open.
 - **Bottom Thumb Deck (`CameraBottomDock`, `QuickControlTray`)**:
-  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only `Frame`, contextual preset `Tekstur`/`Pendar` (EN: `Grain`/`Glow`) — **zero `Mode Pro` tile** (hidden in `Settings > Lanjutan & Lab`).
+  - `QuickControlTray` (`3×2` uniform grid): `Terang` (baseline-relative `0` EV readout), `Garis & Level`, Photo-only **`Mode Foto`** (`Standar/Malam/Potret` cycling hardware-supported S25U `NIGHT`/`BOKEH` Extensions), Photo-only `Frame`, contextual preset `Tekstur`/`Pendar` (EN: `Grain`/`Glow`) — **zero `Mode Pro` tile** (hidden in `Settings > Lanjutan & Lab`).
+  - **Selfie Anti-Fail (`SelfieScreenFlashOverlay` & `mirrorFrontCamera`)**: Front camera photos mirror horizontally by default (before Date Stamp & Signature Frame so text stays readable). When `Flash = ON` (or `AUTO` in dark scenes) on Front Photo, a warm softbox screen flash (`#FFF4E4`) illuminates briefly with guaranteed window-brightness restoration.
+  - **Anti-Rugi Original Backup (`keepOriginalPhoto`)**: Opt-in background save of a clean ungraded copy into `DCIM/Gekka/Originals` (0ms added shutter lag; keeps Gekka Gallery free of duplicates).
   - `BottomThumbBar`: Pop-in preview thumbnail (with Background Develop progress ring) | immovable `78dp` Shutter | `180°` Flip.
   - `BottomModeRow`: Borderless spring-underlined `FOTO     VIDEO` anchored quietly below Shutter.
 
