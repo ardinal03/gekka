@@ -122,7 +122,7 @@ class AndroidMediaRepository(
     override fun createPendingVideoUri(presetSlug: String): MediaUri? =
         saver.createPendingVideoUri(presetSlug)?.let { MediaUri(it.toString()) }
 
-    override fun commitPendingVideo(uri: MediaUri) =
+    override fun commitPendingVideo(uri: MediaUri): Boolean =
         saver.commitPendingVideo(uri.value.toUri())
 
     override fun discardPendingVideo(uri: MediaUri) =

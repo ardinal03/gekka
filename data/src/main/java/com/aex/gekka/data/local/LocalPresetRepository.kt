@@ -11,18 +11,17 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.LegacyPresetIdMigrator
 import com.aex.gekka.domain.repository.PresetRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
@@ -44,13 +43,16 @@ class LocalPresetRepository(
     )
 ) : PresetRepository {
 
+    private sealed interface SettingsQueueOp {
+        data class Transform(val fn: (AppSettings) -> AppSettings) : SettingsQueueOp
+        data class Sync(val ack: CompletableDeferred<Unit>) : SettingsQueueOp
+    }
+
     private val diskStore = PresetCatalogDiskStore(rootDir)
     private val catalogLock = Any()
     private val settingsLock = Any()
-    private val settingsWriteMutex = Mutex()
     private val pendingSettingsWrites = AtomicInteger(0)
-    @Volatile
-    private var lastSettingsWriteJob: Job? = null
+    private val settingsQueue = Channel<SettingsQueueOp>(Channel.UNLIMITED)
 
     private val favoriteIds = mutableSetOf<String>()
     private val customPresets = mutableListOf<CameraPreset>()
@@ -72,6 +74,22 @@ class LocalPresetRepository(
                     if (pendingSettingsWrites.get() == 0) {
                         _settings.value = latest
                     }
+                }
+            }
+        }
+        ioScope.launch {
+            for (op in settingsQueue) {
+                when (op) {
+                    is SettingsQueueOp.Transform -> {
+                        val persisted = runCatching { settingsDataStore.update(op.fn) }.getOrNull()
+                        synchronized(settingsLock) {
+                            val remaining = pendingSettingsWrites.decrementAndGet().coerceAtLeast(0)
+                            if (persisted != null && remaining == 0) {
+                                _settings.value = persisted
+                            }
+                        }
+                    }
+                    is SettingsQueueOp.Sync -> op.ack.complete(Unit)
                 }
             }
         }
@@ -181,33 +199,22 @@ class LocalPresetRepository(
     override fun loadLut(lutAssetPath: String): CubeLutData? = diskStore.loadCubeLut(lutAssetPath)
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        pendingSettingsWrites.incrementAndGet()
         synchronized(settingsLock) {
+            pendingSettingsWrites.incrementAndGet()
             _settings.value = transform(_settings.value)
         }
-        lastSettingsWriteJob = ioScope.launch {
-            try {
-                settingsWriteMutex.withLock {
-                    val persisted = runCatching { settingsDataStore.update(transform) }.getOrNull()
-                    if (persisted != null) {
-                        synchronized(settingsLock) {
-                            if (pendingSettingsWrites.get() == 1) {
-                                _settings.value = persisted
-                            }
-                        }
-                    }
-                }
-            } finally {
-                pendingSettingsWrites.decrementAndGet()
-            }
-        }
+        settingsQueue.trySend(SettingsQueueOp.Transform(transform))
     }
 
     internal suspend fun awaitSettingsSync() {
-        lastSettingsWriteJob?.join()
+        val ack = CompletableDeferred<Unit>()
+        settingsQueue.send(SettingsQueueOp.Sync(ack))
+        ack.await()
         val latest = settingsDataStore.settingsFlow.first()
         synchronized(settingsLock) {
-            _settings.value = latest
+            if (pendingSettingsWrites.get() == 0) {
+                _settings.value = latest
+            }
         }
     }
 

@@ -48,16 +48,28 @@ data class SafeExifMetadata(
  */
 class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
+    private data class IndexedGalleryItem(
+        val dateAddedSec: Long,
+        val item: GalleryPhotoItem
+    )
+
     fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> {
         val safeLimit = limit.coerceAtLeast(1)
         val images = queryAppOwnedImages(safeLimit)
         val videos = queryAppOwnedVideos(safeLimit)
+        // Sort strictly by DATE_ADDED DESC (matching SQL query order) so freshly captured or
+        // exported photos (including edits of older 2022 shots) always appear first at index 0,
+        // while preserving original EXIF dateTakenMs for Info Sheet & Date Stamp.
         return (images + videos)
-            .sortedWith(compareByDescending<GalleryPhotoItem> { it.dateTakenMs }.thenByDescending { it.id })
+            .sortedWith(
+                compareByDescending<IndexedGalleryItem> { it.dateAddedSec }
+                    .thenByDescending { it.item.id }
+            )
+            .map { it.item }
             .take(safeLimit)
     }
 
-    private fun queryAppOwnedImages(limit: Int): List<GalleryPhotoItem> {
+    private fun queryAppOwnedImages(limit: Int): List<IndexedGalleryItem> {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -70,7 +82,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             sortColumn = MediaStore.Images.Media.DATE_ADDED,
             limit = limit
         )
-        val items = mutableListOf<GalleryPhotoItem>()
+        val items = mutableListOf<IndexedGalleryItem>()
 
         try {
             contentResolver.query(
@@ -90,16 +102,21 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     val id = cursor.getLong(idIdx)
                     val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                     val rawTaken = cursor.getLong(dateTakenIdx)
-                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else cursor.getLong(dateAddedIdx) * 1_000L
-                    items += GalleryPhotoItem(
-                        id = id,
-                        uri = MediaUri(uri.toString()),
-                        displayName = cursor.getString(nameIdx) ?: "IMG_$id",
-                        dateTakenMs = resolvedDateMs,
-                        width = cursor.getInt(widthIdx),
-                        height = cursor.getInt(heightIdx),
-                        isVideo = false,
-                        durationMs = 0L
+                    val rawAddedSec = cursor.getLong(dateAddedIdx)
+                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else rawAddedSec * 1_000L
+                    val sortKeySec = if (rawAddedSec > 0L) rawAddedSec else resolvedDateMs / 1_000L
+                    items += IndexedGalleryItem(
+                        dateAddedSec = sortKeySec,
+                        item = GalleryPhotoItem(
+                            id = id,
+                            uri = MediaUri(uri.toString()),
+                            displayName = cursor.getString(nameIdx) ?: "IMG_$id",
+                            dateTakenMs = resolvedDateMs,
+                            width = cursor.getInt(widthIdx),
+                            height = cursor.getInt(heightIdx),
+                            isVideo = false,
+                            durationMs = 0L
+                        )
                     )
                 }
             }
@@ -109,7 +126,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         return items
     }
 
-    private fun queryAppOwnedVideos(limit: Int): List<GalleryPhotoItem> {
+    private fun queryAppOwnedVideos(limit: Int): List<IndexedGalleryItem> {
         val projection = arrayOf(
             MediaStore.Video.Media._ID,
             MediaStore.Video.Media.DISPLAY_NAME,
@@ -123,7 +140,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             sortColumn = MediaStore.Video.Media.DATE_ADDED,
             limit = limit
         )
-        val items = mutableListOf<GalleryPhotoItem>()
+        val items = mutableListOf<IndexedGalleryItem>()
 
         try {
             contentResolver.query(
@@ -144,16 +161,21 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     val id = cursor.getLong(idIdx)
                     val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
                     val rawTaken = cursor.getLong(dateTakenIdx)
-                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else cursor.getLong(dateAddedIdx) * 1_000L
-                    items += GalleryPhotoItem(
-                        id = id,
-                        uri = MediaUri(uri.toString()),
-                        displayName = cursor.getString(nameIdx) ?: "VID_$id",
-                        dateTakenMs = resolvedDateMs,
-                        width = cursor.getInt(widthIdx),
-                        height = cursor.getInt(heightIdx),
-                        isVideo = true,
-                        durationMs = cursor.getLong(durationIdx).coerceAtLeast(0L)
+                    val rawAddedSec = cursor.getLong(dateAddedIdx)
+                    val resolvedDateMs = if (rawTaken > 0L) rawTaken else rawAddedSec * 1_000L
+                    val sortKeySec = if (rawAddedSec > 0L) rawAddedSec else resolvedDateMs / 1_000L
+                    items += IndexedGalleryItem(
+                        dateAddedSec = sortKeySec,
+                        item = GalleryPhotoItem(
+                            id = id,
+                            uri = MediaUri(uri.toString()),
+                            displayName = cursor.getString(nameIdx) ?: "VID_$id",
+                            dateTakenMs = resolvedDateMs,
+                            width = cursor.getInt(widthIdx),
+                            height = cursor.getInt(heightIdx),
+                            isVideo = true,
+                            durationMs = cursor.getLong(durationIdx).coerceAtLeast(0L)
+                        )
                     )
                 }
             }
@@ -189,35 +211,67 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         contentResolver.delete(uri, null, null) > 0
     }.getOrDefault(false)
 
-    fun readPhotoDateTakenMs(uri: Uri): Long? = runCatching {
-        val exifDate = contentResolver.openInputStream(uri)?.use { stream ->
-            val exif = ExifInterface(stream)
-            val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-                ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
-            raw?.let { text ->
-                SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(text)?.time
+    fun readPhotoDateTakenMs(uri: Uri): Long? {
+        val exifDate = runCatching {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val exif = ExifInterface(stream)
+                val raw = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                    ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+                raw?.trim()?.takeIf { it.isNotEmpty() }?.let(::parseExifTimestampMs)
             }
-        }
-        if (exifDate != null && exifDate > 0L) return@runCatching exifDate
+        }.getOrNull()
+        if (exifDate != null && exifDate > 0L) return exifDate
 
-        contentResolver.query(
-            uri,
-            arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_ADDED),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val takenIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
-                val addedIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_ADDED)
-                val taken = if (takenIdx >= 0) cursor.getLong(takenIdx) else 0L
-                if (taken > 0L) return@use taken
-                val added = if (addedIdx >= 0) cursor.getLong(addedIdx) * 1_000L else 0L
-                if (added > 0L) return@use added
+        // Query DATE_TAKEN alone first so Android Photo Picker URIs (`content://media/picker/...`,
+        // which only expose PickerMediaColumns and reject DATE_ADDED) succeed cleanly.
+        val dateTaken = runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATE_TAKEN),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val takenIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+                    val taken = if (takenIdx >= 0) cursor.getLong(takenIdx) else 0L
+                    taken.takeIf { it > 0L }
+                } else {
+                    null
+                }
             }
-            null
+        }.getOrNull()
+        if (dateTaken != null) return dateTaken
+
+        return runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATE_ADDED),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val addedIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                    val addedMs = if (addedIdx >= 0) cursor.getLong(addedIdx) * 1_000L else 0L
+                    addedMs.takeIf { it > 0L }
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun parseExifTimestampMs(text: String): Long? {
+        val patterns = arrayOf("yyyy:MM:dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss")
+        for (pattern in patterns) {
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(text)?.time
+            }.getOrNull()
+            if (parsed != null && parsed > 0L) return parsed
         }
-    }.getOrNull()
+        return null
+    }
 
     fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
         runCatching {
@@ -333,15 +387,19 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             applyOrientationCropAndScale(raw, orientation, safeMaxEdge, portraitTargetAspect)
         }.getOrNull()
 
-    private fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
-        // Halve aggressively so 50MP (8160x6120) uses sampleSize=2 and 200MP (16320x12240) uses sampleSize=4
-        // keeping decoded ARGB_8888 memory around ~50MB instead of ~190-250MB peak spikes.
-        var sampleSize = 1
-        val longest = maxOf(width, height)
-        while ((longest / (sampleSize * 2)) >= maxEdgePx) {
-            sampleSize *= 2
+    companion object {
+        internal fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
+            // Use a 15/16 (93.75%) floor so 50MP (8160x6120 -> 4080) uses sampleSize=2 and
+            // 200MP (16320x12240 -> 4080) uses sampleSize=4 against maxEdgePx=4096, avoiding
+            // ~190-240MB ARGB_8888 raw decode spikes while keeping 12MP (4080x3060) at sampleSize=1.
+            var sampleSize = 1
+            val longest = maxOf(width, height)
+            val targetFloor = ((maxEdgePx.coerceAtLeast(1) * 15) / 16).coerceAtLeast(1)
+            while ((longest / (sampleSize * 2)) >= targetFloor) {
+                sampleSize *= 2
+            }
+            return sampleSize
         }
-        return sampleSize
     }
 
     private fun applyOrientationCropAndScale(

@@ -52,6 +52,10 @@ class GalleryPreviewLoader(
             if (safeStamped !== safeGraded && safeGraded !== original && !safeGraded.isRecycled) {
                 safeGraded.recycle()
             }
+            if (!isActive) {
+                if (safeStamped !== original && !safeStamped.isRecycled) safeStamped.recycle()
+                return@runCatching null
+            }
             val framed = SignatureFrameRenderer.applyIfEnabled(
                 source = safeStamped,
                 config = frameConfig,
@@ -60,6 +64,10 @@ class GalleryPreviewLoader(
             )
             if (framed !== safeStamped && safeStamped !== original && !safeStamped.isRecycled) {
                 safeStamped.recycle()
+            }
+            if (!isActive) {
+                if (framed !== original && !framed.isRecycled) framed.recycle()
+                return@runCatching null
             }
             framed
         }.onFailure {

@@ -49,8 +49,7 @@ class StopVideoRecordingUseCase(
         val (uri, succeeded) = videoRecorder.stopRecording()
         if (uri == null) return null
         return if (succeeded) {
-            mediaRepository.commitPendingVideo(uri)
-            uri
+            if (mediaRepository.commitPendingVideo(uri)) uri else null
         } else {
             mediaRepository.discardPendingVideo(uri)
             null

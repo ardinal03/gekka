@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.ColorSpace
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
@@ -32,17 +33,27 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
     fun cleanupStalePendingMedia(olderThanMs: Long = DEFAULT_STALE_PENDING_AGE_MS) {
         val cutoffSeconds = ((System.currentTimeMillis() - olderThanMs) / 1_000L).coerceAtLeast(0L)
-        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
-            "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
-            "${MediaStore.MediaColumns.DATE_ADDED} < ?"
-        val args = arrayOf(GEKKA_RELATIVE_PATH, cutoffSeconds.toString())
+        val deleteArgs = Bundle().apply {
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SELECTION,
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
+                    "${MediaStore.MediaColumns.IS_PENDING} = 1 AND " +
+                    "${MediaStore.MediaColumns.DATE_ADDED} < ?"
+            )
+            putStringArray(
+                ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                arrayOf(GEKKA_RELATIVE_PATH, cutoffSeconds.toString())
+            )
+            // Required on Android 11+ (minSdk 31): collection URIs hide IS_PENDING=1 rows by default.
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_ONLY)
+        }
         try {
-            contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, selection, args)
+            contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, deleteArgs)
         } catch (_: Exception) {
             // Best-effort stale image cleanup
         }
         try {
-            contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, selection, args)
+            contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, deleteArgs)
         } catch (_: Exception) {
             // Best-effort stale video cleanup
         }
@@ -136,15 +147,19 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         }.getOrNull()
     }
 
-    fun commitPendingVideo(uri: Uri) {
-        try {
+    fun commitPendingVideo(uri: Uri): Boolean {
+        return try {
             val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             val updatedRows = contentResolver.update(uri, values, null, null)
-            if (updatedRows <= 0) {
+            if (updatedRows > 0) {
+                true
+            } else {
                 discardPendingUri(uri)
+                false
             }
         } catch (_: Exception) {
             discardPendingUri(uri)
+            false
         }
     }
 

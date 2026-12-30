@@ -279,6 +279,9 @@ class FakeMediaRepository(
     ): MediaUri? = nextExportUri
 
     override fun createPendingVideoUri(presetSlug: String): MediaUri? = nextVideoUri
-    override fun commitPendingVideo(uri: MediaUri) { committedVideos += uri }
+    override fun commitPendingVideo(uri: MediaUri): Boolean {
+        committedVideos += uri
+        return true
+    }
     override fun discardPendingVideo(uri: MediaUri) { discardedVideos += uri }
 }

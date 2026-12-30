@@ -218,4 +218,41 @@ class LocalPresetStoreTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `persists rapid back-to-back updateSettings mutations strictly in FIFO order and preserves defaultLutIntensity`() =
+        runBlocking {
+            val dir = tempFolder.newFolder("gekka_fifo")
+            val dsFile = File(dir, "fifo_settings.preferences_pb")
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val dataStore = GekkaSettingsDataStore.createForFile(dsFile, scope)
+            try {
+                val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+                repo.awaitSettingsSync()
+
+                // Fire 40 rapid sequential writes mutating the same field; last write must win deterministically
+                repeat(40) { i ->
+                    repo.updateSettings { it.copy(lastSelectedPresetId = "preset_$i") }
+                }
+                val saved = repo.saveCustomPresetWithFx(
+                    name = "Half LUT",
+                    taglineId = "",
+                    grade = ColorGradeParams(warmth = 0.2f, defaultLutIntensity = 0.35f)
+                )
+                repo.awaitSettingsSync()
+
+                assertEquals("preset_39", repo.settings.value.lastSelectedPresetId)
+
+                val reloaded = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+                reloaded.awaitSettingsSync()
+                assertEquals("preset_39", reloaded.settings.value.lastSelectedPresetId)
+                assertEquals(
+                    0.35f,
+                    reloaded.presets.value.first { it.id == saved.id }.grade.defaultLutIntensity,
+                    0.001f
+                )
+            } finally {
+                scope.cancel()
+            }
+        }
 }

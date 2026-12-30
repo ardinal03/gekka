@@ -129,7 +129,7 @@ class DomainUseCasesTest {
         }
 
         override fun createPendingVideoUri(presetSlug: String): MediaUri? = null
-        override fun commitPendingVideo(uri: MediaUri) = Unit
+        override fun commitPendingVideo(uri: MediaUri): Boolean = true
         override fun discardPendingVideo(uri: MediaUri) = Unit
     }
 

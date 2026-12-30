@@ -63,6 +63,6 @@ interface MediaRepository {
     ): MediaUri?
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?
-    fun commitPendingVideo(uri: MediaUri)
+    fun commitPendingVideo(uri: MediaUri): Boolean
     fun discardPendingVideo(uri: MediaUri)
 }

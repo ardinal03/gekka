@@ -58,7 +58,8 @@ internal data class ColorGradeParamsDto(
     val grainAmount: Float? = null,
     val halationAmount: Float? = null,
     val vignetteAmount: Float? = null,
-    val fadeBlack: Float? = null
+    val fadeBlack: Float? = null,
+    val defaultLutIntensity: Float? = null
 )
 
 internal data class HardwareRecipeDto(
@@ -225,7 +226,8 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             grainAmount = g?.grainAmount.finiteOr(0f),
             halationAmount = g?.halationAmount.finiteOr(0f),
             vignetteAmount = g?.vignetteAmount.finiteOr(0f),
-            fadeBlack = g?.fadeBlack.finiteOr(0f)
+            fadeBlack = g?.fadeBlack.finiteOr(0f),
+            defaultLutIntensity = g?.defaultLutIntensity.finiteOr(1.0f).coerceIn(0f, 1f)
         )
         val h = dto.hardware
         val hardware = HardwareRecipe(
@@ -286,7 +288,8 @@ internal class PresetCatalogDiskStore(private val rootDir: File) {
             grainAmount = preset.grade.grainAmount,
             halationAmount = preset.grade.halationAmount,
             vignetteAmount = preset.grade.vignetteAmount,
-            fadeBlack = preset.grade.fadeBlack
+            fadeBlack = preset.grade.fadeBlack,
+            defaultLutIntensity = preset.grade.defaultLutIntensity
         ),
         hardware = HardwareRecipeDto(
             preferredLens = preset.hardware.preferredLens?.name,

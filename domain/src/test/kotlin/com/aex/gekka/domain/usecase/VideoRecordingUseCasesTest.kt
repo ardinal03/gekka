@@ -20,7 +20,7 @@ import org.junit.Test
 
 class VideoRecordingUseCasesTest {
 
-    private class FakeMediaRepo : MediaRepository {
+    private class FakeMediaRepo(private val shouldCommitSucceed: Boolean = true) : MediaRepository {
         var committedUri: MediaUri? = null
         var discardedUri: MediaUri? = null
 
@@ -49,8 +49,13 @@ class VideoRecordingUseCasesTest {
         override fun createPendingVideoUri(presetSlug: String): MediaUri =
             MediaUri("content://media/external/video/media/42")
 
-        override fun commitPendingVideo(uri: MediaUri) {
+        override fun commitPendingVideo(uri: MediaUri): Boolean {
+            if (!shouldCommitSucceed) {
+                discardedUri = uri
+                return false
+            }
             committedUri = uri
+            return true
         }
 
         override fun discardPendingVideo(uri: MediaUri) {
@@ -170,5 +175,26 @@ class VideoRecordingUseCasesTest {
             rotationDegrees = 450
         )
         assertEquals(90, recorder.lastConfig?.rotationDegrees)
+    }
+
+    @Test
+    fun `returns null when MediaStore commitPendingVideo fails`() {
+        val mediaRepo = FakeMediaRepo(shouldCommitSucceed = false)
+        val recorder = FakeVideoRecorder(shouldStart = true, shouldStopCleanly = true)
+        val startUseCase = StartVideoRecordingUseCase(mediaRepo, recorder)
+        val stopUseCase = StopVideoRecordingUseCase(mediaRepo, recorder)
+
+        val started = startUseCase(
+            presetName = "Gold 200",
+            quality = VideoQualityOption.FHD_1080_30,
+            preferredPresetFps = null,
+            withAudio = false
+        )
+        assertEquals(MediaUri("content://media/external/video/media/42"), started)
+
+        val stopped = stopUseCase()
+        assertNull(stopped)
+        assertNull(mediaRepo.committedUri)
+        assertEquals(started, mediaRepo.discardedUri)
     }
 }
