@@ -300,6 +300,7 @@ class CameraEngine(
     }
 
     override fun setExposureOffset(evSteps: Int) {
+        if (exposureOffset == evSteps) return
         exposureOffset = evSteps
         postIfAlive {
             updateRepeatingRequestLocked()
@@ -307,6 +308,7 @@ class CameraEngine(
     }
 
     override fun setReduceEdgeSharpening(enabled: Boolean) {
+        if (reduceEdgeSharpening == enabled) return
         reduceEdgeSharpening = enabled
         postIfAlive { updateRepeatingRequestLocked() }
     }

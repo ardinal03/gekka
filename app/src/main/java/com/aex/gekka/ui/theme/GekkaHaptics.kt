@@ -14,10 +14,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
 /**
- * Tactile Leica / mechanical camera haptic controller leveraging Android 12+ linear X-axis
- * motor primitives (`PRIMITIVE_LOW_TICK` / `PRIMITIVE_TICK` / `PRIMITIVE_CLICK`) with graceful
- * [HapticFeedbackConstants] fallback, strictly obeying Android system haptic feedback settings
- * via `VibrationAttributes.USAGE_TOUCH` (API 33+) and `view.isHapticFeedbackEnabled`.
+ * Tactile Leica / mechanical camera haptic controller:
+ * - Tier 1 (S25 Ultra / X-axis linear motor flagships): Android 12+ composition primitives
+ *   (`PRIMITIVE_LOW_TICK` / `PRIMITIVE_TICK` / `PRIMITIVE_CLICK`).
+ * - Tier 2 (Galaxy A-series / ERM motor devices where `supportedPrimitives` is empty or `[NOOP]`
+ *   and One UI ignores `HapticFeedbackConstants.CONFIRM`/`CLOCK_TICK`): crisp calibrated
+ *   `VibrationEffect.createOneShot` / `createWaveform` pulses routed via `VibrationAttributes.USAGE_TOUCH`.
+ * - Strictly obeys Android system haptic settings via `USAGE_TOUCH` and `view.isHapticFeedbackEnabled`.
  */
 class GekkaHaptics(
     context: Context,
@@ -31,6 +34,12 @@ class GekkaHaptics(
         null
     }
 
+    private val hasAmplitudeControl: Boolean = try {
+        vibrator?.hasAmplitudeControl() == true
+    } catch (_: Throwable) {
+        false
+    }
+
     private val supportsLowTick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
     private val supportsTick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK)
     private val supportsClick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
@@ -38,13 +47,17 @@ class GekkaHaptics(
     fun dialTick() {
         if (!view.isHapticFeedbackEnabled) return
         val vib = vibrator
-        if (vib != null && (supportsLowTick || supportsTick)) {
-            val primitive = if (supportsLowTick) {
-                VibrationEffect.Composition.PRIMITIVE_LOW_TICK
-            } else {
-                VibrationEffect.Composition.PRIMITIVE_TICK
+        if (vib != null) {
+            if (supportsLowTick || supportsTick) {
+                val primitive = if (supportsLowTick) {
+                    VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+                } else {
+                    VibrationEffect.Composition.PRIMITIVE_TICK
+                }
+                vibratePrimitive(vib, primitive, scale = 0.34f)
+                return
             }
-            vibratePrimitive(vib, primitive, scale = 0.34f)
+            vibrateOneShot(vib, durationMs = 12L, amplitude = 96)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -53,8 +66,12 @@ class GekkaHaptics(
     fun presetDetent() {
         if (!view.isHapticFeedbackEnabled) return
         val vib = vibrator
-        if (vib != null && supportsTick) {
-            vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_TICK, scale = 0.42f)
+        if (vib != null) {
+            if (supportsTick) {
+                vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_TICK, scale = 0.42f)
+                return
+            }
+            vibrateOneShot(vib, durationMs = 16L, amplitude = 128)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -63,8 +80,12 @@ class GekkaHaptics(
     fun horizonSnap() {
         if (!view.isHapticFeedbackEnabled) return
         val vib = vibrator
-        if (vib != null && supportsClick) {
-            vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK, scale = 0.50f)
+        if (vib != null) {
+            if (supportsClick) {
+                vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK, scale = 0.56f)
+                return
+            }
+            vibrateOneShot(vib, durationMs = 28L, amplitude = 180)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -73,8 +94,12 @@ class GekkaHaptics(
     fun shutterPress() {
         if (!view.isHapticFeedbackEnabled) return
         val vib = vibrator
-        if (vib != null && supportsClick) {
-            vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK, scale = 0.68f)
+        if (vib != null) {
+            if (supportsClick) {
+                vibratePrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK, scale = 0.68f)
+                return
+            }
+            vibrateOneShot(vib, durationMs = 24L, amplitude = 192)
             return
         }
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -83,19 +108,42 @@ class GekkaHaptics(
     fun videoStop() {
         if (!view.isHapticFeedbackEnabled) return
         val vib = vibrator
-        if (vib != null && supportsClick) {
-            try {
-                val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.45f)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.65f, 55)
-                    .compose()
-                vibrateWithTouchAttributes(vib, effect)
-            } catch (_: Throwable) {
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        if (vib != null) {
+            if (supportsClick) {
+                try {
+                    val effect = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.45f)
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.65f, 55)
+                        .compose()
+                    vibrateWithTouchAttributes(vib, effect)
+                    return
+                } catch (_: Throwable) {
+                    // Fall through to waveform
+                }
             }
-            return
+            try {
+                val effect = VibrationEffect.createWaveform(longArrayOf(0L, 18L, 45L, 28L), -1)
+                vibrateWithTouchAttributes(vib, effect)
+                return
+            } catch (_: Throwable) {
+                // Fall through to view feedback
+            }
         }
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    }
+
+    private fun vibrateOneShot(vib: Vibrator, durationMs: Long, amplitude: Int) {
+        try {
+            val resolvedAmplitude = if (hasAmplitudeControl) {
+                amplitude.coerceIn(1, 255)
+            } else {
+                VibrationEffect.DEFAULT_AMPLITUDE
+            }
+            val effect = VibrationEffect.createOneShot(durationMs, resolvedAmplitude)
+            vibrateWithTouchAttributes(vib, effect)
+        } catch (_: Throwable) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
     }
 
     private fun vibratePrimitive(vib: Vibrator, primitiveId: Int, scale: Float) {
@@ -105,7 +153,7 @@ class GekkaHaptics(
                 .compose()
             vibrateWithTouchAttributes(vib, effect)
         } catch (_: Throwable) {
-            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            vibrateOneShot(vib, durationMs = 18L, amplitude = 140)
         }
     }
 

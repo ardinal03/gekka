@@ -486,8 +486,7 @@ fun CameraScreen(
                 }
             },
             update = { surface ->
-                surface.updateGrade(state.resolvedGrade)
-                surface.updateLut(state.activeLutData)
+                surface.updateGradeAndLut(state.resolvedGrade, state.activeLutData)
                 surface.updatePowerPolicy(state.powerPolicy)
             }
         )

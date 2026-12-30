@@ -5,8 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,21 +191,14 @@ private fun PresetSwatchCard(
                 )
         ) {
             val validThumb = thumbnail?.takeIf { !it.isRecycled }
-            androidx.compose.animation.AnimatedVisibility(
-                visible = validThumb != null,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(100)),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                validThumb?.let { bmp ->
-                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
-                    Image(
-                        bitmap = imageBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+            if (validThumb != null) {
+                val imageBitmap = remember(validThumb) { validThumb.asImageBitmap() }
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 

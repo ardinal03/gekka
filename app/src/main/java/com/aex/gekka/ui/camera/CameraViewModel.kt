@@ -450,26 +450,52 @@ class CameraViewModel(
         if (rawSnapshot == null || rawSnapshot.isRecycled) return
         presetThumbJob?.cancel()
         latestRawSnapshot = rawSnapshot
-        _uiState.update { it.copy(presetThumbnails = emptyMap()) }
         if (_uiState.value.isLookDrawerOpen) {
-            generatePresetThumbnailsForActiveTab()
+            // Replace thumbnails in-place once rendered (never clear to emptyMap first -> 0 blink)
+            generatePresetThumbnailsForActiveTab(forceRefreshAll = true)
         }
     }
 
-    private fun generatePresetThumbnailsForActiveTab() {
+    private fun generatePresetThumbnailsForActiveTab(forceRefreshAll: Boolean = false) {
         val seed = latestRawSnapshot?.takeIf { !it.isRecycled } ?: return
         val state = _uiState.value
-        val tabPresets = state.activePresetTab.filterPresets(state.presets)
-        val missing = tabPresets.filter { it.id !in state.presetThumbnails }
-        if (missing.isEmpty()) return
+        val activeTabPresets = state.activePresetTab.filterPresets(state.presets)
+        val remainingPresets = state.presets.filter { p -> activeTabPresets.none { it.id == p.id } }
+
+        val firstBatch = if (forceRefreshAll) {
+            activeTabPresets
+        } else {
+            activeTabPresets.filter { it.id !in state.presetThumbnails }
+        }
+        val secondBatch = if (forceRefreshAll) {
+            remainingPresets
+        } else {
+            remainingPresets.filter { it.id !in state.presetThumbnails }
+        }
+        if (firstBatch.isEmpty() && secondBatch.isEmpty()) return
 
         presetThumbJob?.cancel()
         presetThumbJob = viewModelScope.launch {
-            val rendered = runCatching { renderPresetThumbnails(seed, missing) }
-                .getOrDefault(emptyMap())
-            if (!isActive || rendered.isEmpty() || latestRawSnapshot !== seed) return@launch
-            _uiState.update { current ->
-                current.copy(presetThumbnails = current.presetThumbnails + rendered)
+            if (firstBatch.isNotEmpty()) {
+                val renderedFirst = runCatching { renderPresetThumbnails(seed, firstBatch) }
+                    .getOrDefault(emptyMap())
+                if (!isActive || latestRawSnapshot !== seed) return@launch
+                if (renderedFirst.isNotEmpty()) {
+                    _uiState.update { current ->
+                        current.copy(presetThumbnails = current.presetThumbnails + renderedFirst)
+                    }
+                }
+            }
+            // Quietly pre-warm remaining tabs so switching tabs never blinks from swatches to photos
+            if (secondBatch.isNotEmpty()) {
+                val renderedRest = runCatching { renderPresetThumbnails(seed, secondBatch) }
+                    .getOrDefault(emptyMap())
+                if (!isActive || latestRawSnapshot !== seed) return@launch
+                if (renderedRest.isNotEmpty()) {
+                    _uiState.update { current ->
+                        current.copy(presetThumbnails = current.presetThumbnails + renderedRest)
+                    }
+                }
             }
         }
     }
@@ -568,6 +594,9 @@ class CameraViewModel(
 
         // During active video recording, keep live GPU color/LUT preset switching fluid while
         // locking Camera2 hardware recipe changes (FPS, Extension, Flash hints, lens switches).
+        val lutAlreadyLoaded = preset.lutAssetPath == null ||
+            (preset.lutAssetPath == loadedLutPath && currentState.activeLutData != null)
+
         if (currentState.isRecordingVideo) {
             _uiState.update { state ->
                 val tabHasPreset = state.activePresetTab.filterPresets(state.presets)
@@ -577,12 +606,13 @@ class CameraViewModel(
                     activePresetTab = if (tabHasPreset) state.activePresetTab else PresetTab.tabForPreset(preset),
                     tweak = nextTweak,
                     opticalFx = nextOpticalFx,
-                    resolvedGrade = nextGrade,
+                    resolvedGrade = if (lutAlreadyLoaded) nextGrade else state.resolvedGrade,
+                    activeLutData = if (preset.lutAssetPath == null) null else state.activeLutData,
                     activeHint = null
                 )
             }
             updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
-            loadActiveLutAsync(preset.lutAssetPath)
+            loadActiveLutAsync(preset.lutAssetPath, commitGradeOnReady = !lutAlreadyLoaded)
             return
         }
 
@@ -616,7 +646,8 @@ class CameraViewModel(
                 activePresetTab = if (tabHasPreset) state.activePresetTab else PresetTab.tabForPreset(preset),
                 tweak = nextTweak,
                 opticalFx = nextOpticalFx,
-                resolvedGrade = nextGrade,
+                resolvedGrade = if (lutAlreadyLoaded) nextGrade else state.resolvedGrade,
+                activeLutData = if (preset.lutAssetPath == null) null else state.activeLutData,
                 activeLens = nextLens,
                 currentZoomRatio = nextZoom,
                 exposureOffset = applied.baselineEvSteps,
@@ -626,7 +657,7 @@ class CameraViewModel(
         }
         updateAppSettings { it.copy(lastSelectedPresetId = preset.id) }
         syncCameraTargetVideoFps()
-        loadActiveLutAsync(preset.lutAssetPath)
+        loadActiveLutAsync(preset.lutAssetPath, commitGradeOnReady = !lutAlreadyLoaded)
     }
 
     fun cycleGrainLevel() = updateOpticalFx { it.copy(grain = it.grain.next()) }
@@ -1341,17 +1372,39 @@ class CameraViewModel(
         }
     }
 
-    private fun loadActiveLutAsync(lutPath: String?) {
+    private fun loadActiveLutAsync(
+        lutPath: String?,
+        commitGradeOnReady: Boolean = false
+    ) {
         loadedLutPath = lutPath
         lutLoadJob?.cancel()
         if (lutPath == null) {
-            _uiState.update { it.copy(activeLutData = null) }
+            _uiState.update { state ->
+                state.copy(
+                    activeLutData = null,
+                    resolvedGrade = if (commitGradeOnReady) {
+                        resolveShaderGrade(state.activePreset, state.tweak, state.opticalFx)
+                    } else {
+                        state.resolvedGrade
+                    }
+                )
+            }
             return
         }
         lutLoadJob = viewModelScope.launch(Dispatchers.IO) {
             val loaded = loadLut(lutPath)
             if (isActive && loadedLutPath == lutPath) {
-                _uiState.update { it.copy(activeLutData = loaded) }
+                _uiState.update { state ->
+                    // Commit LUT & grade atomically in 1 state emission so GPU never blinks `newGrade + oldLut`
+                    state.copy(
+                        activeLutData = loaded,
+                        resolvedGrade = if (commitGradeOnReady) {
+                            resolveShaderGrade(state.activePreset, state.tweak, state.opticalFx)
+                        } else {
+                            state.resolvedGrade
+                        }
+                    )
+                }
             }
         }
     }

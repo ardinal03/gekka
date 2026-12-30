@@ -160,6 +160,44 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Atomically applies both [ResolvedShaderGrade] and its matching 3D [CubeLutData] inside a
+     * single GL-thread event so switching presets never renders a 1-frame `newGrade + oldLut`
+     * color blink.
+     */
+    fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
+        val lutChanged = !hasUploadedInitialLut || lutData !== lastUploadedLut || pendingLutUpload
+        val gradeChanged = renderer.activeGrade != grade
+        if (!lutChanged && !gradeChanged) return
+
+        if (lutChanged) {
+            lastUploadedLut = lutData
+            hasUploadedInitialLut = true
+        }
+        if (isGlThreadPaused) {
+            renderer.activeGrade = grade
+            if (lutChanged) {
+                pendingLutUpload = true
+            }
+            return
+        }
+        if (lutChanged) {
+            pendingLutUpload = false
+            queueEvent {
+                renderer.activeGrade = grade
+                renderer.applyLutOnGlThread(lutData)
+                if (!isResumeWarmupActive) {
+                    requestRender()
+                }
+            }
+        } else {
+            renderer.activeGrade = grade
+            if (!isResumeWarmupActive) {
+                requestRender()
+            }
+        }
+    }
+
     fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy

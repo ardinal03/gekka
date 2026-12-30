@@ -40,7 +40,7 @@ max_lines: 180
 | **`GekkaSlider`** | Sleek 3dp Warm-Amber Leica/Halide slider for compact secondary rows. |
 | **`GekkaBottomSheet`** | In-hierarchy editorial bottom sheet supporting `scrimAlpha = 0f` (live-grading sheets like `SimpleTweakSheet`), `dismissOnScrimTap`, `BackHandler`, and top-handle drag. |
 | **`GekkaEditorialDialog` / `ExternalSaveCompleteOverlay`** | Bespoke obsidian modal (`0.5dp` rim, 50/50 split action footer) & post-save `Bagikan` / `Selesai` overlay shown when `EditorActivity` finishes an external Share/Shortcut session. |
-| **`GekkaHaptics`** | API 31+ linear X-axis motor micro-detents (`PRIMITIVE_LOW_TICK`/`PRIMITIVE_TICK`/`PRIMITIVE_CLICK` via `VibrationAttributes.USAGE_TOUCH`, strictly honoring system haptic settings) for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
+| **`GekkaHaptics`** | API 31+ tactile controller: X-axis primitives (`PRIMITIVE_LOW_TICK`/`TICK`/`CLICK`) on flagships + calibrated `VibrationEffect.createOneShot`/`createWaveform` fallback on ERM devices (e.g. Galaxy A73 5G), routed via `VibrationAttributes.USAGE_TOUCH` for Zoom Ruler, `0°` Horizon snap, preset swipes & shutter. |
 | **`PresetTabRow` / `PresetCarousel`** | Shared identically between Camera `LookDrawer` and Editor `EditorPresetPane` (`★ Pilihan`, `Analog`, `2000-an`, `Modern`, conditional `Kustom`; frameless `74×54dp` live-graded thumbnails + single 1-line preset name above a full-width hairline intensity slider). |
 
 ## 3. Multi-Activity Topology & Lifecycle
