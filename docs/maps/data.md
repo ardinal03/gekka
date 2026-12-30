@@ -24,11 +24,13 @@ max_lines: 80
 | `media/PresetThumbnailRenderer.kt` | `PresetThumbnailRenderer` | Renders `144×144` sRGB live-graded preset card thumbnails for Camera `LookDrawer` & Photo Editor |
 | `media/PhotoCropRenderer.kt` | `PhotoCropRenderer` | Non-destructive 90° rotation, zero-black-corner straighten & aspect crop for Editor preview + export |
 | `media/DateStampRenderer.kt` | `DateStampRenderer` | 3-pass retro quartz-LED amber `'YY MM DD` Canvas renderer applied before `SignatureFrameRenderer` |
-| `media/SignatureFrameRenderer.kt` | `SignatureFrameRenderer` | Clean zero-jargon White/Black editorial frame renderer with inner hairline rim & text auto-scaling |
+| `media/SignatureFrameRenderer.kt` | `SignatureFrameRenderer` | 4-style zero-jargon editorial frame renderer (`Putih`, `Hitam`, `Polaroid`, `Film 35mm`) with hairline rim & auto-scaling |
+| `media/PolaroidAndFilmFrameDrawer.kt` | `PolaroidAndFilmFrameDrawer` | Dedicated Canvas drawers for warm cream Polaroid instant print & 35mm sprocket negative rebate |
+| `media/CollageRenderer.kt` | `CollageRenderer` | Pure Canvas compositor for 2–3 photo editorial Diptych/Triptych collages with pan-crop & optional Gekka footer |
 | `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` + `DCIM/Gekka/Originals` JPEG/MP4 writer (`QUERY_ARG_MATCH_PENDING = MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
 | `media/GalleryPhotoReader.kt` | `GalleryPhotoReader`, `SafeExifMetadata` | `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN`, 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF |
 | `media/GalleryPreviewLoader.kt` | `GalleryPreviewLoader` | Fast `<=1280px` original + GPU-graded + Date Stamp + Signature Frame loader with cancellation recycling |
-| `media/AndroidMediaRepository.kt` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, selfie mirror, `Originals` backup, `BitmapGrader`, renderers & saver |
+| `media/AndroidMediaRepository.kt` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, selfie mirror, `Originals` backup, `BitmapGrader`, renderers, collage export & saver |
 
 ## Unit Tests (`data/src/test/java/com/aex/gekka/data/`)
 | Test File | Coverage |

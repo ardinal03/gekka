@@ -40,8 +40,10 @@ max_lines: 180
 - **`PhotoCropRenderer.applyIfNeeded(source, cropTransform)`**: Applies non-destructive 90° rotation, zero-black-corner inscribed-scale straightening, and orientation-aware aspect center-crop **before** `BitmapGrader` in both `GalleryPreviewLoader` and `AndroidMediaRepository` export for 100% WYSIWYG parity.
 - **`DateStampRenderer.applyIfEnabled(source, dateStampText)`**:
   - Draws authentic 3-pass retro 90s/2000s quartz-back LED (`'YY MM DD` outer phosphor halo + amber body + warm-gold LED core) at bottom-right relative to upright orientation, strictly **before** `SignatureFrameRenderer`.
-- **`SignatureFrameRenderer`**:
-  - Renders clean zero-jargon opt-in White or Matte Black editorial frame (`GALAXY <MODEL> • <PRESET> • GEKKA`, or `"GEKKA"` on `ORIGINAL`) with subtle inner photo hairline rim and narrow-crop text auto-scaling.
+- **`SignatureFrameRenderer` & `PolaroidAndFilmFrameDrawer`**:
+  - Renders 4 zero-jargon opt-in editorial frames: **Putih** (`CLEAN_WHITE`), **Hitam** (`MATTE_BLACK`), **Polaroid** (`POLAROID` warm cream stock `#F6F2E9` with classic wide chin & recessed lip), and **Film 35mm** (`FILM_35MM` dark charcoal stock with top/bottom sprocket perforations & warm-amber `GEKKA 400 · 36A` rebate marks).
+- **`CollageRenderer`**:
+  - Composes 2–3 bitmaps into crisp `2400px` sRGB editorial Diptych/Triptych JPEGs using `CollageLayoutCalculator` exact slot/pan math, optional unified `BitmapGrader` preset, hairline photo rims, and optional Gekka footer mark (`AndroidMediaRepository.exportCollage()`).
 
 ## 4. R8 / ProGuard Contract
 - `data/consumer-rules.pro` MUST retain all Gson DTO classes in `com.aex.gekka.data.local.*` so `:app:minifyReleaseWithR8` never strips serialized JSON fields.

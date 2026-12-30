@@ -63,6 +63,8 @@
     <string name="gekka_state_off">Off</string>
     <string name="frame_short_white">White</string>
     <string name="frame_short_black">Black</string>
+    <string name="frame_short_polaroid">Polaroid</string>
+    <string name="frame_short_film">Film</string>
     <string name="cd_flying_menu">Quick controls menu</string>
     <string name="cd_look_drawer">Choose color preset</string>
     <string name="cd_flash_state">Flash: %1$s</string>
@@ -215,6 +217,8 @@
     <string name="editor_frame_seg_off">Off</string>
     <string name="editor_frame_seg_white">White</string>
     <string name="editor_frame_seg_black">Black</string>
+    <string name="editor_frame_seg_polaroid">Polaroid</string>
+    <string name="editor_frame_seg_film">Film</string>
     <string name="editor_loading_photo">Loading photo…</string>
     <string name="editor_load_failed">Couldn\'t open photo</string>
     <string name="editor_export_saved">Edited photo saved</string>
@@ -314,4 +318,32 @@
     <string name="hint_boost_night_mode">Very dark — turn on Night Mode?</string>
     <string name="hint_boost_portrait_blur">Shooting someone? Try Portrait Blur</string>
     <string name="feedback_scene_boost_reset">Switched back to Standard mode</string>
+
+    <!-- v3.5 Editorial Collage Studio -->
+    <string name="cd_open_collage">Create Collage</string>
+    <string name="collage_title">Collage</string>
+    <string name="collage_add_photo">Add Photo</string>
+    <string name="collage_slot_label">Photo %1$d</string>
+    <string name="collage_tab_layout">Layout</string>
+    <string name="collage_tab_paper">Paper</string>
+    <string name="collage_tab_look">Color</string>
+    <string name="collage_layout_side">2 Side</string>
+    <string name="collage_layout_stack">2 Stack</string>
+    <string name="collage_layout_strip">3 Strip</string>
+    <string name="collage_layout_hero">1 + 2</string>
+    <string name="collage_ratio_feed">4:5 Feed</string>
+    <string name="collage_ratio_square">1:1 Square</string>
+    <string name="collage_ratio_story">9:16 Story</string>
+    <string name="collage_paper_white">White</string>
+    <string name="collage_paper_cream">Cream</string>
+    <string name="collage_paper_black">Black</string>
+    <string name="collage_spacing_tight">Gap: Tight</string>
+    <string name="collage_spacing_airy">Gap: Airy</string>
+    <string name="collage_footer_stamp">Gekka Mark</string>
+    <string name="collage_unify_look_hint">Match all photos to one preset (optional)</string>
+    <string name="collage_picker_title">Choose Photo %1$d</string>
+    <string name="collage_pick_from_device">Other Gallery</string>
+    <string name="collage_swap_slot">Swap Slot</string>
+    <string name="collage_recenter_slot">Recenter</string>
+    <string name="collage_export_failed">Couldn\'t save collage</string>
 </resources>

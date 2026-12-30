@@ -120,6 +120,15 @@ object GekkaConstants {
         const val MIN_SIDE_PADDING_PX = 12
         const val BOTTOM_BAR_RATIO = 0.105f
         const val MIN_BOTTOM_BAR_PX = 72
+        const val POLAROID_SIDE_RATIO = 0.055f
+        const val POLAROID_TOP_RATIO = 0.055f
+        const val POLAROID_BOTTOM_RATIO = 0.21f
+        const val MIN_POLAROID_BOTTOM_PX = 112
+        const val FILM_SIDE_RATIO = 0.025f
+        const val FILM_RAIL_RATIO = 0.105f
+        const val MIN_FILM_RAIL_PX = 68
+        const val FILM_EDGE_STOCK = "GEKKA 400"
+        const val FILM_FRAME_INDEX = "36A"
         const val BAR_TEXT_BASELINE_RATIO = 0.56f
         const val TEXT_SIZE_RATIO = 0.24f
         const val MIN_TEXT_SIZE_PX = 20f

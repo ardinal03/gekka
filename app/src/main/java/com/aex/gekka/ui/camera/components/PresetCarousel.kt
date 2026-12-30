@@ -250,7 +250,7 @@ private fun PresetSwatchCard(
     }
 }
 
-private fun presetSwatchColors(presetId: String): List<Color> = when (presetId) {
+internal fun presetSwatchColors(presetId: String): List<Color> = when (presetId) {
     CameraPreset.ORIGINAL_ID -> listOf(Color(0xFF1F2024), Color(0xFF42444C), Color(0xFF838690))
     "gold_200" -> listOf(Color(0xFF5C3B1E), Color(0xFFC88A3B), Color(0xFFF2C97D))
     "superia_400" -> listOf(Color(0xFF223836), Color(0xFF4E7B6D), Color(0xFFC2B89A))

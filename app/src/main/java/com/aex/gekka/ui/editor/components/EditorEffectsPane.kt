@@ -78,7 +78,9 @@ internal fun EditorEffectsPane(
     val selectedFrameIndex = when {
         !signatureFrame.enabled -> 0
         signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> 1
-        else -> 2
+        signatureFrame.style == SignatureFrameStyle.MATTE_BLACK -> 2
+        signatureFrame.style == SignatureFrameStyle.POLAROID -> 3
+        else -> 4
     }
 
     Column(
@@ -122,9 +124,9 @@ internal fun EditorEffectsPane(
             )
         }
 
-        // Row 2: Direct 3-segment sliding-pill Frame Signature bar (`Mati · Putih · Hitam`)
+        // Row 2: Direct 5-segment sliding-pill Frame Signature bar (`Mati · Putih · Hitam · Polaroid · Film`)
         SettingsSlidingSegmentedBar(
-            count = 3,
+            count = 5,
             selectedIndex = selectedFrameIndex
         ) {
             FrameSegmentItem(
@@ -154,6 +156,26 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(true, SignatureFrameStyle.MATTE_BLACK)
+                },
+                modifier = Modifier.weight(1f)
+            )
+            FrameSegmentItem(
+                label = stringResource(R.string.editor_frame_seg_polaroid),
+                swatchColor = Color(0xFFF6F2E9),
+                selected = selectedFrameIndex == 3,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectSignatureFrame(true, SignatureFrameStyle.POLAROID)
+                },
+                modifier = Modifier.weight(1f)
+            )
+            FrameSegmentItem(
+                label = stringResource(R.string.editor_frame_seg_film),
+                swatchColor = Color(0xFF2B2214),
+                selected = selectedFrameIndex == 4,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelectSignatureFrame(true, SignatureFrameStyle.FILM_35MM)
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -292,25 +314,27 @@ private fun FrameSegmentItem(
         if (swatchColor != null) {
             Box(
                 modifier = Modifier
-                    .size(11.dp)
-                    .clip(RoundedCornerShape(2.5.dp))
+                    .size(8.dp)
+                    .clip(RoundedCornerShape(2.dp))
                     .background(swatchColor)
                     .border(
                         width = 0.5.dp,
                         color = if (selected) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(2.5.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = labelColor,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

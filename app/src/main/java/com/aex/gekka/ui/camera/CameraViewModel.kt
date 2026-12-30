@@ -876,6 +876,14 @@ class CameraViewModel(
                     enabled = true,
                     style = SignatureFrameStyle.MATTE_BLACK
                 )
+                current.style == SignatureFrameStyle.MATTE_BLACK -> current.copy(
+                    enabled = true,
+                    style = SignatureFrameStyle.POLAROID
+                )
+                current.style == SignatureFrameStyle.POLAROID -> current.copy(
+                    enabled = true,
+                    style = SignatureFrameStyle.FILM_35MM
+                )
                 else -> current.copy(enabled = false)
             }
             settings.copy(signatureFrame = next)

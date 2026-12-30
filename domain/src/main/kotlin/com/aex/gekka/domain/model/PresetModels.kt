@@ -205,7 +205,9 @@ data class HardwareRecipe(
 
 enum class SignatureFrameStyle {
     CLEAN_WHITE,
-    MATTE_BLACK
+    MATTE_BLACK,
+    POLAROID,
+    FILM_35MM
 }
 
 data class SignatureFrameConfig(

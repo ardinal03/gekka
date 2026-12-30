@@ -35,6 +35,7 @@ internal data class RequestConfigSnapshot(
     val afRegion: MeteringRectangle?,
     val faceMeteringRegion: MeteringRectangle? = null,
     val jpegOrientationDegrees: Int,
+    val supportedFaceDetectMode: Int = CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF,
     val targetFpsRange: Range<Int>? = null,
     val supportedKeys: Set<CaptureRequest.Key<*>>? = null
 )
@@ -199,10 +200,12 @@ internal object CaptureRequestConfigurator {
             }
         }
 
-        setIfSupported(
-            CaptureRequest.STATISTICS_FACE_DETECT_MODE,
-            CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
-        )
+        if (config.supportedFaceDetectMode != CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) {
+            setIfSupported(
+                CaptureRequest.STATISTICS_FACE_DETECT_MODE,
+                config.supportedFaceDetectMode
+            )
+        }
     }
 
     fun applyStillCaptureParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {

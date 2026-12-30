@@ -43,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.aex.gekka.CollageActivity
 import com.aex.gekka.EditorActivity
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.MediaUri
@@ -68,6 +69,7 @@ import kotlinx.coroutines.launch
 fun GalleryEditorScreen(
     viewModel: GalleryEditorViewModel,
     onOpenPhotoEditor: (uri: MediaUri, previewBitmap: Bitmap?, isFullPreview: Boolean) -> Intent,
+    onOpenCollage: (initialUri: MediaUri?) -> Intent,
     onNavigateBack: () -> Unit,
     chromeRevealAlpha: Float = 1f,
     isActivityExiting: Boolean = false
@@ -86,6 +88,19 @@ fun GalleryEditorScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             val savedUri = result.data
                 ?.getStringExtra(EditorActivity.EXTRA_EXPORTED_URI)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::MediaUri)
+            viewModel.refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = true)
+        }
+    }
+
+    val collageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isLaunchingEditor = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val savedUri = result.data
+                ?.getStringExtra(CollageActivity.EXTRA_EXPORTED_URI)
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::MediaUri)
             viewModel.refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = true)
@@ -220,6 +235,13 @@ fun GalleryEditorScreen(
                         zoomResetTrigger++
                     } else {
                         onNavigateBack()
+                    }
+                },
+                onOpenCollage = {
+                    if (!isLaunchingEditor) {
+                        isLaunchingEditor = true
+                        val seedUri = activePhoto?.takeIf { !it.isVideo }?.uri
+                        collageLauncher.launch(onOpenCollage(seedUri))
                     }
                 },
                 onPickOtherPhoto = openDevicePicker

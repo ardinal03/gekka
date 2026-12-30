@@ -63,6 +63,8 @@
     <string name="gekka_state_off">Mati</string>
     <string name="frame_short_white">Putih</string>
     <string name="frame_short_black">Hitam</string>
+    <string name="frame_short_polaroid">Polaroid</string>
+    <string name="frame_short_film">Film</string>
     <string name="cd_flying_menu">Menu kontrol cepat</string>
     <string name="cd_look_drawer">Pilih preset warna</string>
     <string name="cd_flash_state">Flash: %1$s</string>
@@ -214,6 +216,8 @@
     <string name="editor_frame_seg_off">Mati</string>
     <string name="editor_frame_seg_white">Putih</string>
     <string name="editor_frame_seg_black">Hitam</string>
+    <string name="editor_frame_seg_polaroid">Polaroid</string>
+    <string name="editor_frame_seg_film">Film</string>
     <string name="editor_loading_photo">Memuat foto…</string>
     <string name="editor_load_failed">Foto tidak dapat dibuka</string>
     <string name="editor_export_saved">Hasil edit tersimpan</string>
@@ -313,4 +317,32 @@
     <string name="hint_boost_night_mode">Sangat gelap — aktifkan Mode Malam?</string>
     <string name="hint_boost_portrait_blur">Foto orang? Aktifkan Blur Potret</string>
     <string name="feedback_scene_boost_reset">Kembali ke Mode Standar</string>
+
+    <!-- v3.5 Editorial Collage Studio -->
+    <string name="cd_open_collage">Buat Kolase</string>
+    <string name="collage_title">Kolase</string>
+    <string name="collage_add_photo">Tambah Foto</string>
+    <string name="collage_slot_label">Foto %1$d</string>
+    <string name="collage_tab_layout">Susunan</string>
+    <string name="collage_tab_paper">Kertas</string>
+    <string name="collage_tab_look">Warna</string>
+    <string name="collage_layout_side">2 Samping</string>
+    <string name="collage_layout_stack">2 Tumpuk</string>
+    <string name="collage_layout_strip">3 Strip</string>
+    <string name="collage_layout_hero">1 + 2</string>
+    <string name="collage_ratio_feed">4:5 Feed</string>
+    <string name="collage_ratio_square">1:1 Kotak</string>
+    <string name="collage_ratio_story">9:16 Story</string>
+    <string name="collage_paper_white">Putih</string>
+    <string name="collage_paper_cream">Krem</string>
+    <string name="collage_paper_black">Hitam</string>
+    <string name="collage_spacing_tight">Celah: Rapat</string>
+    <string name="collage_spacing_airy">Celah: Lapang</string>
+    <string name="collage_footer_stamp">Tanda Gekka</string>
+    <string name="collage_unify_look_hint">Samakan warna semua foto dengan 1 preset (opsional)</string>
+    <string name="collage_picker_title">Pilih Foto %1$d</string>
+    <string name="collage_pick_from_device">Galeri Lain</string>
+    <string name="collage_swap_slot">Tukar Posisi</string>
+    <string name="collage_recenter_slot">Tengahkan</string>
+    <string name="collage_export_failed">Gagal menyimpan kolase</string>
 </resources>

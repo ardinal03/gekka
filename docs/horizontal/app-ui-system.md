@@ -48,11 +48,11 @@ max_lines: 180
 ```text
 MainActivity (CameraScreen + Volume Shutter + CameraPermissionGate)
   └── launches -> GalleryActivity (translucent window, GalleryCircleRevealHost 54dp morph -> GalleryEditorScreen)
-                    └── launches (FLAG_ACTIVITY_SINGLE_TOP, launchMode="singleTop", isLaunchingEditor guard)
-                          -> EditorActivity (opaque #000000, cutout-always, PhotoEditorScreen -> RESULT_OK URI)
+                    ├── launches (singleTop, isLaunchingEditor guard) -> EditorActivity (opaque #000000 -> RESULT_OK URI)
+                    └── launches (singleTop, isLaunchingEditor guard) -> CollageActivity (opaque #000000 -> RESULT_OK URI)
 ```
 - **Frame-0 RAM Seed**: `MainActivity` -> `GalleryActivity` -> `EditorActivity` pass a 1-shot in-memory bitmap seed for instant 0-frame visual handoff before disk decode finishes.
-- **Android 17 Back Safety**: `enableOnBackInvokedCallback="false"` in `AndroidManifest.xml` prevents Android 17 `BackProgressAnimator` crash on custom translucent/cutout transitions.
+- **Android 16/17 Predictive Back**: `enableOnBackInvokedCallback="true"` at `<application>` level for clean predictive back on `MainActivity`, `EditorActivity`, and `CollageActivity`, while `GalleryActivity` explicitly opts out (`enableOnBackInvokedCallback="false"`) to preserve its custom `GalleryCircleRevealHost` 54dp circular morph without translucent window squish.
 - **Camera Session Ownership**: `CameraViewModel` acquires a `cameraSessionToken` from `CameraGateway` and calls `releaseSession(token)` in `onCleared()` so Activity recreation cannot tear down a newer instance's Camera2 session.
 
 ## 4. DI Composition Root & Resources (`di/`, `ui/resources/`, `res/`)

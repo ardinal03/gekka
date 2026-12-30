@@ -11,11 +11,13 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraExtensionSession
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.ExtensionSessionConfiguration
+import android.hardware.camera2.params.Face
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
@@ -100,6 +102,9 @@ class CameraEngine(
     private var activeShutterRange: LongRange = 250_000L..1_000_000_000L
     private var activeMaxFocusDiopters: Float = 10.0f
     private var activeHasFlashUnit: Boolean = false
+    private var activeFaceDetectMode: Int = CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+    private var lastFacePollMs: Long = 0L
+    private var cachedFaces: Array<Face>? = null
     private var activeFpsRanges: List<Range<Int>> = emptyList()
 
     @Volatile
@@ -786,6 +791,18 @@ class CameraEngine(
         activeMaxFocusDiopters = (chars?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 10.0f)
             .coerceAtLeast(1.0f)
         activeHasFlashUnit = chars?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        val maxFaceCount = chars?.get(CameraCharacteristics.STATISTICS_INFO_MAX_FACE_COUNT) ?: 0
+        val faceModes = chars?.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)
+        activeFaceDetectMode = when {
+            maxFaceCount <= 0 || faceModes == null -> CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE in faceModes ->
+                CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in faceModes ->
+                CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL
+            else -> CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+        }
+        lastFacePollMs = 0L
+        cachedFaces = null
         activeFpsRanges = chars?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
         pendingAfRegion = null
         activeFaceMeteringRegion = null
@@ -1099,10 +1116,21 @@ class CameraEngine(
                             result: TotalCaptureResult
                         ) {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
+                                val nowMs = SystemClock.elapsedRealtime()
+                                val polledFaces = pollFacesIfDueLocked(result, nowMs)
+                                metricsExtractor.extractIfDue(
+                                    result = result,
+                                    sensorActiveArray = sensorActiveArray,
+                                    activeLens = activeLens,
+                                    nowMs = nowMs,
+                                    preExtractedFaces = cachedFaces,
+                                    hasPreExtractedFaces = true
+                                )?.let { metrics ->
                                     _sceneMetrics.value = metrics
                                 }
-                                evaluateFaceMeteringLocked(result)
+                                if (polledFaces != null) {
+                                    evaluateFaceMeteringLocked(polledFaces, nowMs)
+                                }
                             }
                         }
                     }
@@ -1206,6 +1234,7 @@ class CameraEngine(
                 deviceRotationDegrees = deviceRotationDegrees,
                 isFrontFacing = activeLens == LensType.FRONT
             ),
+            supportedFaceDetectMode = activeFaceDetectMode,
             targetFpsRange = FpsRangeSelector.select(activeFpsRanges, targetVideoFps),
             supportedKeys = activeExtensionKeys
         )
@@ -1226,14 +1255,51 @@ class CameraEngine(
             result: TotalCaptureResult
         ) {
             processAePrecaptureResult(result, isTotalResult = true)
-            metricsExtractor.extractIfDue(result, sensorActiveArray, activeLens)?.let { metrics ->
+            val nowMs = SystemClock.elapsedRealtime()
+            val polledFaces = pollFacesIfDueLocked(result, nowMs)
+            metricsExtractor.extractIfDue(
+                result = result,
+                sensorActiveArray = sensorActiveArray,
+                activeLens = activeLens,
+                nowMs = nowMs,
+                preExtractedFaces = cachedFaces,
+                hasPreExtractedFaces = true
+            )?.let { metrics ->
                 _sceneMetrics.value = metrics
             }
-            evaluateFaceMeteringLocked(result)
+            if (polledFaces != null) {
+                evaluateFaceMeteringLocked(polledFaces, nowMs)
+            }
         }
     }
 
-    private fun evaluateFaceMeteringLocked(result: TotalCaptureResult) {
+    private fun pollFacesIfDueLocked(
+        result: TotalCaptureResult,
+        nowMs: Long
+    ): Array<Face>? {
+        if (activeFaceDetectMode == CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) {
+            cachedFaces = null
+            return null
+        }
+        if (lastFacePollMs != 0L && nowMs >= lastFacePollMs && (nowMs - lastFacePollMs) < FACE_POLL_INTERVAL_MS) {
+            return null
+        }
+        lastFacePollMs = nowMs
+        val reportedMode = result.get(CaptureResult.STATISTICS_FACE_DETECT_MODE)
+            ?: CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF
+        val faces = if (reportedMode != CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF) {
+            result.get(CaptureResult.STATISTICS_FACES)
+        } else {
+            null
+        }
+        cachedFaces = faces
+        return faces ?: emptyArray()
+    }
+
+    private fun evaluateFaceMeteringLocked(
+        rawFaces: Array<Face>,
+        nowMs: Long
+    ) {
         val manualExposureOrFocus = proOverrides.enabled && (
             proOverrides.iso != null ||
                 proOverrides.shutterTimeNanos != null ||
@@ -1248,11 +1314,11 @@ class CameraEngine(
         }
         val array = sensorActiveArray ?: return
         val sensorRegion = SensorRegion(array.left, array.top, array.right, array.bottom)
-        val faces = result.get(CaptureResult.STATISTICS_FACES).orEmpty().map { face ->
+        val faces = rawFaces.map { face ->
             val b = face.bounds
             SensorRegion(b.left, b.top, b.right, b.bottom)
         }
-        when (val update = faceMeteringTracker.evaluate(faces, sensorRegion, SystemClock.elapsedRealtime())) {
+        when (val update = faceMeteringTracker.evaluate(faces, sensorRegion, nowMs)) {
             FaceMeteringUpdate.NoChange -> Unit
             is FaceMeteringUpdate.ApplyRegion -> {
                 val r = update.region
@@ -1364,6 +1430,7 @@ class CameraEngine(
         extensionSession = null
         activeExtensionKeys = null
         safeClose { captureSession?.stopRepeating() }
+        safeClose { captureSession?.abortCaptures() }
         safeClose { captureSession?.close() }
         captureSession = null
     }
@@ -1413,5 +1480,6 @@ class CameraEngine(
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
         private const val MAX_STILL_IMAGES = 2
         private const val FACE_METERING_WEIGHT = 700
+        private const val FACE_POLL_INTERVAL_MS = 250L
     }
 }

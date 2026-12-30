@@ -45,6 +45,24 @@ object SignatureFrameRenderer {
         val framed = createBitmap(layout.outputWidth, layout.outputHeight, Bitmap.Config.ARGB_8888)
         return try {
             val canvas = Canvas(framed)
+            when (config.style) {
+                SignatureFrameStyle.POLAROID -> {
+                    PolaroidAndFilmFrameDrawer.drawPolaroid(canvas, source, layout, customRegularTypeface)
+                    return framed
+                }
+                SignatureFrameStyle.FILM_35MM -> {
+                    PolaroidAndFilmFrameDrawer.drawFilm35mm(
+                        canvas = canvas,
+                        source = source,
+                        layout = layout,
+                        boldTypeface = customBoldTypeface,
+                        regularTypeface = customRegularTypeface
+                    )
+                    return framed
+                }
+                SignatureFrameStyle.CLEAN_WHITE,
+                SignatureFrameStyle.MATTE_BLACK -> Unit
+            }
 
             val isWhite = config.style == SignatureFrameStyle.CLEAN_WHITE
             val bgColor = (if (isWhite) GekkaPalette.FRAME_BG_WHITE else GekkaPalette.FRAME_BG_MATTE_BLACK).toInt()

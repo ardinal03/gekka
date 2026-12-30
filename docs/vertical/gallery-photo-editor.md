@@ -24,6 +24,8 @@ max_lines: 180
 CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRevealHost morph)
   ├── GalleryEditorScreen (GalleryPreviewCarousel: DCIM/Gekka photos + inline TextureView videos)
   │     ├── System Photo Picker (PickVisualMedia — 0 storage permissions) -> opens directly in EditorActivity
+  │     ├── "Kolase" header button -> CollageActivity (Diptych/Triptych Studio; active photo seeds Slot 1)
+  │     │     └── CollageScreen -> ExportCollageUseCase -> DCIM/Gekka/GEKKA_*_collage.jpg -> RESULT_OK focuses collage
   │     └── "Edit" button (isLaunchingEditor guard + FLAG_ACTIVITY_SINGLE_TOP)
   │           └── EditorActivity (opaque AMOLED #000000, launchMode="singleTop", cutout-always)
   │                 └── PhotoEditorScreen -> ExportGradedPhotoUseCase -> DCIM/Gekka/GEKKA_*.jpg
@@ -37,7 +39,7 @@ CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRe
   - Uses `TextureView` + `MediaPlayer` with `ContentScale.Fit` aspect-fit `Matrix` (eliminating translucent `SurfaceView` black flashes).
   - Silent auto-play loop on page settle; 0-frame opaque poster snap on swipe/dismiss; floating borderless Play/Pause · slim scrubber · Mute strip.
   - Tracks live `desiredMuted`, `desiredPaused`, and `pendingSeekMs` across `prepareAsync()`, and wires `setOnSeekCompleteListener { onFirstFrameRendered() }` so paused scrubbing reveals the `TextureView` frame immediately.
-- **Chrome (`GalleryPreviewChrome` & `GalleryPhotoInfoSheet`)**: Top-left date/count + System Photo Picker; center-anchored parted-gap filmstrip (with video play badges); 4-icon `Share · Edit · Info · Delete` bar; flat Leica FOTOS metadata sheet (`File`, `Diambil`, `Durasi`, `Resolusi · MP/4K`, `Ukuran`, `Lokasi`).
+- **Chrome (`GalleryPreviewChrome` & `GalleryPhotoInfoSheet`)**: Top-left date/count + top-right **Collage** (`DashboardCustomize`) & System Photo Picker; center-anchored parted-gap filmstrip (with video play badges); 4-icon `Share · Edit · Info · Delete` bar; flat Leica FOTOS metadata sheet (`File`, `Diambil`, `Durasi`, `Resolusi · MP/4K`, `Ukuran`, `Lokasi`).
 
 ## 3. Dedicated Re-Preset Photo Editor (`EditorActivity` / `PhotoEditorScreen`)
 | Component | Behavior & Acceptance Contract |
@@ -48,6 +50,12 @@ CameraScreen thumbnail tap -> GalleryActivity (translucent, 54dp GalleryCircleRe
 | **`E3` `EditorBottomTabBar`** | Opens directly into **`Preset`** (`EditorToolTab.PRESET`) so beginners immediately browse looks with zero extra taps (tapping active tab collapses drawer). 4 tabs (**`Preset · Atur · Efek · Potong`**) with `18×2dp` Amber LED bar + active override dots on inactive tabs. |
 | **`E4` `EditorPresetPane`** | Opens and `Kembalikan`-resets onto neutral **`CameraPreset.ORIGINAL`** (`Asli`/`Original`, pinned at index `0` in every tab, dimmed `0%` `Kekuatan` slider, `"GEKKA"` Signature Frame mark when active). Mirrors Camera `LookDrawer` (`tagline`, `PresetTabRow`, `PresetCarousel` with **live graded thumbnails of the active photo** + 2-word situation tags, `GekkaExpressiveSlider`). |
 | **`E5` `EditorAdjustPane`** | 2-row Dark Leica hardware strip: 3 tiles (`Terang · Hangat · Tajam` with tabular readout + LED/dot) + shared bipolar `GekkaExpressiveSlider` flanked by `42dp` readout & `36dp` per-parameter Reset. |
-| **`E6` `EditorEffectsPane`** | 2-row Dark Leica hardware strip: 3 tiles (`Tekstur · Pendar · Tanggal` / EN: `Grain · Glow · Date`) + 3-segment sliding-pill **`Frame Signature`** (`Mati · Putih · Hitam`, clean zero-jargon editorial border with inner photo hairline). |
+| **`E6` `EditorEffectsPane`** | 2-row Dark Leica hardware strip: 3 tiles (`Tekstur · Pendar · Tanggal` / EN: `Grain · Glow · Date`) + 5-segment sliding-pill **`Frame Signature`** (`Mati · Putih · Hitam · Polaroid · Film`, zero-jargon editorial borders). |
 | **`E6b` `EditorCropPane`** | Tab 4 (**`Potong` / `Crop`**): beginner-friendly 2-row Dark Leica strip with 5 aspect pills (`Asli · 4:3 · 3:2 · 1:1 · 16:9`), 1-tap `Putar 90°`, and bipolar **`Luruskan`** (`-45°..+45°`) auto-scaled via `PhotoCropTransform.computeInscribedScale()` for **zero black corners**. Runs via `PhotoCropRenderer` before GPU grading for 100% preview/export parity. |
 | **`E7` Exit & Export Guards** | Unsaved edits trigger `Buang Perubahan?` confirmation modal (`GekkaEditorialDialog`). Successful export never mutates the original photo — saves a new JPEG in `DCIM/Gekka` and auto-returns to Gallery focused on the new shot. |
+
+## 4. Editorial Collage Studio (`CollageActivity` / `CollageScreen`)
+- **Entry**: 1-tap `Kolase` icon in `GalleryPreviewTopBar`. The active photo automatically populates **Slot 1**; empty slots show an Amber `+` opening `CollageSlotPickerSheet` (`DCIM/Gekka` recent strip + Android System Photo Picker + `Tukar Posisi` & `Tengahkan` utilities).
+- **Interactive Canvas (`CollageCanvas`)**: Auto center-crop with 1-finger drag reframing inside every slot (`CollageLayoutCalculator.computeCropSourceRect()`), sharing exact math with full-res export.
+- **3-Tab Dock (`CollageControlDock`)**: `Susunan` (`2 Samping`, `2 Tumpuk`, `3 Strip`, `1 + 2` + `4:5 Feed`, `1:1 Kotak`, `9:16 Story`), `Kertas` (`Putih`, `Krem`, `Hitam` + `Celah: Rapat/Lapang` + optional `Tanda Gekka` default OFF), and `Warna` (optional 1-tap unified preset via shared GPU `BitmapGrader`).
+- **Export**: Saves crisp `2400px` sRGB JPEG to `DCIM/Gekka`, returning `RESULT_OK` so Gallery immediately focuses the newly created collage.

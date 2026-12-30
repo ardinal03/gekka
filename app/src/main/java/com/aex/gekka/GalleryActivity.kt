@@ -73,6 +73,9 @@ class GalleryActivity : ComponentActivity() {
                             container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
                             EditorActivity.createIntent(this, uri)
                         },
+                        onOpenCollage = { initialUri ->
+                            CollageActivity.createIntent(this, initialUri)
+                        },
                         onNavigateBack = onRequestExit
                     )
                 }

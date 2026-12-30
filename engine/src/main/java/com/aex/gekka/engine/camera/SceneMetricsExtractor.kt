@@ -3,6 +3,7 @@ package com.aex.gekka.engine.camera
 import android.graphics.Rect
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.hardware.camera2.params.Face
 import android.os.SystemClock
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.SceneMetrics
@@ -19,7 +20,9 @@ internal class SceneMetricsExtractor(private val throttleMs: Long = 500L) {
         result: TotalCaptureResult,
         sensorActiveArray: Rect?,
         activeLens: LensType,
-        nowMs: Long = SystemClock.elapsedRealtime()
+        nowMs: Long = SystemClock.elapsedRealtime(),
+        preExtractedFaces: Array<Face>? = null,
+        hasPreExtractedFaces: Boolean = false
     ): SceneMetrics? {
         if (lastEmitMs != 0L && nowMs >= lastEmitMs && (nowMs - lastEmitMs) < throttleMs) return null
         lastEmitMs = nowMs
@@ -28,7 +31,16 @@ internal class SceneMetricsExtractor(private val throttleMs: Long = 500L) {
         val exposureNanos = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 16_666_666L
         val focusDiopters = result.get(CaptureResult.LENS_FOCUS_DISTANCE) ?: 0.5f
         val zoom = result.get(CaptureResult.CONTROL_ZOOM_RATIO) ?: activeLens.nominalZoom
-        val faces = result.get(CaptureResult.STATISTICS_FACES)
+        val faces = if (hasPreExtractedFaces) {
+            preExtractedFaces
+        } else if (
+            (result.get(CaptureResult.STATISTICS_FACE_DETECT_MODE) ?: CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF) !=
+            CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF
+        ) {
+            result.get(CaptureResult.STATISTICS_FACES)
+        } else {
+            null
+        }
         val sensorArea = sensorActiveArray?.let {
             (it.width().toFloat() * it.height().toFloat()).coerceAtLeast(1f)
         } ?: 1f

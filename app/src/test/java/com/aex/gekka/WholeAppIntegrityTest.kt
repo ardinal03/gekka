@@ -105,7 +105,7 @@ class WholeAppIntegrityTest {
             assertFalse("Forbidden permission found in manifest: $perm", manifest.contains("uses-permission android:name=\"$perm\"") || manifest.contains("android.permission.$perm"))
         }
         assertTrue("allowBackup must be false", manifest.contains("android:allowBackup=\"false\""))
-        assertTrue("enableOnBackInvokedCallback must be false", manifest.contains("android:enableOnBackInvokedCallback=\"false\""))
+        assertTrue("enableOnBackInvokedCallback must be true", manifest.contains("android:enableOnBackInvokedCallback=\"true\""))
         assertTrue("MainActivity must declare portrait orientation", manifest.contains("android:screenOrientation=\"portrait\""))
         assertTrue("localeConfig must be wired", manifest.contains("android:localeConfig=\"@xml/locales_config\""))
     }

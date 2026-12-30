@@ -31,6 +31,7 @@ import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
+import com.aex.gekka.domain.usecase.ExportCollageUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.gekka.domain.usecase.GetDeviceIdentityUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
@@ -51,6 +52,7 @@ import com.aex.gekka.engine.shader.GekkaViewfinderSurface
 import com.aex.gekka.engine.shader.OffscreenBitmapProcessor
 import com.aex.gekka.engine.video.LiveLutVideoRecorder
 import com.aex.gekka.ui.camera.CameraViewModel
+import com.aex.gekka.ui.collage.CollageViewModel
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -153,6 +155,7 @@ class GekkaAppContainer(private val appContext: Context) {
     val listGalleryPhotos by lazy { ListGalleryPhotosUseCase(mediaRepository) }
     val deleteGalleryPhoto by lazy { DeleteGalleryPhotoUseCase(mediaRepository) }
     val exportGradedPhoto by lazy { ExportGradedPhotoUseCase(presetRepository, mediaRepository) }
+    val exportCollage by lazy { ExportCollageUseCase(presetRepository, mediaRepository) }
     val applyPresetToCamera by lazy { ApplyPresetToCameraUseCase(cameraGateway) }
     val developCapturedJpeg by lazy { DevelopCapturedJpegUseCase(presetRepository, mediaRepository) }
     val captureGradedPhoto by lazy {
@@ -354,6 +357,18 @@ class GekkaAppContainer(private val appContext: Context) {
                 }
             }
         )
+
+    fun createCollageViewModel(initialSlotUri: MediaUri?): CollageViewModel = CollageViewModel(
+        initialSlotUri = initialSlotUri,
+        observePresets = observePresets,
+        listGalleryPhotos = listGalleryPhotos,
+        exportCollageUseCase = exportCollage,
+        hasEnoughStorage = mediaRepository::hasEnoughStorageBytes,
+        loadLut = presetRepository::loadLut,
+        loadSlotPreview = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 1080) },
+        loadThumbnail = { uri -> galleryPreviewLoader.loadOriginalPreview(uri, maxEdgePx = 180) },
+        gradeBitmap = offscreenBitmapProcessor::render
+    )
 
     fun createSettingsViewModel(): SettingsViewModel = SettingsViewModel(
         deviceIdentity = getDeviceIdentity(Build.MANUFACTURER, Build.MODEL),

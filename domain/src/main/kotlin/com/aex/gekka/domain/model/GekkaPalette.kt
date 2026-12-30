@@ -17,8 +17,13 @@ object GekkaPalette {
     // Signature Frame editorial palette
     const val FRAME_BG_WHITE: Long = 0xFFFAFAFAL
     const val FRAME_BG_MATTE_BLACK: Long = 0xFF0B0B0DL
+    const val FRAME_BG_POLAROID: Long = 0xFFF6F2E9L
+    const val FRAME_BG_FILM: Long = 0xFF101012L
     const val FRAME_PRIMARY_LIGHT_BG: Long = 0xFF141416L
     const val FRAME_PRIMARY_DARK_BG: Long = 0xFFF5F5F7L
     const val FRAME_SECONDARY_LIGHT_BG: Long = 0xFF52525BL
     const val FRAME_SECONDARY_DARK_BG: Long = 0xFFA1A1AAL
+    const val FRAME_POLAROID_TEXT: Long = 0xFF3E3A34L
+    const val FRAME_FILM_SPROCKET: Long = 0xFF2B2B31L
+    const val FRAME_FILM_EDGE_MARK: Long = 0xFFD99A38L
 }

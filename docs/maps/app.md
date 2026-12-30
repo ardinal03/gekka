@@ -20,6 +20,7 @@ max_lines: 140
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter & `GalleryActivity` launch |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
 | `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio Activity returning `RESULT_OK` URI |
+| `CollageActivity.kt` | `CollageActivity` | Opaque AMOLED `#000000` `singleTop` Editorial Collage Studio Activity returning `RESULT_OK` URI |
 | `ui/theme/GekkaTheme.kt` | `GekkaTheme`, `GekkaColors`, `GekkaDimens`, `GekkaTypography` | Dark AMOLED palette, spacing & offline Plus Jakarta Sans + JetBrains Mono typography |
 | `ui/theme/GekkaSlider.kt` | `GekkaSlider` | Sleek 3dp Warm-Amber Leica/Halide slider |
 | `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | M3 Expressive split-track vertical-bar slider (unipolar/bipolar, disabled dimmed state, 1.3x safe) |
@@ -65,15 +66,23 @@ max_lines: 140
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + `MediaPlayer` controller (`ContentScale.Fit` matrix, `prepareAsync` state sync, paused scrub frame reveal) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap & floating scrubber strip |
-| `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, parted filmstrip & `Share · Edit · Info · Delete` bar |
+| `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, Collage + Photo Picker actions, parted filmstrip & `Share · Edit · Info · Delete` bar |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
 | `components/EditorTopBar.kt` | `EditorTopBar` | Floating `← · Undo · Redo` (left) \| `Kembalikan · Simpan Preset (when edited) · Simpan` (right, zero dropdowns) |
 | `components/EditorPhotoCanvas.kt` | `EditorPhotoCanvas` | Edge-to-edge canvas with 120Hz split-wipe (auto-gated during crop/rotate), Pinch-Zoom & Pan |
 | `components/EditorControlDock.kt` | `EditorBottomTabBar`, `EditorControlDock`, `EditorToolTab` | 4-tab selector (`Preset · Atur · Efek · Potong`, defaults open to `Preset`) with Amber LED & override dots |
 | `components/EditorPresetPane.kt` | `EditorPresetPane` | Tab 1 (`Preset`): pinned `Original / Asli`, `PresetTabRow`, `PresetCarousel`, `Kekuatan` slider |
 | `components/EditorAdjustPane.kt` | `EditorAdjustPane` | Tab 2 (`Atur`): 3-column hardware strip (`Terang · Hangat · Tajam`) + bipolar slider & per-param reset |
-| `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Tekstur · Pendar · Tanggal` (`Grain · Glow · Date`) tiles + 3-segment `Frame Signature` |
+| `components/EditorEffectsPane.kt` | `EditorEffectsPane` | Tab 3 (`Efek`): `Tekstur · Pendar · Tanggal` tiles + 5-segment `Frame Signature` (`Mati · Putih · Hitam · Polaroid · Film`) |
 | `components/EditorCropPane.kt` | `EditorCropPane` | Tab 4 (`Potong`/`Crop`): `Asli · 4:3 · 3:2 · 1:1 · 16:9` ratio chips, `Putar 90°` & `Luruskan` (`-45°..+45°`) |
+
+## Editorial Collage Studio (`ui/collage/`)
+| File | Primary Symbols | 1-Line Responsibility |
+| :--- | :--- | :--- |
+| `CollageUiState.kt` / `CollageViewModel.kt` / `CollageScreen.kt` | `CollageUiState`, `CollageViewModel`, `CollageScreen` | Diptych/Triptych state, slot photo/preset preview caching, pan/swap & 2400px JPEG export |
+| `components/CollageCanvas.kt` | `CollageCanvas` | 1:1 WYSIWYG interactive collage canvas with tap-to-pick and 1-finger pan reframing inside slots |
+| `components/CollageControlDock.kt` | `CollageControlDock` | 3-tab Dark Leica dock (`Susunan · Kertas · Warna`): 4 layouts, 3 ratios, 3 papers, spacing, mark & optional preset |
+| `components/CollageSlotPickerSheet.kt` | `CollageSlotPickerSheet` | `DCIM/Gekka` recent strip + System Photo Picker + `Tukar Posisi` & `Tengahkan` slot sheet |
 
 ## Settings (`ui/settings/`) & Unit Tests (`app/src/test/java/com/aex/gekka/`)
 | File | Primary Symbols / Coverage | 1-Line Responsibility |
@@ -85,6 +94,7 @@ max_lines: 140
 | `components/CustomPresetManagerSection.kt` | `CustomPresetManagerSection`, `RenamePresetDialog` | Conditional `Preset Saya` accordion (auto-hidden when empty) with derived swatches & obsidian rename/delete modals |
 | `test/.../ui/TestFakes.kt` | `MainDispatcherRule`, `FakePresetRepository`, `FakeCameraGateway`, `FakeVideoRecorderGateway`, `FakeMediaRepository` | Shared JVM test doubles for `:app` ViewModel tests |
 | `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Shutter sound/region, storage, Camera2/Video errors, mid-REC preset lock, flip cooldown, volume shutter |
+| `test/.../ui/collage/CollageViewModelTest.kt` | Unit Tests | Collage slot readiness, 2↔3 layout switch, swap/recenter pan clamp, storage guard & export |
 | `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, fast-edit decode, delete feedback, focus epoch |
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
 | `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy & zero Log/GPS leaks |

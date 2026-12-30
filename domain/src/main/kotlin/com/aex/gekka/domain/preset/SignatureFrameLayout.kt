@@ -3,11 +3,12 @@ package com.aex.gekka.domain.preset
 import com.aex.gekka.domain.model.GekkaConstants.Brand
 import com.aex.gekka.domain.model.GekkaConstants.SignatureFrame
 import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.SignatureFrameStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Pure layout calculator for Gekka's opt-in Leica/Hasselblad Signature Frame.
+ * Pure layout calculator for Gekka's 4-style Signature Frame (`Putih`, `Hitam`, `Polaroid`, `Film 35mm`).
  */
 data class SignatureFrameLayout(
     val outputWidth: Int,
@@ -41,36 +42,95 @@ data class SignatureFrameLayout(
             }
 
             val shortEdge = minOf(safeW, safeH)
-            val sidePadding = (shortEdge * SignatureFrame.SIDE_PADDING_RATIO)
-                .roundToInt()
-                .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX)
-            val topPadding = sidePadding
-            val bottomBarHeight = (shortEdge * SignatureFrame.BOTTOM_BAR_RATIO)
-                .roundToInt()
-                .coerceAtLeast(SignatureFrame.MIN_BOTTOM_BAR_PX)
-
-            val left = if (config.showDeviceName) {
-                deviceMarketingName.trim().uppercase(Locale.US)
+            val presetUpper = if (config.showPresetName && presetName.isNotBlank()) {
+                presetName.trim().uppercase(Locale.US)
             } else {
                 ""
             }
-            val right = buildString {
-                if (config.showPresetName && presetName.isNotBlank()) {
-                    append(presetName.trim().uppercase(Locale.US))
-                    append(Brand.FRAME_SEPARATOR)
-                }
-                append(Brand.FRAME_BRAND_MARK)
-            }
 
-            return SignatureFrameLayout(
-                outputWidth = safeW + sidePadding * 2,
-                outputHeight = safeH + topPadding + bottomBarHeight,
-                photoOffsetX = sidePadding,
-                photoOffsetY = topPadding,
-                bottomBarHeight = bottomBarHeight,
-                leftText = left,
-                rightText = right
-            )
+            return when (config.style) {
+                SignatureFrameStyle.CLEAN_WHITE,
+                SignatureFrameStyle.MATTE_BLACK -> {
+                    val sidePadding = (shortEdge * SignatureFrame.SIDE_PADDING_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX)
+                    val bottomBarHeight = (shortEdge * SignatureFrame.BOTTOM_BAR_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_BOTTOM_BAR_PX)
+                    val left = if (config.showDeviceName) {
+                        deviceMarketingName.trim().uppercase(Locale.US)
+                    } else {
+                        ""
+                    }
+                    val right = buildString {
+                        if (presetUpper.isNotEmpty()) {
+                            append(presetUpper)
+                            append(Brand.FRAME_SEPARATOR)
+                        }
+                        append(Brand.FRAME_BRAND_MARK)
+                    }
+                    SignatureFrameLayout(
+                        outputWidth = safeW + sidePadding * 2,
+                        outputHeight = safeH + sidePadding + bottomBarHeight,
+                        photoOffsetX = sidePadding,
+                        photoOffsetY = sidePadding,
+                        bottomBarHeight = bottomBarHeight,
+                        leftText = left,
+                        rightText = right
+                    )
+                }
+
+                SignatureFrameStyle.POLAROID -> {
+                    val sidePadding = (shortEdge * SignatureFrame.POLAROID_SIDE_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX * 2)
+                    val topPadding = (shortEdge * SignatureFrame.POLAROID_TOP_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX * 2)
+                    val bottomChin = (shortEdge * SignatureFrame.POLAROID_BOTTOM_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_POLAROID_BOTTOM_PX)
+                    val caption = buildString {
+                        if (presetUpper.isNotEmpty()) {
+                            append(presetUpper)
+                            append(Brand.FRAME_SEPARATOR)
+                        }
+                        append(Brand.FRAME_BRAND_MARK)
+                    }
+                    SignatureFrameLayout(
+                        outputWidth = safeW + sidePadding * 2,
+                        outputHeight = safeH + topPadding + bottomChin,
+                        photoOffsetX = sidePadding,
+                        photoOffsetY = topPadding,
+                        bottomBarHeight = bottomChin,
+                        leftText = "",
+                        rightText = caption
+                    )
+                }
+
+                SignatureFrameStyle.FILM_35MM -> {
+                    val sidePadding = (shortEdge * SignatureFrame.FILM_SIDE_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_SIDE_PADDING_PX)
+                    val railHeight = (shortEdge * SignatureFrame.FILM_RAIL_RATIO)
+                        .roundToInt()
+                        .coerceAtLeast(SignatureFrame.MIN_FILM_RAIL_PX)
+                    val bottomMark = if (presetUpper.isNotEmpty()) {
+                        "${SignatureFrame.FILM_FRAME_INDEX}${Brand.FRAME_SEPARATOR}$presetUpper"
+                    } else {
+                        SignatureFrame.FILM_FRAME_INDEX
+                    }
+                    SignatureFrameLayout(
+                        outputWidth = safeW + sidePadding * 2,
+                        outputHeight = safeH + railHeight * 2,
+                        photoOffsetX = sidePadding,
+                        photoOffsetY = railHeight,
+                        bottomBarHeight = railHeight,
+                        leftText = SignatureFrame.FILM_EDGE_STOCK,
+                        rightText = bottomMark
+                    )
+                }
+            }
         }
     }
 }

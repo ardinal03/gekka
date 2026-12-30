@@ -125,7 +125,9 @@ fun QuickControlTray(
                     value = when {
                         !signatureFrame.enabled -> stringResource(R.string.gekka_state_off)
                         signatureFrame.style == SignatureFrameStyle.CLEAN_WHITE -> stringResource(R.string.frame_short_white)
-                        else -> stringResource(R.string.frame_short_black)
+                        signatureFrame.style == SignatureFrameStyle.MATTE_BLACK -> stringResource(R.string.frame_short_black)
+                        signatureFrame.style == SignatureFrameStyle.POLAROID -> stringResource(R.string.frame_short_polaroid)
+                        else -> stringResource(R.string.frame_short_film)
                     },
                     active = signatureFrame.enabled,
                     onClick = onCycleSignatureFrame

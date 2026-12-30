@@ -21,6 +21,7 @@ max_lines: 180
 | `GekkaPalette.kt` | `GekkaPalette` | Pure ARGB hex registry (`#000000`, `#E5A93B`, `#121214`, `#F5F5F7`, `#9A9AA3`, `#E53935`) shared by `:app` theme & `:data` `SignatureFrameRenderer` |
 | `PresetModels.kt` | `CameraPreset` (`ORIGINAL`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `OpticalFxState`, `GrainLevel`, `PresetTab`, `HardwareRecipe`, `SignatureFrameConfig` | `CameraPreset.ORIGINAL` is neutral (`0f` roll-off/skin/CA); `GlowStyle` pairs optical bloom; per-preset optical roll-off, skin-tone protection & vintage-only corner CA (`ADR-025`) |
 | `PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation (`quarterTurns`), zero-black-corner straightening (`-45°..+45°`, `computeInscribedScale`), and orientation-aware center aspect crop (`ORIGINAL`, `4:3`, `3:2`, `1:1`, `16:9`) |
+| `CollageModels.kt` | `CollageLayoutType`, `CollageAspectRatio`, `CollagePaperStyle`, `CollageSpacing`, `CollageSlotOffset`, `CollageSpec` | 4 editorial Diptych/Triptych layouts (`2 Samping`, `2 Tumpuk`, `3 Strip`, `1+2`), 3 ratios (`4:5`, `1:1`, `9:16`), 3 papers (`Putih`/`Krem`/`Hitam`), spacing, optional Gekka mark (default OFF), clamped pan offsets |
 | `CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `PhotoSceneBoost`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | `PhotoSceneBoost` (`STANDARD`/`NIGHT`/`PORTRAIT`) maps beginner `Mode Foto` to Camera2 Extensions; `SmartHintAction.EnableSceneBoost` & `Acknowledge`; `ProOverrides` has no `captureRawDng` (`ADR-019`) |
 | `CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Includes discovered `evStepSize`, lens zoom bounds, OIS, Video/Preview Stabilization, shutter/ISO/focus bounds, supported Extensions per lens |
 | `SettingsModels.kt` | `AppSettings` (`cameraSoundEnabled`, `mirrorFrontCamera`, `keepOriginalPhoto`, `videoStabilizationEnabled`, `hasSeenSwipeHint`), `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Unified `cameraSoundEnabled = false`, `mirrorFrontCamera = true`, `keepOriginalPhoto = false`, `videoStabilizationEnabled = true`, `proModeEnabled = false`, `signatureFrame.enabled = false` (Volume Shutter always active automatically) |
@@ -32,7 +33,7 @@ max_lines: 180
 | Port Interface | Implemented By | Key Contract Rules |
 | :--- | :--- | :--- |
 | `PresetRepository` | `:data` `LocalPresetRepository` | Reactive `Flow` of presets (built-in + custom + favorites) & `AppSettings`; atomic custom CRUD, `.cube` LUT import, `updateSettings(transform)` |
-| `MediaRepository` | `:data` `AndroidMediaRepository` | `saveCapturedJpeg(...)`, `listAppOwnedPhotos()`, `loadGalleryPreview(...)`, `exportGradedPhoto(...)`, `createPendingVideoUri()`, `commitPendingVideo(uri): Boolean` (`ADR-021`: false triggers caller discard), `discardPendingMedia(uri)`, `deleteMedia(uri)` |
+| `MediaRepository` | `:data` `AndroidMediaRepository` | `saveCapturedJpeg(...)`, `listAppOwnedPhotos()`, `loadGalleryPreview(...)`, `exportGradedPhoto(...)`, `exportCollage(...)`, `createPendingVideoUri()`, `commitPendingVideo(uri): Boolean` (`ADR-021`: false triggers caller discard), `discardPendingMedia(uri)`, `deleteMedia(uri)` |
 | `CameraGateway` | `:engine` `CameraEngine` | `acquireSessionToken(): Long` & `releaseSession(token: Long)` prevent stale ViewModel teardown races; exposes `sessionState`, `capabilities`, `sceneMetrics`, lens/smooth-zoom/extension/EV/flash/AF/Pro/video-FPS controls, `captureJpeg()` |
 | `VideoRecorderGateway` | `:engine` `LiveLutVideoRecorder` | `recordingState: StateFlow<VideoRecordingState>`, `startRecording(config, fd)`, `stopRecording()` |
 
@@ -52,6 +53,7 @@ max_lines: 180
 - **`CubeLutParser`**: Pure streaming Adobe 3D `.cube` parser (`LUT_3D_SIZE` 2..65, `DOMAIN_MIN`/`DOMAIN_MAX`), rejects 1D LUTs and malformed tables.
 - **`DateStampFormatter`**: Uses explicit `GregorianCalendar` so non-Gregorian locales (e.g., `th_TH` Buddhist calendar) always emit Gregorian `'YY MM DD` (`'26`, not `'69`).
 - **`LegacyPresetIdMigrator`**: Maps legacy 12 preset IDs -> new 17 preset IDs without losing user favorites or custom presets.
+- **`CollageLayoutCalculator`**: Pure-JVM pixel layout & clamped center-crop pan math shared identically by Compose `CollageCanvas` and `:data` `CollageRenderer` (`4:5`, `1:1`, `9:16` at `2400px` export).
 - **`SmartHintEvaluator`**: `1.5s` dwell, `8s` cooldown, tracks `dismissedActions` + `emittedActionsById` per candidate inside `detectCandidate()` so dismissing one hint lets lower-priority hints surface without re-emitting duplicate actions.
 
 ## 4. Use Cases (`domain/usecase/`)
@@ -59,3 +61,4 @@ max_lines: 180
 - **`CoreUseCases.kt`**: `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase`.
 - **`CameraUseCases.kt`**: `ApplyPresetToCameraUseCase` (returns `AppliedCameraRecipe` incl. `baselineEvSteps`), `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase`.
 - **`VideoRecordingUseCases.kt`**: `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` (returns `null` & discards MediaStore entry if `commitPendingVideo()` returns `false`).
+- **`CollageUseCases.kt`**: `ExportCollageUseCase` (validates filled slots, resolves optional unified preset grade/LUT via `SliderMapper`, exports `2400px` JPEG into `DCIM/Gekka`).
