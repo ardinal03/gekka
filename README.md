@@ -83,4 +83,4 @@ Release signing is pre-wired in `app/build.gradle.kts` and safely optional until
 
 ## License
 
-Copyright © 2026 AEX. All rights reserved.
+Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE) for details.
