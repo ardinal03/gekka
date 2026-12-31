@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -136,12 +135,35 @@ fun PhotoEditorScreen(
         )
     }
 
+    val canSaveCustomPreset = canEditPhoto && (
+        !state.activePreset.isOriginal ||
+            hasAdjustOverride ||
+            state.opticalFx.grain != GrainLevel.OFF ||
+            state.opticalFx.glowEnabled
+        )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
     ) {
-        // Unobstructed photo viewport strictly ABOVE the bottom dock (Date Stamp & Signature Frame always visible)
+        // Dedicated AMOLED top bar above photo viewport so bright White/Polaroid frames never obscure controls
+        EditorTopBar(
+            canUndo = state.canUndo && canEditPhoto,
+            canRedo = state.canRedo && canEditPhoto,
+            hasAppliedEdit = state.hasAppliedEdit && canEditPhoto,
+            canSaveCustomPreset = canSaveCustomPreset,
+            canExport = canEditPhoto,
+            isExporting = state.isExporting,
+            onUndo = viewModel::undo,
+            onRedo = viewModel::redo,
+            onRevert = viewModel::revertAllEdits,
+            onSave = viewModel::exportToGallery,
+            onSaveCustomPreset = viewModel::openSavePresetDialog,
+            onExitEditor = requestExitEditor
+        )
+
+        // Unobstructed photo viewport strictly BETWEEN top bar and bottom dock
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -182,37 +204,13 @@ fun PhotoEditorScreen(
                 }
             }
 
-            val canSaveCustomPreset = canEditPhoto && (
-                !state.activePreset.isOriginal ||
-                    hasAdjustOverride ||
-                    state.opticalFx.grain != GrainLevel.OFF ||
-                    state.opticalFx.glowEnabled
-                )
-
-            EditorTopBar(
-                canUndo = state.canUndo && canEditPhoto,
-                canRedo = state.canRedo && canEditPhoto,
-                hasAppliedEdit = state.hasAppliedEdit && canEditPhoto,
-                canSaveCustomPreset = canSaveCustomPreset,
-                canExport = canEditPhoto,
-                isExporting = state.isExporting,
-                onUndo = viewModel::undo,
-                onRedo = viewModel::redo,
-                onRevert = viewModel::revertAllEdits,
-                onSave = viewModel::exportToGallery,
-                onSaveCustomPreset = viewModel::openSavePresetDialog,
-                onExitEditor = requestExitEditor,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
             androidx.compose.animation.AnimatedVisibility(
                 visible = state.feedback != null,
                 enter = fadeIn(tween(180)),
                 exit = fadeOut(tween(180)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 60.dp)
+                    .padding(top = 8.dp)
             ) {
                 state.feedback?.let { fb ->
                     FeedbackBanner(text = resolvePhotoEditorFeedback(fb))

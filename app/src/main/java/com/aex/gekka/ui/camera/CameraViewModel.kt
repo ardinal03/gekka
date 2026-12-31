@@ -869,7 +869,8 @@ class CameraViewModel(
                 captureMode = mode,
                 flashMode = nextFlash,
                 isAeAfLocked = false,
-                isQuickTrayOpen = false
+                isQuickTrayOpen = false,
+                activeHint = null
             )
         }
         val current = _uiState.value
