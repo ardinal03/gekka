@@ -1,10 +1,10 @@
 <div align="center">
 
 <p align="center">
-  <img src="site/assets/readme-banner.png" alt="Gekka - Offline Film and Digicam Camera Studio for Android" width="100%" />
+  <img src="site/assets/readme-banner.png" alt="Gekka - Offline Samsung Galaxy S25 Ultra Film and Digicam 3D LUT Camera Studio" width="100%" />
 </p>
 
-**Film & digicam presets for Galaxy flagships with live 17³ 3D LUTs and zero cloud bloat. Point, shoot, keep the vibe.**
+**Offline film & digicam camera app calibrated for Samsung Galaxy S25 Ultra and Galaxy flagships — 17 bundled 3D LUTs, 4K 60fps Live-LUT video, zero cloud bloat.**
 
 [![Website](https://img.shields.io/badge/Showcase-v1.0.0-E5A93B?style=flat)](https://ardinal03.github.io/gekka/)
 [![Obtainium](https://img.shields.io/badge/Android-Obtainium-8B5CF6?style=flat)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/gekka)
@@ -17,7 +17,7 @@
 
 ---
 
-**Gekka** is a 100% offline Android camera app for people who want film and early-2000s digicam looks straight out of the shutter without babysitting ISO and shutter speed. Underneath a clean AMOLED interface sits a single-source **OpenGL ES 3.2** color pipeline with **17 bundled `17³` `.cube` 3D LUTs**, multi-pass halation, 2-octave silver grain, and adaptive **Camera2 HAL** probing. No `INTERNET` permission, no broad gallery scans, and GPS EXIF tags are stripped automatically.
+**Gekka** is a 100% offline **Samsung Galaxy S25 Ultra** and Android camera app for people who want film and early-2000s digicam looks straight out of the shutter without babysitting ISO and shutter speed. Underneath a clean AMOLED interface sits a single-source **OpenGL ES 3.2** color pipeline with **17 bundled `17³` `.cube` 3D LUTs**, multi-pass halation, 2-octave silver grain, and adaptive **Camera2 HAL** probing (including full 6-lens `0.6x–10x` rail and 4K 60fps Live-LUT video on S25 Ultra). No `INTERNET` permission, no broad gallery scans, and GPS EXIF tags are stripped automatically.
 
 > Interactive showcase & 17-preset film catalog: [https://ardinal03.github.io/gekka/](https://ardinal03.github.io/gekka/)
 
