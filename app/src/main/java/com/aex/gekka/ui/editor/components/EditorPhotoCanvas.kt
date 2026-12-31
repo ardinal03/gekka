@@ -82,6 +82,7 @@ fun EditorPhotoCanvas(
     modifier: Modifier = Modifier,
     signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     allowSplitCompare: Boolean = true,
+    showAlignmentGrid: Boolean = false,
     zoomResetTrigger: Int = 0,
     onZoomStateChanged: (Boolean) -> Unit = {}
 ) {
@@ -461,7 +462,7 @@ fun EditorPhotoCanvas(
 
                     // Floating zero-background ASLI (left) & EDIT (right) labels safely below status bar + EditorTopBar
                     val clampedSplitX = splitXPx.coerceIn(leftEdge, rightEdge)
-                    val labelClearancePx = with(density) { 54.dp.toPx() }
+                    val labelClearancePx = with(density) { 64.dp.toPx() }
                     val labelGapPx = with(density) { 10.dp.toPx() }
                     val topBarSafeY = WindowInsets.statusBars.getTop(density) + with(density) { 60.dp.toPx() }
                     val labelTopPx = maxOf(topY + with(density) { 14.dp.toPx() }, topBarSafeY).roundToInt()
@@ -509,6 +510,28 @@ fun EditorPhotoCanvas(
                                 .padding(horizontal = 4.dp)
                         )
                     }
+                }
+            }
+        }
+
+        // Subtle 3x3 alignment grid overlay while user drags the Straighten slider
+        if (showAlignmentGrid && photoRect != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val left = photoRect.left
+                val top = photoRect.top
+                val w = (photoRect.right - photoRect.left).coerceAtLeast(1f)
+                val h = (photoRect.bottom - photoRect.top).coerceAtLeast(1f)
+                val lineStroke = 0.8.dp.toPx()
+                val backingStroke = 1.6.dp.toPx()
+                val backing = Color.Black.copy(alpha = 0.28f)
+                val fg = Color.White.copy(alpha = 0.56f)
+                for (i in 1..2) {
+                    val vx = left + w * (i / 3f)
+                    val hy = top + h * (i / 3f)
+                    drawLine(backing, Offset(vx, top), Offset(vx, top + h), backingStroke)
+                    drawLine(fg, Offset(vx, top), Offset(vx, top + h), lineStroke)
+                    drawLine(backing, Offset(left, hy), Offset(left + w, hy), backingStroke)
+                    drawLine(fg, Offset(left, hy), Offset(left + w, hy), lineStroke)
                 }
             }
         }

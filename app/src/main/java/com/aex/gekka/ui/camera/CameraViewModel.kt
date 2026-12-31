@@ -185,8 +185,21 @@ class CameraViewModel(
             videoRecordingStateFlow.collect { recState ->
                 when (recState) {
                     is VideoRecordingState.Recording -> {
-                        if (!isTogglingVideoPause && _uiState.value.isVideoPaused != recState.isPaused) {
-                            _uiState.update { it.copy(isVideoPaused = recState.isPaused) }
+                        if (!isTogglingVideoPause &&
+                            (_uiState.value.isVideoPaused != recState.isPaused ||
+                                _uiState.value.isRecordingVideoWithAudio != recState.hasAudioTrack)
+                        ) {
+                            _uiState.update {
+                                it.copy(
+                                    isVideoPaused = recState.isPaused,
+                                    isRecordingVideoWithAudio = recState.hasAudioTrack
+                                )
+                            }
+                        }
+                    }
+                    is VideoRecordingState.Interrupted -> {
+                        if (_uiState.value.isRecordingVideo || _uiState.value.isTransitioningVideo) {
+                            stopActiveRecordingAsync(interrupted = true)
                         }
                     }
                     is VideoRecordingState.Error -> {
@@ -305,6 +318,7 @@ class CameraViewModel(
             state.copy(
                 availableBackLenses = caps.availableBackLenses,
                 hasFrontCamera = caps.hasFrontCamera,
+                hasBackFlashUnit = caps.hasBackFlashUnit,
                 minZoomRatio = minZ,
                 maxZoomRatio = maxZ,
                 exposureOffset = defaultEv,
@@ -778,12 +792,16 @@ class CameraViewModel(
         val nearestLens = state.availableBackLenses.minByOrNull {
             kotlin.math.abs(it.nominalZoom - nextZoom)
         } ?: state.activeLens
+        val lensChanged = nearestLens != state.activeLens
         lastBackLens = nearestLens
         _uiState.update {
             it.copy(
                 currentZoomRatio = nextZoom,
                 activeLens = nearestLens
             )
+        }
+        if (lensChanged) {
+            syncSceneBoostAvailability(notifyOnReset = true)
         }
     }
 
@@ -942,7 +960,7 @@ class CameraViewModel(
 
     fun toggleVideoTorch() {
         val state = _uiState.value
-        if (state.captureMode != CaptureMode.VIDEO || state.activeLens == LensType.FRONT) return
+        if (state.captureMode != CaptureMode.VIDEO || state.activeLens == LensType.FRONT || !state.hasBackFlashUnit) return
         val next = if (state.flashMode == FlashMode.ON) FlashMode.OFF else FlashMode.ON
         cameraGateway.setFlashMode(next)
         _uiState.update { it.copy(flashMode = next) }
@@ -1001,6 +1019,16 @@ class CameraViewModel(
         }
     }
     fun closeSettingsSheet() = _uiState.update { it.copy(isSettingsSheetOpen = false) }
+    fun resetFineTweak() {
+        _uiState.update { state ->
+            val reset = state.tweak.copy(brightness = 0f, warmth = 0f, clarity = 0f)
+            state.copy(
+                tweak = reset,
+                resolvedGrade = resolveShaderGrade(state.activePreset, reset, state.opticalFx)
+            )
+        }
+    }
+
     fun resetTweak() {
         _uiState.update { state ->
             val defaultFx = state.activePreset.defaultOpticalFx.copy(
@@ -1150,8 +1178,18 @@ class CameraViewModel(
         viewportWidth: Int = 0,
         viewportHeight: Int = 0
     ) {
-        if (_uiState.value.isAeAfLocked) {
-            _uiState.update { it.copy(isAeAfLocked = false) }
+        val state = _uiState.value
+        val shouldResetEv = state.exposureOffset != state.baselineExposureOffset
+        if (shouldResetEv) {
+            cameraGateway.setExposureOffset(state.baselineExposureOffset)
+        }
+        if (state.isAeAfLocked || shouldResetEv) {
+            _uiState.update {
+                it.copy(
+                    isAeAfLocked = false,
+                    exposureOffset = it.baselineExposureOffset
+                )
+            }
         }
         cameraGateway.triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
     }
@@ -1314,10 +1352,18 @@ class CameraViewModel(
         }
     }
 
+    fun setRecordVideoAudio(enabled: Boolean) {
+        if (_uiState.value.recordVideoAudio == enabled) return
+        _uiState.update { it.copy(recordVideoAudio = enabled) }
+        updateAppSettings { it.copy(recordVideoAudio = enabled) }
+    }
+
     fun toggleVideoAudio() {
-        val next = !_uiState.value.recordVideoAudio
-        _uiState.update { it.copy(recordVideoAudio = next) }
-        updateAppSettings { it.copy(recordVideoAudio = next) }
+        setRecordVideoAudio(!_uiState.value.recordVideoAudio)
+    }
+
+    fun showFeedback(feedback: CameraFeedback) {
+        _uiState.update { it.copy(feedback = feedback, feedbackId = ++feedbackSeq) }
     }
 
     fun togglePauseVideoRecording() {
@@ -1341,13 +1387,26 @@ class CameraViewModel(
             }
             if (ok && _uiState.value.isRecordingVideo) {
                 _uiState.update { it.copy(isVideoPaused = wantPause) }
+            } else if (!ok && _uiState.value.isRecordingVideo) {
+                _uiState.update {
+                    it.copy(
+                        feedback = CameraFeedback.VideoPauseFailed,
+                        feedbackId = ++feedbackSeq
+                    )
+                }
             }
         }
     }
 
     fun onVideoSnapshotCaptured(rawBitmap: Bitmap?) {
         if (rawBitmap == null || rawBitmap.isRecycled) {
-            _uiState.update { it.copy(isTakingVideoSnapshot = false) }
+            _uiState.update {
+                it.copy(
+                    isTakingVideoSnapshot = false,
+                    feedback = CameraFeedback.CaptureFailed,
+                    feedbackId = ++feedbackSeq
+                )
+            }
             return
         }
         val state = _uiState.value
@@ -1541,14 +1600,16 @@ class CameraViewModel(
         viewModelScope.launch {
             try {
                 val preset = _uiState.value.activePreset
-                val targetFps = preset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+                val targetFps = videoQualityOption.fps
+                val userWantsAudio = _uiState.value.recordVideoAudio
+                val requestedAudio = hasAudioPermission && userWantsAudio
                 cameraGateway.setTargetVideoFps(targetFps)
                 val startedUri = withContext(Dispatchers.IO) {
                     startVideoRecording(
                         presetName = preset.name,
                         quality = videoQualityOption,
-                        preferredPresetFps = preset.hardware.preferredVideoFps,
-                        withAudio = hasAudioPermission && _uiState.value.recordVideoAudio,
+                        preferredPresetFps = null,
+                        withAudio = requestedAudio,
                         rotationDegrees = deviceRotationDegrees
                     )
                 }
@@ -1566,14 +1627,24 @@ class CameraViewModel(
                     withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
                     return@launch
                 }
+                val recorderAudioState = (videoRecordingStateFlow.value as? VideoRecordingState.Recording)?.hasAudioTrack
+                val actualHasAudio = if (recorderAudioState != null) {
+                    requestedAudio && recorderAudioState
+                } else {
+                    requestedAudio
+                }
+                val fellBackToSilent = userWantsAudio && !actualHasAudio
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = true,
+                        isRecordingVideoWithAudio = actualHasAudio,
                         isVideoPaused = false,
                         isTransitioningVideo = false,
                         recordingSeconds = 0,
                         activeHint = null,
-                        isQuickTrayOpen = false
+                        isQuickTrayOpen = false,
+                        feedback = if (fellBackToSilent) CameraFeedback.VideoMutedNoMic else it.feedback,
+                        feedbackId = if (fellBackToSilent) ++feedbackSeq else it.feedbackId
                     )
                 }
                 if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
@@ -1604,7 +1675,10 @@ class CameraViewModel(
         }
     }
 
-    private fun stopActiveRecordingAsync(useTeardownScope: Boolean = false) {
+    private fun stopActiveRecordingAsync(
+        useTeardownScope: Boolean = false,
+        interrupted: Boolean = false
+    ) {
         if (!isStoppingVideo.compareAndSet(false, true)) return
         recordingTimerJob?.cancel()
         recordingTimerJob = null
@@ -1619,12 +1693,17 @@ class CameraViewModel(
                 _uiState.update {
                     it.copy(
                         isRecordingVideo = false,
+                        isRecordingVideoWithAudio = true,
                         isVideoPaused = false,
                         isFlippingCameraWhilePaused = false,
                         isTakingVideoSnapshot = false,
                         recordingSeconds = 0,
                         lastSavedUri = savedUri ?: it.lastSavedUri,
-                        feedback = if (savedUri != null) CameraFeedback.VideoSaved else CameraFeedback.VideoFailed,
+                        feedback = when {
+                            savedUri != null && interrupted -> CameraFeedback.VideoInterruptedSaved
+                            savedUri != null -> CameraFeedback.VideoSaved
+                            else -> CameraFeedback.VideoFailed
+                        },
                         feedbackId = ++feedbackSeq
                     )
                 }
@@ -1644,7 +1723,7 @@ class CameraViewModel(
         val state = _uiState.value
         if (state.isRecordingVideo) return
         val fps = if (state.captureMode == CaptureMode.VIDEO) {
-            state.activePreset.hardware.preferredVideoFps?.takeIf { it > 0 } ?: videoQualityOption.fps
+            videoQualityOption.fps
         } else {
             null
         }

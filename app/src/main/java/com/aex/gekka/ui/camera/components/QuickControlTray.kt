@@ -28,7 +28,9 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -88,13 +90,15 @@ fun QuickControlTray(
     availableSceneBoosts: List<PhotoSceneBoost>,
     opticalFx: OpticalFxState,
     recordVideoAudio: Boolean = true,
+    hasAudioPermission: Boolean = true,
     onToggleGrid: () -> Unit,
     onToggleVideoAudio: () -> Unit = {},
     onCycleSceneBoost: () -> Unit,
     onCycleSignatureFrame: () -> Unit,
     onToggleDateStamp: () -> Unit,
     onCycleGrain: () -> Unit,
-    onToggleGlow: () -> Unit
+    onToggleGlow: () -> Unit,
+    onClose: () -> Unit = {}
 ) {
     val tiles = buildList {
         add(
@@ -107,14 +111,19 @@ fun QuickControlTray(
             )
         )
         if (captureMode == CaptureMode.VIDEO) {
+            val micEffectivelyOn = hasAudioPermission && recordVideoAudio
             add(
                 QuickTileSpec(
-                    icon = if (recordVideoAudio) Icons.Outlined.Mic else Icons.Outlined.MicOff,
+                    icon = if (micEffectivelyOn) Icons.Outlined.Mic else Icons.Outlined.MicOff,
                     label = stringResource(R.string.tray_video_mic),
                     value = stringResource(
-                        if (recordVideoAudio) R.string.video_mic_on else R.string.video_mic_muted
+                        when {
+                            !hasAudioPermission -> R.string.video_mic_no_permission
+                            recordVideoAudio -> R.string.video_mic_on
+                            else -> R.string.video_mic_muted
+                        }
                     ),
-                    active = !recordVideoAudio,
+                    active = micEffectivelyOn,
                     onClick = onToggleVideoAudio
                 )
             )
@@ -190,8 +199,28 @@ fun QuickControlTray(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 24.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClose
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.cd_dismiss),
+                tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
         rows.forEachIndexed { rowIndex, rowTiles ->
             if (rowIndex > 0) {
                 Spacer(modifier = Modifier.height(6.dp))

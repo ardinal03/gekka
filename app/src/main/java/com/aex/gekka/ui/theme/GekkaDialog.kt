@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -126,7 +128,7 @@ fun GekkaEditorialDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .defaultMinSize(minHeight = 50.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 DialogActionCell(
@@ -234,7 +236,7 @@ fun GekkaDialogTextField(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.cd_dismiss),
+                        contentDescription = stringResource(R.string.cd_clear_text),
                         tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
                         modifier = Modifier.size(16.dp)
                     )
@@ -274,7 +276,7 @@ private fun DialogActionCell(
 
     Box(
         modifier = modifier
-            .fillMaxHeight()
+            .defaultMinSize(minHeight = 50.dp)
             .graphicsLayer { this.alpha = alpha }
             .clickable(
                 enabled = enabled,
@@ -282,7 +284,8 @@ private fun DialogActionCell(
                 indication = null,
                 role = Role.Button,
                 onClick = onClick
-            ),
+            )
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -291,7 +294,9 @@ private fun DialogActionCell(
                 fontSize = 14.sp,
                 fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
             ),
-            color = color
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -13,6 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Izinkan Akses Kamera</string>
     <string name="permission_camera_body" formatted="false">Izinkan kamera agar Gekka bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
+    <string name="permission_camera_permanently_denied_body" formatted="false">Izin kamera diblokir di Pengaturan Android. Buka Pengaturan lalu aktifkan Kamera agar Gekka dapat digunakan.</string>
     <string name="permission_camera_button">Aktifkan Kamera</string>
     <string name="permission_camera_settings_button">Buka Pengaturan</string>
 
@@ -32,7 +33,7 @@
     <string name="timer_10s">10d</string>
     <string name="ratio_3_4">4:3</string>
     <string name="ratio_2_3">3:2</string>
-    <string name="ratio_9_16">16:9</string>
+    <string name="ratio_9_16">9:16</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
     <string name="ratio_sub_3_4">Standar</string>
@@ -72,6 +73,7 @@
     <string name="cd_timer_state">Timer: %1$s</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
+    <string name="slider_intensity">Kekuatan</string>
     <string name="slider_brightness">Terang / Gelap</string>
     <string name="slider_warmth">Hangat / Dingin</string>
     <string name="slider_clarity">Tajam / Lembut</string>
@@ -96,8 +98,14 @@
     <string name="feedback_develop_queue_full">Sedang memproses foto sebelumnya…</string>
     <string name="feedback_thermal_throttle">HP hangat — pratinjau ringan, kualitas foto penuh</string>
     <string name="feedback_preset_saved">Preset \"%1$s\" disimpan</string>
-    <string name="feedback_lut_imported">Filter LUT \"%1$s\" berhasil diimpor</string>
+    <string name="feedback_preset_renamed">Nama diubah ke \"%1$s\"</string>
+    <string name="feedback_preset_deleted">Preset dihapus</string>
+    <string name="feedback_lut_imported">\"%1$s\" tersimpan di Preset &gt; Kustom</string>
     <string name="feedback_lut_failed">File .cube tidak valid atau terlalu besar</string>
+    <string name="feedback_video_interrupted_saved">Video tersimpan — rekaman terhenti</string>
+    <string name="feedback_video_muted_no_mic">Merekam tanpa suara — mic tidak aktif</string>
+    <string name="feedback_video_back_confirm">Tekan kembali lagi untuk berhenti merekam</string>
+    <string name="feedback_video_pause_failed">Gagal menjeda atau melanjutkan video</string>
 
     <!-- Hidden Optional Mode Pro (Visible Only When Enabled) -->
     <string name="pro_label_iso">ISO</string>
@@ -117,7 +125,8 @@
     <string name="video_quality_seg_4k_30">4K·30</string>
     <string name="video_quality_seg_4k_60">4K·60</string>
     <string name="settings_camera_sound_title">Suara Kamera</string>
-    <string name="settings_camera_sound_subtitle">Putar suara klik lembut &amp; nada rekam video</string>
+    <string name="settings_camera_sound_subtitle">Suara klik &amp; video lembut (mengikuti mode dering HP)</string>
+    <string name="settings_camera_sound_mandatory_subtitle">Wajib aktif sesuai regulasi wilayah</string>
     <string name="settings_video_stabilization_title">Stabilisasi Video</string>
     <string name="settings_video_stabilization_subtitle">Jaga video genggam tetap stabil (matikan di tripod)</string>
     <string name="settings_advanced_lab_title">Lanjutan &amp; Lab</string>
@@ -170,6 +179,7 @@
     <string name="editor_info_location_gekka">DCIM/Gekka</string>
     <string name="editor_info_location_device">Galeri Perangkat</string>
     <string name="fallback_photo_name">Foto</string>
+    <string name="fallback_video_name">Video</string>
     <string name="placeholder_dash">—</string>
     <string name="format_resolution_plain">%1$d × %2$d</string>
     <string name="format_megapixels">%1$d × %2$d · %3$.1f MP</string>
@@ -193,6 +203,7 @@
     <string name="editor_photo_delete_failed">Gagal menghapus foto</string>
     <string name="editor_video_delete_failed">Gagal menghapus video</string>
     <string name="editor_empty_gallery">Belum ada foto Gekka</string>
+    <string name="gallery_empty_pick_cta">Pilih Foto atau Video</string>
     <string name="gallery_menu_pick_photo">Pilih Foto atau Video</string>
     <string name="editor_badge_original">ASLI</string>
     <string name="preset_original_name">Asli</string>
@@ -230,11 +241,12 @@
     <string name="cd_shutter_video_start">Mulai Rekam Video</string>
     <string name="cd_shutter_video_stop">Hentikan Rekaman Video</string>
     <string name="cd_gallery">Buka Galeri</string>
-    <string name="cd_gallery_long_press">Pilih foto dari Galeri</string>
+    <string name="cd_gallery_long_press">Pilih foto atau video dari Galeri</string>
     <string name="cd_zoom_stop">Zoom %1$s</string>
     <string name="cd_photo_aspect_ratio">Rasio foto %1$s</string>
     <string name="cd_video_quality_format">Kualitas video %1$s</string>
     <string name="cd_dismiss">Tutup</string>
+    <string name="cd_clear_text">Hapus teks</string>
 
     <!-- Optical FX Levels (Newbie-Friendly Indonesian) -->
     <string name="fx_grain_off">Mati</string>
@@ -314,6 +326,7 @@
     <string name="tray_video_mic">Suara Mic</string>
     <string name="video_mic_on">Nyala</string>
     <string name="video_mic_muted">Bisu</string>
+    <string name="video_mic_no_permission">Izin Mati</string>
     <string name="feedback_snapshot_saved">Foto diambil ke DCIM/Gekka</string>
     <string name="cd_grab_video_frame">Ambil foto dari video</string>
     <string name="editor_video_frame_saved">Foto diambil dari video</string>
@@ -327,4 +340,8 @@
     <string name="video_trim_audio_muted">Bisu</string>
     <string name="editor_video_trim_saved">Video potongan disimpan ke DCIM/Gekka</string>
     <string name="editor_video_trim_failed">Gagal memotong video</string>
+    <string name="video_trim_too_short_hint">Klip di bawah 1 detik — bisukan suara atau pilih video lain</string>
+    <string name="video_playback_failed">Video tidak dapat diputar</string>
+    <string name="editor_share_failed">Gagal membagikan file</string>
+    <string name="share_open_failed">File tidak dapat dibuka</string>
 </resources>

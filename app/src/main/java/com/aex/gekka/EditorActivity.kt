@@ -7,17 +7,19 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -26,6 +28,8 @@ import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.editor.PhotoEditorScreen
 import com.aex.gekka.ui.theme.ExternalSaveCompleteOverlay
+import com.aex.gekka.ui.theme.GekkaColors
+import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.GekkaTheme
 
 /**
@@ -37,6 +41,7 @@ class EditorActivity : ComponentActivity() {
 
     private lateinit var fromExternalShareState: androidx.compose.runtime.MutableState<Boolean>
     private lateinit var externalSavedUriState: androidx.compose.runtime.MutableState<MediaUri?>
+    private val pendingReplacePhotoState = mutableStateOf<Pair<MediaUri, Boolean>?>(null)
 
     private val editorViewModel: GalleryEditorViewModel by lazy {
         val container = (application as GekkaApplication).container
@@ -98,6 +103,28 @@ class EditorActivity : ComponentActivity() {
                             onDone = { finish() }
                         )
                     }
+
+                    pendingReplacePhotoState.value?.let { (incomingUri, incomingExternal) ->
+                        GekkaEditorialDialog(
+                            title = stringResource(R.string.editor_discard_title),
+                            confirmLabel = stringResource(R.string.action_discard),
+                            destructive = true,
+                            onConfirm = {
+                                pendingReplacePhotoState.value = null
+                                applyIncomingPhoto(incomingUri, incomingExternal)
+                            },
+                            onDismiss = { pendingReplacePhotoState.value = null }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.editor_discard_body),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
+                                ),
+                                color = GekkaColors.TextSecondary
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -115,14 +142,26 @@ class EditorActivity : ComponentActivity() {
         setIntent(intent)
         val newUriStr = intent.getStringExtra(EXTRA_SOURCE_URI)
         if (!newUriStr.isNullOrBlank()) {
-            if (::fromExternalShareState.isInitialized) {
-                fromExternalShareState.value = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+            val incomingUri = MediaUri(newUriStr)
+            val incomingExternal = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+            if (editorViewModel.uiState.value.hasAppliedEdit &&
+                editorViewModel.uiState.value.sourceUri != incomingUri
+            ) {
+                pendingReplacePhotoState.value = incomingUri to incomingExternal
+            } else {
+                applyIncomingPhoto(incomingUri, incomingExternal)
             }
-            if (::externalSavedUriState.isInitialized) {
-                externalSavedUriState.value = null
-            }
-            editorViewModel.loadNewSourcePhoto(MediaUri(newUriStr))
         }
+    }
+
+    private fun applyIncomingPhoto(uri: MediaUri, fromExternal: Boolean) {
+        if (::fromExternalShareState.isInitialized) {
+            fromExternalShareState.value = fromExternal
+        }
+        if (::externalSavedUriState.isInitialized) {
+            externalSavedUriState.value = null
+        }
+        editorViewModel.loadNewSourcePhoto(uri)
     }
 
     private fun shareSingleImage(mediaUri: MediaUri) {
@@ -136,7 +175,7 @@ class EditorActivity : ComponentActivity() {
         try {
             startActivity(Intent.createChooser(shareIntent, null))
         } catch (_: Exception) {
-            // No share target available
+            Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
         }
     }
 

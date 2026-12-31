@@ -11,7 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.aex.gekka.R
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.ui.camera.components.PresetCarousel
@@ -64,11 +68,21 @@ internal fun EditorPresetPane(
 
         Spacer(modifier = Modifier.height(4.dp))
 
+        val intensityLabel = stringResource(R.string.slider_intensity)
         GekkaExpressiveSlider(
             value = if (isOriginalActive) 0f else intensity,
             onValueChange = onIntensityChange,
             enabled = !isOriginalActive,
-            modifier = Modifier.padding(horizontal = GekkaDimens.SpaceMd)
+            formatValue = { v ->
+                if (isOriginalActive) {
+                    "0%"
+                } else {
+                    "${kotlin.math.round(v * 100f).toInt()}%"
+                }
+            },
+            modifier = Modifier
+                .padding(horizontal = GekkaDimens.SpaceMd)
+                .semantics { contentDescription = intensityLabel }
         )
     }
 }

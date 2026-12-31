@@ -23,6 +23,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,6 +97,7 @@ fun GalleryVideoPreviewPage(
     isPagerScrolling: Boolean,
     isDismissing: Boolean,
     showChrome: Boolean,
+    hasFilmstrip: Boolean = true,
     onSingleTap: () -> Unit,
     isGrabbingFrame: Boolean = false,
     onGrabFrame: (positionMs: Long) -> Unit = {}
@@ -173,8 +175,10 @@ fun GalleryVideoPreviewPage(
         }
     }
 
-    LaunchedEffect(surfaceMounted, isPlaying) {
-        while (surfaceMounted && isPlaying) {
+    var isScrubbing by remember(item.uri.value) { mutableStateOf(false) }
+    var videoLoadFailed by remember(item.uri.value) { mutableStateOf(false) }
+    LaunchedEffect(surfaceMounted, isPlaying, isScrubbing) {
+        while (surfaceMounted && isPlaying && !isScrubbing) {
             val pos = playerHolder.currentPositionOrNull()
             if (pos != null) {
                 positionMs = pos
@@ -226,6 +230,7 @@ fun GalleryVideoPreviewPage(
                                         isPlaying = false
                                         surfaceMounted = false
                                         firstFrameReady = false
+                                        videoLoadFailed = true
                                     }
                                 )
                             }
@@ -254,7 +259,13 @@ fun GalleryVideoPreviewPage(
         // Poster frame remains layered above TextureView until first decoded frame renders,
         // and snaps to 100% opaque on the EXACT same composition frame on swipe/dismiss (0ms black gap).
         val effectivePosterAlpha = if (shouldRevealVideo) posterAlphaAnim.value else 1f
-        if (effectivePosterAlpha > 0.01f) {
+        if (videoLoadFailed) {
+            Text(
+                text = stringResource(R.string.video_playback_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = GekkaColors.TextSecondary
+            )
+        } else if (effectivePosterAlpha > 0.01f) {
             if (posterBitmap != null && !posterBitmap.isRecycled) {
                 val imageBitmap = remember(posterBitmap) { posterBitmap.asImageBitmap() }
                 Image(
@@ -276,13 +287,14 @@ fun GalleryVideoPreviewPage(
 
         // Samsung One UI 7 Floating Borderless Bottom Video Controls (synced with chrome)
         AnimatedVisibility(
-            visible = showChrome && !isDismissing,
+            visible = showChrome && !isDismissing && !videoLoadFailed,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, bottom = 128.dp)
+                .displayCutoutPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = if (hasFilmstrip) 128.dp else 72.dp)
         ) {
             OneUiVideoControlStrip(
                 isPlaying = isPlaying,
@@ -290,6 +302,7 @@ fun GalleryVideoPreviewPage(
                 isGrabbingFrame = isGrabbingFrame,
                 positionMs = positionMs,
                 durationMs = durationMs,
+                onScrubbingChanged = { isScrubbing = it },
                 onTogglePlayPause = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     if (!surfaceMounted) {
@@ -336,6 +349,7 @@ private fun OneUiVideoControlStrip(
     isGrabbingFrame: Boolean,
     positionMs: Int,
     durationMs: Int,
+    onScrubbingChanged: (Boolean) -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Int) -> Unit,
     onToggleMute: () -> Unit,
@@ -347,7 +361,7 @@ private fun OneUiVideoControlStrip(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         OneUiCircleControl(
             icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -372,6 +386,7 @@ private fun OneUiVideoControlStrip(
 
         OneUiVideoScrubber(
             fraction = fraction,
+            onScrubbingChanged = onScrubbingChanged,
             onScrub = { f -> onSeekTo((f * safeDuration).toInt()) },
             modifier = Modifier
                 .weight(1f)
@@ -472,6 +487,7 @@ private fun OneUiCircleControl(
 @Composable
 private fun OneUiVideoScrubber(
     fraction: Float,
+    onScrubbingChanged: (Boolean) -> Unit,
     onScrub: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -497,9 +513,18 @@ private fun OneUiVideoScrubber(
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { isDragging = true },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false }
+                    onDragStart = {
+                        isDragging = true
+                        onScrubbingChanged(true)
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        onScrubbingChanged(false)
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        onScrubbingChanged(false)
+                    }
                 ) { change, _ ->
                     change.consume()
                     if (size.width > 0) {

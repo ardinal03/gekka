@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -116,7 +117,7 @@ class GalleryActivity : ComponentActivity() {
         try {
             startActivity(Intent.createChooser(shareIntent, null))
         } catch (_: Exception) {
-            // No share target available
+            Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
         }
     }
 

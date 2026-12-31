@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +43,8 @@ import java.util.Locale
 @Composable
 fun RecordingTimerPill(
     elapsedSeconds: Int,
-    isPaused: Boolean = false
+    isPaused: Boolean = false,
+    isMuted: Boolean = false
 ) {
     val minutes = elapsedSeconds / 60
     val seconds = elapsedSeconds % 60
@@ -102,6 +106,15 @@ fun RecordingTimerPill(
             ),
             color = if (isPaused) GekkaColors.AccentAmber else GekkaColors.TextPrimary
         )
+        if (isMuted) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Outlined.MicOff,
+                contentDescription = stringResource(R.string.video_mic_muted),
+                tint = GekkaColors.TextSecondary,
+                modifier = Modifier.size(13.dp)
+            )
+        }
         if (isPaused) {
             Spacer(modifier = Modifier.width(8.dp))
             Text(

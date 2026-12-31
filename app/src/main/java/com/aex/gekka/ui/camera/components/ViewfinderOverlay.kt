@@ -88,6 +88,8 @@ import kotlin.math.roundToInt
  */
 internal suspend fun PointerInputScope.detectViewfinderGestures(
     isFocusReticleActive: () -> Boolean,
+    isOverlayOpen: () -> Boolean = { false },
+    onSwipeDownDismissOverlay: () -> Unit = {},
     onTapFocus: (Offset, IntSize) -> Unit,
     onLongPressLock: (Offset, IntSize) -> Unit = { _, _ -> },
     onPinchStart: () -> Unit,
@@ -144,6 +146,10 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
 
                     if (pressedChanges.size >= 2) {
                         longPressJob.cancel()
+                        if (isOverlayOpen()) {
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            continue
+                        }
                         if (isEvDragging) {
                             isEvDragging = false
                             onEvDragEnd()
@@ -179,6 +185,15 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
                     if (movedBeyondSlop && !hasFiredSwipe) {
                         val verticalDominant = abs(totalDy) > abs(totalDx) * 1.35f
                         val horizontalDominant = abs(totalDx) > abs(totalDy) * 1.6f
+
+                        if (isOverlayOpen()) {
+                            if (verticalDominant && totalDy >= swipeThresholdPx) {
+                                hasFiredSwipe = true
+                                onSwipeDownDismissOverlay()
+                                change.consume()
+                            }
+                            continue
+                        }
 
                         if (!isEvDragging && verticalDominant && isFocusReticleActive()) {
                             isEvDragging = true
@@ -230,6 +245,7 @@ fun ViewfinderHudOverlays(
     presetSwipeBannerName: String?,
     presetSwipeTagline: String,
     topBannerInsetDp: androidx.compose.ui.unit.Dp,
+    bottomHudInsetDp: androidx.compose.ui.unit.Dp = 0.dp,
     countdownSeconds: Int
 ) {
     val hudShadow = remember {
@@ -338,7 +354,7 @@ fun ViewfinderHudOverlays(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 32.dp),
+                .padding(bottom = bottomHudInsetDp + 24.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

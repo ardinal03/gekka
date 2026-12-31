@@ -272,6 +272,12 @@ class GalleryEditorViewModel(
         loadGalleryCarousel(focusUri = target)
     }
 
+    private var hasCustomizedOpticalFx: Boolean = false
+
+    fun emitFeedback(feedback: EditorFeedback) {
+        _uiState.update { it.copy(feedback = feedback, feedbackId = feedbackSeq.incrementAndGet()) }
+    }
+
     private fun loadGalleryCarousel(focusUri: MediaUri) {
         galleryLoadJob?.cancel()
         galleryLoadJob = viewModelScope.launch {
@@ -284,6 +290,9 @@ class GalleryEditorViewModel(
             if (existingIdx >= 0) {
                 resolvedList = gekkaPhotos
                 resolvedIndex = existingIdx
+            } else if (focusUri.value.isBlank()) {
+                resolvedList = gekkaPhotos
+                resolvedIndex = 0
             } else {
                 val dateMs = loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
                 val meta = withContext(Dispatchers.IO) { resolveExternalMediaInfo(focusUri.value) }
@@ -369,6 +378,7 @@ class GalleryEditorViewModel(
         val uri = activeItem?.uri ?: state.sourceUri
         val cached = state.previewBitmaps[uri.value] ?: state.originalBitmap
         clearHistory()
+        hasCustomizedOpticalFx = false
 
         _uiState.update {
             it.copy(
@@ -395,6 +405,7 @@ class GalleryEditorViewModel(
     fun exitEditMode() {
         previewRenderJob?.cancel()
         clearHistory()
+        hasCustomizedOpticalFx = false
         val state = _uiState.value
         val cached = state.previewBitmaps[state.sourceUri.value] ?: state.originalBitmap
         _uiState.update {
@@ -421,6 +432,7 @@ class GalleryEditorViewModel(
         presetThumbJob?.cancel()
         presetThumbSeedSource = null
         clearHistory()
+        hasCustomizedOpticalFx = false
 
         val state = _uiState.value
         val existingIdx = state.galleryPhotos.indexOfFirst { it.uri == newUri }
@@ -562,14 +574,22 @@ class GalleryEditorViewModel(
                             val isCurrent = st.sourceUri == item.uri
                             st.copy(
                                 previewBitmaps = updatedMap,
+                                failedPreviewUris = st.failedPreviewUris - key,
                                 originalBitmap = if (isCurrent) decoded else st.originalBitmap,
                                 gradedBitmap = if (isCurrent && !st.hasAppliedEdit) decoded else st.gradedBitmap,
                                 isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
                                 loadFailed = if (isCurrent) false else st.loadFailed
                             )
                         }
-                    } else if (_uiState.value.sourceUri == item.uri) {
-                        _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
+                    } else {
+                        _uiState.update { st ->
+                            val isCurrent = st.sourceUri == item.uri
+                            st.copy(
+                                failedPreviewUris = st.failedPreviewUris + key,
+                                isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
+                                loadFailed = if (isCurrent) true else st.loadFailed
+                            )
+                        }
                     }
                 } finally {
                     inFlightPreviews.remove(key)
@@ -586,7 +606,13 @@ class GalleryEditorViewModel(
             if (_uiState.value.sourceUri != uri) return@launch
             sourceDateTakenMs = dateTaken
             if (loaded == null) {
-                _uiState.update { it.copy(isLoadingPhoto = false, loadFailed = true) }
+                _uiState.update {
+                    it.copy(
+                        isLoadingPhoto = false,
+                        loadFailed = true,
+                        hasAppliedEdit = false
+                    )
+                }
             } else {
                 var needsRerender = false
                 _uiState.update { current ->
@@ -647,7 +673,11 @@ class GalleryEditorViewModel(
             if (current.activePreset.isOriginal) return
             pushUndoSnapshot()
             val nextTweak = current.tweak.copy(intensity = 1.0f)
-            val nextFx = OpticalFxState.OFF.copy(dateStampEnabled = current.opticalFx.dateStampEnabled)
+            val nextFx = if (hasCustomizedOpticalFx) {
+                current.opticalFx
+            } else {
+                OpticalFxState.OFF.copy(dateStampEnabled = current.opticalFx.dateStampEnabled)
+            }
             val stillHasEdits = hasNonDefaultEdits(
                 preset = CameraPreset.ORIGINAL,
                 tweak = nextTweak,
@@ -675,11 +705,17 @@ class GalleryEditorViewModel(
         }
         pushUndoSnapshot()
         _uiState.update {
+            val preservedTweak = it.tweak.copy(intensity = 1.0f)
+            val resolvedFx = if (hasCustomizedOpticalFx) {
+                it.opticalFx
+            } else {
+                preset.defaultOpticalFx.copy(dateStampEnabled = it.opticalFx.dateStampEnabled)
+            }
             it.copy(
                 activePreset = preset,
                 activePresetTab = PresetTab.tabForPreset(preset),
-                tweak = SimpleTweak.DEFAULT,
-                opticalFx = preset.defaultOpticalFx.copy(dateStampEnabled = it.opticalFx.dateStampEnabled),
+                tweak = preservedTweak,
+                opticalFx = resolvedFx,
                 hasAppliedEdit = true,
                 canUndo = undoStack.isNotEmpty(),
                 canRedo = false
@@ -705,6 +741,7 @@ class GalleryEditorViewModel(
         signatureFrame.enabled
 
     fun cycleGrainLevel() {
+        hasCustomizedOpticalFx = true
         pushUndoSnapshot()
         var stillHasEdits = false
         _uiState.update { state ->
@@ -728,6 +765,7 @@ class GalleryEditorViewModel(
     }
 
     fun toggleGlow() {
+        hasCustomizedOpticalFx = true
         pushUndoSnapshot()
         var stillHasEdits = false
         _uiState.update { state ->
@@ -931,6 +969,7 @@ class GalleryEditorViewModel(
     fun revertAllEdits() {
         val state = _uiState.value
         if (!state.hasAppliedEdit) return
+        hasCustomizedOpticalFx = false
         pushUndoSnapshot()
         previewRenderJob?.cancel()
         lastTweakSnapshotMs = 0L
@@ -1046,15 +1085,7 @@ class GalleryEditorViewModel(
                     .takeIf { it >= 0 } ?: latestState.currentPhotoIndex
                 val updatedList = latestState.galleryPhotos.filterNot { it.uri == active.uri }
                 if (updatedList.isEmpty()) {
-                    _uiState.update {
-                        it.copy(
-                            galleryPhotos = emptyList(),
-                            currentPhotoIndex = 0,
-                            isInfoSheetOpen = false,
-                            previewBitmaps = emptyMap(),
-                            thumbnailBitmaps = emptyMap()
-                        )
-                    }
+                    _uiState.update { it.copy(isInfoSheetOpen = false) }
                     onGalleryBecameEmpty()
                     return@launch
                 }
@@ -1229,6 +1260,14 @@ class GalleryEditorViewModel(
                 }
                 generateEditorPresetThumbnailsForActiveTab()
                 schedulePreviewRender(debounceMs = 0L)
+            } catch (_: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isSavePresetDialogOpen = false,
+                        feedback = EditorFeedback.PresetSaveFailed,
+                        feedbackId = feedbackSeq.incrementAndGet()
+                    )
+                }
             } finally {
                 isSavingCustomPreset = false
             }

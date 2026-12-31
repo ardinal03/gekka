@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -271,6 +273,7 @@ fun GalleryPreviewBottomBar(
             .fillMaxWidth()
             .background(bottomVeil)
             .navigationBarsPadding()
+            .displayCutoutPadding()
             .padding(top = 18.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -338,8 +341,10 @@ fun GalleryPreviewBottomBar(
                 onClick = onShare
             )
             PreviewIconAction(
-                icon = Icons.Outlined.Edit,
-                contentDescription = stringResource(R.string.action_edit),
+                icon = if (isVideo) Icons.Outlined.ContentCut else Icons.Outlined.Edit,
+                contentDescription = stringResource(
+                    if (isVideo) R.string.video_trim_title else R.string.action_edit
+                ),
                 enabled = canEdit,
                 onClick = onEnterEditMode
             )

@@ -56,8 +56,9 @@ fun GalleryPhotoInfoSheet(
         }
     } ?: dash
     val isVideo = photo?.isVideo == true
-    val width = (photo?.width?.takeIf { it > 0 } ?: previewBitmap?.width ?: 0)
-    val height = (photo?.height?.takeIf { it > 0 } ?: previewBitmap?.height ?: 0)
+    val hasTrueDimensions = (photo?.width ?: 0) > 0 && (photo?.height ?: 0) > 0
+    val width = if (hasTrueDimensions) photo?.width ?: 0 else previewBitmap?.width ?: 0
+    val height = if (hasTrueDimensions) photo?.height ?: 0 else previewBitmap?.height ?: 0
     val resolutionLabel = if (width > 0 && height > 0) {
         if (isVideo) {
             val longEdge = maxOf(width, height)
@@ -66,19 +67,21 @@ fun GalleryPhotoInfoSheet(
                 longEdge >= 1900 -> stringResource(R.string.format_video_fhd, width, height)
                 else -> stringResource(R.string.format_resolution_plain, width, height)
             }
-        } else {
+        } else if (hasTrueDimensions) {
             val mp = (width.toLong() * height.toLong()) / 1_000_000.0
             if (mp >= 1.0) {
                 stringResource(R.string.format_megapixels, width, height, mp)
             } else {
                 stringResource(R.string.format_resolution_plain, width, height)
             }
+        } else {
+            dash
         }
     } else {
         dash
     }
     val durationLabel = photo?.durationMs?.takeIf { isVideo && it > 0L }?.let(::formatVideoDuration)
-    val sizeLabel = fileSizeBytes?.let { bytes ->
+    val sizeLabel = fileSizeBytes?.takeIf { it > 0L }?.let { bytes ->
         val mb = bytes / (1024.0 * 1024.0)
         if (mb >= 1.0) {
             stringResource(R.string.format_megabytes, mb)
@@ -90,7 +93,11 @@ fun GalleryPhotoInfoSheet(
         if ((photo?.id ?: -1L) >= 0L) R.string.editor_info_location_gekka else R.string.editor_info_location_device
     )
     val fileNameLabel = photo?.displayName?.takeIf { it.isNotBlank() }
-        ?: if (photo != null) stringResource(R.string.fallback_photo_name) else dash
+        ?: if (photo != null) {
+            stringResource(if (isVideo) R.string.fallback_video_name else R.string.fallback_photo_name)
+        } else {
+            dash
+        }
 
     GekkaBottomSheet(
         visible = visible,

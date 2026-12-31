@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.domain.model.GekkaConstants.OpticalFx
@@ -29,7 +30,8 @@ import com.aex.gekka.ui.theme.GekkaHudFontFamily
 fun DateStampOverlayPreview(
     dateStampText: String,
     deviceRotationDegrees: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomInsetDp: Dp = 0.dp
 ) {
     val normalized = ((deviceRotationDegrees % 360) + 360) % 360
     val isLandscape = normalized == 90 || normalized == 270
@@ -49,7 +51,12 @@ fun DateStampOverlayPreview(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 14.dp,
+                bottom = 14.dp + bottomInsetDp
+            ),
         contentAlignment = alignment
     ) {
         val rotationModifier = Modifier

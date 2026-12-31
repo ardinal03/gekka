@@ -26,6 +26,10 @@ sealed interface CameraFeedback {
     data object PhotoSaved : CameraFeedback
     data object SnapshotSaved : CameraFeedback
     data object VideoSaved : CameraFeedback
+    data object VideoInterruptedSaved : CameraFeedback
+    data object VideoMutedNoMic : CameraFeedback
+    data object VideoBackConfirm : CameraFeedback
+    data object VideoPauseFailed : CameraFeedback
     data object VideoFailed : CameraFeedback
     data object CaptureFailed : CameraFeedback
     data object CameraUnavailable : CameraFeedback
@@ -48,6 +52,7 @@ data class CameraUiState(
     val deviceRotationDegrees: Int = 0,
     val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
+    val hasBackFlashUnit: Boolean = true,
     val activeLens: LensType = LensType.WIDE,
     val currentZoomRatio: Float = 1.0f,
     val minZoomRatio: Float = 1.0f,
@@ -84,6 +89,7 @@ data class CameraUiState(
     val pendingDevelopCount: Int = 0,
     val powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER,
     val isRecordingVideo: Boolean = false,
+    val isRecordingVideoWithAudio: Boolean = true,
     val isVideoPaused: Boolean = false,
     val isFlippingCameraWhilePaused: Boolean = false,
     val isTakingVideoSnapshot: Boolean = false,

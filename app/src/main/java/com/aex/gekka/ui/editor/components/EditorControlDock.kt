@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
@@ -66,6 +67,7 @@ fun EditorBottomTabBar(
     hasEffectsOverride: Boolean,
     onSelectToolTab: (EditorToolTab) -> Unit,
     modifier: Modifier = Modifier,
+    hasPresetOverride: Boolean = false,
     hasCropOverride: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -87,7 +89,7 @@ fun EditorBottomTabBar(
                 icon = Icons.Outlined.AutoAwesome,
                 label = stringResource(R.string.editor_tab_preset),
                 selected = activeToolTab == EditorToolTab.PRESET,
-                hasIndicatorDot = false,
+                hasIndicatorDot = hasPresetOverride && activeToolTab != EditorToolTab.PRESET,
                 onClick = { onSelectToolTab(EditorToolTab.PRESET) },
                 modifier = Modifier.weight(1f)
             )
@@ -186,7 +188,8 @@ private fun EditorBottomTabItem(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 ),
                 color = contentColor,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (hasIndicatorDot) {
                 Spacer(modifier = Modifier.width(4.dp))

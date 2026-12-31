@@ -26,6 +26,8 @@ sealed interface EditorFeedback {
     data object VideoTrimSaved : EditorFeedback
     data object VideoTrimFailed : EditorFeedback
     data class PresetSaved(val name: String) : EditorFeedback
+    data object PresetSaveFailed : EditorFeedback
+    data object ShareFailed : EditorFeedback
     data class LutImported(val name: String) : EditorFeedback
     data object LutImportFailed : EditorFeedback
 }
@@ -39,6 +41,7 @@ data class GalleryEditorUiState(
     val galleryFocusEpoch: Long = 0L,
     val isLoadingGallery: Boolean = true,
     val previewBitmaps: Map<String, Bitmap> = emptyMap(),
+    val failedPreviewUris: Set<String> = emptySet(),
     val thumbnailBitmaps: Map<String, Bitmap> = emptyMap(),
     val presetThumbnails: Map<String, Bitmap> = emptyMap(),
     val isInfoSheetOpen: Boolean = false,

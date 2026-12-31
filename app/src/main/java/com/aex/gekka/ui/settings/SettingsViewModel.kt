@@ -3,6 +3,7 @@ package com.aex.gekka.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
@@ -31,17 +32,29 @@ class SettingsViewModel(
     private val deleteCustomPreset: DeleteCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
     private val openContentStream: (String) -> InputStream?,
-    private val resolveDisplayName: (String) -> String? = { null }
+    private val resolveDisplayName: (String) -> String? = { null },
+    private val isShutterSoundMandatory: () -> Boolean = { false },
+    capabilitiesFlow: StateFlow<DeviceCameraCapabilities>? = null
 ) : ViewModel() {
 
     private var feedbackSeq: Long = 0L
-    private val _uiState = MutableStateFlow(SettingsUiState(deviceIdentity = deviceIdentity))
+    private val _uiState = MutableStateFlow(
+        SettingsUiState(
+            deviceIdentity = deviceIdentity,
+            isShutterSoundMandatory = isShutterSoundMandatory()
+        )
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
             observeAppSettings().collect { appSettings ->
-                _uiState.update { it.copy(settings = appSettings) }
+                _uiState.update {
+                    it.copy(
+                        settings = appSettings,
+                        isShutterSoundMandatory = isShutterSoundMandatory()
+                    )
+                }
             }
         }
         viewModelScope.launch {
@@ -49,9 +62,20 @@ class SettingsViewModel(
                 _uiState.update { it.copy(customPresets = all.filter { p -> !p.isBuiltIn }) }
             }
         }
+        if (capabilitiesFlow != null) {
+            viewModelScope.launch {
+                capabilitiesFlow.collect { caps ->
+                    val supported = caps.backCameraId == null ||
+                        caps.supportsVideoStabilization ||
+                        caps.supportsPreviewStabilization
+                    _uiState.update { it.copy(supportsVideoStabilization = supported) }
+                }
+            }
+        }
     }
 
     fun setCameraSoundEnabled(enabled: Boolean) {
+        if (isShutterSoundMandatory()) return
         updateAppSettings { it.copy(cameraSoundEnabled = enabled) }
     }
 
@@ -88,13 +112,15 @@ class SettingsViewModel(
             val renamed = withContext(Dispatchers.IO) {
                 renameCustomPreset(target.id, clean)
             }
-            if (!renamed) {
-                _uiState.update {
-                    it.copy(
-                        feedback = SettingsFeedback.PresetActionFailed,
-                        feedbackId = ++feedbackSeq
-                    )
-                }
+            _uiState.update {
+                it.copy(
+                    feedback = if (renamed) {
+                        SettingsFeedback.PresetRenamed(clean)
+                    } else {
+                        SettingsFeedback.PresetActionFailed
+                    },
+                    feedbackId = ++feedbackSeq
+                )
             }
         }
     }
@@ -104,13 +130,15 @@ class SettingsViewModel(
             val deleted = withContext(Dispatchers.IO) {
                 deleteCustomPreset(presetId)
             }
-            if (!deleted) {
-                _uiState.update {
-                    it.copy(
-                        feedback = SettingsFeedback.PresetActionFailed,
-                        feedbackId = ++feedbackSeq
-                    )
-                }
+            _uiState.update {
+                it.copy(
+                    feedback = if (deleted) {
+                        SettingsFeedback.PresetDeleted
+                    } else {
+                        SettingsFeedback.PresetActionFailed
+                    },
+                    feedbackId = ++feedbackSeq
+                )
             }
         }
     }

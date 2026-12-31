@@ -76,6 +76,7 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         )
 
         val extensions = probeExtensions(backId)
+        val hasBackFlash = backChars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
 
         val oisModes = backChars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
         val supportsOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
@@ -114,6 +115,7 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             maxZoomRatio = maxZoom,
             availableBackLenses = backLenses,
             hasFrontCamera = frontId != null,
+            hasBackFlashUnit = hasBackFlash,
             supportedExtensions = extensions,
             supportsOpticalStabilization = supportsOis,
             supportsVideoStabilization = supportsVideoStab,

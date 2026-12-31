@@ -85,7 +85,8 @@ fun GalleryCircleRevealHost(
     }
 
     val p = progress.value.coerceIn(0f, 1f)
-    val chromeRevealAlpha = ((p - 0.36f) / 0.64f).coerceIn(0f, 1f)
+    val useCircleMorph = originBoundsPx != null
+    val chromeRevealAlpha = if (useCircleMorph) ((p - 0.36f) / 0.64f).coerceIn(0f, 1f) else p
     val morphShape = remember(originBoundsPx, p, fallbackSizePx, fallbackLeftPx, fallbackBottomPadPx) {
         GenericShape { size, _ ->
             val w = size.width
@@ -118,21 +119,21 @@ fun GalleryCircleRevealHost(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                clip = p < 0.999f
-                shape = morphShape
-                // Keep open 100% opaque from Frame 0 (zero black-fade pop); only fade tail on collapse
-                alpha = if (isExiting && p < 0.12f) (p / 0.12f).coerceIn(0f, 1f) else 1f
+                if (useCircleMorph) {
+                    clip = p < 0.999f
+                    shape = morphShape
+                    // Keep open 100% opaque from Frame 0 (zero black-fade pop); only fade tail on collapse
+                    alpha = if (isExiting && p < 0.12f) (p / 0.12f).coerceIn(0f, 1f) else 1f
+                } else {
+                    clip = false
+                    alpha = p
+                }
             }
     ) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val innerModifier = if (w > 0f && h > 0f && p < 0.999f) {
-            val origin = originBoundsPx ?: RectF(
-                fallbackLeftPx,
-                (h - fallbackBottomPadPx - fallbackSizePx).coerceAtLeast(0f),
-                fallbackLeftPx + fallbackSizePx,
-                (h - fallbackBottomPadPx).coerceAtLeast(fallbackSizePx)
-            )
+        val innerModifier = if (useCircleMorph && w > 0f && h > 0f && p < 0.999f) {
+            val origin = originBoundsPx
             val startScale = maxOf(origin.width() / w, origin.height() / (w * 0.78f)).coerceIn(0.14f, 0.28f)
             val currentScale = lerp(startScale, 1f, p)
             val dx = origin.centerX() - (w / 2f)

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +17,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,7 +57,6 @@ import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.ui.resources.GekkaStringMapper
-import com.aex.gekka.ui.settings.components.SettingsSlidingSegmentedBar
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 
@@ -124,10 +124,16 @@ internal fun EditorEffectsPane(
             )
         }
 
-        // Row 2: Direct 5-segment sliding-pill Frame Signature bar (`Mati · Putih · Hitam · Polaroid · Film`)
-        SettingsSlidingSegmentedBar(
-            count = 5,
-            selectedIndex = selectedFrameIndex
+        // Row 2: Scroll-safe 5-option Frame Signature strip (`Mati · Putih · Hitam · Polaroid · Film`) — zero truncation at 1.3x
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.055f))
+                .horizontalScroll(rememberScrollState())
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             FrameSegmentItem(
                 label = stringResource(R.string.editor_frame_seg_off),
@@ -136,8 +142,7 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(false, signatureFrame.style)
-                },
-                modifier = Modifier.weight(1f)
+                }
             )
             FrameSegmentItem(
                 label = stringResource(R.string.editor_frame_seg_white),
@@ -146,8 +151,7 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(true, SignatureFrameStyle.CLEAN_WHITE)
-                },
-                modifier = Modifier.weight(1f)
+                }
             )
             FrameSegmentItem(
                 label = stringResource(R.string.editor_frame_seg_black),
@@ -156,8 +160,7 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(true, SignatureFrameStyle.MATTE_BLACK)
-                },
-                modifier = Modifier.weight(1f)
+                }
             )
             FrameSegmentItem(
                 label = stringResource(R.string.editor_frame_seg_polaroid),
@@ -166,8 +169,7 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(true, SignatureFrameStyle.POLAROID)
-                },
-                modifier = Modifier.weight(1f)
+                }
             )
             FrameSegmentItem(
                 label = stringResource(R.string.editor_frame_seg_film),
@@ -176,8 +178,7 @@ internal fun EditorEffectsPane(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelectSignatureFrame(true, SignatureFrameStyle.FILM_35MM)
-                },
-                modifier = Modifier.weight(1f)
+                }
             )
         }
     }
@@ -299,15 +300,23 @@ private fun FrameSegmentItem(
         animationSpec = tween(160),
         label = "editor_frame_seg_color"
     )
+    val pillBg by animateColorAsState(
+        targetValue = if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+        animationSpec = tween(160),
+        label = "editor_frame_seg_bg"
+    )
     Row(
         modifier = modifier
-            .fillMaxHeight()
+            .defaultMinSize(minWidth = 62.dp, minHeight = 40.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(pillBg)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.RadioButton,
                 onClick = onClick
-            ),
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {

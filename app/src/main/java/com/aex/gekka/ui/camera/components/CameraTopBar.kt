@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
@@ -105,6 +106,7 @@ private val ORDERED_TOP_VIDEO_QUALITIES = listOf(
 fun CameraTopBar(
     captureMode: CaptureMode,
     isFrontCamera: Boolean,
+    hasBackFlashUnit: Boolean = true,
     photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
@@ -149,6 +151,7 @@ fun CameraTopBar(
             null -> CollapsedTopBarRow(
                 captureMode = captureMode,
                 isFrontCamera = isFrontCamera,
+                hasBackFlashUnit = hasBackFlashUnit,
                 photoAspectRatio = photoAspectRatio,
                 videoQuality = videoQuality,
                 flashMode = flashMode,
@@ -224,6 +227,7 @@ fun CameraTopBar(
 private fun CollapsedTopBarRow(
     captureMode: CaptureMode,
     isFrontCamera: Boolean,
+    hasBackFlashUnit: Boolean,
     photoAspectRatio: PhotoAspectRatio,
     videoQuality: VideoQualityOption,
     flashMode: FlashMode,
@@ -245,16 +249,19 @@ private fun CollapsedTopBarRow(
     }
 
     val isVideoMode = captureMode == CaptureMode.VIDEO
-    val torchEnabled = controlsEnabled && !(isVideoMode && isFrontCamera)
+    val flashSupported = if (isFrontCamera) !isVideoMode else hasBackFlashUnit
+    val torchEnabled = controlsEnabled && flashSupported
     val flashIcon = when {
-        isVideoMode -> if (flashMode == FlashMode.ON && !isFrontCamera) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff
+        !flashSupported -> Icons.Outlined.FlashOff
+        isVideoMode -> if (flashMode == FlashMode.ON) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff
         flashMode == FlashMode.OFF -> Icons.Outlined.FlashOff
         flashMode == FlashMode.AUTO -> Icons.Outlined.FlashAuto
         else -> Icons.Outlined.FlashOn
     }
     val flashDesc = stringResource(
         when {
-            isVideoMode -> if (flashMode == FlashMode.ON && !isFrontCamera) R.string.flash_on else R.string.flash_off
+            !flashSupported -> R.string.flash_off
+            isVideoMode -> if (flashMode == FlashMode.ON) R.string.flash_on else R.string.flash_off
             flashMode == FlashMode.OFF -> R.string.flash_off
             flashMode == FlashMode.AUTO -> R.string.flash_auto
             else -> R.string.flash_on
@@ -274,7 +281,7 @@ private fun CollapsedTopBarRow(
                 if (isVideoMode) R.string.cd_torch_state else R.string.cd_flash_state,
                 flashDesc
             ),
-            active = if (isVideoMode) flashMode == FlashMode.ON && !isFrontCamera else flashMode != FlashMode.OFF,
+            active = flashSupported && (if (isVideoMode) flashMode == FlashMode.ON else flashMode != FlashMode.OFF),
             enabled = torchEnabled,
             onClick = onTapFlash
         )
@@ -604,6 +611,7 @@ private fun InlineFormatSelectorRow(
                     icon = null,
                     selected = ratio == selectedRatio,
                     shadow = shadow,
+                    modifier = Modifier.weight(1f),
                     onClick = { onSelectRatio(ratio) }
                 )
             }
@@ -636,6 +644,7 @@ private fun InlineTopOption(
     icon: ImageVector?,
     selected: Boolean,
     shadow: Shadow,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     onClick: () -> Unit
 ) {
@@ -658,7 +667,7 @@ private fun InlineTopOption(
     )
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = GekkaDimens.MinTouchTarget)
             .graphicsLayer {
                 scaleX = scale
@@ -670,7 +679,7 @@ private fun InlineTopOption(
                 role = Role.RadioButton,
                 onClick = onClick
             )
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -693,7 +702,8 @@ private fun InlineTopOption(
                     shadow = shadow
                 ),
                 color = contentColor,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         if (subtitle != null) {
@@ -705,7 +715,8 @@ private fun InlineTopOption(
                     shadow = shadow
                 ),
                 color = if (selected) GekkaColors.AccentAmber.copy(alpha = 0.85f) else GekkaColors.TextSecondary,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Spacer(modifier = Modifier.height(3.dp))

@@ -21,7 +21,9 @@ sealed interface VideoRecordingState {
     data class Recording(
         val outputUri: MediaUri,
         val elapsedSeconds: Int = 0,
-        val isPaused: Boolean = false
+        val isPaused: Boolean = false,
+        val hasAudioTrack: Boolean = true
     ) : VideoRecordingState
+    data class Interrupted(val reason: String) : VideoRecordingState
     data class Error(val reason: String) : VideoRecordingState
 }

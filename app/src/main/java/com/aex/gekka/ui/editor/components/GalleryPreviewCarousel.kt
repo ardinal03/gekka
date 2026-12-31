@@ -11,13 +11,18 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,10 +76,12 @@ fun GalleryPreviewCarousel(
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
     modifier: Modifier = Modifier,
+    failedPreviewUris: Set<String> = emptySet(),
     activeSourceUri: MediaUri? = null,
     isTrimmingVideo: Boolean = false,
     isGrabbingVideoFrame: Boolean = false,
-    onGrabVideoFrame: (videoUri: MediaUri, positionMs: Long) -> Unit = { _, _ -> }
+    onGrabVideoFrame: (videoUri: MediaUri, positionMs: Long) -> Unit = { _, _ -> },
+    onPickOtherPhoto: (() -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -124,6 +131,10 @@ fun GalleryPreviewCarousel(
                         }
                         val change = event.changes.first()
                         val delta = change.positionChange()
+                        if (change.isConsumed && !lockedVertical) {
+                            aborted = true
+                            break
+                        }
                         if (!lockedVertical) {
                             totalDx += delta.x
                             totalDy += delta.y
@@ -181,11 +192,28 @@ fun GalleryPreviewCarousel(
                 )
             }
             photos.isEmpty() -> {
-                Text(
-                    text = stringResource(R.string.editor_empty_gallery),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = GekkaColors.TextSecondary
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.editor_empty_gallery),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = GekkaColors.TextSecondary
+                    )
+                    if (onPickOtherPhoto != null) {
+                        Spacer(modifier = Modifier.size(16.dp))
+                        OutlinedButton(
+                            onClick = onPickOtherPhoto,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.gallery_empty_pick_cta),
+                                color = GekkaColors.AccentAmber
+                            )
+                        }
+                    }
+                }
             }
             else -> {
                 HorizontalPager(
@@ -216,6 +244,7 @@ fun GalleryPreviewCarousel(
                             isPagerScrolling = pagerState.isScrollInProgress,
                             isDismissing = isActivityExiting || isTrimmingVideo || dismissOffsetY.value > 2f,
                             showChrome = showChrome,
+                            hasFilmstrip = photos.size > 1,
                             onSingleTap = onToggleChrome,
                             isGrabbingFrame = isGrabbingVideoFrame && isCurrent,
                             onGrabFrame = { posMs -> onGrabVideoFrame(item.uri, posMs) }
@@ -223,6 +252,7 @@ fun GalleryPreviewCarousel(
                     } else {
                         ZoomablePreviewPage(
                             bitmap = bitmap,
+                            loadFailed = item.uri.value in failedPreviewUris,
                             isCurrentPage = isCurrent,
                             zoomResetTrigger = if (isCurrent) zoomResetTrigger else 0,
                             onZoomStateChanged = { zoomed ->
@@ -240,6 +270,7 @@ fun GalleryPreviewCarousel(
 @Composable
 private fun ZoomablePreviewPage(
     bitmap: Bitmap?,
+    loadFailed: Boolean,
     isCurrentPage: Boolean,
     zoomResetTrigger: Int,
     onZoomStateChanged: (Boolean) -> Unit,
@@ -371,6 +402,12 @@ private fun ZoomablePreviewPage(
                         translationX = offsetXAnim.value
                         translationY = offsetYAnim.value
                     }
+            )
+        } else if (loadFailed) {
+            Text(
+                text = stringResource(R.string.editor_load_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = GekkaColors.TextSecondary
             )
         } else {
             CircularProgressIndicator(

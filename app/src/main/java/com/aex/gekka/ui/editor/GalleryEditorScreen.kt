@@ -129,7 +129,7 @@ fun GalleryEditorScreen(
         try {
             context.startActivity(Intent.createChooser(intent, shareChooserTitle))
         } catch (_: Exception) {
-            // No share target available on device
+            viewModel.emitFeedback(EditorFeedback.ShareFailed)
         }
     }
 
@@ -195,6 +195,7 @@ fun GalleryEditorScreen(
             photos = state.galleryPhotos,
             pagerState = pagerState,
             previewBitmaps = state.previewBitmaps,
+            failedPreviewUris = state.failedPreviewUris,
             thumbnailBitmaps = state.thumbnailBitmaps,
             isLoadingGallery = state.isLoadingGallery,
             showChrome = showChrome && !isActivityExiting,
@@ -207,7 +208,8 @@ fun GalleryEditorScreen(
             activeSourceUri = state.sourceUri,
             isTrimmingVideo = state.isTrimmingVideo,
             isGrabbingVideoFrame = state.isGrabbingVideoFrame,
-            onGrabVideoFrame = viewModel::grabVideoFrame
+            onGrabVideoFrame = viewModel::grabVideoFrame,
+            onPickOtherPhoto = openDevicePicker
         )
 
         AnimatedVisibility(
@@ -380,6 +382,8 @@ private fun resolveEditorFeedback(feedback: EditorFeedback): String = when (feed
     EditorFeedback.VideoTrimSaved -> stringResource(R.string.editor_video_trim_saved)
     EditorFeedback.VideoTrimFailed -> stringResource(R.string.editor_video_trim_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
+    EditorFeedback.PresetSaveFailed -> stringResource(R.string.feedback_preset_action_failed)
+    EditorFeedback.ShareFailed -> stringResource(R.string.editor_share_failed)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
 }

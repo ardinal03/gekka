@@ -52,12 +52,14 @@ fun SimpleTweakSheet(
     visible: Boolean,
     presetName: String,
     tweak: SimpleTweak,
+    hasExtraPresetOverrides: Boolean = false,
     onUpdateTweak: ((SimpleTweak) -> SimpleTweak) -> Unit,
     onReset: () -> Unit,
     onSaveNewPresetClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val hasChanges = tweak != SimpleTweak.DEFAULT
+    val hasFineTweakChanges = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
+    val canSavePreset = hasFineTweakChanges || tweak.intensity != 1f || hasExtraPresetOverrides
 
     GekkaBottomSheet(
         visible = visible,
@@ -67,12 +69,12 @@ fun SimpleTweakSheet(
         dismissOnScrimTap = true,
         showDoneAction = false,
         headerAction = {
-            AnimatedVisibility(
-                visible = hasChanges,
-                enter = fadeIn(tween(150)),
-                exit = fadeOut(tween(120))
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedVisibility(
+                    visible = hasFineTweakChanges,
+                    enter = fadeIn(tween(150)),
+                    exit = fadeOut(tween(120))
+                ) {
                     IconButton(
                         onClick = onReset,
                         modifier = Modifier.size(GekkaDimens.MinTouchTarget)
@@ -84,6 +86,12 @@ fun SimpleTweakSheet(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+                AnimatedVisibility(
+                    visible = canSavePreset,
+                    enter = fadeIn(tween(150)),
+                    exit = fadeOut(tween(120))
+                ) {
                     IconButton(
                         onClick = onSaveNewPresetClick,
                         modifier = Modifier.size(GekkaDimens.MinTouchTarget)

@@ -13,6 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Allow Camera Access</string>
     <string name="permission_camera_body" formatted="false">Allow camera access so Gekka can preview color looks live. 100% offline, with no broad gallery access.</string>
+    <string name="permission_camera_permanently_denied_body" formatted="false">Camera access is disabled in Android Settings. Open Settings to allow Camera so Gekka can preview looks live.</string>
     <string name="permission_camera_button">Enable Camera</string>
     <string name="permission_camera_settings_button">Open Settings</string>
 
@@ -32,7 +33,7 @@
     <string name="timer_10s">10s</string>
     <string name="ratio_3_4">4:3</string>
     <string name="ratio_2_3">3:2</string>
-    <string name="ratio_9_16">16:9</string>
+    <string name="ratio_9_16">9:16</string>
     <string name="ratio_1_1">1:1</string>
     <string name="ratio_full">Full</string>
     <string name="ratio_sub_3_4">Standard</string>
@@ -72,6 +73,7 @@
     <string name="cd_timer_state">Timer: %1$s</string>
 
     <!-- Human-Friendly Jargon-Free Sliders -->
+    <string name="slider_intensity">Strength</string>
     <string name="slider_brightness">Bright / Dark</string>
     <string name="slider_warmth">Warm / Cool</string>
     <string name="slider_clarity">Crisp / Soft</string>
@@ -96,8 +98,14 @@
     <string name="feedback_develop_queue_full">Processing previous photos…</string>
     <string name="feedback_thermal_throttle">Device warm — lighter preview, full photo quality</string>
     <string name="feedback_preset_saved">Preset \"%1$s\" saved</string>
-    <string name="feedback_lut_imported">LUT filter \"%1$s\" imported</string>
+    <string name="feedback_preset_renamed">Renamed to \"%1$s\"</string>
+    <string name="feedback_preset_deleted">Preset deleted</string>
+    <string name="feedback_lut_imported">Imported \"%1$s\" to Custom tab</string>
     <string name="feedback_lut_failed">Invalid or oversized .cube file</string>
+    <string name="feedback_video_interrupted_saved">Video saved — recording interrupted</string>
+    <string name="feedback_video_muted_no_mic">Recording without sound — mic unavailable</string>
+    <string name="feedback_video_back_confirm">Press back again to stop recording</string>
+    <string name="feedback_video_pause_failed">Couldn\'t pause or resume video</string>
 
     <!-- Hidden Optional Pro Mode (Visible Only When Enabled) -->
     <string name="pro_label_iso">ISO</string>
@@ -117,7 +125,8 @@
     <string name="video_quality_seg_4k_30">4K·30</string>
     <string name="video_quality_seg_4k_60">4K·60</string>
     <string name="settings_camera_sound_title">Camera Sounds</string>
-    <string name="settings_camera_sound_subtitle">Play soft shutter click &amp; video recording tones</string>
+    <string name="settings_camera_sound_subtitle">Soft shutter &amp; video tones (follows phone ringer)</string>
+    <string name="settings_camera_sound_mandatory_subtitle">Required by regional regulations</string>
     <string name="settings_video_stabilization_title">Video Stabilization</string>
     <string name="settings_video_stabilization_subtitle">Keep handheld videos steady (turn off on a tripod)</string>
     <string name="settings_advanced_lab_title">Advanced &amp; Lab</string>
@@ -171,6 +180,7 @@
     <string name="editor_info_location_gekka">DCIM/Gekka</string>
     <string name="editor_info_location_device">Device Gallery</string>
     <string name="fallback_photo_name">Photo</string>
+    <string name="fallback_video_name">Video</string>
     <string name="placeholder_dash">—</string>
     <string name="format_resolution_plain">%1$d × %2$d</string>
     <string name="format_megapixels">%1$d × %2$d · %3$.1f MP</string>
@@ -194,6 +204,7 @@
     <string name="editor_photo_delete_failed">Couldn\'t delete photo</string>
     <string name="editor_video_delete_failed">Couldn\'t delete video</string>
     <string name="editor_empty_gallery">No Gekka photos yet</string>
+    <string name="gallery_empty_pick_cta">Pick Photo or Video</string>
     <string name="gallery_menu_pick_photo">Pick Photo or Video</string>
     <string name="editor_badge_original">ORIG</string>
     <string name="preset_original_name">Original</string>
@@ -231,11 +242,12 @@
     <string name="cd_shutter_video_start">Start Video Recording</string>
     <string name="cd_shutter_video_stop">Stop Video Recording</string>
     <string name="cd_gallery">Open Gallery</string>
-    <string name="cd_gallery_long_press">Pick photo from Gallery</string>
+    <string name="cd_gallery_long_press">Pick photo or video from Gallery</string>
     <string name="cd_zoom_stop">Zoom %1$s</string>
     <string name="cd_photo_aspect_ratio">Photo aspect ratio %1$s</string>
     <string name="cd_video_quality_format">Video quality %1$s</string>
     <string name="cd_dismiss">Close</string>
+    <string name="cd_clear_text">Clear text</string>
 
     <!-- Optical FX Levels -->
     <string name="fx_grain_off">Off</string>
@@ -315,6 +327,7 @@
     <string name="tray_video_mic">Mic</string>
     <string name="video_mic_on">On</string>
     <string name="video_mic_muted">Muted</string>
+    <string name="video_mic_no_permission">No Access</string>
     <string name="feedback_snapshot_saved">Photo saved to DCIM/Gekka</string>
     <string name="cd_grab_video_frame">Save current frame as photo</string>
     <string name="editor_video_frame_saved">Frame saved to DCIM/Gekka</string>
@@ -328,4 +341,8 @@
     <string name="video_trim_audio_muted">Muted</string>
     <string name="editor_video_trim_saved">Trimmed video saved to DCIM/Gekka</string>
     <string name="editor_video_trim_failed">Couldn\'t trim video</string>
+    <string name="video_trim_too_short_hint">Clip is under 1s — mute audio or pick a longer video</string>
+    <string name="video_playback_failed">Couldn\'t play video</string>
+    <string name="editor_share_failed">Couldn\'t share file</string>
+    <string name="share_open_failed">Couldn\'t open file</string>
 </resources>

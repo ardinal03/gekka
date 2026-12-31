@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 import kotlinx.coroutines.launch
@@ -122,6 +124,7 @@ fun GekkaBottomSheet(
                     .background(GekkaColors.SurfaceElevated)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .navigationBarsPadding()
+                    .displayCutoutPadding()
             ) {
                 // Dedicated top handle + header zone (only this zone accepts deliberate swipe-down)
                 Column(
@@ -177,7 +180,10 @@ fun GekkaBottomSheet(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
-                            color = GekkaColors.TextPrimary
+                            color = GekkaColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         if (headerAction != null) {
                             Row(

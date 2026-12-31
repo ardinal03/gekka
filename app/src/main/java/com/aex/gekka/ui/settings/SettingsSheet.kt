@@ -70,31 +70,48 @@ fun SettingsSheet(
         visible = visible,
         title = stringResource(R.string.settings_title),
         onDismiss = onDismiss,
-        showDoneAction = false
+        showDoneAction = true
     ) {
+        // Pinned outside verticalScroll so LUT import & preset rename/delete banners are always visible
+        AnimatedVisibility(
+            visible = state.feedback != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        ) {
+            state.feedback?.let { fb ->
+                val text = when (fb) {
+                    is SettingsFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, fb.name)
+                    SettingsFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
+                    is SettingsFeedback.PresetRenamed -> stringResource(R.string.feedback_preset_renamed, fb.name)
+                    SettingsFeedback.PresetDeleted -> stringResource(R.string.feedback_preset_deleted)
+                    SettingsFeedback.PresetActionFailed -> stringResource(R.string.feedback_preset_action_failed)
+                }
+                FeedbackBanner(text = text)
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = GekkaDimens.SpaceXs)
         ) {
-            AnimatedVisibility(visible = state.feedback != null, enter = fadeIn(), exit = fadeOut()) {
-                state.feedback?.let { fb ->
-                    val text = when (fb) {
-                        is SettingsFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, fb.name)
-                        SettingsFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
-                        SettingsFeedback.PresetActionFailed -> stringResource(R.string.feedback_preset_action_failed)
-                    }
-                    FeedbackBanner(text = text)
-                }
-            }
-
-            // Group 1: Kamera & Video (4 essential switches — zero duplicates)
+            // Group 1: Kamera & Video (hardware-honest essential switches — zero duplicates)
             SettingsSectionHeader(title = stringResource(R.string.settings_section_camera))
             SettingsSwitchRow(
                 title = stringResource(R.string.settings_camera_sound_title),
-                subtitle = stringResource(R.string.settings_camera_sound_subtitle),
-                checked = state.settings.cameraSoundEnabled,
+                subtitle = stringResource(
+                    if (state.isShutterSoundMandatory) {
+                        R.string.settings_camera_sound_mandatory_subtitle
+                    } else {
+                        R.string.settings_camera_sound_subtitle
+                    }
+                ),
+                checked = state.isShutterSoundMandatory || state.settings.cameraSoundEnabled,
+                enabled = !state.isShutterSoundMandatory,
                 onCheckedChange = viewModel::setCameraSoundEnabled
             )
             SettingsHairlineDivider()
@@ -111,13 +128,15 @@ fun SettingsSheet(
                 checked = state.settings.keepOriginalPhoto,
                 onCheckedChange = viewModel::setKeepOriginalPhoto
             )
-            SettingsHairlineDivider()
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_video_stabilization_title),
-                subtitle = stringResource(R.string.settings_video_stabilization_subtitle),
-                checked = state.settings.videoStabilizationEnabled,
-                onCheckedChange = viewModel::setVideoStabilizationEnabled
-            )
+            if (state.supportsVideoStabilization) {
+                SettingsHairlineDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_video_stabilization_title),
+                    subtitle = stringResource(R.string.settings_video_stabilization_subtitle),
+                    checked = state.settings.videoStabilizationEnabled,
+                    onCheckedChange = viewModel::setVideoStabilizationEnabled
+                )
+            }
 
             Spacer(modifier = Modifier.height(26.dp))
 

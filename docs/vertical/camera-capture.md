@@ -46,7 +46,7 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
 | `Selfie` | `FRONT` | **Depan** | Selfie & Vlog (2-phase 3D GPU frosted-blur flip, 450ms cooldown) | 12MP Front AF |
 
 ## 3. Classic Aspect Ratios (`PhotoAspectRatio`)
-- Labels pair classic photography ratios with beginner context subtitles in the top selector (`4:3 Standar`, `3:2 Film`, `1:1 Kotak`, `16:9 Story`, `Full Penuh`), automatically rotated for portrait/landscape via `DeviceOrientationTracker` 15° hysteresis + `AspectRatioCropMath`.
+- Labels pair classic photography ratios with beginner context subtitles in the top selector (`4:3 Standar`, `3:2 Film`, `1:1 Kotak`, `9:16 Story`, `Full Penuh`), automatically rotated for portrait/landscape via `DeviceOrientationTracker` 15° hysteresis + `AspectRatioCropMath`.
 - `GekkaViewfinderSurface.updateFramingRect()` adjusts GPU sub-viewport cleanly with `0dp` edge-to-edge letterboxing and zero shutter shift.
 
 ## 4. Camera Screen Layout & Gestures (`CameraScreen`)
@@ -67,7 +67,8 @@ Only hardware-verified lenses appear on the right-center thumb-zone **Vertical Z
   - `BottomModeRow`: Borderless spring-underlined `FOTO     VIDEO` anchored quietly below Shutter.
 
 ## 5. Key Lifecycle & Edge-Case Acceptance Rules
-- **First-Time `CAMERA` Permission**: Immediately triggers `onHostResumed()` + `keepScreenOn` once granted (no black screen requiring app restart).
+- **First-Time & Permanently Denied `CAMERA` Permission**: Immediately triggers `onHostResumed()` + `keepScreenOn` once granted. `PermissionStateHelper` persists request state across app kills so permanently denied `CAMERA` swaps `CameraPermissionGate`'s primary CTA straight to `Open Settings` (scrollable with full bar insets).
+- **Safe HUD Insets, Overlay Gestures & Honest Hardware**: Floating viewfinder HUDs (`Pinch Zoom`, `Date Stamp`, `Swipe Whisper`) respect `bottomHudInsetDp` on `9:16`/`Full`/Video so Bottom Dock never occludes them; `SmartHintChip` yields to active banners & display cutouts; downward swipe closes open `LookDrawer`/`QuickControlTray` (both have collapse chevrons) instead of flipping the camera; `onTapToFocus` resets manual EV to baseline; countdown shows `×` on Shutter & disables Gallery/Flip; rear Flash/Torch & `Video Stabilization` reflect actual hardware capabilities, and `AdaptiveLensPills` excludes right-edge system gestures.
 - **Zero-Blink Return**: `ViewfinderFreezeBuffer` holds last GPU frame across translucent `GalleryActivity` return and Camera2 cold-open warmup.
 - **Daylight `-0.3 EV` Baseline**: Applied automatically on `AUTO`/`HDR` via `ExposureBiasPolicy` using real `CONTROL_AE_COMPENSATION_STEP`; skipped on `NIGHT` Extension; user EV Sun rail overrides freely.
 - **Thermal Policy**: `drawEveryNthFrame = 1` always (never drops viewfinder FPS); `MODERATE`/`SEVERE` thermal status relaxes heavy preview FX while full JPEG capture still grades 100%.

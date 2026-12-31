@@ -19,6 +19,7 @@ data class DeviceCameraCapabilities(
     val maxZoomRatio: Float = 1.0f,
     val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
+    val hasBackFlashUnit: Boolean = true,
     val supportedExtensions: Set<ExtensionMode> = setOf(ExtensionMode.AUTO),
     val supportsOpticalStabilization: Boolean = false,
     val supportsVideoStabilization: Boolean = false,

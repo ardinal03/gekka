@@ -2,10 +2,6 @@ package com.aex.gekka.ui.camera
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -31,6 +27,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +36,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FlashOff
+import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,12 +74,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CaptureMode
+import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
@@ -145,32 +149,56 @@ fun CameraScreen(
     val state by viewModel.uiState.collectAsState()
 
     var hasCameraPermission by remember {
+        mutableStateOf(PermissionStateHelper.isGranted(context, Manifest.permission.CAMERA))
+    }
+    var hasAudioPermission by remember {
+        mutableStateOf(PermissionStateHelper.isGranted(context, Manifest.permission.RECORD_AUDIO))
+    }
+    var hasDeniedCameraOnce by rememberSaveable {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
+            !hasCameraPermission && PermissionStateHelper.wasRequested(context, Manifest.permission.CAMERA)
         )
     }
-    var hasDeniedCameraOnce by rememberSaveable { mutableStateOf(false) }
+    var isCameraPermanentlyDenied by remember {
+        mutableStateOf(PermissionStateHelper.isPermanentlyDenied(context, Manifest.permission.CAMERA))
+    }
     var audioDeclinedThisSession by rememberSaveable { mutableStateOf(false) }
     var pendingVideoWithAudio by remember { mutableStateOf<Boolean?>(null) }
     var isHostResumed by remember { mutableStateOf(true) }
+    var lastBackDuringRecMs by remember { mutableLongStateOf(0L) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCameraPermission = granted
         if (granted) {
+            isCameraPermanentlyDenied = false
             viewModel.onCameraPermissionGranted()
         } else {
             hasDeniedCameraOnce = true
+            isCameraPermanentlyDenied = PermissionStateHelper.isPermanentlyDenied(
+                context,
+                Manifest.permission.CAMERA
+            )
         }
     }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        hasAudioPermission = granted
         if (!granted) audioDeclinedThisSession = true
         pendingVideoWithAudio = granted
+    }
+
+    val micTogglePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasAudioPermission = granted
+        if (granted) {
+            audioDeclinedThisSession = false
+            viewModel.setRecordVideoAudio(true)
+        }
     }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -196,13 +224,16 @@ fun CameraScreen(
             if (!state.recordVideoAudio) {
                 viewModel.toggleVideoRecording(hasAudioPermission = false)
             } else {
-                val hasAudio = ContextCompat.checkSelfPermission(
+                val hasAudio = PermissionStateHelper.isGranted(context, Manifest.permission.RECORD_AUDIO)
+                hasAudioPermission = hasAudio
+                val permanentlyDenied = PermissionStateHelper.isPermanentlyDenied(
                     context,
                     Manifest.permission.RECORD_AUDIO
-                ) == PackageManager.PERMISSION_GRANTED
-                if (hasAudio || audioDeclinedThisSession) {
+                )
+                if (hasAudio || audioDeclinedThisSession || permanentlyDenied) {
                     viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
                 } else {
+                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
                     audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
             }
@@ -227,8 +258,12 @@ fun CameraScreen(
         val withAudio = pendingVideoWithAudio
         if (withAudio != null && isHostResumed) {
             pendingVideoWithAudio = null
-            delay(250L)
-            viewModel.toggleVideoRecording(hasAudioPermission = withAudio)
+            if (hasCameraPermission && state.captureMode == CaptureMode.VIDEO) {
+                delay(250L)
+                if (hasCameraPermission && state.captureMode == CaptureMode.VIDEO) {
+                    viewModel.toggleVideoRecording(hasAudioPermission = withAudio)
+                }
+            }
         }
     }
 
@@ -266,19 +301,30 @@ fun CameraScreen(
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     isHostResumed = true
-                    val nowGranted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.CAMERA
-                    ) == PackageManager.PERMISSION_GRANTED
+                    val nowGranted = PermissionStateHelper.isGranted(context, Manifest.permission.CAMERA)
+                    hasAudioPermission = PermissionStateHelper.isGranted(context, Manifest.permission.RECORD_AUDIO)
+                    if (hasAudioPermission) {
+                        audioDeclinedThisSession = false
+                    }
                     if (nowGranted && !hasCameraPermission) {
                         hasCameraPermission = true
+                        isCameraPermanentlyDenied = false
                         viewModel.onCameraPermissionGranted()
                         viewModel.onHostResumed()
                     } else if (!nowGranted && hasCameraPermission) {
                         hasCameraPermission = false
                         hasDeniedCameraOnce = true
+                        isCameraPermanentlyDenied = PermissionStateHelper.isPermanentlyDenied(
+                            context,
+                            Manifest.permission.CAMERA
+                        )
                     } else if (nowGranted) {
                         viewModel.onHostResumed()
+                    } else {
+                        isCameraPermanentlyDenied = PermissionStateHelper.isPermanentlyDenied(
+                            context,
+                            Manifest.permission.CAMERA
+                        )
                     }
                     if (nowGranted && orientationTracker.canDetectOrientation()) {
                         orientationTracker.reset()
@@ -311,14 +357,12 @@ fun CameraScreen(
     if (!hasCameraPermission) {
         CameraPermissionGate(
             showSettingsFallback = hasDeniedCameraOnce,
-            onRequestPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
-            onOpenSettings = {
-                val intent = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.fromParts("package", context.packageName, null)
-                )
-                context.startActivity(intent)
-            }
+            isPermanentlyDenied = isCameraPermanentlyDenied,
+            onRequestPermission = {
+                PermissionStateHelper.markRequested(context, Manifest.permission.CAMERA)
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            },
+            onOpenSettings = { PermissionStateHelper.openAppSettings(context) }
         )
         return
     }
@@ -386,8 +430,16 @@ fun CameraScreen(
                 viewModel.cancelCountdown()
             }
             state.isRecordingVideo -> {
-                gekkaHaptics.videoStop()
-                viewModel.toggleVideoRecording(hasAudioPermission = false)
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastBackDuringRecMs <= 2_000L) {
+                    lastBackDuringRecMs = 0L
+                    gekkaHaptics.videoStop()
+                    viewModel.toggleVideoRecording(hasAudioPermission = false)
+                } else {
+                    lastBackDuringRecMs = nowMs
+                    gekkaHaptics.dialTick()
+                    viewModel.showFeedback(CameraFeedback.VideoBackConfirm)
+                }
             }
         }
     }
@@ -417,7 +469,12 @@ fun CameraScreen(
     var rootWidthPx by remember { mutableFloatStateOf(0f) }
     var rootHeightPx by remember { mutableFloatStateOf(0f) }
 
-    val statusTopDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val statusTopDp = with(density) {
+        maxOf(
+            WindowInsets.statusBars.getTop(density),
+            WindowInsets.displayCutout.getTop(density)
+        ).toDp()
+    }
     val navBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
 
     val fullScreenAspect = if (rootWidthPx > 0f && rootHeightPx > 0f) {
@@ -467,7 +524,7 @@ fun CameraScreen(
     val hasActiveQuickOverrides = state.gridEnabled ||
         (isPhotoMode && state.activeSceneBoost != PhotoSceneBoost.STANDARD) ||
         (isPhotoMode && state.signatureFrame.enabled) ||
-        (!isPhotoMode && !state.recordVideoAudio) ||
+        (!isPhotoMode && (!state.recordVideoAudio || !hasAudioPermission)) ||
         hasFilmFxOverride
 
     val activeBottomPanel = when {
@@ -584,6 +641,13 @@ fun CameraScreen(
                         .pointerInput(Unit) {
                             detectViewfinderGestures(
                                 isFocusReticleActive = { focusIndicatorOffset != null },
+                                isOverlayOpen = { isAnyOverlayOpen },
+                                onSwipeDownDismissOverlay = {
+                                    expandedTopMenu = null
+                                    activeProTab = null
+                                    viewModel.closeQuickTray()
+                                    viewModel.closeLookDrawer()
+                                },
                                 onTapFocus = { offset, boxSize ->
                                     if (isAnyOverlayOpen) {
                                         expandedTopMenu = null
@@ -677,6 +741,7 @@ fun CameraScreen(
                 val continuousEvFraction = evDragContinuousValue?.let { v ->
                     ((v - state.evRange.first) / evSpan).coerceIn(0f, 1f)
                 }
+                val bottomHudInsetDp = if (isFramedMatte) 0.dp else safeBottomFramedPad
                 ViewfinderHudOverlays(
                     gridEnabled = state.gridEnabled,
                     isHostResumed = isHostResumed,
@@ -693,6 +758,7 @@ fun CameraScreen(
                     presetSwipeBannerName = state.presetSwipeBannerName,
                     presetSwipeTagline = GekkaStringMapper.presetTagline(state.activePreset),
                     topBannerInsetDp = if (isFramedMatte) 24.dp else statusTopDp + 64.dp,
+                    bottomHudInsetDp = bottomHudInsetDp,
                     countdownSeconds = state.countdownSeconds
                 )
 
@@ -706,12 +772,15 @@ fun CameraScreen(
                     }
                     DateStampOverlayPreview(
                         dateStampText = liveDateText,
-                        deviceRotationDegrees = state.deviceRotationDegrees
+                        deviceRotationDegrees = state.deviceRotationDegrees,
+                        bottomInsetDp = bottomHudInsetDp
                     )
                 }
 
                 // 100% Background-Free Floating Smart Hint at top edge of viewfinder (swipe-to-dismiss)
                 val showSmartHint = state.activeHint != null &&
+                    state.feedback == null &&
+                    !state.showStandardModeBanner &&
                     state.presetSwipeBannerName == null &&
                     !state.isTweakSheetOpen &&
                     !state.isSettingsSheetOpen &&
@@ -758,7 +827,7 @@ fun CameraScreen(
                     exit = fadeOut(tween(220)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp, start = 24.dp, end = 24.dp)
+                        .padding(bottom = bottomHudInsetDp + 16.dp, start = 24.dp, end = 24.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.whisper_swipe_presets),
@@ -819,18 +888,40 @@ fun CameraScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(GekkaDimens.MinTouchTarget),
+                    .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget),
                 contentAlignment = Alignment.Center
             ) {
                 if (state.isRecordingVideo) {
+                    if (state.activeLens != LensType.FRONT && state.hasBackFlashUnit) {
+                        val torchOn = state.flashMode == FlashMode.ON
+                        val torchStateText = stringResource(if (torchOn) R.string.flash_on else R.string.flash_off)
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleVideoTorch()
+                            },
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .size(GekkaDimens.MinTouchTarget)
+                        ) {
+                            Icon(
+                                imageVector = if (torchOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                                contentDescription = stringResource(R.string.cd_torch_state, torchStateText),
+                                tint = if (torchOn) GekkaColors.AccentAmber else GekkaColors.TextPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                     RecordingTimerPill(
                         elapsedSeconds = state.recordingSeconds,
-                        isPaused = state.isVideoPaused
+                        isPaused = state.isVideoPaused,
+                        isMuted = !state.isRecordingVideoWithAudio
                     )
                 } else {
                     CameraTopBar(
                         captureMode = state.captureMode,
                         isFrontCamera = state.activeLens == LensType.FRONT,
+                        hasBackFlashUnit = state.hasBackFlashUnit,
                         photoAspectRatio = state.photoAspectRatio,
                         videoQuality = state.videoQuality,
                         supportedVideoQualities = state.supportedVideoQualities,
@@ -910,13 +1001,28 @@ fun CameraScreen(
                             availableSceneBoosts = state.availableSceneBoosts,
                             opticalFx = state.opticalFx,
                             recordVideoAudio = state.recordVideoAudio,
+                            hasAudioPermission = hasAudioPermission,
                             onToggleGrid = viewModel::toggleGrid,
-                            onToggleVideoAudio = viewModel::toggleVideoAudio,
+                            onToggleVideoAudio = {
+                                if (hasAudioPermission) {
+                                    viewModel.toggleVideoAudio()
+                                } else if (PermissionStateHelper.isPermanentlyDenied(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    )
+                                ) {
+                                    PermissionStateHelper.openAppSettings(context)
+                                } else {
+                                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
+                                    micTogglePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
                             onCycleSceneBoost = viewModel::cycleSceneBoost,
                             onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
                             onToggleDateStamp = viewModel::toggleDateStampQuick,
                             onCycleGrain = viewModel::cycleGrainLevel,
-                            onToggleGlow = viewModel::toggleGlow
+                            onToggleGlow = viewModel::toggleGlow,
+                            onClose = viewModel::closeQuickTray
                         )
                     }
 
@@ -939,6 +1045,7 @@ fun CameraScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 viewModel.openTweakSheet()
                             },
+                            onClose = viewModel::closeLookDrawer,
                             previewThumbnails = state.presetThumbnails
                         )
                     }
@@ -981,6 +1088,7 @@ fun CameraScreen(
             BottomThumbBar(
                 captureMode = state.captureMode,
                 isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
+                isCountdownActive = state.countdownSeconds > 0,
                 isRecordingVideo = state.isRecordingVideo,
                 isVideoPaused = state.isVideoPaused,
                 isFlippingCameraWhilePaused = state.isFlippingCameraWhilePaused,
@@ -1028,10 +1136,12 @@ fun CameraScreen(
                     }
                 },
                 onFlipClick = {
-                    if (viewModel.flipCamera()) {
+                    val flipped = viewModel.flipCamera()
+                    if (flipped) {
                         focusIndicatorOffset = null
                         viewfinderHolder[0]?.triggerCameraFlipAnimation()
                     }
+                    flipped
                 }
             )
 
@@ -1056,8 +1166,10 @@ fun CameraScreen(
             visible = state.isTweakSheetOpen,
             presetName = state.activePreset.name,
             tweak = state.tweak,
+            hasExtraPresetOverrides = state.opticalFx.grain != state.activePreset.defaultOpticalFx.grain ||
+                state.opticalFx.glowEnabled != state.activePreset.defaultOpticalFx.glowEnabled,
             onUpdateTweak = viewModel::updateTweak,
-            onReset = viewModel::resetTweak,
+            onReset = viewModel::resetFineTweak,
             onSaveNewPresetClick = viewModel::openSavePresetDialog,
             onDismiss = viewModel::closeTweakSheet
         )
@@ -1083,6 +1195,10 @@ private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedba
     CameraFeedback.PhotoSaved -> stringResource(R.string.feedback_photo_saved)
     CameraFeedback.SnapshotSaved -> stringResource(R.string.feedback_snapshot_saved)
     CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
+    CameraFeedback.VideoInterruptedSaved -> stringResource(R.string.feedback_video_interrupted_saved)
+    CameraFeedback.VideoMutedNoMic -> stringResource(R.string.feedback_video_muted_no_mic)
+    CameraFeedback.VideoBackConfirm -> stringResource(R.string.feedback_video_back_confirm)
+    CameraFeedback.VideoPauseFailed -> stringResource(R.string.feedback_video_pause_failed)
     CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
     CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
     CameraFeedback.CameraUnavailable -> stringResource(R.string.feedback_camera_unavailable)

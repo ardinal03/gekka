@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
@@ -126,11 +128,11 @@ fun EditorTopBar(
             )
         }
 
-        EditorTopTextAction(
-            label = stringResource(R.string.action_revert),
-            color = GekkaColors.TextPrimary.copy(alpha = 0.86f),
+        EditorTopIconAction(
+            icon = Icons.Outlined.RestartAlt,
+            contentDescription = stringResource(R.string.action_revert),
             enabled = hasAppliedEdit && !isExporting,
-            bold = false,
+            tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
             onClick = onRevert
         )
 
@@ -255,7 +257,9 @@ private fun EditorTopTextAction(
                 fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = color,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

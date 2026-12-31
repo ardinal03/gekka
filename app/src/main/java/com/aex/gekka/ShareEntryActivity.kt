@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -45,9 +46,16 @@ class ShareEntryActivity : ComponentActivity() {
 
         if (intent?.action == ACTION_SHORTCUT_PICK_EDIT) {
             if (savedInstanceState == null) {
-                pickSingleForEditor.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                )
+                val launched = runCatching {
+                    pickSingleForEditor.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                    true
+                }.getOrDefault(false)
+                if (!launched) {
+                    Toast.makeText(this, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
+                    finish()
+                }
             }
             return
         }
@@ -59,6 +67,8 @@ class ShareEntryActivity : ComponentActivity() {
             } else {
                 launchEditor(incomingUri)
             }
+        } else {
+            Toast.makeText(this, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
         }
         finish()
     }

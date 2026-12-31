@@ -4,9 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +29,7 @@ import com.aex.gekka.ui.theme.GekkaDimens
 @Composable
 fun CameraPermissionGate(
     showSettingsFallback: Boolean = false,
+    isPermanentlyDenied: Boolean = false,
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit = {}
 ) {
@@ -31,6 +37,9 @@ fun CameraPermissionGate(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(GekkaDimens.SpaceXl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -50,32 +59,56 @@ fun CameraPermissionGate(
         Text(
             text = stringResource(R.string.permission_camera_title),
             style = MaterialTheme.typography.titleMedium,
-            color = GekkaColors.TextPrimary
+            color = GekkaColors.TextPrimary,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(GekkaDimens.SpaceSm))
         Text(
-            text = stringResource(R.string.permission_camera_body),
+            text = stringResource(
+                if (isPermanentlyDenied) {
+                    R.string.permission_camera_permanently_denied_body
+                } else {
+                    R.string.permission_camera_body
+                }
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = GekkaColors.TextSecondary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(GekkaDimens.SpaceLg))
-        Button(
-            onClick = onRequestPermission,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = GekkaColors.AccentAmber,
-                contentColor = GekkaColors.BackgroundPure
-            )
-        ) {
-            Text(text = stringResource(R.string.permission_camera_button))
-        }
-        if (showSettingsFallback) {
-            Spacer(modifier = Modifier.height(GekkaDimens.SpaceSm))
-            OutlinedButton(onClick = onOpenSettings) {
-                Text(
-                    text = stringResource(R.string.permission_camera_settings_button),
-                    color = GekkaColors.AccentAmber
+        if (isPermanentlyDenied) {
+            Button(
+                onClick = onOpenSettings,
+                modifier = Modifier.defaultMinSize(minHeight = GekkaDimens.MinTouchTarget),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GekkaColors.AccentAmber,
+                    contentColor = GekkaColors.BackgroundPure
                 )
+            ) {
+                Text(text = stringResource(R.string.permission_camera_settings_button))
+            }
+        } else {
+            Button(
+                onClick = onRequestPermission,
+                modifier = Modifier.defaultMinSize(minHeight = GekkaDimens.MinTouchTarget),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GekkaColors.AccentAmber,
+                    contentColor = GekkaColors.BackgroundPure
+                )
+            ) {
+                Text(text = stringResource(R.string.permission_camera_button))
+            }
+            if (showSettingsFallback) {
+                Spacer(modifier = Modifier.height(GekkaDimens.SpaceSm))
+                OutlinedButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
+                ) {
+                    Text(
+                        text = stringResource(R.string.permission_camera_settings_button),
+                        color = GekkaColors.AccentAmber
+                    )
+                }
             }
         }
     }

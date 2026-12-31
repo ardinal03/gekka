@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +59,8 @@ fun GekkaExpressiveSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     formatValue: (Float) -> String = { "${(it * 100f).roundToInt()}%" },
     showValueLabel: Boolean = true,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    onDraggingChanged: (Boolean) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
@@ -68,6 +70,7 @@ fun GekkaExpressiveSlider(
     val zeroFraction = if (isBipolar) ((0f - valueRange.start) / span).coerceIn(0f, 1f) else 0f
 
     val latestOnChange by rememberUpdatedState(onValueChange)
+    val latestOnDraggingChanged by rememberUpdatedState(onDraggingChanged)
     var isDragging by remember { mutableStateOf(false) }
     var lastHapticBucket by remember { mutableIntStateOf((fraction * 4f).roundToInt()) }
 
@@ -80,13 +83,14 @@ fun GekkaExpressiveSlider(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(38.dp),
+            .height(GekkaDimens.MinTouchTarget)
+            .systemGestureExclusion(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(38.dp)
+                .height(GekkaDimens.MinTouchTarget)
                 .semantics(mergeDescendants = true) {
                     progressBarRangeInfo = ProgressBarRangeInfo(clamped, valueRange)
                     if (enabled) {
@@ -114,29 +118,32 @@ fun GekkaExpressiveSlider(
                         val down = awaitFirstDown(requireUnconsumed = true)
                         down.consume()
                         isDragging = true
-                        val (initial, initialFrac) = xToMappedValue(down.position.x)
-                        val initialBucket = (initialFrac * 4f).roundToInt()
-                        if (initialBucket != lastHapticBucket) {
-                            lastHapticBucket = initialBucket
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        latestOnChange(initial)
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val active = event.changes.firstOrNull { it.pressed }
-                            if (active == null) {
-                                isDragging = false
-                                break
-                            }
-                            active.consume()
-                            val (next, nextFrac) = xToMappedValue(active.position.x)
-                            val bucket = (nextFrac * 4f).roundToInt()
-                            if (bucket != lastHapticBucket) {
-                                lastHapticBucket = bucket
+                        latestOnDraggingChanged(true)
+                        try {
+                            val (initial, initialFrac) = xToMappedValue(down.position.x)
+                            val initialBucket = (initialFrac * 4f).roundToInt()
+                            if (initialBucket != lastHapticBucket) {
+                                lastHapticBucket = initialBucket
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            latestOnChange(next)
+                            latestOnChange(initial)
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val active = event.changes.firstOrNull { it.pressed }
+                                if (active == null) break
+                                active.consume()
+                                val (next, nextFrac) = xToMappedValue(active.position.x)
+                                val bucket = (nextFrac * 4f).roundToInt()
+                                if (bucket != lastHapticBucket) {
+                                    lastHapticBucket = bucket
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnChange(next)
+                            }
+                        } finally {
+                            isDragging = false
+                            latestOnDraggingChanged(false)
                         }
                     }
                 }

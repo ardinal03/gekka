@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -108,6 +109,9 @@ fun VideoTrimSheet(
     var endMs by remember(video.uri.value) { mutableLongStateOf(totalDurationMs) }
     var keepAudio by remember(video.uri.value) { mutableStateOf(true) }
     var isPlaying by remember(video.uri.value) { mutableStateOf(false) }
+    var isDraggingHandle by remember(video.uri.value) { mutableStateOf(false) }
+    var wasPlayingBeforeDrag by remember(video.uri.value) { mutableStateOf(false) }
+    var videoLoadError by remember(video.uri.value) { mutableStateOf(false) }
     var playheadMs by remember(video.uri.value) { mutableLongStateOf(0L) }
     var firstFrameReady by remember(video.uri.value) { mutableStateOf(false) }
     var stripBitmaps by remember(video.uri.value) { mutableStateOf<List<Bitmap>>(emptyList()) }
@@ -115,10 +119,12 @@ fun VideoTrimSheet(
     val playerHolder = remember(video.uri.value) { GalleryVideoPlayerController() }
     val latestStartMs by rememberUpdatedState(startMs)
     val latestEndMs by rememberUpdatedState(endMs)
+    val latestPlayheadMs by rememberUpdatedState(playheadMs)
     val latestKeepAudio by rememberUpdatedState(keepAudio)
     val latestPoster by rememberUpdatedState(posterBitmap)
 
     val minSpanMs = minOf(TrimVideoUseCase.MIN_TRIM_SPAN_MS, totalDurationMs)
+    val isClipTooShortToTrim = totalDurationMs <= TrimVideoUseCase.MIN_TRIM_SPAN_MS
     val hasChanges = startMs > 0L || endMs < totalDurationMs || !keepAudio
     val selectedDurationMs = (endMs - startMs).coerceAtLeast(0L)
 
@@ -145,9 +151,9 @@ fun VideoTrimSheet(
         }
     }
 
-    // Keep live playback smoothly looping inside [startMs..endMs]
-    LaunchedEffect(isPlaying, startMs, endMs) {
-        while (isPlaying) {
+    // Keep live playback smoothly looping inside [startMs..endMs] without fighting active handle drag
+    LaunchedEffect(isPlaying, isDraggingHandle) {
+        while (isPlaying && !isDraggingHandle) {
             val pos = playerHolder.currentPositionOrNull()?.toLong()
             if (pos != null) {
                 playheadMs = pos
@@ -171,45 +177,55 @@ fun VideoTrimSheet(
             )
             .statusBarsPadding()
             .navigationBarsPadding()
+            .displayCutoutPadding()
     ) {
         // Minimal editorial top bar (`Batal` | `Potong Video` | `Simpan`)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 16.dp),
+                .defaultMinSize(minHeight = 52.dp)
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = stringResource(R.string.action_cancel),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (isSaving) GekkaColors.TextSecondary.copy(alpha = 0.4f) else GekkaColors.TextPrimary,
+            Box(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
+                    .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)
                     .clickable(enabled = !isSaving, role = Role.Button, onClick = onCancel)
-                    .padding(horizontal = 4.dp, vertical = 14.dp)
-            )
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSaving) GekkaColors.TextSecondary.copy(alpha = 0.4f) else GekkaColors.TextPrimary,
+                    maxLines = 1
+                )
+            }
             Text(
                 text = stringResource(R.string.video_trim_title),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = GekkaColors.TextPrimary
+                color = GekkaColors.TextPrimary,
+                maxLines = 1
             )
             if (isSaving) {
-                CircularProgressIndicator(
-                    color = GekkaColors.AccentAmber,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier.defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    CircularProgressIndicator(
+                        color = GekkaColors.AccentAmber,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             } else {
-                Text(
-                    text = stringResource(R.string.action_save),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (hasChanges) GekkaColors.AccentAmber else GekkaColors.TextSecondary.copy(alpha = 0.42f),
+                val canSave = hasChanges && !isSaving && !videoLoadError
+                Box(
                     modifier = Modifier
-                        .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
+                        .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)
                         .clickable(
-                            enabled = hasChanges && !isSaving,
+                            enabled = canSave,
                             role = Role.Button,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -218,8 +234,16 @@ fun VideoTrimSheet(
                                 onSave(startMs, endMs, totalDurationMs, keepAudio)
                             }
                         )
-                        .padding(horizontal = 4.dp, vertical = 14.dp)
-                )
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_save),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (canSave) GekkaColors.AccentAmber else GekkaColors.TextSecondary.copy(alpha = 0.42f),
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -230,11 +254,15 @@ fun VideoTrimSheet(
                 .fillMaxWidth()
                 .pointerInput(Unit) {
                     detectTapGestures {
+                        if (videoLoadError) return@detectTapGestures
                         if (isPlaying) {
                             playerHolder.pause()
                             isPlaying = false
                         } else {
-                            playerHolder.seekTo(latestStartMs.toInt())
+                            if (latestPlayheadMs >= latestEndMs - 60L || latestPlayheadMs < latestStartMs) {
+                                playerHolder.seekTo(latestStartMs.toInt())
+                                playheadMs = latestStartMs
+                            }
                             playerHolder.resume(muted = !latestKeepAudio)
                             isPlaying = true
                         }
@@ -275,7 +303,10 @@ fun VideoTrimSheet(
                                     onFirstFrameRendered = { firstFrameReady = true },
                                     onPlaybackStarted = { isPlaying = true },
                                     onFocusPaused = { isPlaying = false },
-                                    onError = { isPlaying = false }
+                                    onError = {
+                                        isPlaying = false
+                                        videoLoadError = true
+                                    }
                                 )
                             }
 
@@ -299,7 +330,13 @@ fun VideoTrimSheet(
                 modifier = Modifier.fillMaxSize()
             )
 
-            if (!firstFrameReady && posterBitmap != null && !posterBitmap.isRecycled) {
+            if (videoLoadError) {
+                Text(
+                    text = stringResource(R.string.video_playback_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GekkaColors.TextSecondary
+                )
+            } else if (!firstFrameReady && posterBitmap != null && !posterBitmap.isRecycled) {
                 val img = remember(posterBitmap) { posterBitmap.asImageBitmap() }
                 Image(
                     bitmap = img,
@@ -323,33 +360,43 @@ fun VideoTrimSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .clickable(role = Role.Button) {
+                            .size(GekkaDimens.MinTouchTarget)
+                            .clickable(enabled = !videoLoadError, role = Role.Button) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (isPlaying) {
                                     playerHolder.pause()
                                     isPlaying = false
                                 } else {
+                                    if (playheadMs >= endMs - 60L || playheadMs < startMs) {
+                                        playerHolder.seekTo(startMs.toInt())
+                                        playheadMs = startMs
+                                    }
                                     playerHolder.resume(muted = !keepAudio)
                                     isPlaying = true
                                 }
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(
-                                if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
-                            ),
-                            tint = GekkaColors.TextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
+                                ),
+                                tint = GekkaColors.TextPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     Text(
                         text = formatVideoDuration(selectedDurationMs),
@@ -362,10 +409,11 @@ fun VideoTrimSheet(
                     )
                 }
 
-                // Single clean Audio / Mute toggle for trimmed export
+                // Single clean Audio / Mute toggle for trimmed export (48dp touch height)
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
+                        .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             if (keepAudio) {
                                 Color.White.copy(alpha = 0.10f)
@@ -376,15 +424,15 @@ fun VideoTrimSheet(
                         .border(
                             0.75.dp,
                             if (keepAudio) Color.White.copy(alpha = 0.14f) else GekkaColors.AccentAmber,
-                            RoundedCornerShape(18.dp)
+                            RoundedCornerShape(24.dp)
                         )
-                        .clickable(role = Role.Button) {
+                        .clickable(enabled = !videoLoadError, role = Role.Button) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val next = !keepAudio
                             keepAudio = next
                             playerHolder.setMuted(!next)
                         }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -403,12 +451,22 @@ fun VideoTrimSheet(
                             if (keepAudio) R.string.video_trim_audio_on else R.string.video_trim_audio_muted
                         ),
                         style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                        color = if (keepAudio) GekkaColors.TextPrimary else GekkaColors.AccentAmber
+                        color = if (keepAudio) GekkaColors.TextPrimary else GekkaColors.AccentAmber,
+                        maxLines = 1
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            if (isClipTooShortToTrim && !videoLoadError) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.video_trim_too_short_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GekkaColors.TextSecondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             VideoTrimTimelineScrubber(
                 stripBitmaps = stripBitmaps,
@@ -417,6 +475,26 @@ fun VideoTrimSheet(
                 startMs = startMs,
                 endMs = endMs,
                 playheadMs = playheadMs,
+                onDragStateChanged = { dragging ->
+                    if (dragging) {
+                        wasPlayingBeforeDrag = isPlaying
+                        isDraggingHandle = true
+                        if (isPlaying) {
+                            playerHolder.pause()
+                            isPlaying = false
+                        }
+                    } else {
+                        isDraggingHandle = false
+                        if (wasPlayingBeforeDrag && !videoLoadError) {
+                            if (playheadMs >= endMs - 60L || playheadMs < startMs) {
+                                playerHolder.seekTo(startMs.toInt())
+                                playheadMs = startMs
+                            }
+                            playerHolder.resume(muted = !keepAudio)
+                            isPlaying = true
+                        }
+                    }
+                },
                 onRangeChanged = { nextStart, nextEnd, seekTarget ->
                     startMs = nextStart
                     endMs = nextEnd
@@ -436,15 +514,18 @@ private fun VideoTrimTimelineScrubber(
     startMs: Long,
     endMs: Long,
     playheadMs: Long,
+    onDragStateChanged: (Boolean) -> Unit,
     onRangeChanged: (startMs: Long, endMs: Long, seekMs: Long) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var trackWidthPx by remember { mutableIntStateOf(1) }
-    var activeHandle by remember { mutableIntStateOf(0) } // 1 = start, 2 = end
+    var activeHandle by remember { mutableIntStateOf(0) } // 1 = start, 2 = end, 3 = center scrub
     val latestStart by rememberUpdatedState(startMs)
     val latestEnd by rememberUpdatedState(endMs)
     val latestTotal by rememberUpdatedState(totalDurationMs.coerceAtLeast(1L))
     val latestMinSpan by rememberUpdatedState(minSpanMs)
     val latestOnChanged by rememberUpdatedState(onRangeChanged)
+    val latestOnDragState by rememberUpdatedState(onDragStateChanged)
 
     val safeTotal = totalDurationMs.coerceAtLeast(1L).toFloat()
     val startFrac = (startMs / safeTotal).coerceIn(0f, 1f)
@@ -460,27 +541,57 @@ private fun VideoTrimTimelineScrubber(
             .background(Color.White.copy(alpha = 0.08f))
             .onSizeChanged { trackWidthPx = it.width.coerceAtLeast(1) }
             .pointerInput(Unit) {
+                val handleHitPx = 30.dp.toPx()
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         val w = trackWidthPx.toFloat().coerceAtLeast(1f)
                         val sx = (latestStart.toFloat() / latestTotal.toFloat()) * w
                         val ex = (latestEnd.toFloat() / latestTotal.toFloat()) * w
-                        activeHandle = if (abs(offset.x - sx) <= abs(offset.x - ex)) 1 else 2
+                        val distStart = abs(offset.x - sx)
+                        val distEnd = abs(offset.x - ex)
+                        activeHandle = when {
+                            distStart <= handleHitPx && distStart <= distEnd -> 1
+                            distEnd <= handleHitPx -> 2
+                            else -> 3
+                        }
+                        if (activeHandle == 1 || activeHandle == 2) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        latestOnDragState(true)
+                        if (activeHandle == 3) {
+                            val targetMs = ((offset.x / w) * latestTotal.toFloat()).toLong()
+                                .coerceIn(latestStart, latestEnd)
+                            latestOnChanged(latestStart, latestEnd, targetMs)
+                        }
                     },
-                    onDragEnd = { activeHandle = 0 },
-                    onDragCancel = { activeHandle = 0 },
+                    onDragEnd = {
+                        activeHandle = 0
+                        latestOnDragState(false)
+                    },
+                    onDragCancel = {
+                        activeHandle = 0
+                        latestOnDragState(false)
+                    },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
                         val w = trackWidthPx.toFloat().coerceAtLeast(1f)
                         val deltaMs = ((dragAmount / w) * latestTotal.toFloat()).toLong()
-                        if (activeHandle == 1) {
-                            val maxStart = (latestEnd - latestMinSpan).coerceAtLeast(0L)
-                            val nextStart = (latestStart + deltaMs).coerceIn(0L, maxStart)
-                            latestOnChanged(nextStart, latestEnd, nextStart)
-                        } else if (activeHandle == 2) {
-                            val minEnd = (latestStart + latestMinSpan).coerceAtMost(latestTotal)
-                            val nextEnd = (latestEnd + deltaMs).coerceIn(minEnd, latestTotal)
-                            latestOnChanged(latestStart, nextEnd, nextEnd)
+                        when (activeHandle) {
+                            1 -> {
+                                val maxStart = (latestEnd - latestMinSpan).coerceAtLeast(0L)
+                                val nextStart = (latestStart + deltaMs).coerceIn(0L, maxStart)
+                                latestOnChanged(nextStart, latestEnd, nextStart)
+                            }
+                            2 -> {
+                                val minEnd = (latestStart + latestMinSpan).coerceAtMost(latestTotal)
+                                val nextEnd = (latestEnd + deltaMs).coerceIn(minEnd, latestTotal)
+                                latestOnChanged(latestStart, nextEnd, nextEnd)
+                            }
+                            3 -> {
+                                val targetMs = ((change.position.x / w) * latestTotal.toFloat()).toLong()
+                                    .coerceIn(latestStart, latestEnd)
+                                latestOnChanged(latestStart, latestEnd, targetMs)
+                            }
                         }
                     }
                 )

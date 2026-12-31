@@ -189,6 +189,7 @@ fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -198,8 +199,10 @@ fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 60.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.56f }
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Switch,

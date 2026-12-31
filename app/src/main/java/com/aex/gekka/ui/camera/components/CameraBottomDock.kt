@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Cached
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.rounded.Pause
@@ -284,6 +285,7 @@ fun BottomModeRow(
 fun BottomThumbBar(
     captureMode: CaptureMode,
     isCapturing: Boolean,
+    isCountdownActive: Boolean = false,
     isRecordingVideo: Boolean,
     isVideoPaused: Boolean = false,
     isFlippingCameraWhilePaused: Boolean = false,
@@ -296,10 +298,10 @@ fun BottomThumbBar(
     onShutterClick: () -> Unit,
     onPauseResumeClick: () -> Unit = {},
     onVideoSnapshotClick: () -> Unit = {},
-    onFlipClick: () -> Unit,
+    onFlipClick: () -> Boolean,
     pendingDevelopCount: Int = 0
 ) {
-    val secondaryEnabled = !isRecordingVideo && !isCapturing
+    val secondaryEnabled = !isRecordingVideo && !isCapturing && !isCountdownActive
 
     // Thumbnail pop-in spring whenever a newly captured photo arrives
     val thumbPopScale = remember { Animatable(1f) }
@@ -357,10 +359,12 @@ fun BottomThumbBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         if (isRecordingVideo) {
+            val pauseEnabled = !isCapturing && !isFlippingCameraWhilePaused
             val pauseBorderColor = if (isVideoPaused) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.28f)
             Box(
                 modifier = Modifier
                     .size(54.dp)
+                    .graphicsLayer { alpha = if (pauseEnabled) 1f else 0.45f }
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.44f))
                     .border(1.5.dp, pauseBorderColor, CircleShape)
@@ -370,7 +374,7 @@ fun BottomThumbBar(
                             bounded = true,
                             color = GekkaColors.AccentAmber.copy(alpha = 0.26f)
                         ),
-                        enabled = !isCapturing,
+                        enabled = pauseEnabled,
                         role = Role.Button,
                         onClick = onPauseResumeClick
                     ),
@@ -443,6 +447,7 @@ fun BottomThumbBar(
         }
 
         val shutterCd = when {
+            isCountdownActive -> stringResource(R.string.action_cancel)
             captureMode == CaptureMode.VIDEO && isRecordingVideo -> stringResource(R.string.cd_shutter_video_stop)
             captureMode == CaptureMode.VIDEO -> stringResource(R.string.cd_shutter_video_start)
             else -> stringResource(R.string.cd_shutter)
@@ -470,8 +475,18 @@ fun BottomThumbBar(
                         scaleY = shutterScale
                     }
                     .clip(RoundedCornerShape(innerCorner))
-                    .background(innerColor)
-            )
+                    .background(if (isCountdownActive) GekkaColors.AccentAmber else innerColor),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCountdownActive) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = null,
+                        tint = GekkaColors.BackgroundPure,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
         }
 
         if (isRecordingVideo && !isVideoPaused) {
@@ -512,6 +527,7 @@ fun BottomThumbBar(
         } else {
             val flipEnabled = hasFrontCamera &&
                 !isCapturing &&
+                !isCountdownActive &&
                 !isFlippingCameraWhilePaused &&
                 (!isRecordingVideo || isVideoPaused)
             Box(
@@ -527,8 +543,9 @@ fun BottomThumbBar(
                         enabled = flipEnabled,
                         role = Role.Button,
                         onClick = {
-                            flipTargetRotation += 180f
-                            onFlipClick()
+                            if (onFlipClick()) {
+                                flipTargetRotation += 180f
+                            }
                         }
                     ),
                 contentAlignment = Alignment.Center

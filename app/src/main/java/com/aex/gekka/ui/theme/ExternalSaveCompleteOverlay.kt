@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 
@@ -65,6 +68,7 @@ fun ExternalSaveCompleteOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 360.dp)
                 .padding(horizontal = 32.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(GekkaColors.SurfaceElevated)
@@ -101,25 +105,29 @@ fun ExternalSaveCompleteOverlay(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White.copy(alpha = 0.10f))
                         .clickable(role = Role.Button, onClick = onDone)
-                        .padding(vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = stringResource(R.string.external_action_done),
                         style = MaterialTheme.typography.labelLarge,
-                        color = GekkaColors.TextPrimary
+                        color = GekkaColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
                         .clip(RoundedCornerShape(12.dp))
                         .background(GekkaColors.AccentAmber)
                         .clickable(role = Role.Button, onClick = onShare)
-                        .padding(vertical = 12.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -133,7 +141,9 @@ fun ExternalSaveCompleteOverlay(
                     Text(
                         text = stringResource(R.string.external_action_share),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.Black
+                        color = Color.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

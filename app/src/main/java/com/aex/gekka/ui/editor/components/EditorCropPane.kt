@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -21,10 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
@@ -68,6 +71,7 @@ fun EditorCropPane(
     onRotateClockwise: () -> Unit,
     onFlipHorizontal: () -> Unit = {},
     onStraightenChange: (Float) -> Unit,
+    onStraightenDraggingChanged: (Boolean) -> Unit = {},
     onResetCrop: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -86,29 +90,35 @@ fun EditorCropPane(
             .fillMaxWidth()
             .padding(horizontal = GekkaDimens.SpaceMd, vertical = 10.dp)
     ) {
-        // Row 1: Simple ratio presets + 1-tap Rotate 90°
+        // Row 1: Scroll-safe ratio presets + 1-tap Rotate 90° & Mirror Flip
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            EditorCropAspect.entries.forEach { aspect ->
-                val label = when (aspect) {
-                    EditorCropAspect.ORIGINAL -> stringResource(R.string.editor_crop_free)
-                    EditorCropAspect.RATIO_4_3 -> stringResource(R.string.ratio_3_4)
-                    EditorCropAspect.RATIO_3_2 -> stringResource(R.string.ratio_2_3)
-                    EditorCropAspect.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
-                    EditorCropAspect.RATIO_16_9 -> stringResource(R.string.ratio_9_16)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                EditorCropAspect.entries.forEach { aspect ->
+                    val label = when (aspect) {
+                        EditorCropAspect.ORIGINAL -> stringResource(R.string.editor_crop_free)
+                        EditorCropAspect.RATIO_4_3 -> stringResource(R.string.ratio_3_4)
+                        EditorCropAspect.RATIO_3_2 -> stringResource(R.string.ratio_2_3)
+                        EditorCropAspect.RATIO_1_1 -> stringResource(R.string.ratio_1_1)
+                        EditorCropAspect.RATIO_16_9 -> stringResource(R.string.ratio_9_16)
+                    }
+                    CropAspectChip(
+                        label = label,
+                        selected = cropTransform.aspect == aspect,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectAspect(aspect)
+                        }
+                    )
                 }
-                CropAspectChip(
-                    label = label,
-                    selected = cropTransform.aspect == aspect,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectAspect(aspect)
-                    },
-                    modifier = Modifier.weight(1f)
-                )
             }
 
             // 1-tap Rotate 90° button
@@ -226,13 +236,14 @@ fun EditorCropPane(
                         onStraightenChange(norm * PhotoCropTransform.MAX_STRAIGHTEN_DEG)
                     },
                     valueRange = -1f..1f,
-                    showValueLabel = false
+                    showValueLabel = false,
+                    onDraggingChanged = onStraightenDraggingChanged
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(2.dp))
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(GekkaDimens.MinTouchTarget)
                     .clickable(
                         enabled = hasCropEdit,
                         interactionSource = remember { MutableInteractionSource() },
@@ -246,14 +257,14 @@ fun EditorCropPane(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Refresh,
+                    imageVector = Icons.Outlined.RestartAlt,
                     contentDescription = stringResource(R.string.editor_crop_reset),
                     tint = if (hasCropEdit) {
                         GekkaColors.TextPrimary.copy(alpha = 0.84f)
                     } else {
                         GekkaColors.TextSecondary.copy(alpha = 0.28f)
                     },
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -287,7 +298,7 @@ private fun CropAspectChip(
 
     Column(
         modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -298,7 +309,7 @@ private fun CropAspectChip(
                 role = Role.RadioButton,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -311,7 +322,8 @@ private fun CropAspectChip(
             ),
             color = textColor,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(4.dp))
         Box(

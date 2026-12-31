@@ -60,9 +60,8 @@ class LiveLutVideoRecorder(
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
             focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
         ) {
-            val active = mediaRecorder ?: return@OnAudioFocusChangeListener
-            _recordingState.value = VideoRecordingState.Error("Audio focus interrupted")
-            abortActiveRecorderAsync(active)
+            if (mediaRecorder == null) return@OnAudioFocusChangeListener
+            _recordingState.value = VideoRecordingState.Interrupted("Audio focus interrupted")
         }
     }
 
@@ -141,12 +140,11 @@ class LiveLutVideoRecorder(
                 _recordingState.value = VideoRecordingState.Error("Encoder error ($what/$extra)")
                 abortActiveRecorderAsync(mr)
             }
-            recorder.setOnInfoListener { mr, what, extra ->
+            recorder.setOnInfoListener { _, what, extra ->
                 if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED ||
                     what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
                 ) {
-                    _recordingState.value = VideoRecordingState.Error("Recording limit reached ($what/$extra)")
-                    abortActiveRecorderAsync(mr)
+                    _recordingState.value = VideoRecordingState.Interrupted("Recording limit reached ($what/$extra)")
                 }
             }
             if (withAudio) {
@@ -184,7 +182,8 @@ class LiveLutVideoRecorder(
             _recordingState.value = VideoRecordingState.Recording(
                 outputUri = outputUri,
                 elapsedSeconds = 0,
-                isPaused = false
+                isPaused = false,
+                hasAudioTrack = withAudio
             )
             true
         } catch (err: Throwable) {
@@ -214,11 +213,14 @@ class LiveLutVideoRecorder(
         }
         if (ok) {
             isPaused = true
-            val currentElapsed = (_recordingState.value as? VideoRecordingState.Recording)?.elapsedSeconds ?: 0
+            val currentState = _recordingState.value as? VideoRecordingState.Recording
+            val currentElapsed = currentState?.elapsedSeconds ?: 0
+            val currentHasAudio = currentState?.hasAudioTrack ?: true
             _recordingState.value = VideoRecordingState.Recording(
                 outputUri = uri,
                 elapsedSeconds = currentElapsed,
-                isPaused = true
+                isPaused = true,
+                hasAudioTrack = currentHasAudio
             )
         }
         ok
@@ -237,11 +239,14 @@ class LiveLutVideoRecorder(
         if (ok) {
             isPaused = false
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-            val currentElapsed = (_recordingState.value as? VideoRecordingState.Recording)?.elapsedSeconds ?: 0
+            val currentState = _recordingState.value as? VideoRecordingState.Recording
+            val currentElapsed = currentState?.elapsedSeconds ?: 0
+            val currentHasAudio = currentState?.hasAudioTrack ?: true
             _recordingState.value = VideoRecordingState.Recording(
                 outputUri = uri,
                 elapsedSeconds = currentElapsed,
-                isPaused = false
+                isPaused = false,
+                hasAudioTrack = currentHasAudio
             )
         }
         ok

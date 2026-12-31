@@ -10,12 +10,17 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,12 +73,21 @@ fun PhotoEditorScreen(
     val state by viewModel.uiState.collectAsState()
     var activeToolTab by rememberSaveable { mutableStateOf<EditorToolTab?>(EditorToolTab.PRESET) }
     var isCanvasZoomed by remember { mutableStateOf(false) }
+    var isStraightening by remember { mutableStateOf(false) }
     var zoomResetTrigger by remember { mutableIntStateOf(0) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
 
+    val canEditPhoto = !state.loadFailed && state.originalBitmap != null
+
+    LaunchedEffect(state.cropTransform) {
+        if (isCanvasZoomed) {
+            zoomResetTrigger++
+        }
+    }
+
     val requestExitEditor = {
         if (!state.isExporting) {
-            if (state.hasAppliedEdit) {
+            if (state.hasAppliedEdit && canEditPhoto) {
                 showDiscardConfirm = true
             } else {
                 onCloseEditor()
@@ -82,12 +96,12 @@ fun PhotoEditorScreen(
     }
 
     // Back priority: Exporting -> block > Zoomed -> Reset 1× > Open drawer -> Close > Unsaved -> Confirm > Exit
-    BackHandler(enabled = state.isExporting || isCanvasZoomed || activeToolTab != null || state.hasAppliedEdit) {
+    BackHandler(enabled = state.isExporting || isCanvasZoomed || (canEditPhoto && activeToolTab != null) || (state.hasAppliedEdit && canEditPhoto)) {
         when {
             state.isExporting -> Unit
             isCanvasZoomed -> zoomResetTrigger++
-            activeToolTab != null -> activeToolTab = null
-            state.hasAppliedEdit -> showDiscardConfirm = true
+            canEditPhoto && activeToolTab != null -> activeToolTab = null
+            state.hasAppliedEdit && canEditPhoto -> showDiscardConfirm = true
         }
     }
 
@@ -122,120 +136,154 @@ fun PhotoEditorScreen(
         )
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
     ) {
-        EditorPhotoCanvas(
-            originalBitmap = state.originalBitmap,
-            gradedBitmap = state.gradedBitmap,
-            signatureFrame = state.signatureFrame,
-            allowSplitCompare = state.cropTransform.isIdentity,
-            isLoading = state.isLoadingPhoto,
-            loadFailed = state.loadFailed,
-            isComparingOriginal = state.isComparingOriginal,
-            zoomResetTrigger = zoomResetTrigger,
-            onZoomStateChanged = { isCanvasZoomed = it },
-            onCompareChange = viewModel::setComparingOriginal,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        val canSaveCustomPreset = !state.activePreset.isOriginal ||
-            hasAdjustOverride ||
-            state.opticalFx.grain != GrainLevel.OFF ||
-            state.opticalFx.glowEnabled
-
-        EditorTopBar(
-            canUndo = state.canUndo,
-            canRedo = state.canRedo,
-            hasAppliedEdit = state.hasAppliedEdit,
-            canSaveCustomPreset = canSaveCustomPreset,
-            canExport = state.originalBitmap != null,
-            isExporting = state.isExporting,
-            onUndo = viewModel::undo,
-            onRedo = viewModel::redo,
-            onRevert = viewModel::revertAllEdits,
-            onSave = viewModel::exportToGallery,
-            onSaveCustomPreset = viewModel::openSavePresetDialog,
-            onExitEditor = requestExitEditor,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
-        Column(
+        // Unobstructed photo viewport strictly ABOVE the bottom dock (Date Stamp & Signature Frame always visible)
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .weight(1f)
                 .fillMaxWidth()
-                .background(editorBottomVeil)
-                .navigationBarsPadding()
-                .padding(top = 12.dp)
         ) {
-            AnimatedContent(
-                targetState = activeToolTab,
-                transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
-                label = "photo_editor_tool_pane"
-            ) { tab ->
-                when (tab) {
-                    EditorToolTab.PRESET -> EditorPresetPane(
-                        presets = state.presets,
-                        activePresetId = state.activePreset.id,
-                        activeTab = state.activePresetTab,
-                        intensity = state.tweak.intensity,
-                        onSelectTab = viewModel::selectPresetTab,
-                        onSelectPreset = viewModel::selectPreset,
-                        onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
-                        previewThumbnails = state.presetThumbnails
-                    )
+            EditorPhotoCanvas(
+                originalBitmap = state.originalBitmap,
+                gradedBitmap = state.gradedBitmap,
+                signatureFrame = state.signatureFrame,
+                allowSplitCompare = state.hasAppliedEdit && state.cropTransform.isIdentity,
+                showAlignmentGrid = isStraightening,
+                isLoading = state.isLoadingPhoto,
+                loadFailed = state.loadFailed,
+                isComparingOriginal = state.isComparingOriginal,
+                zoomResetTrigger = zoomResetTrigger,
+                onZoomStateChanged = { isCanvasZoomed = it },
+                onCompareChange = viewModel::setComparingOriginal,
+                modifier = Modifier.fillMaxSize()
+            )
 
-                    EditorToolTab.ADJUST -> EditorAdjustPane(
-                        tweak = state.tweak,
-                        onUpdateTweak = viewModel::updateTweak
-                    )
-
-                    EditorToolTab.EFFECTS -> EditorEffectsPane(
-                        opticalFx = state.opticalFx,
-                        signatureFrame = state.signatureFrame,
-                        onCycleGrain = viewModel::cycleGrainLevel,
-                        onToggleGlow = viewModel::toggleGlow,
-                        onToggleDateStamp = viewModel::toggleDateStamp,
-                        onSelectSignatureFrame = viewModel::setSignatureFrame
-                    )
-
-                    EditorToolTab.CROP -> EditorCropPane(
-                        cropTransform = state.cropTransform,
-                        onSelectAspect = viewModel::setCropAspect,
-                        onRotateClockwise = viewModel::rotatePhotoClockwise,
-                        onFlipHorizontal = viewModel::flipPhotoHorizontally,
-                        onStraightenChange = viewModel::setStraightenDegrees,
-                        onResetCrop = viewModel::resetCropTransform
-                    )
-
-                    null -> Unit
+            if (state.loadFailed) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = 84.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedButton(
+                        onClick = onCloseEditor,
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cd_dismiss),
+                            color = GekkaColors.AccentAmber
+                        )
+                    }
                 }
             }
 
-            EditorBottomTabBar(
-                activeToolTab = activeToolTab,
-                hasAdjustOverride = hasAdjustOverride,
-                hasEffectsOverride = hasEffectsOverride,
-                hasCropOverride = !state.cropTransform.isIdentity,
-                onSelectToolTab = { tapped ->
-                    activeToolTab = if (activeToolTab == tapped) null else tapped
-                }
+            val canSaveCustomPreset = canEditPhoto && (
+                !state.activePreset.isOriginal ||
+                    hasAdjustOverride ||
+                    state.opticalFx.grain != GrainLevel.OFF ||
+                    state.opticalFx.glowEnabled
+                )
+
+            EditorTopBar(
+                canUndo = state.canUndo && canEditPhoto,
+                canRedo = state.canRedo && canEditPhoto,
+                hasAppliedEdit = state.hasAppliedEdit && canEditPhoto,
+                canSaveCustomPreset = canSaveCustomPreset,
+                canExport = canEditPhoto,
+                isExporting = state.isExporting,
+                onUndo = viewModel::undo,
+                onRedo = viewModel::redo,
+                onRevert = viewModel::revertAllEdits,
+                onSave = viewModel::exportToGallery,
+                onSaveCustomPreset = viewModel::openSavePresetDialog,
+                onExitEditor = requestExitEditor,
+                modifier = Modifier.align(Alignment.TopCenter)
             )
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.feedback != null,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 60.dp)
+            ) {
+                state.feedback?.let { fb ->
+                    FeedbackBanner(text = resolvePhotoEditorFeedback(fb))
+                }
+            }
         }
 
-        AnimatedVisibility(
-            visible = state.feedback != null,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(180)),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 60.dp)
-        ) {
-            state.feedback?.let { fb ->
-                FeedbackBanner(text = resolvePhotoEditorFeedback(fb))
+        if (canEditPhoto) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(editorBottomVeil)
+                    .navigationBarsPadding()
+                    .displayCutoutPadding()
+                    .padding(top = 8.dp)
+            ) {
+                AnimatedContent(
+                    targetState = activeToolTab,
+                    transitionSpec = { fadeIn(tween(150)).togetherWith(fadeOut(tween(100))) },
+                    label = "photo_editor_tool_pane"
+                ) { tab ->
+                    when (tab) {
+                        EditorToolTab.PRESET -> EditorPresetPane(
+                            presets = state.presets,
+                            activePresetId = state.activePreset.id,
+                            activeTab = state.activePresetTab,
+                            intensity = state.tweak.intensity,
+                            onSelectTab = viewModel::selectPresetTab,
+                            onSelectPreset = viewModel::selectPreset,
+                            onIntensityChange = { v -> viewModel.updateTweak { it.copy(intensity = v) } },
+                            previewThumbnails = state.presetThumbnails
+                        )
+
+                        EditorToolTab.ADJUST -> EditorAdjustPane(
+                            tweak = state.tweak,
+                            onUpdateTweak = viewModel::updateTweak
+                        )
+
+                        EditorToolTab.EFFECTS -> EditorEffectsPane(
+                            opticalFx = state.opticalFx,
+                            signatureFrame = state.signatureFrame,
+                            onCycleGrain = viewModel::cycleGrainLevel,
+                            onToggleGlow = viewModel::toggleGlow,
+                            onToggleDateStamp = viewModel::toggleDateStamp,
+                            onSelectSignatureFrame = viewModel::setSignatureFrame
+                        )
+
+                        EditorToolTab.CROP -> EditorCropPane(
+                            cropTransform = state.cropTransform,
+                            onSelectAspect = viewModel::setCropAspect,
+                            onRotateClockwise = viewModel::rotatePhotoClockwise,
+                            onFlipHorizontal = viewModel::flipPhotoHorizontally,
+                            onStraightenChange = viewModel::setStraightenDegrees,
+                            onStraightenDraggingChanged = { isStraightening = it },
+                            onResetCrop = viewModel::resetCropTransform
+                        )
+
+                        null -> Unit
+                    }
+                }
+
+                EditorBottomTabBar(
+                    activeToolTab = activeToolTab,
+                    hasPresetOverride = !state.activePreset.isOriginal,
+                    hasAdjustOverride = hasAdjustOverride,
+                    hasEffectsOverride = hasEffectsOverride,
+                    hasCropOverride = !state.cropTransform.isIdentity,
+                    onSelectToolTab = { tapped ->
+                        activeToolTab = if (activeToolTab == tapped) null else tapped
+                    }
+                )
             }
         }
     }
@@ -288,6 +336,8 @@ private fun resolvePhotoEditorFeedback(feedback: EditorFeedback): String = when 
     EditorFeedback.VideoTrimSaved -> stringResource(R.string.editor_video_trim_saved)
     EditorFeedback.VideoTrimFailed -> stringResource(R.string.editor_video_trim_failed)
     is EditorFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
+    EditorFeedback.PresetSaveFailed -> stringResource(R.string.feedback_preset_action_failed)
+    EditorFeedback.ShareFailed -> stringResource(R.string.editor_share_failed)
     is EditorFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, feedback.name)
     EditorFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
 }

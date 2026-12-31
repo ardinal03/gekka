@@ -417,7 +417,9 @@ class GekkaAppContainer(private val appContext: Context) {
         openContentStream = { uriString ->
             runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
         },
-        resolveDisplayName = ::resolveContentDisplayName
+        resolveDisplayName = ::resolveContentDisplayName,
+        isShutterSoundMandatory = shutterSound::isMandatoryByRegion,
+        capabilitiesFlow = cameraGateway.capabilities
     )
 
     private fun resolveContentDisplayName(uriString: String): String? = runCatching {

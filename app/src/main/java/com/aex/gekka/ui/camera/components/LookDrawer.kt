@@ -1,15 +1,20 @@
 package com.aex.gekka.ui.camera.components
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CameraPreset
@@ -43,6 +49,7 @@ fun LookDrawer(
     onSelectPreset: (CameraPreset) -> Unit,
     onIntensityChange: (Float) -> Unit,
     onOpenTweakSheet: () -> Unit,
+    onClose: () -> Unit = {},
     previewThumbnails: Map<String, Bitmap> = emptyMap()
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
@@ -55,6 +62,27 @@ fun LookDrawer(
             .padding(top = 2.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Subtle collapse handle for intuitive 1-tap dismissal
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 24.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClose
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = stringResource(R.string.cd_dismiss),
+                tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
         // Row 1: Symmetrically aligned category tabs + right-flush `Atur` button
         Row(
             modifier = Modifier
