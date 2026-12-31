@@ -1,0 +1,10 @@
+Mesin Pro, Semudah Point-and-Shoot — Gekka adalah aplikasi kamera preset film & digicam 100% offline yang dikalibrasi khusus untuk Samsung Galaxy S25 Ultra dan Galaxy Flagships (Android 12+ / API 31+).
+
+Tanpa akun, tanpa internet, tanpa pelacak, tanpa izin penyimpanan luas, dan otomatis menghapus metadata lokasi GPS di setiap foto.
+
+Fitur Utama:
+- 17 Preset Film & Digicam 2000-an + 3D LUT .cube Bawaan: Analog (Gold 200, Superia 400, Cine 800T, Koda 64, Velvia 50, HP5 400, Tri-X 400), 2000-an (Cyber 2004, FinePix Chrome, DV Cam 2001, DSLR Classic, Party Flash), dan Modern (Cinema 2383, Docu Neutral, Editorial Matte, Neon Night, Leica Mono), plus simpan preset pribadi & import .cube LUT.
+- Mesin Optik OpenGL ES 3.2 Terpadu: Highlight roll-off AgX, perlindungan warna kulit, pendar halation multi-pass, tekstur grain perak organik, dan vignette cos⁴ yang identik di viewfinder, foto, video live-LUT, dan Photo Editor.
+- Mode Foto 100% Lengkap: Zoom Rail adaptif 0.6x–10x + Selfie, 5 rasio klasik (4:3, 3:2, 1:1, 9:16, Penuh), Tap-AF + slider terang EV, Tekan-Tahan Kunci AE/AF, Waterpass dengan haptik presisi, Mode Malam/Potret, Flash Layar Selfie, 4 Frame Signature (Putih, Hitam, Polaroid, Film 35mm), Tanggal retro, dan Mode Pro tersembunyi (ISO / SS / MF / WB).
+- Mode Video 4K 60fps Live-LUT 100% Lengkap: Rekam MP4 4K/1080p langsung dengan warna LUT, stabilisasi OIS+EIS, lampu Torch 1-tap, Timer 0/3/10d, Jeda & Lanjut, Balik Kamera saat Jeda, jepret foto saat rekam, dan toggle Suara Mic 1-tap.
+- Galeri, Photo Editor & Potong Video Lossless: Galeri DCIM/Gekka, ambil foto dari frame video 4K 1-tap, potong video lossless <0.5 detik + Bisu, Photo Editor non-destruktif (Preset, Atur, Efek, Potong/Putar/Cermin/Luruskan, 30 Undo/Redo, bandingkan Asli|Edit), serta dukungan Bagikan dari galeri lain.

@@ -1,0 +1,6 @@
+Rilis perdana Gekka v1.0.0:
+- 17 preset film & digicam dengan 3D LUT .cube bawaan, pendar halation optik & grain organik
+- Mode Foto lengkap (Zoom Rail 0.6x–10x, Kunci AE/AF, Waterpass, Mode Malam/Potret, Selfie Mirror/Flash, 4 Frame Signature, Tanggal retro & Mode Pro tersembunyi)
+- Mode Video 4K/1080p 30/60fps Live-LUT lengkap (Stabilisasi OIS+EIS, Torch, Timer, Jeda/Lanjut, Balik Kamera saat Jeda, Snapshot & toggle Mic)
+- Galeri DCIM/Gekka, Photo Editor (Potong, Putar, Cermin, Luruskan, 30 Undo/Redo) & Potong Video Lossless + Ambil Frame 4K
+- 100% offline tanpa izin INTERNET dan otomatis menghapus metadata GPS

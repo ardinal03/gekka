@@ -1,0 +1,10 @@
+Pro Engine, Point-and-Shoot Simplicity — Gekka is a 100% offline native Android film & digicam camera preset studio calibrated for Samsung Galaxy S25 Ultra and Galaxy Flagships (Android 12+ / API 31+).
+
+Zero accounts, zero cloud uploads, zero trackers, zero INTERNET permission, and automatic GPS EXIF stripping on every photo.
+
+Key Features:
+- 17 Curated Film & 2000s Digicam Presets + Bundled 17³ .cube 3D LUTs: Analog (Gold 200, Superia 400, Cine 800T, Koda 64, Velvia 50, HP5 400, Tri-X 400), 2000s (Cyber 2004, FinePix Chrome, DV Cam 2001, DSLR Classic, Party Flash), and Modern (Cinema 2383, Docu Neutral, Editorial Matte, Neon Night, Leica Mono), plus Custom Presets and .cube LUT import.
+- Shared OpenGL ES 3.2 Optical Pipeline: AgX filmic highlight roll-off, post-LUT skin-tone protection, multi-pass optical halation/Pro-Mist glow FBO, organic silver-halide grain, and cos⁴ vignette shared identically across viewfinder, photo capture, live-LUT video, and Photo Editor.
+- Complete Photo Mode: Adaptive multi-lens Zoom Rail (0.6x–10x + Selfie), 5 classic ratios (4:3, 3:2, 1:1, 9:16, Full), Tap-AF + Sun EV rail, Long-press AE/AF Lock, optical Waterpass with tactile haptics, Night/Portrait Extensions, warm Selfie Screen Flash, 4 Signature Frames (White, Black, Polaroid, 35mm Film), retro quartz-LED Date Stamp, and opt-in Mode Pro (ISO / SS / MF / WB).
+- Complete 4K 60fps Live-LUT Video Mode: Hardware-probed 4K/1080p (30/60fps) graded MP4 recording, fused OIS+EIS Preview Stabilization, 1-tap Torch LED, 0/3/10s Timer, Pause & Resume, Flip Front/Back while paused, mid-REC Live-LUT Snapshots, and 1-tap Mic Mute.
+- In-App Gallery, Re-Preset Photo Editor & Lossless Video Trim: Circular reveal DCIM/Gekka gallery, 1-tap 4K Video Frame Grab, <0.5s lossless Video Trim + Mute, non-destructive Photo Editor (Preset, Adjust, Effects, Crop/Rotate/Flip/Straighten, 30-step Undo/Redo, 120Hz split-wipe), plus external Share & System Photo Picker.

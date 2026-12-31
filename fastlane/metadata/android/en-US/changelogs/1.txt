@@ -1,0 +1,6 @@
+Initial v1.0.0 production release:
+- 17 curated film & digicam presets with bundled 17³ .cube 3D LUTs, multi-pass optical halation & organic film grain
+- Complete Photo Mode (0.6x–10x Zoom Rail, AE/AF Lock, Waterpass, Night/Portrait Extensions, Selfie Mirror/Flash, 4 Signature Frames, Quartz Date Stamp & hidden Mode Pro)
+- Complete 4K/1080p 30/60fps Live-LUT Video Mode (OIS+EIS stabilization, Torch, Timer, Pause/Resume, Flip while Paused, Live-LUT Snapshot & Mic Mute)
+- In-app DCIM/Gekka Gallery, Re-Preset Photo Editor (Crop, Rotate, Mirror, Straighten, 30-step Undo/Redo) & lossless Video Trim + Frame Grab
+- 100% offline with zero INTERNET permission and automatic GPS EXIF stripping

@@ -1,0 +1,57 @@
+name: Bug Report
+description: Report a camera, video, preset, gallery, or UI bug in Gekka
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Sharing your device model, Android/One UI version, and active preset/lens helps us reproduce Camera2 and OpenGL ES issues quickly.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Camera & Photo Capture (Viewfinder / Lenses / Flash / AE-AF)
+        - Live-LUT Video Recording (4K / Pause / Flip / Snapshot / Audio)
+        - Presets, .cube LUTs & Optical FX (Grain / Glow / Date Stamp / Frame)
+        - Gallery, Photo Editor & Video Trim
+        - Settings, Permissions & Localization
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device Model & Android / One UI Version
+      placeholder: "e.g. Samsung Galaxy S25 Ultra (SM-S938B), Android 16 / One UI 8"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Gekka Version
+      placeholder: "e.g. v1.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Gekka in Photo / Video mode...
+        2. Select lens / preset...
+        3. Tap...
+    validations:
+      required: true
