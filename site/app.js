@@ -145,7 +145,7 @@
 
   const CUSTOM_LUT_CARD = `
     <article class="preset-card preset-card--custom">
-      <div class="preset-swatch" style="background: linear-gradient(90deg, #38bdf8, #4f8cff, #34d399);"></div>
+      <div class="preset-swatch" style="background: linear-gradient(90deg, #b87324, #f6c453, #e8845c);"></div>
       <div class="preset-head">
         <h3 class="preset-name">Custom .cube LUT</h3>
         <span class="preset-cat">Advanced</span>
