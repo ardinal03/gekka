@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -118,6 +119,7 @@ fun GalleryPreviewCarousel(
                     awaitFirstDown(requireUnconsumed = false)
                     var totalDx = 0f
                     var totalDy = 0f
+                    var currentDismissY = dismissOffsetY.value
                     var lockedVertical = false
                     var aborted = false
 
@@ -144,17 +146,19 @@ fun GalleryPreviewCarousel(
                             }
                             if (totalDy > touchSlop && totalDy > abs(totalDx) * 1.35f) {
                                 lockedVertical = true
+                                currentDismissY = dismissOffsetY.value
                             }
                         }
                         if (lockedVertical) {
                             change.consume()
-                            val nextY = (dismissOffsetY.value + delta.y).coerceAtLeast(0f)
-                            scope.launch { dismissOffsetY.snapTo(nextY) }
+                            currentDismissY = (currentDismissY + delta.y).coerceAtLeast(0f)
+                            val snapY = currentDismissY
+                            scope.launch { dismissOffsetY.snapTo(snapY) }
                         }
                     }
 
                     if (lockedVertical && !aborted) {
-                        if (dismissOffsetY.value >= dismissThresholdPx) {
+                        if (currentDismissY >= dismissThresholdPx) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDismissGesture()
                             scope.launch {
@@ -282,12 +286,16 @@ private fun ZoomablePreviewPage(
     val offsetYAnim = remember { Animatable(0f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val zoomSpring = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 480f) }
+    val latestOnZoomStateChanged by rememberUpdatedState(onZoomStateChanged)
 
     LaunchedEffect(isCurrentPage) {
         if (!isCurrentPage && (scaleAnim.value != 1f || offsetXAnim.value != 0f || offsetYAnim.value != 0f)) {
             scaleAnim.snapTo(1f)
             offsetXAnim.snapTo(0f)
             offsetYAnim.snapTo(0f)
+        }
+        if (isCurrentPage) {
+            latestOnZoomStateChanged(scaleAnim.targetValue > 1.02f)
         }
     }
 
@@ -302,7 +310,7 @@ private fun ZoomablePreviewPage(
     LaunchedEffect(Unit) {
         snapshotFlow { scaleAnim.targetValue > 1.02f }
             .distinctUntilChanged()
-            .collect { zoomed -> onZoomStateChanged(zoomed) }
+            .collect { zoomed -> latestOnZoomStateChanged(zoomed) }
     }
 
     Box(

@@ -338,7 +338,10 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             onResume()
         }
         flushPendingGlUpdatesIfResumed()
-        renderer.reattachIfReady()
+        queueEvent {
+            renderer.reattachIfReady()
+        }
+        requestRender()
     }
 
     private fun flushPendingGlUpdatesIfResumed() {
@@ -375,6 +378,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        renderer.markSurfaceDetached()
         renderer.cancelPendingSnapshots()
         keepScreenOn = false
         detachRecordingSurfaceBlocking()
@@ -388,6 +392,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             freshFramesSinceResume = 0
             captureFreezeFrameBlocking()
         }
+        renderer.markSurfaceDetached()
         renderer.cancelPendingSnapshots()
         keepScreenOn = false
         detachRecordingSurfaceBlocking()
@@ -472,6 +477,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
 
         @Volatile
         private var surfaceTexture: SurfaceTexture? = null
+        @Volatile
+        private var lastAttachedSurfaceTexture: SurfaceTexture? = null
         private var lastConsumedCameraTimestampNs: Long = Long.MIN_VALUE
         private val rawTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
         private val cropMatrix = FloatArray(16)
@@ -529,6 +536,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
+            lastAttachedSurfaceTexture = null
 
             val oesTexId = glRenderer.onGlContextCreated()
             lastConsumedCameraTimestampNs = Long.MIN_VALUE
@@ -550,6 +558,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             viewportWidth = w
             viewportHeight = h
             surfaceTexture?.let { st ->
+                lastAttachedSurfaceTexture = st
                 onSurfaceTextureReady?.invoke(st, w, h)
             }
         }
@@ -879,7 +888,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             recordingSurface?.releaseOnGlThread()
             lastVideoPtsNs = 0L
             recordingOrientationHint = orientationHint
-            isRecordingPaused = false
+            // Hold paused until MediaRecorder.start() succeeds so zero pre-start frames stall the queue
+            isRecordingPaused = true
             val next = EglRecordingSurface(surface, width, height)
             return if (next.initOnGlThread()) {
                 recordingSurface = next
@@ -898,9 +908,15 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             gradedSnapshotCapturer.releaseOnGlThread()
         }
 
+        fun markSurfaceDetached() {
+            lastAttachedSurfaceTexture = null
+        }
+
         fun reattachIfReady() {
             val st = surfaceTexture ?: return
+            if (lastAttachedSurfaceTexture === st) return
             if (viewportWidth > 0 && viewportHeight > 0) {
+                lastAttachedSurfaceTexture = st
                 onSurfaceTextureReady?.invoke(st, viewportWidth, viewportHeight)
             }
         }
@@ -936,10 +952,9 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             if (flipAnimStartMs > 0L) {
                 flipSessionActivated = true
             }
-            // Do not force extra renders during post-Gallery resume warmup; onFrameAvailable will
-            // drain warmup frames cleanly while freezeBuffer holds the crisp pre-pause image.
-            if (!isResumeWarmupActive &&
-                surfaceTexture != null &&
+            // Always request one render so edge-triggered SurfaceTexture drains any queued pre-pause
+            // buffer even during resume warmup (freezeBuffer still hides warmup frames with 0 blink).
+            if (surfaceTexture != null &&
                 viewportWidth > 0 &&
                 viewportHeight > 0
             ) {
@@ -987,6 +1002,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             surfaceTexture?.setOnFrameAvailableListener(null)
             surfaceTexture?.release()
             surfaceTexture = null
+            lastAttachedSurfaceTexture = null
             glRenderer.release()
         }
 

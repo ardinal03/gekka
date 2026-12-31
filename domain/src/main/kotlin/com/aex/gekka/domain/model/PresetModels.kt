@@ -193,6 +193,27 @@ data class ResolvedShaderGrade(
 ) {
     val isMonochrome: Boolean
         get() = saturation <= 0.05f
+
+    /** True when the shader pass would produce an exact 1:1 identity copy of the input bitmap. */
+    val isNeutralIdentity: Boolean
+        get() = lutAssetPath == null &&
+            (intensity <= 0.0005f || (
+                kotlin.math.abs(exposure) < 0.0005f &&
+                    kotlin.math.abs(contrast - 1f) < 0.0005f &&
+                    kotlin.math.abs(highlights) < 0.0005f &&
+                    kotlin.math.abs(shadows) < 0.0005f &&
+                    kotlin.math.abs(warmth) < 0.0005f &&
+                    kotlin.math.abs(tint) < 0.0005f &&
+                    kotlin.math.abs(saturation - 1f) < 0.0005f &&
+                    kotlin.math.abs(vibrance) < 0.0005f &&
+                    kotlin.math.abs(clarity) < 0.0005f &&
+                    grain <= 0.0005f &&
+                    halation <= 0.0005f &&
+                    vignette <= 0.0005f &&
+                    fadeBlack <= 0.0005f &&
+                    highlightRollOff <= 0.0005f &&
+                    chromaticAberration <= 0.0005f
+                ))
 }
 
 data class HardwareRecipe(

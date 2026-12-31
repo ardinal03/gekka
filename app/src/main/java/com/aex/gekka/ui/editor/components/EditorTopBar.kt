@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -50,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.gekkaTopBarInsets
 
 /**
  * Clean Dark Leica Floating Editor Top Bar (zero hidden dropdowns):
@@ -88,8 +87,7 @@ fun EditorTopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(topVeil)
-            .statusBarsPadding()
-            .displayCutoutPadding()
+            .gekkaTopBarInsets()
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

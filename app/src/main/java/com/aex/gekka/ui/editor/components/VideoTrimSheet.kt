@@ -18,15 +18,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,6 +78,7 @@ import com.aex.gekka.domain.usecase.TrimVideoUseCase
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
+import com.aex.gekka.ui.theme.gekkaFullScreenInsets
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -175,9 +173,7 @@ fun VideoTrimSheet(
                 indication = null,
                 onClick = {}
             )
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .displayCutoutPadding()
+            .gekkaFullScreenInsets()
     ) {
         // Minimal editorial top bar (`Batal` | `Potong Video` | `Simpan`)
         Row(
@@ -542,6 +538,7 @@ private fun VideoTrimTimelineScrubber(
             .onSizeChanged { trackWidthPx = it.width.coerceAtLeast(1) }
             .pointerInput(Unit) {
                 val handleHitPx = 30.dp.toPx()
+                var dragHandleFloatMs = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         val w = trackWidthPx.toFloat().coerceAtLeast(1f)
@@ -554,12 +551,18 @@ private fun VideoTrimTimelineScrubber(
                             distEnd <= handleHitPx -> 2
                             else -> 3
                         }
+                        dragHandleFloatMs = when (activeHandle) {
+                            1 -> latestStart.toFloat()
+                            2 -> latestEnd.toFloat()
+                            else -> ((offset.x / w) * latestTotal.toFloat())
+                                .coerceIn(latestStart.toFloat(), latestEnd.toFloat())
+                        }
                         if (activeHandle == 1 || activeHandle == 2) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         latestOnDragState(true)
                         if (activeHandle == 3) {
-                            val targetMs = ((offset.x / w) * latestTotal.toFloat()).toLong()
+                            val targetMs = dragHandleFloatMs.toLong()
                                 .coerceIn(latestStart, latestEnd)
                             latestOnChanged(latestStart, latestEnd, targetMs)
                         }
@@ -575,16 +578,20 @@ private fun VideoTrimTimelineScrubber(
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
                         val w = trackWidthPx.toFloat().coerceAtLeast(1f)
-                        val deltaMs = ((dragAmount / w) * latestTotal.toFloat()).toLong()
+                        val deltaMsFloat = (dragAmount / w) * latestTotal.toFloat()
                         when (activeHandle) {
                             1 -> {
                                 val maxStart = (latestEnd - latestMinSpan).coerceAtLeast(0L)
-                                val nextStart = (latestStart + deltaMs).coerceIn(0L, maxStart)
+                                dragHandleFloatMs = (dragHandleFloatMs + deltaMsFloat)
+                                    .coerceIn(0f, maxStart.toFloat())
+                                val nextStart = dragHandleFloatMs.toLong().coerceIn(0L, maxStart)
                                 latestOnChanged(nextStart, latestEnd, nextStart)
                             }
                             2 -> {
                                 val minEnd = (latestStart + latestMinSpan).coerceAtMost(latestTotal)
-                                val nextEnd = (latestEnd + deltaMs).coerceIn(minEnd, latestTotal)
+                                dragHandleFloatMs = (dragHandleFloatMs + deltaMsFloat)
+                                    .coerceIn(minEnd.toFloat(), latestTotal.toFloat())
+                                val nextEnd = dragHandleFloatMs.toLong().coerceIn(minEnd, latestTotal)
                                 latestOnChanged(latestStart, nextEnd, nextEnd)
                             }
                             3 -> {

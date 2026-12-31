@@ -216,6 +216,11 @@ internal object CaptureRequestConfigurator {
     fun applyStillCaptureParams(builder: CaptureRequest.Builder, config: RequestConfigSnapshot) {
         // Clear preview FPS floor on still JPEG captures so dark-room shutter speed is never restricted
         applyPreviewParams(builder, config.copy(targetFpsRange = null))
+        val manualExposureActive = config.proOverrides.enabled && config.supportedKeys == null &&
+            (config.proOverrides.iso != null || config.proOverrides.shutterTimeNanos != null)
+        if (manualExposureActive && config.hasFlashUnit && !config.isVideoMode && config.flashMode == FlashMode.ON) {
+            builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_SINGLE)
+        }
         builder.set(CaptureRequest.JPEG_ORIENTATION, config.jpegOrientationDegrees)
         builder.set(CaptureRequest.JPEG_QUALITY, STILL_JPEG_QUALITY)
     }

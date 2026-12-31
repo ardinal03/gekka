@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +52,7 @@ import com.aex.gekka.ui.editor.components.EditorTopBar
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
+import com.aex.gekka.ui.theme.gekkaBottomBarInsets
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 
@@ -78,7 +77,7 @@ fun PhotoEditorScreen(
 
     val canEditPhoto = !state.loadFailed && state.originalBitmap != null
 
-    LaunchedEffect(state.cropTransform) {
+    LaunchedEffect(state.cropTransform, state.sourceUri) {
         if (isCanvasZoomed) {
             zoomResetTrigger++
         }
@@ -223,8 +222,7 @@ fun PhotoEditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(editorBottomVeil)
-                    .navigationBarsPadding()
-                    .displayCutoutPadding()
+                    .gekkaBottomBarInsets()
                     .padding(top = 8.dp)
             ) {
                 AnimatedContent(

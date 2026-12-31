@@ -29,16 +29,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
@@ -115,6 +112,8 @@ import com.aex.gekka.ui.settings.SettingsSheet
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.gekkaBottomBarInsets
+import com.aex.gekka.ui.theme.gekkaTopBarInsets
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -486,7 +485,7 @@ fun CameraScreen(
         viewModel.updateFullAspectRatio(fullScreenAspect)
     }
     val resolvedTargetAspect = when {
-        !isPhotoMode -> fullScreenAspect
+        !isPhotoMode -> 9f / 16f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_3_4 -> 3f / 4f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_2_3 -> 2f / 3f
         state.photoAspectRatio == PhotoAspectRatio.RATIO_1_1 -> 1f
@@ -880,8 +879,7 @@ fun CameraScreen(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .background(if (isFramedMatte) solidBlackVeil else ultraWhisperTopVeil)
-                .statusBarsPadding()
-                .displayCutoutPadding()
+                .gekkaTopBarInsets()
                 .padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -977,8 +975,7 @@ fun CameraScreen(
                         }
                     }
                 }
-                .navigationBarsPadding()
-                .displayCutoutPadding()
+                .gekkaBottomBarInsets()
                 .padding(top = 18.dp, bottom = GekkaDimens.SpaceSm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

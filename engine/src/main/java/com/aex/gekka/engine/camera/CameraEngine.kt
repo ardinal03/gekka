@@ -621,7 +621,12 @@ class CameraEngine(
         } finally {
             if (pendingCapture === deferred) pendingCapture = null
             if (ranPrecapture) {
-                postIfAlive { cancelAePrecaptureLocked() }
+                postIfAlive {
+                    if (isAeAfLocked && isAeLockSuspendedForEvDrag) {
+                        isAeLockSuspendedForEvDrag = false
+                    }
+                    cancelAePrecaptureLocked()
+                }
             }
         }
     }
@@ -737,10 +742,6 @@ class CameraEngine(
             }
             postIfAlive {
                 aePrecaptureTracker.reset()
-                if (isAeAfLocked && isAeLockSuspendedForEvDrag) {
-                    isAeLockSuspendedForEvDrag = false
-                    updateRepeatingRequestLocked()
-                }
             }
         }
         return triggered.get()
@@ -793,7 +794,7 @@ class CameraEngine(
         }
         oldHandler?.post {
             val stillCurrentEpoch = synchronized(threadLock) { threadEpoch == releaseEpoch }
-            // Always close old session/device safely even if a new epoch already started
+            if (!stillCurrentEpoch) return@post
             isSurfaceAttached = false
             openGeneration++
             sessionGeneration++
@@ -803,20 +804,18 @@ class CameraEngine(
             isVideoMode = false
             cancelPendingAfResetLocked()
             closeSessionAndDeviceLocked()
-            if (stillCurrentEpoch) {
-                previewSurface?.release()
-                previewSurface = null
-                previewSurfaceTexture = null
-                activeLens = LensType.WIDE
-                customZoomRatio = null
-                requestedExtension = ExtensionMode.AUTO
-                activeExtension = ExtensionMode.AUTO
-                failedExtension = null
-                streamsBuiltForExtension = ExtensionMode.AUTO
-                exposureOffset = 0
-                flashMode = FlashMode.OFF
-                proOverrides = ProOverrides()
-            }
+            previewSurface?.release()
+            previewSurface = null
+            previewSurfaceTexture = null
+            activeLens = LensType.WIDE
+            customZoomRatio = null
+            requestedExtension = ExtensionMode.AUTO
+            activeExtension = ExtensionMode.AUTO
+            failedExtension = null
+            streamsBuiltForExtension = ExtensionMode.AUTO
+            exposureOffset = 0
+            flashMode = FlashMode.OFF
+            proOverrides = ProOverrides()
             targetVideoFps = null
             pendingAfRegion = null
             aePrecaptureTracker.reset()

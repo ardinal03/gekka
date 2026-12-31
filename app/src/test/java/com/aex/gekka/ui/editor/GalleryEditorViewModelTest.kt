@@ -7,6 +7,7 @@ import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoCropTransform
+import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.preset.BuiltInPresets
 import java.io.ByteArrayInputStream
@@ -393,6 +394,51 @@ class GalleryEditorViewModelTest {
         assertFalse(vm.uiState.value.canRedo)
         assertFalse(vm.uiState.value.hasAppliedEdit)
         assertEquals(PhotoCropTransform.IDENTITY, vm.uiState.value.cropTransform)
+    }
+
+    @Test
+    fun `selecting a daily pick preset preserves daily picks tab and undo restores custom optical fx flag`() = runBlocking {
+        val vm = createViewModel(
+            sourceUri = MediaUri("content://media/external/images/media/1"),
+            startInEditMode = true
+        )
+        awaitCondition { vm.uiState.value.presets.isNotEmpty() }
+        val dailyPick = vm.uiState.value.presets.first { it.isDailyPick }
+        val noGlowPreset = vm.uiState.value.presets.first { !it.defaultOpticalFx.glowEnabled && it.id != dailyPick.id }
+        val glowPreset = vm.uiState.value.presets.first { it.defaultOpticalFx.glowEnabled }
+
+        assertEquals(PresetTab.DAILY_PICKS, vm.uiState.value.activePresetTab)
+        vm.selectPreset(dailyPick)
+        assertEquals(PresetTab.DAILY_PICKS, vm.uiState.value.activePresetTab)
+
+        // Customize glow manually, then undo -> switching presets must resume preset default pairing
+        vm.selectPreset(glowPreset)
+        assertTrue(vm.uiState.value.opticalFx.glowEnabled)
+        vm.toggleGlow()
+        assertFalse(vm.uiState.value.opticalFx.glowEnabled)
+        vm.undo()
+        assertTrue(vm.uiState.value.opticalFx.glowEnabled)
+        vm.selectPreset(noGlowPreset)
+        assertFalse(vm.uiState.value.opticalFx.glowEnabled)
+    }
+
+    @Test
+    fun `saving custom preset updates catalog immediately and preserves undo history`() = runBlocking {
+        val vm = createViewModel(
+            sourceUri = MediaUri("content://media/external/images/media/1"),
+            startInEditMode = true
+        )
+        awaitCondition { vm.uiState.value.presets.isNotEmpty() }
+        val base = vm.uiState.value.presets.first { it.isDailyPick }
+        vm.selectPreset(base)
+        vm.updateTweak { it.copy(warmth = 0.4f) }
+
+        vm.confirmSaveCustomPreset("My Warm Look")
+        awaitCondition { vm.uiState.value.activePreset.name == "My Warm Look" }
+
+        assertEquals(PresetTab.CUSTOM, vm.uiState.value.activePresetTab)
+        assertTrue(vm.uiState.value.presets.any { it.name == "My Warm Look" })
+        assertTrue(vm.uiState.value.canUndo)
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

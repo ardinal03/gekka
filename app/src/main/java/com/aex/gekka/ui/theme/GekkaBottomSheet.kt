@@ -23,14 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,24 +114,28 @@ fun GekkaBottomSheet(
                         ) { it }
                     )
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .gekkaSheetTopClearance()
                     .heightIn(max = 720.dp)
                     .graphicsLayer { translationY = dragOffsetY.value.coerceAtLeast(0f) }
                     .clip(RoundedCornerShape(topStart = GekkaDimens.SheetCorner, topEnd = GekkaDimens.SheetCorner))
                     .background(GekkaColors.SurfaceElevated)
                     .pointerInput(Unit) { detectTapGestures { } }
-                    .navigationBarsPadding()
-                    .displayCutoutPadding()
+                    .gekkaBottomBarInsets()
             ) {
                 // Dedicated top handle + header zone (only this zone accepts deliberate swipe-down)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pointerInput(Unit) {
+                            var currentDragY = 0f
                             detectVerticalDragGestures(
+                                onDragStart = {
+                                    currentDragY = dragOffsetY.value.coerceAtLeast(0f)
+                                },
                                 onDragEnd = {
+                                    val finalY = currentDragY
                                     scope.launch {
-                                        if (dragOffsetY.value >= dismissThresholdPx) {
+                                        if (finalY >= dismissThresholdPx) {
                                             onDismiss()
                                         } else {
                                             dragOffsetY.animateTo(
@@ -153,8 +154,10 @@ fun GekkaBottomSheet(
                                     }
                                 },
                                 onVerticalDrag = { _, dragAmount ->
+                                    currentDragY = (currentDragY + dragAmount).coerceAtLeast(0f)
+                                    val snapY = currentDragY
                                     scope.launch {
-                                        dragOffsetY.snapTo((dragOffsetY.value + dragAmount).coerceAtLeast(0f))
+                                        dragOffsetY.snapTo(snapY)
                                     }
                                 }
                             )

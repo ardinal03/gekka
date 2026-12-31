@@ -22,15 +22,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -85,6 +81,8 @@ import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.gekkaBottomBarInsets
+import com.aex.gekka.ui.theme.gekkaTopBarInsets
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -129,8 +127,7 @@ fun GalleryPreviewTopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(topVeil)
-            .statusBarsPadding()
-            .displayCutoutPadding()
+            .gekkaTopBarInsets()
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -272,8 +269,7 @@ fun GalleryPreviewBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .background(bottomVeil)
-            .navigationBarsPadding()
-            .displayCutoutPadding()
+            .gekkaBottomBarInsets()
             .padding(top = 18.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

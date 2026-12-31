@@ -50,7 +50,11 @@ class GalleryPreviewLoader(
                 if (safeCropped !== original && !safeCropped.isRecycled) safeCropped.recycle()
                 return@runCatching null
             }
-            val safeGraded = bitmapGrader.grade(safeCropped, grade, lutData)
+            val safeGraded = if (lutData == null && grade.isNeutralIdentity) {
+                safeCropped
+            } else {
+                bitmapGrader.grade(safeCropped, grade, lutData)
+            }
             graded = safeGraded
             if (safeCropped !== original && safeGraded !== safeCropped && !safeCropped.isRecycled) {
                 safeCropped.recycle()

@@ -26,6 +26,7 @@ max_lines: 140
 | `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | Ultra-minimal `2.5dp` Leica hairline slider (unipolar/bipolar, circular Amber thumb, disabled state) |
 | `ui/theme/GekkaBottomSheet.kt` | `GekkaBottomSheet` | In-hierarchy editorial bottom sheet (`scrimAlpha`, `BackHandler`, drag dismiss) |
 | `ui/theme/GekkaDialog.kt` / `ExternalSaveCompleteOverlay.kt` | `GekkaEditorialDialog`, `ExternalSaveCompleteOverlay` | Bespoke obsidian modal & external-share post-save `Bagikan`/`Selesai` overlay |
+| `ui/theme/GekkaWindowInsets.kt` | `gekkaTopBarInsets`, `gekkaBottomBarInsets`, `gekkaSheetTopClearance`, `gekkaFullScreenInsets` | Per-edge `systemBars ∪ displayCutout` inset modifiers preventing double top padding & bottom cutout voids |
 | `ui/theme/GekkaHaptics.kt` | `GekkaHaptics`, `rememberGekkaHaptics` | API 31+ linear X-axis motor micro-detents (`USAGE_TOUCH`, system haptic compliant) |
 | `ui/resources/GekkaStringMapper.kt` | `GekkaStringMapper` | Centralized `@StringRes` mapper for all `:domain` enums, presets (`Original`/`Asli`) & hints |
 | `res/values*/`, `res/font/`, `res/drawable/`, `res/mipmap-*/`, `res/xml/` | XML, TTF & WebP Resources | EN/ID strings, `locales_config.xml`, `shortcuts.xml` (2 App Shortcuts), TTF fonts & Gecko-Iris Lens adaptive/monochrome icons |

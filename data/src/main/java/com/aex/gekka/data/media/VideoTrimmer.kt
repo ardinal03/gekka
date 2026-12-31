@@ -61,9 +61,26 @@ class VideoTrimmer(
                 ?: error("No MP4-compatible video track found.")
             val videoFormat = videoExtractor.getTrackFormat(videoTrackIdx)
 
+            // Seek video first so we know exact aligned keyframe PTS before probing audio samples
+            videoExtractor.selectTrack(videoTrackIdx)
+            videoExtractor.seekTo(safeStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val probeFirstVideoPtsUs = videoExtractor.sampleTime
+            if (probeFirstVideoPtsUs < 0L) {
+                error("No video samples available at trim start.")
+            }
+
+            // Only register an audio track on MediaMuxer if at least 1 audio sample falls within
+            // [probeFirstVideoPtsUs..safeEndUs], preventing MPEG4Writer empty-track stop() crashes.
             val audioTrackIdx = if (keepAudio) {
                 audioExtractor.setDataSource(inputPfd.fileDescriptor)
-                findFirstSupportedTrack(audioExtractor, SUPPORTED_AUDIO_MIMES)
+                val candidateAudio = findFirstSupportedTrack(audioExtractor, SUPPORTED_AUDIO_MIMES)
+                if (candidateAudio != null &&
+                    hasAudioSampleInRange(audioExtractor, candidateAudio, probeFirstVideoPtsUs, safeEndUs)
+                ) {
+                    candidateAudio
+                } else {
+                    null
+                }
             } else {
                 null
             }
@@ -85,9 +102,7 @@ class VideoTrimmer(
             )
             val bufferInfo = MediaCodec.BufferInfo()
 
-            // 1. Copy video samples aligned to previous keyframe; rebase PTS to 0us
-            videoExtractor.selectTrack(videoTrackIdx)
-            videoExtractor.seekTo(safeStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            // 1. Copy video samples aligned to previous keyframe; allow B-frame reorder margin past safeEndUs
             var firstVideoPtsUs = -1L
             var lastVideoPtsUs = -1L
 
@@ -104,33 +119,33 @@ class VideoTrimmer(
 
                 val sampleTimeUs = videoExtractor.sampleTime
                 if (sampleTimeUs < 0L) {
-                    videoExtractor.advance()
+                    if (!videoExtractor.advance()) break
                     continue
                 }
-                if (sampleTimeUs > safeEndUs && wroteVideoSamples > 0) break
+                if (sampleTimeUs > safeEndUs + BFRAME_REORDER_MARGIN_US && wroteVideoSamples > 0) break
+                if (sampleTimeUs > safeEndUs && wroteVideoSamples > 0) {
+                    if (!videoExtractor.advance()) break
+                    continue
+                }
 
                 val rawFlags = videoExtractor.sampleFlags
-                val isCodecConfig = (rawFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                if (!isCodecConfig) {
-                    if (firstVideoPtsUs < 0L) {
-                        firstVideoPtsUs = sampleTimeUs
-                    }
-                    var rebasedPts = sampleTimeUs - firstVideoPtsUs
-                    if (rebasedPts < 0L) {
-                        videoExtractor.advance()
-                        continue
-                    }
-                    if (lastVideoPtsUs >= 0L && rebasedPts == lastVideoPtsUs) {
-                        rebasedPts = lastVideoPtsUs + 1L
-                    }
-                    bufferInfo.offset = 0
-                    bufferInfo.size = readSize
-                    bufferInfo.presentationTimeUs = rebasedPts
-                    bufferInfo.flags = mapSampleFlags(rawFlags)
-                    muxer.writeSampleData(outVideoTrack, buffer, bufferInfo)
-                    lastVideoPtsUs = rebasedPts
-                    wroteVideoSamples++
+                if (firstVideoPtsUs < 0L) {
+                    firstVideoPtsUs = sampleTimeUs
                 }
+                var rebasedPts = sampleTimeUs - firstVideoPtsUs
+                if (rebasedPts < 0L) {
+                    rebasedPts = 0L
+                }
+                if (lastVideoPtsUs >= 0L && rebasedPts == lastVideoPtsUs) {
+                    rebasedPts = lastVideoPtsUs + 1L
+                }
+                bufferInfo.offset = 0
+                bufferInfo.size = readSize
+                bufferInfo.presentationTimeUs = rebasedPts
+                bufferInfo.flags = mapSampleFlags(rawFlags)
+                muxer.writeSampleData(outVideoTrack, buffer, bufferInfo)
+                lastVideoPtsUs = rebasedPts
+                wroteVideoSamples++
                 if (!videoExtractor.advance()) break
             }
 
@@ -162,19 +177,16 @@ class VideoTrimmer(
                     if (sampleTimeUs > safeEndUs) break
 
                     val rawFlags = audioExtractor.sampleFlags
-                    val isCodecConfig = (rawFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                    if (!isCodecConfig) {
-                        var rebasedPts = sampleTimeUs - firstVideoPtsUs
-                        if (lastAudioPtsUs >= 0L && rebasedPts <= lastAudioPtsUs) {
-                            rebasedPts = lastAudioPtsUs + 1L
-                        }
-                        bufferInfo.offset = 0
-                        bufferInfo.size = readSize
-                        bufferInfo.presentationTimeUs = rebasedPts
-                        bufferInfo.flags = mapSampleFlags(rawFlags)
-                        muxer.writeSampleData(outAudioTrack, buffer, bufferInfo)
-                        lastAudioPtsUs = rebasedPts
+                    var rebasedPts = sampleTimeUs - firstVideoPtsUs
+                    if (lastAudioPtsUs >= 0L && rebasedPts <= lastAudioPtsUs) {
+                        rebasedPts = lastAudioPtsUs + 1L
                     }
+                    bufferInfo.offset = 0
+                    bufferInfo.size = readSize
+                    bufferInfo.presentationTimeUs = rebasedPts
+                    bufferInfo.flags = mapSampleFlags(rawFlags)
+                    muxer.writeSampleData(outAudioTrack, buffer, bufferInfo)
+                    lastAudioPtsUs = rebasedPts
                     if (!audioExtractor.advance()) break
                 }
             }
@@ -271,6 +283,24 @@ class VideoTrimmer(
         }
     }
 
+    private fun hasAudioSampleInRange(
+        extractor: MediaExtractor,
+        trackIdx: Int,
+        startUs: Long,
+        endUs: Long
+    ): Boolean = runCatching {
+        extractor.selectTrack(trackIdx)
+        extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        var hops = 0
+        while (hops++ < 512) {
+            val t = extractor.sampleTime
+            if (t < 0L || t > endUs) return@runCatching false
+            if (t >= startUs) return@runCatching true
+            if (!extractor.advance()) return@runCatching false
+        }
+        false
+    }.getOrDefault(false)
+
     private fun findFirstSupportedTrack(extractor: MediaExtractor, allowedMimes: Set<String>): Int? {
         for (i in 0 until extractor.trackCount) {
             val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.lowercase() ?: continue
@@ -316,6 +346,7 @@ class VideoTrimmer(
         private const val INITIAL_BUFFER_BYTES = 2 * 1024 * 1024
         private const val MAX_SAMPLE_BYTES = 32L * 1024L * 1024L
         private const val BUFFER_HEADROOM_BYTES = 64 * 1024
+        private const val BFRAME_REORDER_MARGIN_US = 250_000L
         private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
         private val SUPPORTED_VIDEO_MIMES = setOf("video/avc", "video/hevc", "video/mp4v-es")
         private val SUPPORTED_AUDIO_MIMES = setOf("audio/mp4a-latm")

@@ -1082,8 +1082,14 @@ class CameraViewModel(
                     )
                 }
                 hasUserSelectedPreset = true
-                _uiState.update {
-                    it.copy(
+                _uiState.update { current ->
+                    val updatedPresets = if (current.presets.any { p -> p.id == saved.id }) {
+                        current.presets.map { p -> if (p.id == saved.id) saved else p }
+                    } else {
+                        current.presets + saved
+                    }
+                    current.copy(
+                        presets = updatedPresets,
                         activePreset = saved,
                         activePresetTab = PresetTab.CUSTOM,
                         tweak = SimpleTweak.DEFAULT,
@@ -1094,6 +1100,9 @@ class CameraViewModel(
                         feedback = CameraFeedback.PresetSaved(saved.name),
                         feedbackId = ++feedbackSeq
                     )
+                }
+                if (_uiState.value.isLookDrawerOpen) {
+                    generatePresetThumbnailsForActiveTab()
                 }
                 updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
             } finally {

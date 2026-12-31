@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -156,7 +157,8 @@ internal fun EditorAdjustPane(
                 },
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.width(42.dp)
+                softWrap = false,
+                modifier = Modifier.widthIn(min = 44.dp)
             )
 
             Spacer(modifier = Modifier.width(6.dp))

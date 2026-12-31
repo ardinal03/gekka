@@ -23,11 +23,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -78,6 +76,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.ui.theme.GekkaColors
+import com.aex.gekka.ui.theme.gekkaBottomBarInsets
 import java.util.Locale
 import kotlinx.coroutines.delay
 
@@ -292,8 +291,7 @@ fun GalleryVideoPreviewPage(
             exit = fadeOut(tween(150)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .displayCutoutPadding()
+                .gekkaBottomBarInsets()
                 .padding(start = 12.dp, end = 12.dp, bottom = if (hasFilmstrip) 128.dp else 72.dp)
         ) {
             OneUiVideoControlStrip(
@@ -492,6 +490,8 @@ private fun OneUiVideoScrubber(
     modifier: Modifier = Modifier
 ) {
     val clamped = fraction.coerceIn(0f, 1f)
+    val latestOnScrub by rememberUpdatedState(onScrub)
+    val latestOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
     var isDragging by remember { mutableStateOf(false) }
     val thumbRadiusDp by animateDpAsState(
         targetValue = if (isDragging) 6.5.dp else 4.dp,
@@ -508,27 +508,27 @@ private fun OneUiVideoScrubber(
         modifier = modifier
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
-                    if (size.width > 0) onScrub((pos.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    if (size.width > 0) latestOnScrub((pos.x / size.width.toFloat()).coerceIn(0f, 1f))
                 }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         isDragging = true
-                        onScrubbingChanged(true)
+                        latestOnScrubbingChanged(true)
                     },
                     onDragEnd = {
                         isDragging = false
-                        onScrubbingChanged(false)
+                        latestOnScrubbingChanged(false)
                     },
                     onDragCancel = {
                         isDragging = false
-                        onScrubbingChanged(false)
+                        latestOnScrubbingChanged(false)
                     }
                 ) { change, _ ->
                     change.consume()
                     if (size.width > 0) {
-                        onScrub((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                        latestOnScrub((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
                     }
                 }
             }
