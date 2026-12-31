@@ -52,7 +52,7 @@ max_lines: 90
 - `app/src/main/java/.../ui/settings/**` -> [settings-localization.md](./vertical/settings-localization.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
 
 ## 5. Project Snapshot
-- **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Camera Emblem (`#E5A93B` on `#000000`)
+- **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Iris Aperture Lens (`#E5A93B` on Satin Obsidian)
 - **Baseline**: `v1.0.0` (*Release-Ready + 35-Issue Deep Hardening*) — M0–M6 + V3-A..V3-D + `v3.2`–`v3.8` + `v1.0.0` hardening complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 `4.5MB` APK / `5.8MB` AAB GREEN)
 - **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
 - **Release Readiness**: `v1.0.0` (`versionCode = 1`, optional `.jks` signing, `.github/workflows/{ci,release}.yml`; see [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md); remote push explicit)

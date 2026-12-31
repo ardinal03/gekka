@@ -28,7 +28,7 @@ max_lines: 140
 | `ui/theme/GekkaDialog.kt` / `ExternalSaveCompleteOverlay.kt` | `GekkaEditorialDialog`, `ExternalSaveCompleteOverlay` | Bespoke obsidian modal & external-share post-save `Bagikan`/`Selesai` overlay |
 | `ui/theme/GekkaHaptics.kt` | `GekkaHaptics`, `rememberGekkaHaptics` | API 31+ linear X-axis motor micro-detents (`USAGE_TOUCH`, system haptic compliant) |
 | `ui/resources/GekkaStringMapper.kt` | `GekkaStringMapper` | Centralized `@StringRes` mapper for all `:domain` enums, presets (`Original`/`Asli`) & hints |
-| `res/values*/`, `res/font/`, `res/drawable/`, `res/xml/` | XML & TTF Resources | EN/ID strings, `locales_config.xml`, `shortcuts.xml` (2 App Shortcuts), TTF fonts & Gecko emblem |
+| `res/values*/`, `res/font/`, `res/drawable/`, `res/mipmap-*/`, `res/xml/` | XML, TTF & WebP Resources | EN/ID strings, `locales_config.xml`, `shortcuts.xml` (2 App Shortcuts), TTF fonts & Gecko-Iris Lens adaptive/monochrome icons |
 
 ## Camera Feature (`ui/camera/`)
 | File | Primary Symbols | 1-Line Responsibility |
