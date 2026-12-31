@@ -96,14 +96,16 @@ code {
 }
 .nav-inner {
   display: flex; align-items: center; justify-content: space-between;
-  min-height: 68px; gap: 1rem;
+  min-height: 68px; gap: 0.75rem;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
-.brand-icon { border-radius: 9px; border: 1px solid var(--border-amber); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; min-width: 0; flex-shrink: 1; }
+.brand-name { white-space: nowrap; }
+.brand-icon { border-radius: 9px; border: 1px solid var(--border-amber); flex-shrink: 0; }
 .brand-by { color: var(--text-muted); font-weight: 500; font-size: 0.85rem; }
-.nav-links { display: flex; gap: 1.6rem; color: var(--text-muted); font-size: 0.92rem; font-weight: 500; }
+.nav-links { display: flex; gap: 1.5rem; color: var(--text-muted); font-size: 0.92rem; font-weight: 500; }
+.nav-links a { white-space: nowrap; }
 .nav-links a:hover { color: var(--amber); }
-.nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+.nav-actions { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; }
 
 .menu-toggle {
   display: none; background: none; border: 1px solid var(--border); border-radius: 8px;
@@ -116,7 +118,7 @@ code {
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 0.78rem 1.35rem; border-radius: 10px; font-weight: 600; font-size: 0.92rem;
-  border: 1px solid transparent; transition: transform 0.16s, background 0.16s, border-color 0.16s;
+  border: 1px solid transparent; white-space: nowrap; transition: transform 0.16s, background 0.16s, border-color 0.16s;
   cursor: pointer;
 }
 .btn:hover { transform: translateY(-1px); }
@@ -130,13 +132,14 @@ code {
 
 /* Hero */
 .hero { padding: 5.2rem 0 4.2rem; }
-.hero-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 3rem; align-items: center; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 3rem; align-items: center; }
+.hero-copy, .hero-visual, .install-card, .card, .arch-card, .preset-card, .table-wrap { min-width: 0; }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 10px;
   font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em;
   color: var(--amber); margin-bottom: 1.1rem;
 }
-.eyebrow-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+.eyebrow-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px var(--amber); }
 .hero h1 {
   margin: 0 0 1.1rem; font-size: clamp(2.4rem, 5vw, 3.8rem);
   line-height: 1.08; letter-spacing: -0.03em; font-weight: 800;
@@ -286,25 +289,46 @@ code {
 .footer-links { display: flex; gap: 1.4rem; }
 .footer-links a:hover { color: var(--amber); }
 
-@media (max-width: 960px) {
-  .hero-grid, .install-grid { grid-template-columns: 1fr; }
+@media (max-width: 980px) {
+  .hero { padding: 3.25rem 0 3rem; }
+  .hero-grid, .install-grid { grid-template-columns: minmax(0, 1fr); gap: 2.2rem; }
+  .hero-copy { text-align: center; max-width: 640px; margin-inline: auto; }
+  .hero-lead { margin-inline: auto; }
+  .hero-cta { justify-content: center; }
   .feature-grid, .arch-grid, .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero-stats { grid-template-columns: repeat(2, 1fr); }
+  .hero-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pipeline-arrow { display: none; }
-}
-@media (max-width: 720px) {
   .nav-links {
-    display: none; position: absolute; top: 68px; left: 0; right: 0;
-    background: rgba(7, 8, 11, 0.96); border-bottom: 1px solid var(--border);
-    flex-direction: column; padding: 1rem 1.5rem; gap: 0.9rem;
+    display: none; position: absolute; top: 100%; left: 0; right: 0;
+    background: rgba(7, 8, 11, 0.96); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border-bottom: 1px solid var(--border); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+    flex-direction: column; padding: 0.75rem 1.25rem 1rem; gap: 0.2rem;
   }
   .nav-links.open { display: flex; }
+  .nav-links a { padding: 0.65rem 0.25rem; font-size: 0.95rem; }
   .menu-toggle { display: flex; }
-  .emblem-stage { width: 290px; height: 290px; }
-  .hero-emblem { width: 220px; height: 220px; border-radius: 44px; }
+}
+@media (max-width: 720px) {
+  .ambient-orb { width: 320px; height: 320px; opacity: 0.3; filter: blur(68px); }
+  .ambient-cursor { display: none; }
+  .container { width: min(1200px, calc(100% - 1.5rem)); }
+  .nav-inner { min-height: 60px; }
+  .brand-icon { width: 30px; height: 30px; }
+  .brand-by { display: none; }
+  .nav-actions .btn-sm { padding: 0.44rem 0.8rem; font-size: 0.8rem; }
+  .eyebrow { max-width: 100%; flex-wrap: wrap; justify-content: center; text-align: center; line-height: 1.45; }
+  .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .emblem-stage { width: 260px; height: 260px; margin-bottom: 1.2rem; }
+  .hero-emblem { width: 200px; height: 200px; border-radius: 42px; }
+  .pipeline-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
+  .tier-table th, .tier-table td { padding: 0.75rem 0.8rem; font-size: 0.85rem; }
+  .footer-inner { flex-direction: column; text-align: center; }
+  .footer-links { justify-content: center; flex-wrap: wrap; }
 }
 @media (max-width: 620px) {
-  .feature-grid, .arch-grid, .preset-grid { grid-template-columns: 1fr; }
+  .feature-grid, .arch-grid, .preset-grid { grid-template-columns: minmax(0, 1fr); }
+  .hero-cta .btn { width: 100%; }
+  .install-card { padding: 1.2rem; }
 }
 
 /* AEX Ecosystem 6-Project Symmetrical Grid (3x2 Desktop / 2x3 Tablet / 1x6 Mobile) */
