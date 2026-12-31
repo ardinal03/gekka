@@ -115,7 +115,7 @@ jobs:
           ls -lh release-dist/
 
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gekka-release-${{ steps.meta.outputs.tag }}
           path: release-dist/
