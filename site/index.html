@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gekka v1.0.0 — Samsung Galaxy S25 Ultra Offline Film &amp; 3D LUT Camera</title>
+  <title>Gekka — Samsung Galaxy S25 Ultra Offline Film &amp; 3D LUT Camera</title>
   <meta
     name="description"
     content="Offline film and digicam camera app calibrated for Samsung Galaxy S25 Ultra and Galaxy flagships — 17 bundled 3D LUTs, OpenGL ES 3.2 halation, 4K 60fps Live-LUT video, and Re-Preset Photo Editor. Zero cloud, zero GPS leaks."
@@ -12,12 +12,11 @@
     name="keywords"
     content="samsung, s25-ultra, samsung-s25-ultra-camera, galaxy-s25-ultra, android, camera, camera2, opengl-es, 3d-lut, cube-lut, film-presets, jetpack-compose, kotlin, offline-camera, halation, live-lut-video, photo-editor, gekka, aex"
   />
-  <meta name="theme-color" content="#07080b" />
+  <meta name="theme-color" content="#070a10" />
   <link rel="canonical" href="https://ardinal03.github.io/gekka/" />
 
-  <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Gekka v1.0.0 — Samsung Galaxy S25 Ultra Offline Film &amp; 3D LUT Camera" />
+  <meta property="og:title" content="Gekka — Samsung Galaxy S25 Ultra Offline Film &amp; 3D LUT Camera" />
   <meta
     property="og:description"
     content="Calibrated for Samsung Galaxy S25 Ultra: 17 film and 2000s digicam 3D .cube LUTs, multi-pass optical halation, 4K 60fps Live-LUT video, and Re-Preset Photo Editor. 100% offline, zero GPS."
@@ -28,7 +27,7 @@
   <meta property="og:image:height" content="640" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Gekka v1.0.0 — Samsung Galaxy S25 Ultra 3D LUT Camera" />
+  <meta name="twitter:title" content="Gekka — Samsung Galaxy S25 Ultra 3D LUT Camera" />
   <meta
     name="twitter:description"
     content="Offline film and digicam camera for Samsung Galaxy S25 Ultra &amp; Galaxy flagships with live 17³ 3D LUTs and 4K 60fps video."
@@ -43,19 +42,18 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Gekka",
-    "softwareVersion": "1.0.0",
     "operatingSystem": "Android 12+ (API 31+)",
     "applicationCategory": "PhotographyApplication",
     "license": "https://www.gnu.org/licenses/gpl-3.0.en.html",
     "url": "https://ardinal03.github.io/gekka/",
-    "downloadUrl": "https://github.com/ardinal03/gekka/releases/tag/v1.0.0",
+    "downloadUrl": "https://github.com/ardinal03/gekka/releases/latest",
     "description": "100% offline native Android film & digicam camera app calibrated for Samsung Galaxy S25 Ultra with 17 bundled 3D .cube LUTs, OpenGL ES 3.2 optical halation, 4K 60fps Live-LUT video, and Gallery Re-Preset Editor."
   }
   </script>
@@ -64,389 +62,467 @@
   <div class="ambient-canvas" aria-hidden="true">
     <span class="ambient-orb orb-1"></span>
     <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
     <span class="ambient-cursor" id="ambient-cursor"></span>
     <div class="bg-dot-grid"></div>
     <svg class="bg-geometric" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
-      <g stroke="rgba(229, 169, 59, 0.10)" stroke-width="1">
-        <circle cx="1080" cy="410" r="210" />
-        <circle class="geo-ring-spin" cx="1080" cy="410" r="330" stroke-dasharray="6 10" stroke="rgba(229, 169, 59, 0.16)" />
-        <circle cx="1080" cy="410" r="460" stroke="rgba(255, 255, 255, 0.05)" />
+      <g stroke="rgba(148, 163, 184, 0.11)" stroke-width="1">
+        <circle cx="1050" cy="430" r="210" />
+        <circle class="geo-ring-spin" cx="1050" cy="430" r="325" stroke-dasharray="5 9" stroke="rgba(130, 182, 255, 0.15)" />
+        <circle cx="1050" cy="430" r="450" stroke="rgba(148, 163, 184, 0.065)" />
+        <line x1="0" y1="760" x2="1440" y2="140" stroke="rgba(148, 163, 184, 0.055)" />
+      </g>
+      <g stroke="rgba(148, 163, 184, 0.28)" stroke-width="1.2" stroke-linecap="round">
+        <path d="M112 162v12M106 168h12" />
+        <path d="M336 610v12M330 616h12" />
+        <path d="M784 162v12M778 168h12" />
+        <path d="M1232 274v12M1226 280h12" />
+        <path d="M1008 722v12M1002 728h12" />
+      </g>
+      <g fill="rgba(148, 163, 184, 0.22)">
+        <rect x="668" y="388" width="5" height="5" transform="rotate(45 670.5 390.5)" />
+        <rect x="220" y="388" width="5" height="5" transform="rotate(45 222.5 390.5)" />
+        <rect x="1340" y="612" width="5" height="5" transform="rotate(45 1342.5 614.5)" />
       </g>
     </svg>
   </div>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
+  <!-- Sticky Glass Top Navigation -->
   <header class="site-header">
     <div class="container nav-inner">
       <a href="#" class="brand" aria-label="Gekka Home">
         <img src="assets/icon-512.png" alt="" class="brand-icon" width="34" height="34" />
-        <span class="brand-name">Gekka <span class="brand-by">by AEX</span></span>
+        <span class="brand-name">Gekka</span>
       </a>
 
       <nav class="nav-links" id="nav-links" aria-label="Primary">
         <a href="#presets">Film Stocks</a>
-        <a href="#features">Photo &amp; Video</a>
-        <a href="#engine">Optical Engine</a>
-        <a href="#devices">Galaxy Tiers</a>
-        <a href="#install">Install</a>
-        <a href="#ecosystem">Ecosystem</a>
+        <a href="#workflow">How It Works</a>
+        <a href="#devices">Devices</a>
+        <a href="https://github.com/ardinal03/gekka" target="_blank" rel="noopener">GitHub</a>
       </nav>
 
-      <div class="nav-actions">
-        <a class="btn btn-sm btn-primary" href="https://github.com/ardinal03/gekka/releases/latest" target="_blank" rel="noopener">Download v1.0.0</a>
-        <button
-          type="button"
-          class="menu-toggle"
-          id="menu-toggle"
-          aria-label="Toggle navigation menu"
-          aria-expanded="false"
-          aria-controls="nav-links"
-        >
-          <span class="menu-bar" aria-hidden="true"></span>
-          <span class="menu-bar" aria-hidden="true"></span>
-          <span class="menu-bar" aria-hidden="true"></span>
-        </button>
-      </div>
+      <button
+        type="button"
+        class="menu-toggle"
+        id="menu-toggle"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="nav-links"
+      >
+        <span class="menu-bar" aria-hidden="true"></span>
+        <span class="menu-bar" aria-hidden="true"></span>
+        <span class="menu-bar" aria-hidden="true"></span>
+      </button>
     </div>
   </header>
 
   <main id="main-content">
     <!-- Hero -->
-    <section class="hero">
+    <section class="hero" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow">
-            <span class="eyebrow-dot"></span>
-            <span>AEX ECOSYSTEM · v1.0.0 · ANDROID 12+ · 100% OFFLINE</span>
-          </div>
-          <h1>Point, Shoot,<br /><span class="accent">Keep the Vibe.</span></h1>
-          <p class="hero-lead">
-            A 100% offline film and digicam camera studio calibrated for
-            <strong>Samsung Galaxy S25 Ultra</strong> and Galaxy flagships. Shoot with 17 bundled
-            <code>17³</code> 3D LUTs, multi-pass halation, 4K 60fps Live-LUT video, and a
-            straightforward Re-Preset Editor. Zero cloud, zero accounts, zero GPS leaks.
+          <h1 id="hero-title" class="hero-title">
+            Shoot
+            <span class="device-rotator" id="device-rotator">
+              <span class="rotator-item is-active">analog</span>
+              <span class="rotator-item" aria-hidden="true">cinema</span>
+            </span>
+            color straight out of <span class="text-gradient">your Galaxy.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            An offline camera studio calibrated for Samsung Galaxy S25 Ultra and Galaxy flagships—17 bundled 3D LUTs, live 4K 60fps video, and zero cloud accounts.
           </p>
 
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="https://github.com/ardinal03/gekka/releases/latest" target="_blank" rel="noopener">
-              Download Signed APK
+          <div class="hero-actions">
+            <a
+              class="btn btn-primary"
+              href="https://github.com/ardinal03/gekka/releases/latest"
+              target="_blank"
+              rel="noopener"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+              </svg>
+              <span>Download APK</span>
             </a>
-            <a class="btn btn-secondary" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/gekka" target="_blank" rel="noopener">
-              Add to Obtainium
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/ardinal03/gekka"
+              target="_blank"
+              rel="noopener"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+              <span>View on GitHub</span>
             </a>
-            <a class="btn btn-ghost" href="https://github.com/ardinal03/gekka" target="_blank" rel="noopener">
-              View Source on GitHub
-            </a>
-          </div>
-
-          <div class="hero-stats">
-            <div class="stat">
-              <span class="stat-val">17</span>
-              <span class="stat-label">Bundled 3D LUTs</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">4K 60</span>
-              <span class="stat-label">Live-LUT MP4</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">0 B</span>
-              <span class="stat-label">Network Traffic</span>
-            </div>
-            <div class="stat">
-              <span class="stat-val">GPL-3.0</span>
-              <span class="stat-label">Open Source</span>
-            </div>
           </div>
         </div>
 
         <div class="hero-visual">
-          <div class="emblem-stage">
-            <div class="emblem-ring ring-outer"></div>
-            <div class="emblem-ring ring-mid"></div>
-            <img src="assets/icon-512.png" alt="Gekka Golden Gecko-Iris Aperture Lens Emblem" class="hero-emblem" width="340" height="340" />
-            <div class="stage-caption">
-              <span class="mono">com.aex.gekka</span>
-              <span>·</span>
-              <span class="mono">DCIM/Gekka</span>
+          <div class="hero-stage" id="hero-stage">
+            <div class="hero-stage-glow" aria-hidden="true"></div>
+            <div class="hero-stage-plane">
+              <div class="lens-showcase">
+                <span class="lens-ring lens-ring--outer" aria-hidden="true"></span>
+                <span class="lens-ring lens-ring--inner" aria-hidden="true"></span>
+                <span class="device-float">
+                  <span class="lens-frame">
+                    <img
+                      src="assets/icon-512.png"
+                      alt="Gekka optical aperture lens emblem"
+                      width="360"
+                      height="360"
+                      decoding="async"
+                      fetchpriority="high"
+                    />
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive 17 Film Stocks Catalog -->
-    <section class="section" id="presets">
+    <!-- Film & Digicam Catalog -->
+    <section class="presets-section" id="presets" aria-labelledby="presets-title">
       <div class="container">
-        <div class="section-head">
-          <span class="section-kicker">FILM &amp; DIGICAM CATALOG</span>
-          <h2>17 Bundled <code>17³</code> 3D LUT Presets</h2>
-          <p>
-            Every built-in preset pairs a bundled <code>.cube</code> film LUT with its own optical
-            glow (CineStill red halation, Black Pro-Mist, golden bloom, neon mist) and 2-octave
-            silver-halide grain.
+        <div class="section-head" data-reveal>
+          <p class="section-eyebrow">17 BUNDLED 3D LUTS</p>
+          <h2 id="presets-title" class="section-title">
+            Pick a stock, <span class="text-gradient">shoot the scene.</span>
+          </h2>
+          <p class="section-subtitle">
+            Every built-in preset pairs a bundled 3D LUT with matched optical halation and two-octave film grain—switch looks in real time with zero render delay.
           </p>
         </div>
 
-        <div class="filter-bar" role="tablist" aria-label="Filter presets by category">
-          <button class="filter-btn active" data-filter="picks" role="tab" aria-selected="true">Daily Picks (5)</button>
-          <button class="filter-btn" data-filter="all" role="tab" aria-selected="false">All 17 Stocks</button>
-          <button class="filter-btn" data-filter="analog" role="tab" aria-selected="false">Analog (7)</button>
-          <button class="filter-btn" data-filter="ccd" role="tab" aria-selected="false">2000s Digicam (5)</button>
-          <button class="filter-btn" data-filter="modern" role="tab" aria-selected="false">Modern (5)</button>
+        <div class="preset-tabs" role="tablist" aria-label="Filter film stocks" data-reveal>
+          <button type="button" class="preset-tab is-active" data-filter="picks" role="tab" aria-selected="true">Daily Picks</button>
+          <button type="button" class="preset-tab" data-filter="analog" role="tab" aria-selected="false">Analog</button>
+          <button type="button" class="preset-tab" data-filter="ccd" role="tab" aria-selected="false">2000s</button>
+          <button type="button" class="preset-tab" data-filter="modern" role="tab" aria-selected="false">Modern</button>
+          <button type="button" class="preset-tab" data-filter="all" role="tab" aria-selected="false">All 17</button>
         </div>
 
-        <div class="preset-grid" id="preset-grid"></div>
+        <div class="preset-grid" id="preset-grid" data-reveal></div>
       </div>
     </section>
 
-    <!-- Photo, Video & Editor Highlights -->
-    <section class="section section-alt" id="features">
+    <!-- Interactive 3-Node Optical Workflow -->
+    <section class="arch-section" id="workflow" aria-labelledby="workflow-title">
       <div class="container">
-        <div class="section-head">
-          <span class="section-kicker">PHOTO · VIDEO · STUDIO</span>
-          <h2>Simple on the Surface, Serious Underneath</h2>
-          <p>
-            Skip the wall of camera jargon. Four plain sliders
-            (<em>Intensity, Bright/Dark, Warm/Cool, Crisp/Soft</em>) and three optical FX toggles
-            (<em>Grain, Glow, Date</em>) handle everyday shooting, while full manual Mode Pro sits
-            quietly inside <code>Settings &gt; Advanced &amp; Lab</code>.
+        <div class="section-head" data-reveal>
+          <p class="section-eyebrow">HOW IT WORKS</p>
+          <h2 id="workflow-title" class="section-title">
+            One shader pipeline, <span class="text-gradient">every frame identical.</span>
+          </h2>
+          <p class="section-subtitle">
+            Live viewfinder preview, still captures, 4K 60fps video, and the built-in photo editor all run the exact same OpenGL ES 3.2 color math.
           </p>
         </div>
 
-        <div class="feature-grid">
-          <article class="card">
-            <div class="card-tag">PHOTO ENGINE</div>
-            <h3>Adaptive 6-Lens Zoom Rail</h3>
-            <p>
-              Runtime-probed vertical rail (<code>0.6x · 1x · 1.5x Street · 3x · 5x · 10x</code>) with
-              tactile X-axis haptic detents, 5 classic ratios (<code>4:3 · 3:2 · 1:1 · 9:16 · Full</code>),
-              long-press AE/AF Lock, backlit Face Metering, optical Waterpass, and S25U Night/Portrait Extensions.
-            </p>
-          </article>
+        <div class="arch-stage" id="workflow-stage" data-reveal>
+          <div class="arch-topology" role="tablist" aria-label="Gekka workflow modes">
+            <button
+              type="button"
+              class="arch-node is-selected"
+              role="tab"
+              data-stage-node="photo"
+              aria-selected="true"
+            >
+              <span class="node-icon node-icon--amber" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">Photo Mode</span>
+                <span class="node-sub">6-Lens Rail &amp; Optical FX</span>
+              </span>
+            </button>
 
-          <article class="card">
-            <div class="card-tag">LIVE-LUT VIDEO</div>
-            <h3>4K 60fps Real-Time Graded MP4</h3>
-            <p>
-              Dual-renders every camera frame through identical GLSL 3D LUT shaders straight into
-              <code>MediaRecorder</code> with zero post-render wait — plus fused OIS+EIS Preview Stabilization,
-              1-tap Torch, Pause &amp; Resume, Flip Front↔Back while paused, and mid-REC Live-LUT Snapshots.
-            </p>
-          </article>
+            <div class="arch-link" aria-hidden="true">
+              <span class="link-track">
+                <span class="packet-dot"></span>
+                <span class="packet-dot packet-dot--return"></span>
+              </span>
+            </div>
 
-          <article class="card">
-            <div class="card-tag">RE-PRESET STUDIO</div>
-            <h3>Gallery, Photo Editor &amp; Lossless Trim</h3>
-            <p>
-              Circular reveal <code>DCIM/Gekka</code> gallery with inline video playback, 1-tap 4K Frame Grab,
-              and <strong>&lt;0.5s lossless Video Trim + Mute</strong>. Non-destructive Photo Editor adds
-              120Hz split-wipe, 30-step Undo/Redo, 4 Signature Frames, and zero-black-corner Straighten &amp; Crop.
-            </p>
-          </article>
+            <button
+              type="button"
+              class="arch-node"
+              role="tab"
+              data-stage-node="video"
+              aria-selected="false"
+            >
+              <span class="node-icon node-icon--cyan" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2.5" y="5" width="14" height="14" rx="2.5" />
+                  <path d="m16.5 10 5-3v10l-5-3" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">4K 60fps Video</span>
+                <span class="node-sub">Live-Graded MP4</span>
+              </span>
+            </button>
 
-          <article class="card">
-            <div class="card-tag">ANTI-FAIL SHOOTING</div>
-            <h3>Built for Everyday Perfection</h3>
-            <p>
-              Default-ON Selfie Mirror (before Date Stamp &amp; Frame so text stays readable), warm softbox
-              Selfie Screen Flash, opt-in <code>DCIM/Gekka/Originals</code> clean backup, <code>-0.3 EV</code>
-              daylight balance, anti-oversharpening (<code>EDGE_MODE_OFF</code>), and gentle bilingual Smart Hints.
-            </p>
-          </article>
+            <div class="arch-link" aria-hidden="true">
+              <span class="link-track">
+                <span class="packet-dot"></span>
+                <span class="packet-dot packet-dot--return"></span>
+              </span>
+            </div>
 
-          <article class="card">
-            <div class="card-tag">OPTICAL FX &amp; FRAMES</div>
-            <h3>Quartz Date &amp; 4 Editorial Frames</h3>
-            <p>
-              Retro layered phosphor quartz-LED date stamp (<code>'26 12 31</code>) plus 1-tap Signature
-              Frames (<code>White</code>, <code>Black</code>, warm-cream <code>Polaroid</code>, and sprocket
-              <code>35mm Film</code>) — independently combinable on capture or in the Photo Editor.
-            </p>
-          </article>
+            <button
+              type="button"
+              class="arch-node"
+              role="tab"
+              data-stage-node="studio"
+              aria-selected="false"
+            >
+              <span class="node-icon node-icon--green" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                  <circle cx="9" cy="9" r="1.5" />
+                  <path d="m21 15-5-5L5 21" />
+                </svg>
+              </span>
+              <span class="node-copy">
+                <span class="node-title">Re-Preset Studio</span>
+                <span class="node-sub">Editor &amp; Lossless Trim</span>
+              </span>
+            </button>
+          </div>
 
-          <article class="card">
-            <div class="card-tag">STRICT PRIVACY</div>
-            <h3>Zero Internet. Zero GPS. Zero Bloat.</h3>
-            <p>
-              No <code>INTERNET</code> permission, no <code>READ_MEDIA_*</code> storage scan (uses Android
-              System Photo Picker &amp; scoped MediaStore), zero analytics/crash SDKs, and guaranteed
-              GPS EXIF tag stripping on every saved photograph.
-            </p>
-          </article>
+          <div class="arch-detail" id="stage-detail" role="tabpanel">
+            <div class="arch-detail-copy">
+              <span class="detail-kicker" id="stage-detail-kicker">PHOTO MODE</span>
+              <h3 class="detail-title" id="stage-detail-title">Fast point-and-shoot framing without over-sharpened phone artifacts</h3>
+              <p class="detail-desc" id="stage-detail-desc">
+                Tap to meter, long-press to lock focus, and swipe along a haptic zoom rail probed directly from your phone's lenses. Hardware edge sharpening stays off so film grain and optical glow stay natural.
+              </p>
+            </div>
+            <ul class="detail-highlights" id="stage-detail-highlights">
+              <li>Adaptive 0.6x–10x lens rail with five classic aspect ratios</li>
+              <li>Optical horizon waterpass, backlit face metering, and selfie screen flash</li>
+              <li>Opt-in clean Originals backup saved neatly in DCIM/Gekka</li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Optical Pipeline & 4-Module Architecture -->
-    <section class="section" id="engine">
+    <!-- 2x2 Craft & Privacy Cards -->
+    <section class="principles-section" id="craft" aria-labelledby="craft-title">
       <div class="container">
-        <div class="section-head">
-          <span class="section-kicker">SINGLE-SOURCE GLSL ES 3.00 · CLEAN ARCHITECTURE</span>
-          <h2>100% WYSIWYG Color Pipeline</h2>
-          <p>
-            Viewfinder preview, ~12MP photo development, 4K 60fps Live-LUT video recording, and the
-            Gallery Re-Preset Editor compile the exact same <code>ShaderSources.kt</code> shader math.
+        <div class="section-head" data-reveal>
+          <p class="section-eyebrow">BUILT FOR DAILY SHOOTING</p>
+          <h2 id="craft-title" class="section-title">
+            Simple controls, <span class="text-gradient">zero cloud noise.</span>
+          </h2>
+          <p class="section-subtitle">
+            Four plain sliders handle everyday shooting while full manual Mode Pro and custom .cube LUT import stay neatly out of your way in Settings.
           </p>
         </div>
 
-        <div class="pipeline-box">
-          <div class="pipeline-step"><span>01</span><strong>sRGB Linearize</strong><small>Explicit color space</small></div>
-          <div class="pipeline-arrow">→</div>
-          <div class="pipeline-step"><span>02</span><strong>17³ 3D LUT</strong><small>Trilinear GL_TEXTURE_3D</small></div>
-          <div class="pipeline-arrow">→</div>
-          <div class="pipeline-step"><span>03</span><strong>AgX Roll-Off</strong><small>Filmic highlights + skin guard</small></div>
-          <div class="pipeline-arrow">→</div>
-          <div class="pipeline-step"><span>04</span><strong>1/8-Res Halation</strong><small>Multi-pass glow FBO</small></div>
-          <div class="pipeline-arrow">→</div>
-          <div class="pipeline-step"><span>05</span><strong>Silver Grain + CA</strong><small>2-octave emulsion &amp; cos⁴</small></div>
-        </div>
+        <div class="arch-security-grid" data-reveal>
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Zero Internet, Zero GPS</h3>
+            </div>
+            <p class="security-card-desc">
+              No internet permission, no background gallery scans, and zero analytics SDKs. Every saved JPEG has its GPS EXIF coordinates stripped automatically.
+            </p>
+          </article>
 
-        <div class="arch-grid">
-          <div class="arch-card">
-            <span class="mono arch-mod">:domain</span>
-            <p>Pure Kotlin JVM models, policies, <code>.cube</code> parser, crop &amp; aspect math, Use Cases, and repository/gateway contracts.</p>
-          </div>
-          <div class="arch-card">
-            <span class="mono arch-mod">:data</span>
-            <p>DataStore preferences, atomic JSON preset store, scoped <code>DCIM/Gekka</code> MediaStore, EXIF GPS stripper, Signature Frame, and lossless <code>VideoTrimmer</code>.</p>
-          </div>
-          <div class="arch-card">
-            <span class="mono arch-mod">:engine</span>
-            <p>Adaptive Camera2 HAL, Extensions, OpenGL ES 3.2 shaders &amp; Halation FBO, <code>LiveLutVideoRecorder</code>, Thermal monitor, and 140ms optical shutter PCM.</p>
-          </div>
-          <div class="arch-card">
-            <span class="mono arch-mod">:app</span>
-            <p>Zero-pill Jetpack Compose UI, Activities, ViewModels, manual DI (<code>GekkaAppContainer</code>), and full EN/ID Per-App Language resources.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--cyan" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Four Plain Sliders</h3>
+            </div>
+            <p class="security-card-desc">
+              Adjust Intensity, Bright/Dark, Warm/Cool, and Crisp/Soft without wading through technical jargon—or unlock ISO, shutter speed, focus, and white balance in Advanced Settings.
+            </p>
+          </article>
 
-    <!-- 3-Tier Galaxy Compatibility -->
-    <section class="section section-alt" id="devices">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-kicker">RUNTIME HARDWARE PROBING</span>
-          <h2>3-Tier Device Calibration</h2>
-        </div>
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--blue" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2.5" />
+                  <rect x="7" y="7" width="10" height="8" rx="1" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">Quartz Date &amp; Four Frames</h3>
+            </div>
+            <p class="security-card-desc">
+              Add a layered phosphor quartz-LED date stamp and finish shots with White, Black, Polaroid, or 35mm Film frames right at capture or later in the Photo Editor.
+            </p>
+          </article>
 
-        <div class="table-wrap">
-          <table class="tier-table">
-            <thead>
-              <tr>
-                <th>Tier</th>
-                <th>Devices</th>
-                <th>Calibrated Experience</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><span class="badge badge-gold">Tier 1 · Hero</span></td>
-                <td><strong>Samsung Galaxy S25 Ultra</strong> (<code>SM-S938*</code>)</td>
-                <td>Full 6-lens rail (<code>0.6x–10x</code>), <code>4K 60fps</code> Live-LUT, Camera2 Night/Portrait Extensions, fused OIS+EIS <code>PREVIEW_STABILIZATION</code>, X-axis linear haptics.</td>
-              </tr>
-              <tr>
-                <td><span class="badge badge-silver">Tier 2 · Verified</span></td>
-                <td>Samsung Galaxy S22–S25, Z Fold &amp; Z Flip</td>
-                <td>Adaptive multi-lens discovery, hardware-probed AVC video qualities, Camera2 Extensions &amp; OIS/EIS stabilization.</td>
-              </tr>
-              <tr>
-                <td><span class="badge badge-muted">Tier 3 · Standard</span></td>
-                <td>Any Android 12+ (<code>API 31+</code>) Camera2 + GLES 3.2 device</td>
-                <td>Graceful Standard Mode with hardware-honest lens, flash, stabilization, and video quality probing.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Install & Verify -->
-    <section class="section" id="install">
-      <div class="container">
-        <div class="section-head">
-          <span class="section-kicker">GET GEKKA v1.0.0</span>
-          <h2>Install &amp; Verify Integrity</h2>
-          <p>Download the signed Release APK directly from GitHub Releases or track automatic updates via Obtainium.</p>
-        </div>
-
-        <div class="install-grid">
-          <div class="install-card">
-            <h3>1. Direct Signed APK</h3>
-            <p>Download <code>gekka-v1.0.0-release.apk</code> from GitHub Releases and verify its checksum before installing:</p>
-            <pre><code>sha256sum -c SHA256SUMS.txt</code></pre>
-            <a class="btn btn-primary btn-sm" href="https://github.com/ardinal03/gekka/releases/latest" target="_blank" rel="noopener">Open GitHub Releases</a>
-          </div>
-          <div class="install-card">
-            <h3>2. Automatic Updates via Obtainium</h3>
-            <p>Keep Gekka updated directly from signed GitHub Releases with zero Play Store dependency:</p>
-            <pre><code>https://github.com/ardinal03/gekka</code></pre>
-            <a class="btn btn-secondary btn-sm" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/gekka" target="_blank" rel="noopener">One-Tap Add to Obtainium</a>
-          </div>
+          <article class="security-card">
+            <div class="security-card-head">
+              <span class="security-icon security-icon--indigo" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+              </span>
+              <h3 class="security-card-title">True Optical Halation</h3>
+            </div>
+            <p class="security-card-desc">
+              Multi-pass 1/8-resolution glow FBO paired with AgX highlight roll-off, skin-tone protection, and two-octave silver grain—rendered live on the GPU.
+            </p>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- AEX Ecosystem -->
-    <section class="section section-alt" id="ecosystem">
+    <!-- 3-Tier Device Support -->
+    <section class="devices-section" id="devices" aria-labelledby="devices-title">
       <div class="container">
-        <div class="section-head">
-          <span class="section-kicker"><a href="https://ardinal03.github.io/" target="_blank" rel="noopener">AEX ECOSYSTEM · ARDINAL03.GITHUB.IO</a></span>
-          <h2>More Local-First Tools by ardinal03</h2>
-          <p>Small, focused utilities for Android and Ubuntu GNOME that stay off the cloud and out of your way — headlined by <strong>Gekka</strong>.</p>
+        <div class="section-head" data-reveal>
+          <p class="section-eyebrow">HARDWARE CALIBRATION</p>
+          <h2 id="devices-title" class="section-title">
+            Tuned for <span class="text-gradient">Galaxy flagships.</span>
+          </h2>
+          <p class="section-subtitle">
+            Gekka probes physical lenses, stabilization, and video encoders at runtime so every supported phone shows only what its hardware can genuinely sustain.
+          </p>
         </div>
 
-        <div class="eco-grid">
-          <a class="eco-card eco-current eco-featured" href="https://ardinal03.github.io/gekka/">
-            <span class="card-tag">THIS PROJECT · ACTIVE DEVELOPMENT</span>
-            <h3>Gekka</h3>
-            <p>100% offline film and digicam camera studio with 17 bundled 3D LUTs and 4K 60fps Live-LUT video for Galaxy flagships.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexdeck/" target="_blank" rel="noopener">
-            <span class="card-tag">CONTROL DECK · GO + KOTLIN</span>
-            <h3>AEXDeck</h3>
-            <p>Turn a spare Android phone or tablet into a local Wi-Fi control deck for Ubuntu GNOME.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexfan/" target="_blank" rel="noopener">
-            <span class="card-tag">LINUX THERMAL · PYTHON + GTK4</span>
-            <h3>AEXFan</h3>
-            <p>Linear ACPI EC fan curves, thermal guard daemon, and native GTK4 dashboard for HP OMEN on Linux.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aexpack/" target="_blank" rel="noopener">
-            <span class="card-tag">UBUNTU CLEANUP · PYTHON + GTK4</span>
-            <h3>AEXPack</h3>
-            <p>Expose hidden Snap, APT, and Flatpak storage bloat on Ubuntu GNOME and clean it safely.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aextube/" target="_blank" rel="noopener">
-            <span class="card-tag">ANDROID TV · KOTLIN + MEDIA3</span>
-            <h3>AEXTube</h3>
-            <p>6 MB client-only IPTV player for Android TV and 1 GB RAM STBs with LAN QR playlist upload.</p>
-          </a>
-          <a class="eco-card" href="https://ardinal03.github.io/aextv/" target="_blank" rel="noopener">
-            <span class="card-tag">CUSTOM TV OS · KOTLIN + C</span>
-            <h3>AEX TV OS</h3>
-            <p>Fast, ad-free custom Android TV OS built to revive legacy 1 GB RAM set-top boxes (ZTE B860H v1.1).</p>
-          </a>
+        <div class="tier-list">
+          <article class="tier-row" data-reveal>
+            <div class="tier-head">
+              <p class="tier-kicker tier-kicker--gold">TIER 1 · HERO DEVICE</p>
+              <h3 class="tier-name">Samsung Galaxy S25 Ultra</h3>
+              <p class="tier-model">SM-S938*</p>
+            </div>
+            <p class="tier-desc">
+              Full 6-lens zoom rail (0.6x to 10x), real-time 4K 60fps Live-LUT video, Camera2 Night and Portrait extensions, fused OIS+EIS preview stabilization, and X-axis linear haptics.
+            </p>
+          </article>
+
+          <article class="tier-row" data-reveal>
+            <div class="tier-head">
+              <p class="tier-kicker">TIER 2 · VERIFIED GALAXY</p>
+              <h3 class="tier-name">Galaxy S22–S25, Z Fold &amp; Z Flip</h3>
+              <p class="tier-model">One UI · Android 12+</p>
+            </div>
+            <p class="tier-desc">
+              Adaptive runtime multi-lens discovery, hardware-probed AVC video resolutions and frame rates, Camera2 extensions, and OIS/EIS stabilization.
+            </p>
+          </article>
+
+          <article class="tier-row" data-reveal>
+            <div class="tier-head">
+              <p class="tier-kicker tier-kicker--muted">TIER 3 · STANDARD</p>
+              <h3 class="tier-name">Any Android 12+ Phone</h3>
+              <p class="tier-model">Camera2 + OpenGL ES 3.2</p>
+            </div>
+            <p class="tier-desc">
+              Clean Standard Mode with hardware-honest lens, flash, stabilization, and encoder probing across all 17 bundled 3D LUTs and the Re-Preset Studio.
+            </p>
+          </article>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <img src="assets/icon-512.png" alt="" width="24" height="24" />
-        <span><strong>Gekka</strong> · GPL-3.0 · Copyright (c) 2026 <a href="https://github.com/ardinal03" target="_blank" rel="noopener">ardinal03</a> (AEX Ecosystem)</span>
+  <footer class="site-footer" id="site-footer">
+    <div class="container">
+      <div class="footer-cta" data-reveal>
+        <p class="section-eyebrow">GET GEKKA</p>
+        <h2 class="footer-cta-title">
+          Point, shoot, <span class="text-gradient">keep the vibe.</span>
+        </h2>
+        <p class="footer-cta-desc">
+          Install the signed Release APK directly from GitHub, or track automatic updates with Obtainium—no Play Store account required.
+        </p>
+        <div class="footer-cta-actions">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/ardinal03/gekka/releases/latest"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+            </svg>
+            <span>Download APK</span>
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ardinal03/gekka"
+            target="_blank"
+            rel="noopener"
+          >
+            <span>Add to Obtainium</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7M7 7h10v10" />
+            </svg>
+          </a>
+        </div>
+        <p class="footer-eco-link">
+          <a href="https://ardinal03.github.io/" target="_blank" rel="noopener">Explore more apps in AEX Ecosystem &rarr;</a>
+        </p>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/ardinal03/gekka" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/ardinal03/gekka/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/ardinal03/gekka/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-        <a href="https://github.com/ardinal03/gekka/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+
+      <div class="footer-bar">
+        <a href="#" class="footer-brand" aria-label="Gekka Home">
+          <img src="assets/icon-512.png" alt="" width="24" height="24" class="footer-brand-icon" />
+          <span class="footer-brand-name">Gekka</span>
+        </a>
+
+        <span class="footer-copy">&copy; 2026 ardinal03</span>
       </div>
     </div>
   </footer>
 
-  <script src="app.js"></script>
+  <!-- Floating Quick-Action Dock -->
+  <div class="floating-dock" id="floating-dock" role="region" aria-label="Quick actions" aria-hidden="true" inert>
+    <a class="dock-link" href="https://github.com/ardinal03/gekka" target="_blank" rel="noopener" aria-label="View Gekka on GitHub">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+      </svg>
+      <span class="dock-label">GitHub</span>
+    </a>
+
+    <a class="dock-download" href="https://github.com/ardinal03/gekka/releases/latest" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" />
+      </svg>
+      <span>Download</span>
+    </a>
+  </div>
+
+  <div class="viewport-bottom-fade" id="viewport-bottom-fade" aria-hidden="true"></div>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>
