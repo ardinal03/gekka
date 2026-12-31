@@ -1,5 +1,5 @@
 const PRESETS = [
-  { id: "gold_200", name: "Gold 200", cat: "analog", catLabel: "Analog", pick: true, hint: "Golden warmth; effortless for golden hour & portraits.", fx: ["Grain: Soft"], colors: ["#5C3B1E", "#C88A3B", "#F2C97D"] },
+  { id: "gold_200", name: "Gold 200", cat: "analog", catLabel: "Analog", pick: true, hint: "Golden warmth that works great for sunset & portraits.", fx: ["Grain: Soft"], colors: ["#5C3B1E", "#C88A3B", "#F2C97D"] },
   { id: "superia_400", name: "Superia 400", cat: "analog", catLabel: "Analog", pick: false, hint: "Crisp emerald shadows; great for streets & overcast days.", fx: ["Grain: Soft"], colors: ["#223836", "#4E7B6D", "#C2B89A"] },
   { id: "cine_800t", name: "Cine 800T", cat: "analog", catLabel: "Analog", pick: true, hint: "Tungsten night cinema with authentic red-orange halation.", fx: ["Grain: Soft", "Glow: Halation"], colors: ["#0E2638", "#245A6E", "#D95338"] },
   { id: "koda_64", name: "Koda 64", cat: "analog", catLabel: "Analog", pick: false, hint: "Rich classic slide color; built for harsh sun & architecture.", fx: ["Clean Optics"], colors: ["#4A261B", "#A84A28", "#D9A75A"] },
@@ -14,7 +14,7 @@ const PRESETS = [
   { id: "cinema_2383", name: "Cinema 2383", cat: "modern", catLabel: "Modern", pick: true, hint: "Theatrical 2383 print emulation with protected skin tones.", fx: ["Grain: Soft"], colors: ["#15333E", "#3F6C74", "#D69C68"] },
   { id: "docu_neutral", name: "Docu Neutral", cat: "modern", catLabel: "Modern", pick: true, hint: "Honest editorial tones for food & everyday travel.", fx: ["Clean Optics"], colors: ["#2E3035", "#6E737D", "#C5C7CC"] },
   { id: "editorial_matte", name: "Editorial Matte", cat: "modern", catLabel: "Modern", pick: false, hint: "Soft magazine matte with Pro-Mist bloom for outfits & interiors.", fx: ["Glow: Pro-Mist"], colors: ["#4A3E36", "#9E8875", "#DFCFC0"] },
-  { id: "neon_night", name: "Neon Night", cat: "modern", catLabel: "Modern", pick: false, hint: "Cool indigo-violet glow crafted for night cityscapes.", fx: ["Glow: Neon Mist"], colors: ["#121A3B", "#4B398C", "#C956A6"] },
+  { id: "neon_night", name: "Neon Night", cat: "modern", catLabel: "Modern", pick: false, hint: "Cool indigo-violet glow built for night cityscapes.", fx: ["Glow: Neon Mist"], colors: ["#121A3B", "#4B398C", "#C956A6"] },
   { id: "leica_mono_bw", name: "Leica Mono (B&W)", cat: "modern", catLabel: "Modern", pick: false, hint: "Razor-clean architectural monochrome with deep blacks.", fx: ["B&W"], colors: ["#09090A", "#5E5E63", "#F2F2F5"] },
 ];
 
@@ -33,8 +33,8 @@ function renderPresets(filter) {
       <article class="preset-card">
         <div class="preset-swatch" style="background: linear-gradient(135deg, ${p.colors[0]}, ${p.colors[1]}, ${p.colors[2]});"></div>
         <div class="preset-top">
-          <span class="preset-name">${p.pick ? "★ " : ""}${p.name}</span>
-          <span class="preset-cat">${p.catLabel}</span>
+          <span class="preset-name">${p.name}</span>
+          <span class="preset-cat">${p.pick ? "Daily Pick · " : ""}${p.catLabel}</span>
         </div>
         <p class="preset-hint">${p.hint}</p>
         <div class="preset-fx">

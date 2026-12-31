@@ -282,3 +282,45 @@ code {
   .emblem-stage { width: 290px; height: 290px; }
   .hero-emblem { width: 220px; height: 220px; border-radius: 44px; }
 }
+
+/* AEX Ecosystem 5-Project Grid */
+.eco-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+
+.eco-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.25rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.eco-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-amber);
+  background: var(--surface-strong);
+}
+
+.eco-card.eco-current {
+  border-color: rgba(229, 169, 59, 0.52);
+  background: var(--amber-soft);
+}
+
+.eco-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.eco-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
