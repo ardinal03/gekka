@@ -708,6 +708,43 @@ button:focus-visible,
   color: var(--accent-sky);
 }
 
+.preset-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.preset-more-wrap[hidden] {
+  display: none;
+}
+
+.preset-more-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent-sky);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.preset-more-btn:hover {
+  color: var(--text-primary);
+}
+
+.preset-more-btn svg {
+  transition: transform 0.22s ease;
+}
+
+.preset-more-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 /* Interactive 3-Node Stage */
 .arch-stage {
   border-radius: var(--radius-lg);

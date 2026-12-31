@@ -142,6 +142,10 @@
 
   const presetGrid = document.getElementById('preset-grid');
   const presetTabs = Array.from(document.querySelectorAll('.preset-tab'));
+  const moreWrap = document.getElementById('preset-more-wrap');
+  const moreBtn = document.getElementById('preset-more-btn');
+  const moreLabel = document.getElementById('preset-more-label');
+  const mobileMedia = window.matchMedia('(max-width: 720px)');
 
   const CUSTOM_LUT_CARD = `
     <article class="preset-card preset-card--custom">
@@ -154,43 +158,76 @@
       <p class="preset-fx">User LUT · 100% Offline</p>
     </article>`;
 
-  const renderPresets = (filter) => {
+  let activeFilter = 'picks';
+  let isExpanded = false;
+
+  const getInitialLimit = () => (mobileMedia.matches ? 3 : 6);
+
+  const renderPresets = () => {
     if (!presetGrid) return;
     const list = PRESETS.filter((p) => {
-      if (filter === 'picks') return p.pick;
-      if (filter === 'all') return true;
-      return p.cat === filter;
+      if (activeFilter === 'picks') return p.pick;
+      if (activeFilter === 'all') return true;
+      return p.cat === activeFilter;
     });
-    const showCustom = filter === 'picks' || filter === 'all';
-    presetGrid.innerHTML =
-      list
-        .map(
-          (p) => `
-          <article class="preset-card">
-            <div class="preset-swatch" style="background: linear-gradient(90deg, ${p.colors[0]}, ${p.colors[1]}, ${p.colors[2]});"></div>
-            <div class="preset-head">
-              <h3 class="preset-name">${p.name}</h3>
-              <span class="preset-cat">${p.catLabel}</span>
-            </div>
-            <p class="preset-hint">${p.hint}</p>
-            <p class="preset-fx">${p.fx}</p>
-          </article>`
-        )
-        .join('') + (showCustom ? CUSTOM_LUT_CARD : '');
+    const showCustom = activeFilter === 'picks' || activeFilter === 'all';
+    const allCards = list.map(
+      (p) => `
+        <article class="preset-card">
+          <div class="preset-swatch" style="background: linear-gradient(90deg, ${p.colors[0]}, ${p.colors[1]}, ${p.colors[2]});"></div>
+          <div class="preset-head">
+            <h3 class="preset-name">${p.name}</h3>
+            <span class="preset-cat">${p.catLabel}</span>
+          </div>
+          <p class="preset-hint">${p.hint}</p>
+          <p class="preset-fx">${p.fx}</p>
+        </article>`
+    );
+    if (showCustom) allCards.push(CUSTOM_LUT_CARD);
+
+    const limit = getInitialLimit();
+    const hasMore = allCards.length > limit;
+    const visibleCards = isExpanded || !hasMore ? allCards : allCards.slice(0, limit);
+    presetGrid.innerHTML = visibleCards.join('');
+
+    if (moreWrap && moreBtn && moreLabel) {
+      moreWrap.hidden = !hasMore;
+      if (hasMore) {
+        const hiddenCount = allCards.length - limit;
+        moreBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+        moreLabel.textContent = isExpanded ? 'Show less' : `See more (${hiddenCount})`;
+      }
+    }
   };
 
   presetTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
+      activeFilter = tab.dataset.filter || 'picks';
+      isExpanded = false;
       presetTabs.forEach((t) => {
         const active = t === tab;
         t.classList.toggle('is-active', active);
         t.setAttribute('aria-selected', active ? 'true' : 'false');
       });
-      renderPresets(tab.dataset.filter);
+      renderPresets();
     });
   });
 
-  renderPresets('picks');
+  if (moreBtn) {
+    moreBtn.addEventListener('click', () => {
+      isExpanded = !isExpanded;
+      renderPresets();
+    });
+  }
+
+  if (mobileMedia.addEventListener) {
+    mobileMedia.addEventListener('change', () => {
+      isExpanded = false;
+      renderPresets();
+    });
+  }
+
+  renderPresets();
 
   // Interactive 3-Node Optical Workflow
   const STAGE_NODES = {
