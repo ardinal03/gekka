@@ -1,9 +1,7 @@
 ---
 name: doc-sync-guardian
 description: >-
-  Post-task checklist, Single-Owner Boundary rules, FIFO changelog hygiene, and
-  automated validation to sync docs/vertical/*, docs/horizontal/*, docs/maps/*,
-  and docs/ops/* after completing any coding or design task.
+  Post-task doc sync: Single-Owner Boundary, max_bytes/FIFO-10 caps, --brief offload, and check_docs.sh.
 ---
 
 # Documentation & Workflow Sync Guardian
@@ -11,25 +9,18 @@ description: >-
 Invoke this checklist at the end of EVERY completed task before replying to the user.
 
 ## Checklist
-1. **Scan Touched Modules**: Run `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh` (or pass `<domain|data|engine|app>`) and `git status -s` to confirm created/modified/deleted files.
-2. **Resolve Affected Docs**: Run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <changed-files...>` to see every Vertical, Horizontal, and Map doc impacted by your edits.
-3. **Update Module Map (`docs/maps/<module>.md`)**:
-   - Add new files, remove deleted files, record primary symbols & 1-line responsibility + unit test counterparts.
-4. **Update Vertical & Horizontal Slices (Strict Single-Owner Boundary)**:
-   - Contracts, data schemas, GLSL uniforms, thread/lifecycle invariants, design tokens -> `docs/horizontal/<layer>.md`
-   - End-to-end flows, state transitions, edge-case & acceptance rules -> `docs/vertical/<feature>.md` (link to `horizontal/`, zero duplication)
-5. **Update Operational Docs (`docs/ops/`)**:
-   - `docs/ops/PROGRESS.md`: Append 1 dated changelog bullet and **prune any entry beyond 10** (FIFO cap; Git log is the permanent history).
-   - `docs/ops/WORKFLOW.md`: Update only if workflow or verification steps evolved.
-   - `docs/ops/DECISIONS.md`: Append a 1-row slice-tagged ADR for any new architectural/product decision.
-6. **Enforce Zero-Clutter Hygiene**:
-   - NEVER create `docs/archive/`.
-   - Delete any temporary audit report, UI breakdown, or RFC doc once its findings are implemented and absorbed into `docs/vertical/*` or `docs/horizontal/*`.
-7. **Run Automated Validator**:
-   - Execute `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh` and fix all frontmatter, `max_lines`, FIFO-cap, root-cleanliness, or broken-link errors.
-8. **Auto-Commit**: Stage ONLY task-related files (check `git status -s`) and commit cleanly on `main` (do NOT push unless user asks).
-
-## Compression Rules (Token Discipline)
-- Prefer Markdown tables and crisp bullets over prose paragraphs.
-- Never paste full implementations into docs; document contracts, signatures, invariants, and paths only.
-- Respect every file's YAML `max_lines` budget (`INDEX.md <= 90`, `PROGRESS.md <= 90`, Vertical/Horizontal slices `<= 180`).
+1. **Scan Touched Files**: Run `bash .agents/skills/token-efficient-dev/scripts/refresh_tree.sh --changed` and `git status -s`.
+2. **Resolve Affected Docs**: Run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for --changed` to identify `[LOAD NOW — Direct]` docs.
+3. **Conditional Flash Offload**: Spawn `flash` (`TypeName="self"`, `Model="flash"`, `Role="Docs Sync Writer"`) with `check_docs.sh --brief` output **ONLY** when main context is heavy OR `>=2` prose slices (`vertical/`/`horizontal/`) need updates. Single-map + `--append-progress` updates run directly in 1 batch.
+4. **Update Module Map (`docs/maps/<module>.md`)**: Add new files, remove deleted files, record primary symbols, 1-line responsibility & test counterparts.
+5. **Update Slices (Single-Owner Boundary)**:
+   - Contracts, schemas, GLSL uniforms, thread invariants, design tokens -> `docs/horizontal/<layer>.md`
+   - E2E flows, state transitions, edge-case & acceptance rules -> `docs/vertical/<feature>.md` (link to `horizontal/`, zero duplication)
+6. **Update Operational Docs (`docs/ops/`)**:
+   - `PROGRESS.md`: Run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --append-progress "YYYY-MM-DD|<summary>"` (`<= 260 chars`, FIFO max 10).
+   - `WORKFLOW.md`: Update only if workflow or verification steps changed.
+   - `DECISIONS.md`: Append a 1-row slice-tagged ADR for any new architectural/product decision.
+7. **Zero-Clutter & Byte Budgets**:
+   - NEVER create `docs/archive/`. Delete temporary audit/RFC docs in the closing commit once absorbed.
+   - Run `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh` (and `--budget` if near limits) -> 0 errors (`max_lines`, `max_bytes`, `<= 280 chars/bullet`, FIFO 10, links).
+8. **Auto-Commit**: Stage ONLY task-related files and commit cleanly on `main` (never `git push` unless asked).

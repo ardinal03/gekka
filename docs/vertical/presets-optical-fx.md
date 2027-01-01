@@ -6,6 +6,7 @@ applies_to:
   - "domain/src/main/kotlin/com/aex/gekka/domain/preset/**"
   - "domain/src/main/kotlin/com/aex/gekka/domain/usecase/PresetUseCases.kt"
   - "data/src/main/java/com/aex/gekka/data/local/**"
+  - "data/src/main/assets/luts/**"
   - "data/src/main/java/com/aex/gekka/data/media/DateStampRenderer.kt"
   - "engine/src/main/java/com/aex/gekka/engine/shader/**"
   - "app/src/main/java/com/aex/gekka/ui/camera/components/LookDrawer.kt"

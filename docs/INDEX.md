@@ -4,12 +4,13 @@ axis: index
 modules: [domain, data, engine, app]
 applies_to: ["**"]
 depends_on: []
-max_lines: 90
+max_lines: 70
+max_bytes: 5500
 ---
 # Gekka Documentation Index — Context Matrix Router
 
-> **Product Mission**: Built for **camera newbies who know nothing about camera settings yet want effortless pro-photographer-grade photos & videos** — *"Pro Engine, Point-and-Shoot Simplicity"*.
-> **Token Rule**: Start here. Load **only** the 1 Vertical + 1 Horizontal + 1 Module Map matching your task (~8–12 KB) instead of reading source files blindly. Or run: `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <file-path>`
+> **Mission**: Built for **camera newbies** — *"Pro Engine, Point-and-Shoot Simplicity"*.
+> **Token Rule**: Resolve Direct slices first via `bash .agents/skills/token-efficient-dev/scripts/check_docs.sh --for <path>` (`--for --changed`). Use `outline.sh <file>` before reading files `>400 L`.
 
 ## 1. Vertical Slices (End-to-End Features)
 | Feature / User Journey | Primary Doc | Cross-Cutting Horizontal Deps |
@@ -34,26 +35,13 @@ max_lines: 90
 | Purpose | Doc |
 | :--- | :--- |
 | Checkpoint baseline, milestone status & latest 10 changelog entries (FIFO cap) | [PROGRESS.md](./ops/PROGRESS.md) |
-| Feature dev loop, local verification, ephemeral audit/RFC hygiene & deployment gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
-| Architectural Decision Records (`ADR-001`..`ADR-031`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
+| Feature dev loop, `verify.sh`, `outline.sh`, ephemeral audit hygiene & release gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
+| Architectural Decision Records (`ADR-001`..`ADR-035`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
 | `v1.0.0` Keystore (`.jks`) creation, signed APK/AAB build & GitHub Release guide | [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md) |
 
-## 4. Path-to-Context Quick Routing
-- `domain/src/main/kotlin/.../preset/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
-- `domain/src/main/kotlin/.../camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [domain-layer.md](./horizontal/domain-layer.md) + [domain.md](./maps/domain.md)
-- `domain/src/main/kotlin/.../hints/**` -> [smart-hints-pro-mode.md](./vertical/smart-hints-pro-mode.md) + [domain-layer.md](./horizontal/domain-layer.md)
-- `data/src/main/java/.../local/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [data-layer.md](./horizontal/data-layer.md) + [data.md](./maps/data.md)
-- `data/src/main/java/.../media/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [data-layer.md](./horizontal/data-layer.md) + [data.md](./maps/data.md)
-- `engine/src/main/java/.../camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
-- `engine/src/main/java/.../shader/**` -> [presets-optical-fx.md](./vertical/presets-optical-fx.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
-- `engine/src/main/java/.../video/**` -> [video-recording.md](./vertical/video-recording.md) + [engine-layer.md](./horizontal/engine-layer.md) + [engine.md](./maps/engine.md)
-- `app/src/main/java/.../ui/camera/**` -> [camera-capture.md](./vertical/camera-capture.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
-- `app/src/main/java/.../ui/editor/**` -> [gallery-photo-editor.md](./vertical/gallery-photo-editor.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
-- `app/src/main/java/.../ui/settings/**` -> [settings-localization.md](./vertical/settings-localization.md) + [app-ui-system.md](./horizontal/app-ui-system.md) + [app.md](./maps/app.md)
-
-## 5. Project Snapshot
-- **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Iris Aperture Lens (`#E5A93B` on Satin Obsidian)
-- **Baseline**: `v1.0.0` (*Release-Ready + 35-Issue Deep Hardening*) — M0–M6 + V3-A..V3-D + `v3.2`–`v3.8` + `v1.0.0` hardening complete (`ZERO_COMPILER_WARNINGS`, `ZERO_LINT_WARNINGS`, R8 `4.5MB` APK / `5.8MB` AAB GREEN)
-- **Verify**: `JAVA_HOME=/home/ardinal03/.jdks/jbr-21.0.13.1 ./gradlew :domain:test :data:testDebugUnitTest :engine:testDebugUnitTest :app:testDebugUnitTest :data:lintDebug :engine:lintDebug :app:lintDebug`
-- **Release Readiness**: `v1.0.0` (`versionCode = 1`, optional `.jks` signing, `.github/workflows/{ci,release}.yml`; see [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md); remote push explicit)
+## 4. Project Snapshot & Tooling
+- **Brand & IDs**: **Gekka** (*by AEX*) | `com.aex.gekka` | Album: `DCIM/Gekka` | Icon: Golden Gecko-Iris Aperture Lens (`ADR-032`)
+- **Baseline**: `v1.0.0` (*Release-Ready + 35-Issue Hardening + 21-Bug E2E Stabilization*)
+- **Context & Outline**: `check_docs.sh --for <path|--changed>` | `outline.sh <file-or-basename>` | `check_docs.sh --budget`
+- **Verify & Sync**: `verify.sh [--changed|--full|--docs]` | `refresh_tree.sh --changed` | `check_docs.sh --brief` | `check_docs.sh --append-progress "<summary>"`
 - **Workspace Rules & Skills**: [AGENTS.md](../AGENTS.md) | `.agents/skills/{token-efficient-dev,doc-sync-guardian,preset-pipeline-authoring,s25u-camera2-engine}`
