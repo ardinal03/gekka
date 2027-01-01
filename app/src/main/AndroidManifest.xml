@@ -77,7 +77,6 @@
         <activity
             android:name=".GalleryActivity"
             android:exported="false"
-            android:enableOnBackInvokedCallback="false"
             android:windowSoftInputMode="adjustNothing"
             android:theme="@style/Theme.Gekka.GalleryOverlay" />
 

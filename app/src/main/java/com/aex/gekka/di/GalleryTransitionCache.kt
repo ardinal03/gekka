@@ -61,4 +61,9 @@ class GalleryTransitionCache @Inject constructor() {
             null
         }
     }
+
+    fun evictTransientBitmaps() {
+        pendingGallerySeed = null
+        pendingEditorSeed = null
+    }
 }

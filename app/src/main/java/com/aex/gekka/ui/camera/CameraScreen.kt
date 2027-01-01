@@ -6,46 +6,22 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import com.aex.gekka.ui.theme.GekkaIcons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,69 +34,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.aex.gekka.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aex.gekka.domain.model.CaptureMode
-import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GrainLevel
-import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoSceneBoost
-import com.aex.gekka.domain.model.SmartHintAction
-import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.engine.shader.GekkaViewfinderSurface
-import com.aex.gekka.ui.camera.components.AdaptiveLensPills
-import com.aex.gekka.ui.camera.components.BottomLookAndMenuRow
-import com.aex.gekka.ui.camera.components.BottomModeRow
-import com.aex.gekka.ui.camera.components.BottomThumbBar
+import com.aex.gekka.ui.camera.components.BottomDeckPanel
+import com.aex.gekka.ui.camera.components.CameraBottomDeck
+import com.aex.gekka.ui.camera.components.CameraOverlaySheets
 import com.aex.gekka.ui.camera.components.CameraPermissionGate
-import com.aex.gekka.ui.camera.components.CameraTopBar
-import com.aex.gekka.ui.camera.components.TopBarMenu
-import com.aex.gekka.ui.camera.components.DateStampOverlayPreview
-import com.aex.gekka.ui.camera.components.FeedbackBanner
-import com.aex.gekka.ui.camera.components.HiddenProBar
-import com.aex.gekka.ui.camera.components.LookDrawer
+import com.aex.gekka.ui.camera.components.CameraTopOverlayBar
+import com.aex.gekka.ui.camera.components.CameraViewfinderViewport
 import com.aex.gekka.ui.camera.components.ProControlTab
-import com.aex.gekka.ui.camera.components.QuickControlTray
-import com.aex.gekka.ui.camera.components.RecordingTimerPill
-import com.aex.gekka.ui.camera.components.SaveCustomPresetDialog
-import com.aex.gekka.ui.camera.components.SelfieScreenFlashOverlay
-import com.aex.gekka.ui.camera.components.SimpleTweakSheet
-import com.aex.gekka.ui.camera.components.suggestLocalizedPresetName
-import com.aex.gekka.ui.camera.components.SmartHintChip
-import com.aex.gekka.ui.camera.components.StandardModeBanner
-import com.aex.gekka.ui.camera.components.ViewfinderHudOverlays
-import com.aex.gekka.ui.camera.components.detectViewfinderGestures
-import com.aex.gekka.ui.resources.GekkaStringMapper
-import com.aex.gekka.ui.settings.SettingsSheet
+import com.aex.gekka.ui.camera.components.TopBarMenu
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaColors
-import com.aex.gekka.ui.theme.GekkaDimens
-import com.aex.gekka.ui.theme.gekkaBottomBarInsets
-import com.aex.gekka.ui.theme.gekkaTopBarInsets
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
-
-private enum class BottomDeckPanel {
-    IDLE,
-    FLYING_MENU,
-    FILTER_STUDIO
-}
 
 /**
  * Editorial Ultra-Airy Zero-Pill Camera Screen (Hasselblad/Leica × One UI 7 × Pixel 9 Pro):
@@ -589,618 +531,207 @@ fun CameraScreen(
                 rootHeightPx = coords.size.height.toFloat()
             }
     ) {
-        // Fixed full-screen GLSurfaceView: NEVER resizes across mode/ratio/drawer/modal changes
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                createViewfinderSurface(ctx).also { surface ->
-                    surface.setOnFlipSettledListener { viewModel.onCameraFlipSettled() }
-                    viewfinderHolder[0] = surface
-                    if (isHostResumed) {
-                        surface.onHostResume()
-                    }
-                }
+        CameraViewfinderViewport(
+            preset = state.preset,
+            optics = state.optics,
+            capture = state.capture,
+            overlay = state.overlay,
+            powerPolicy = state.powerPolicy,
+            deviceRotationDegrees = state.deviceRotationDegrees,
+            isHostResumed = isHostResumed,
+            isPhotoMode = isPhotoMode,
+            isRecordingVideo = state.video.isRecordingVideo,
+            isFramedMatte = isFramedMatte,
+            isIdlePanel = activeBottomPanel == BottomDeckPanel.IDLE,
+            isFilterStudioPanel = activeBottomPanel == BottomDeckPanel.FILTER_STUDIO,
+            isFlyingMenuPanel = activeBottomPanel == BottomDeckPanel.FLYING_MENU,
+            isAnyOverlayOpen = isAnyOverlayOpen,
+            rootOrigin = rootOrigin,
+            animatedAspect = animatedAspect,
+            animatedVfTopPad = animatedVfTopPad,
+            animatedVfBottomPad = animatedVfBottomPad,
+            statusTopDp = statusTopDp,
+            safeBottomFramedPad = safeBottomFramedPad,
+            focusIndicatorOffset = focusIndicatorOffset,
+            focusTapSeq = focusTapSeq,
+            isDraggingEv = isDraggingEv,
+            evDragContinuousValue = evDragContinuousValue,
+            isPinchingZoom = isPinchingZoom,
+            currentEvOffset = currentEvOffset,
+            currentBaselineEv = currentBaselineEv,
+            currentEvRange = currentEvRange,
+            shutterCurtainAlpha = shutterCurtainAlpha,
+            viewfinderHolder = viewfinderHolder,
+            createViewfinderSurface = createViewfinderSurface,
+            haptic = haptic,
+            gekkaHaptics = gekkaHaptics,
+            onFlipSettled = viewModel::onCameraFlipSettled,
+            onDismissAllOverlays = {
+                expandedTopMenu = null
+                activeProTab = null
+                viewModel.closeQuickTray()
+                viewModel.closeLookDrawer()
             },
-            update = { surface ->
-                surface.updateGradeAndLut(state.resolvedGrade, state.activeLutData)
-                surface.updatePowerPolicy(state.powerPolicy)
-                surface.updateMirrorFrontCamera(state.mirrorFrontCamera)
-            },
-            onRelease = {
-                viewfinderHolder[0] = null
-            }
+            onFocusUpdated = { focusIndicatorOffset = it },
+            onFocusTapSeqIncrement = { focusTapSeq++ },
+            onFocusActivityIncrement = { focusActivitySeq++ },
+            onDraggingEvChanged = { isDraggingEv = it },
+            onEvDragContinuousChanged = { evDragContinuousValue = it },
+            onPinchingZoomChanged = { isPinchingZoom = it },
+            onTapToFocus = viewModel::onTapToFocus,
+            onLongPressLockAeAf = viewModel::onLongPressLockAeAf,
+            onSetAeLockSuspendedForEvDrag = viewModel::setAeLockSuspendedForEvDrag,
+            onSetExposureOffsetSteps = viewModel::setExposureOffsetSteps,
+            onPinchZoomBy = viewModel::onPinchZoomBy,
+            onCyclePresetBySwipe = viewModel::cyclePresetBySwipe,
+            onFlipCamera = viewModel::flipCamera,
+            onSelectLens = viewModel::selectLens,
+            onZoomRatioChange = viewModel::setAbsoluteZoomRatio,
+            onApplySmartHint = viewModel::applySmartHint,
+            onDismissSmartHint = viewModel::dismissSmartHint,
+            onDismissSwipeWhisper = viewModel::dismissSwipeWhisper
         )
 
-        // Seamless 0dp-edge framing box synced pixel-for-pixel to GPU glViewport
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = animatedVfTopPad, bottom = animatedVfBottomPad),
-            contentAlignment = Alignment.Center
-        ) {
-            val matchHeightFirst = maxWidth / animatedAspect > maxHeight
-            Box(
-                modifier = Modifier
-                    .aspectRatio(animatedAspect, matchHeightConstraintsFirst = matchHeightFirst)
-                    .onGloballyPositioned { coords ->
-                        val rel = coords.positionInRoot() - rootOrigin
-                        viewfinderHolder[0]?.updateFramingRect(
-                            leftPx = rel.x.roundToInt(),
-                            topPx = rel.y.roundToInt(),
-                            widthPx = coords.size.width,
-                            heightPx = coords.size.height
-                        )
-                    }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectViewfinderGestures(
-                                isFocusReticleActive = { focusIndicatorOffset != null },
-                                isOverlayOpen = { isAnyOverlayOpen },
-                                onSwipeDownDismissOverlay = {
-                                    expandedTopMenu = null
-                                    activeProTab = null
-                                    viewModel.closeQuickTray()
-                                    viewModel.closeLookDrawer()
-                                },
-                                onTapFocus = { offset, boxSize ->
-                                    if (isAnyOverlayOpen) {
-                                        expandedTopMenu = null
-                                        activeProTab = null
-                                        viewModel.closeQuickTray()
-                                        viewModel.closeLookDrawer()
-                                        return@detectViewfinderGestures
-                                    }
-                                    focusIndicatorOffset = offset
-                                    focusTapSeq++
-                                    focusActivitySeq++
-                                    evDragContinuousValue = null
-                                    val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    viewModel.onTapToFocus(nx, ny, boxSize.width, boxSize.height)
-                                },
-                                onLongPressLock = { offset, boxSize ->
-                                    if (isAnyOverlayOpen) return@detectViewfinderGestures
-                                    val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                    if (viewModel.onLongPressLockAeAf(nx, ny, boxSize.width, boxSize.height)) {
-                                        gekkaHaptics.horizonSnap()
-                                        focusIndicatorOffset = offset
-                                        focusTapSeq++
-                                        focusActivitySeq++
-                                        evDragContinuousValue = null
-                                    }
-                                },
-                                onPinchStart = {
-                                    isPinchingZoom = true
-                                },
-                                onPinchZoom = { zoomFactor ->
-                                    viewModel.onPinchZoomBy(zoomFactor)
-                                },
-                                onPinchEnd = { isPinchingZoom = false },
-                                onEvDragStart = {
-                                    isDraggingEv = true
-                                    evDragContinuousValue = currentEvOffset.toFloat()
-                                    focusActivitySeq++
-                                    viewModel.setAeLockSuspendedForEvDrag(true)
-                                },
-                                onEvDragDeltaPx = { dy ->
-                                    val range = currentEvRange
-                                    val span = (range.last - range.first).coerceAtLeast(1).toFloat()
-                                    val fullDragPx = 210.dp.toPx()
-                                    val base = evDragContinuousValue ?: currentEvOffset.toFloat()
-                                    val nextContinuous = (base - (dy / fullDragPx) * span)
-                                        .coerceIn(range.first.toFloat(), range.last.toFloat())
-                                    evDragContinuousValue = nextContinuous
-                                    val nextStep = nextContinuous.roundToInt().coerceIn(range)
-                                    if (nextStep != currentEvOffset) {
-                                        if (nextStep == currentBaselineEv) {
-                                            gekkaHaptics.horizonSnap()
-                                        } else {
-                                            gekkaHaptics.dialTick()
-                                        }
-                                        viewModel.setExposureOffsetSteps(nextStep)
-                                    }
-                                },
-                                onEvDragEnd = {
-                                    isDraggingEv = false
-                                    evDragContinuousValue = null
-                                    focusActivitySeq++
-                                    viewModel.setAeLockSuspendedForEvDrag(false)
-                                },
-                                onHorizontalSwipe = { dir ->
-                                    gekkaHaptics.presetDetent()
-                                    viewModel.cyclePresetBySwipe(dir)
-                                },
-                                onVerticalSwipeFlip = {
-                                    if (viewModel.flipCamera()) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        focusIndicatorOffset = null
-                                        viewfinderHolder[0]?.triggerCameraFlipAnimation()
-                                    }
-                                }
-                            )
-                        }
-                )
+        CameraTopOverlayBar(
+            deviceIdentity = state.deviceIdentity,
+            optics = state.optics,
+            capture = state.capture,
+            video = state.video,
+            overlay = state.overlay,
+            isFramedMatte = isFramedMatte,
+            topVeil = ultraWhisperTopVeil,
+            solidBlackVeil = solidBlackVeil,
+            expandedTopMenu = expandedTopMenu,
+            haptic = haptic,
+            onExpandMenu = { expandedTopMenu = it },
+            onSelectFlash = viewModel::setFlashMode,
+            onToggleVideoTorch = viewModel::toggleVideoTorch,
+            onSelectTimer = viewModel::setTimerOption,
+            onSelectPhotoRatio = viewModel::setPhotoAspectRatio,
+            onSelectVideoQuality = viewModel::setVideoQuality,
+            onOpenSettings = {
+                expandedTopMenu = null
+                viewModel.closeQuickTray()
+                viewModel.closeLookDrawer()
+                viewModel.openSettingsSheet()
+            },
+            onDismissStandardBanner = viewModel::dismissStandardModeBanner,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
-                // Tactile Leica optical shutter curtain flash overlay
-                if (shutterCurtainAlpha.value > 0.005f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = shutterCurtainAlpha.value))
+        CameraBottomDeck(
+            preset = state.preset,
+            optics = state.optics,
+            capture = state.capture,
+            video = state.video,
+            overlay = state.overlay,
+            activeBottomPanel = activeBottomPanel,
+            activeProTab = activeProTab,
+            hasActiveQuickOverrides = hasActiveQuickOverrides,
+            hasAudioPermission = hasAudioPermission,
+            isAnyOverlayOpen = isAnyOverlayOpen,
+            dynamicBottomVeil = dynamicBottomVeil,
+            haptic = haptic,
+            gekkaHaptics = gekkaHaptics,
+            onDismissAllOverlays = {
+                expandedTopMenu = null
+                activeProTab = null
+                viewModel.closeQuickTray()
+                viewModel.closeLookDrawer()
+            },
+            onToggleGrid = viewModel::toggleGrid,
+            onToggleVideoAudio = {
+                if (hasAudioPermission) {
+                    viewModel.toggleVideoAudio()
+                } else if (PermissionStateHelper.isPermanentlyDenied(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
                     )
-                }
-
-                val evSpan = (state.evRange.last - state.evRange.first).coerceAtLeast(1).toFloat()
-                val continuousEvFraction = evDragContinuousValue?.let { v ->
-                    ((v - state.evRange.first) / evSpan).coerceIn(0f, 1f)
-                }
-                val bottomHudInsetDp = if (isFramedMatte) 0.dp else safeBottomFramedPad
-                ViewfinderHudOverlays(
-                    gridEnabled = state.gridEnabled,
-                    isHostResumed = isHostResumed,
-                    focusIndicatorOffset = focusIndicatorOffset,
-                    focusTapSeq = focusTapSeq,
-                    isAeAfLocked = state.isAeAfLocked,
-                    isDraggingEv = isDraggingEv,
-                    continuousEvFraction = continuousEvFraction,
-                    exposureOffset = state.exposureOffset,
-                    baselineExposureOffset = state.baselineExposureOffset,
-                    evRange = state.evRange,
-                    isPinchingZoom = isPinchingZoom,
-                    currentZoomRatio = state.currentZoomRatio,
-                    presetSwipeBannerName = state.presetSwipeBannerName,
-                    presetSwipeTagline = GekkaStringMapper.presetTagline(state.activePreset),
-                    topBannerInsetDp = if (isFramedMatte) 24.dp else statusTopDp + 64.dp,
-                    bottomHudInsetDp = bottomHudInsetDp,
-                    countdownSeconds = state.countdownSeconds
-                )
-
-                // Retro Date Stamp live preview (Photo mode Idle or LookDrawer so toggling is immediately visible)
-                if (isPhotoMode &&
-                    state.opticalFx.dateStampEnabled &&
-                    activeBottomPanel != BottomDeckPanel.FLYING_MENU
                 ) {
-                    val liveDateText = remember(state.opticalFx.dateStampEnabled) {
-                        DateStampFormatter.format()
-                    }
-                    DateStampOverlayPreview(
-                        dateStampText = liveDateText,
-                        deviceRotationDegrees = state.deviceRotationDegrees,
-                        bottomInsetDp = bottomHudInsetDp
-                    )
-                }
-
-                // 100% Background-Free Floating Smart Hint at top edge of viewfinder (swipe-to-dismiss)
-                val showSmartHint = state.activeHint != null &&
-                    state.feedback == null &&
-                    !state.showStandardModeBanner &&
-                    state.presetSwipeBannerName == null &&
-                    !state.isTweakSheetOpen &&
-                    !state.isSettingsSheetOpen &&
-                    (activeBottomPanel == BottomDeckPanel.IDLE ||
-                        (activeBottomPanel == BottomDeckPanel.FILTER_STUDIO &&
-                            state.activeHint?.action == SmartHintAction.EnableFlash))
-                AnimatedVisibility(
-                    visible = showSmartHint,
-                    enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
-                    exit = fadeOut(tween(130)),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = if (isFramedMatte) 12.dp else statusTopDp + 56.dp)
-                ) {
-                    state.activeHint?.let { hint ->
-                        SmartHintChip(
-                            hint = hint,
-                            onApply = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.applySmartHint()
-                            },
-                            onDismiss = viewModel::dismissSmartHint
-                        )
-                    }
-                }
-
-                // 1-Time Gentle Beginner Whisper ("Swipe left/right to switch looks") — zero modal popup
-                val showSwipeWhisper = state.showSwipeWhisper &&
-                    !showSmartHint &&
-                    state.presetSwipeBannerName == null &&
-                    !state.isRecordingVideo &&
-                    activeBottomPanel == BottomDeckPanel.IDLE &&
-                    !state.isTweakSheetOpen &&
-                    !state.isSettingsSheetOpen
-                LaunchedEffect(showSwipeWhisper) {
-                    if (showSwipeWhisper) {
-                        delay(5_500L)
-                        viewModel.dismissSwipeWhisper()
-                    }
-                }
-                AnimatedVisibility(
-                    visible = showSwipeWhisper,
-                    enter = fadeIn(tween(260)),
-                    exit = fadeOut(tween(220)),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = bottomHudInsetDp + 16.dp, start = 24.dp, end = 24.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.whisper_swipe_presets),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.92f),
-                                offset = Offset(0f, 1.5f),
-                                blurRadius = 10f
-                            )
-                        ),
-                        color = GekkaColors.TextPrimary.copy(alpha = 0.88f)
-                    )
-                }
-            }
-        }
-
-        // 100% Background-Free Right-Center Vertical Zoom Rail (`10x` top -> `0.6x` bottom)
-        AnimatedVisibility(
-            visible = state.activeLens != LensType.FRONT &&
-                state.availableBackLenses.isNotEmpty() &&
-                activeBottomPanel == BottomDeckPanel.IDLE &&
-                !state.isTweakSheetOpen &&
-                !state.isSettingsSheetOpen,
-            enter = fadeIn(tween(180)) + slideInHorizontally(spring(dampingRatio = 0.78f, stiffness = 460f)) { it / 2 },
-            exit = fadeOut(tween(120)) + slideOutHorizontally(tween(120)) { it / 3 },
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(top = 24.dp)
-        ) {
-            AdaptiveLensPills(
-                lenses = state.availableBackLenses,
-                activeLens = state.activeLens,
-                currentZoomRatio = state.currentZoomRatio,
-                minZoomRatio = state.minZoomRatio,
-                maxZoomRatio = state.maxZoomRatio,
-                onSelectLens = { lens ->
-                    focusIndicatorOffset = null
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    viewModel.selectLens(lens)
-                },
-                onZoomRatioChange = { nextZoom ->
-                    viewModel.setAbsoluteZoomRatio(nextZoom)
-                }
-            )
-        }
-
-        // Fixed-height 48dp Clean Beginner Top Bar (`Flash` · `Timer` · `Rasio`/`Kualitas` · `Setelan`)
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .background(if (isFramedMatte) solidBlackVeil else ultraWhisperTopVeil)
-                .gekkaTopBarInsets()
-                .padding(horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget),
-                contentAlignment = Alignment.Center
-            ) {
-                if (state.isRecordingVideo) {
-                    if (state.activeLens != LensType.FRONT && state.hasBackFlashUnit) {
-                        val torchOn = state.flashMode == FlashMode.ON
-                        val torchStateText = stringResource(if (torchOn) R.string.flash_on else R.string.flash_off)
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.toggleVideoTorch()
-                            },
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .size(GekkaDimens.MinTouchTarget)
-                        ) {
-                            Icon(
-                                imageVector = if (torchOn) GekkaIcons.FlashOn else GekkaIcons.FlashOff,
-                                contentDescription = stringResource(R.string.cd_torch_state, torchStateText),
-                                tint = if (torchOn) GekkaColors.AccentAmber else GekkaColors.TextPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    RecordingTimerPill(
-                        elapsedSeconds = state.recordingSeconds,
-                        isPaused = state.isVideoPaused,
-                        isMuted = !state.isRecordingVideoWithAudio
-                    )
+                    PermissionStateHelper.openAppSettings(context)
                 } else {
-                    CameraTopBar(
-                        captureMode = state.captureMode,
-                        isFrontCamera = state.activeLens == LensType.FRONT,
-                        hasBackFlashUnit = state.hasBackFlashUnit,
-                        photoAspectRatio = state.photoAspectRatio,
-                        videoQuality = state.videoQuality,
-                        supportedVideoQualities = state.supportedVideoQualities,
-                        flashMode = state.flashMode,
-                        timerOption = state.timerOption,
-                        expandedMenu = expandedTopMenu,
-                        controlsEnabled = !state.isCapturing,
-                        onExpandMenu = { expandedTopMenu = it },
-                        onSelectFlash = viewModel::setFlashMode,
-                        onToggleVideoTorch = viewModel::toggleVideoTorch,
-                        onSelectTimer = viewModel::setTimerOption,
-                        onSelectPhotoRatio = viewModel::setPhotoAspectRatio,
-                        onSelectVideoQuality = viewModel::setVideoQuality,
-                        onOpenSettings = {
-                            expandedTopMenu = null
-                            viewModel.closeQuickTray()
-                            viewModel.closeLookDrawer()
-                            viewModel.openSettingsSheet()
-                        }
-                    )
+                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
+                    micTogglePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
-            }
-
-            AnimatedVisibility(visible = state.showStandardModeBanner, enter = fadeIn(), exit = fadeOut()) {
-                StandardModeBanner(
-                    text = GekkaStringMapper.deviceTierBadge(state.deviceIdentity),
-                    onDismiss = viewModel::dismissStandardModeBanner
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.feedback != null,
-                enter = fadeIn(tween(160)) + slideInVertically(spring(dampingRatio = 0.80f, stiffness = 480f)) { -it / 3 },
-                exit = fadeOut(tween(160))
-            ) {
-                state.feedback?.let { fb -> FeedbackBanner(text = resolveFeedbackText(fb)) }
-            }
-        }
-
-        // Ultra-Airy Zero-Pill Bottom Deck (0px Shutter shift & zero solid-black snap on 3:4 / 1:1):
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(dynamicBottomVeil)
-                .pointerInput(Unit) {
-                    detectTapGestures {
-                        if (isAnyOverlayOpen) {
-                            expandedTopMenu = null
-                            activeProTab = null
-                            viewModel.closeQuickTray()
-                            viewModel.closeLookDrawer()
-                        }
-                    }
-                }
-                .gekkaBottomBarInsets()
-                .padding(top = 18.dp, bottom = GekkaDimens.SpaceSm),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            AnimatedContent(
-                targetState = activeBottomPanel,
-                transitionSpec = {
-                    (fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.82f, stiffness = 520f)) { it / 7 })
-                        .togetherWith(fadeOut(tween(110)))
-                },
-                contentAlignment = Alignment.BottomCenter,
-                label = "bottom_deck_panel"
-            ) { panel ->
-                when (panel) {
-                    BottomDeckPanel.FLYING_MENU -> {
-                        QuickControlTray(
-                            captureMode = state.captureMode,
-                            gridEnabled = state.gridEnabled,
-                            signatureFrame = state.signatureFrame,
-                            sceneBoost = state.activeSceneBoost,
-                            availableSceneBoosts = state.availableSceneBoosts,
-                            opticalFx = state.opticalFx,
-                            recordVideoAudio = state.recordVideoAudio,
-                            hasAudioPermission = hasAudioPermission,
-                            onToggleGrid = viewModel::toggleGrid,
-                            onToggleVideoAudio = {
-                                if (hasAudioPermission) {
-                                    viewModel.toggleVideoAudio()
-                                } else if (PermissionStateHelper.isPermanentlyDenied(
-                                        context,
-                                        Manifest.permission.RECORD_AUDIO
-                                    )
-                                ) {
-                                    PermissionStateHelper.openAppSettings(context)
-                                } else {
-                                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
-                                    micTogglePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            onCycleSceneBoost = viewModel::cycleSceneBoost,
-                            onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
-                            onToggleDateStamp = viewModel::toggleDateStampQuick,
-                            onCycleGrain = viewModel::cycleGrainLevel,
-                            onToggleGlow = viewModel::toggleGlow,
-                            onClose = viewModel::closeQuickTray
-                        )
-                    }
-
-                    BottomDeckPanel.FILTER_STUDIO -> {
-                        LookDrawer(
-                            presets = state.presets,
-                            activePresetId = state.activePreset.id,
-                            activeTab = state.activePresetTab,
-                            tweak = state.tweak,
-                            onSelectTab = { tab ->
-                                gekkaHaptics.dialTick()
-                                viewModel.selectPresetTab(tab)
-                            },
-                            onSelectPreset = { preset ->
-                                gekkaHaptics.presetDetent()
-                                viewModel.selectPreset(preset)
-                            },
-                            onIntensityChange = { next -> viewModel.updateTweak { it.copy(intensity = next) } },
-                            onOpenTweakSheet = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.openTweakSheet()
-                            },
-                            onClose = viewModel::closeLookDrawer,
-                            previewThumbnails = state.presetThumbnails
-                        )
-                    }
-
-                    BottomDeckPanel.IDLE -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            if (state.proModeEnabled) {
-                                HiddenProBar(
-                                    overrides = state.proOverrides,
-                                    activeTab = activeProTab,
-                                    isoRange = state.isoRange,
-                                    shutterRangeNanos = state.shutterRangeNanos,
-                                    maxFocusDiopters = state.maxFocusDiopters,
-                                    onSelectTab = { activeProTab = it },
-                                    onUpdateOverrides = viewModel::updateProOverrides
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-
-                            BottomLookAndMenuRow(
-                                activePresetName = state.activePreset.name,
-                                isLookDrawerOpen = false,
-                                isQuickTrayOpen = false,
-                                hasActiveQuickOverrides = hasActiveQuickOverrides,
-                                quickMenuEnabled = !state.isRecordingVideo && !state.isCapturing,
-                                onToggleLookDrawer = viewModel::toggleLookDrawer,
-                                onToggleQuickTray = viewModel::toggleQuickTray
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Immovable Primary Shutter Row
-            BottomThumbBar(
-                captureMode = state.captureMode,
-                isCapturing = (state.isCapturing && state.countdownSeconds == 0) || state.isTransitioningVideo,
-                isCountdownActive = state.countdownSeconds > 0,
-                isRecordingVideo = state.isRecordingVideo,
-                isVideoPaused = state.isVideoPaused,
-                isFlippingCameraWhilePaused = state.isFlippingCameraWhilePaused,
-                isTakingVideoSnapshot = state.isTakingVideoSnapshot,
-                hasFrontCamera = state.hasFrontCamera,
-                lastPhotoThumbnail = state.lastPhotoThumbnail,
-                pendingDevelopCount = state.pendingDevelopCount,
-                organicBurstProgress = state.organicBurstProgress,
-                onGalleryClick = {
-                    if (!state.isRecordingVideo && !state.isCapturing) {
-                        val latestUri = state.lastSavedUri
-                        if (latestUri != null) {
-                            onOpenGalleryEditor(latestUri)
-                        } else if (state.pendingDevelopCount == 0) {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        }
-                    }
-                },
-                onGalleryLongClick = {
-                    if (!state.isRecordingVideo && !state.isCapturing) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            onCycleSceneBoost = viewModel::cycleSceneBoost,
+            onCycleSignatureFrame = viewModel::cycleSignatureFrameQuick,
+            onToggleDateStamp = viewModel::toggleDateStampQuick,
+            onCycleGrain = viewModel::cycleGrainLevel,
+            onToggleGlow = viewModel::toggleGlow,
+            onCloseQuickTray = viewModel::closeQuickTray,
+            onSelectPresetTab = viewModel::selectPresetTab,
+            onSelectPreset = viewModel::selectPreset,
+            onUpdateTweak = viewModel::updateTweak,
+            onOpenTweakSheet = viewModel::openTweakSheet,
+            onCloseLookDrawer = viewModel::closeLookDrawer,
+            onSelectProTab = { activeProTab = it },
+            onUpdateProOverrides = viewModel::updateProOverrides,
+            onToggleLookDrawer = viewModel::toggleLookDrawer,
+            onToggleQuickTray = viewModel::toggleQuickTray,
+            onGalleryClick = {
+                if (!state.isRecordingVideo && !state.isCapturing) {
+                    val latestUri = state.lastSavedUri
+                    if (latestUri != null) {
+                        onOpenGalleryEditor(latestUri)
+                    } else if (state.pendingDevelopCount == 0) {
                         photoPickerLauncher.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                         )
                     }
-                },
-                onGalleryThumbBoundsChanged = onGalleryThumbBoundsChanged,
-                onShutterClick = triggerPrimaryShutter,
-                onPauseResumeClick = {
-                    gekkaHaptics.presetDetent()
-                    viewModel.togglePauseVideoRecording()
-                },
-                onVideoSnapshotClick = {
-                    if (viewModel.markTakingVideoSnapshot()) {
-                        gekkaHaptics.shutterPress()
-                        val surface = viewfinderHolder[0]
-                        if (surface != null) {
-                            surface.captureGradedVideoSnapshot { bmp ->
-                                viewModel.onVideoSnapshotCaptured(bmp)
-                            }
-                        } else {
-                            viewModel.onVideoSnapshotCaptured(null)
-                        }
-                    }
-                },
-                onFlipClick = {
-                    val flipped = viewModel.flipCamera()
-                    if (flipped) {
-                        focusIndicatorOffset = null
-                        viewfinderHolder[0]?.triggerCameraFlipAnimation()
-                    }
-                    flipped
                 }
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Editorial Borderless Mode Switcher quietly anchored BELOW the Shutter
-            BottomModeRow(
-                activeMode = state.captureMode,
-                enabled = !state.isRecordingVideo && !state.isCapturing,
-                onSelectMode = viewModel::setCaptureMode
-            )
-        }
-
-        // In-tree SettingsSheet: zero separate Dialog window (zero 3:4/1:1 inset twitch & zero back squish)
-        SettingsSheet(
-            visible = state.isSettingsSheetOpen,
-            viewModel = settingsViewModel,
-            onDismiss = viewModel::closeSettingsSheet
+            },
+            onGalleryLongClick = {
+                if (!state.isRecordingVideo && !state.isCapturing) {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    )
+                }
+            },
+            onGalleryThumbBoundsChanged = onGalleryThumbBoundsChanged,
+            onShutterClick = triggerPrimaryShutter,
+            onPauseResumeClick = {
+                gekkaHaptics.presetDetent()
+                viewModel.togglePauseVideoRecording()
+            },
+            onVideoSnapshotClick = {
+                if (viewModel.markTakingVideoSnapshot()) {
+                    gekkaHaptics.shutterPress()
+                    val surface = viewfinderHolder[0]
+                    if (surface != null) {
+                        surface.captureGradedVideoSnapshot { bmp ->
+                            viewModel.onVideoSnapshotCaptured(bmp)
+                        }
+                    } else {
+                        viewModel.onVideoSnapshotCaptured(null)
+                    }
+                }
+            },
+            onFlipClick = {
+                val flipped = viewModel.flipCamera()
+                if (flipped) {
+                    focusIndicatorOffset = null
+                    viewfinderHolder[0]?.triggerCameraFlipAnimation()
+                }
+                flipped
+            },
+            onSelectMode = viewModel::setCaptureMode,
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
 
-        SimpleTweakSheet(
-            visible = state.isTweakSheetOpen,
-            presetName = state.activePreset.name,
-            tweak = state.tweak,
-            hasExtraPresetOverrides = state.opticalFx.grain != state.activePreset.defaultOpticalFx.grain ||
-                state.opticalFx.glowEnabled != state.activePreset.defaultOpticalFx.glowEnabled,
+        CameraOverlaySheets(
+            preset = state.preset,
+            capture = state.capture,
+            overlay = state.overlay,
+            settingsViewModel = settingsViewModel,
+            onCloseSettingsSheet = viewModel::closeSettingsSheet,
             onUpdateTweak = viewModel::updateTweak,
-            onReset = viewModel::resetFineTweak,
-            onSaveNewPresetClick = viewModel::openSavePresetDialog,
-            onDismiss = viewModel::closeTweakSheet
-        )
-
-        // Full-screen warm softbox screen flash for front-camera selfies
-        SelfieScreenFlashOverlay(
-            visible = state.isSelfieScreenFlashActive,
-            modifier = Modifier.fillMaxSize()
+            onResetFineTweak = viewModel::resetFineTweak,
+            onOpenSavePresetDialog = viewModel::openSavePresetDialog,
+            onCloseTweakSheet = viewModel::closeTweakSheet,
+            onConfirmSaveCustomPreset = viewModel::confirmSaveCustomPreset,
+            onCloseSavePresetDialog = viewModel::closeSavePresetDialog
         )
     }
-
-    if (state.isSavePresetDialogOpen) {
-        SaveCustomPresetDialog(
-            suggestedName = suggestLocalizedPresetName(state.activePreset.name, state.tweak),
-            onConfirm = viewModel::confirmSaveCustomPreset,
-            onDismiss = viewModel::closeSavePresetDialog
-        )
-    }
-}
-
-@Composable
-private fun resolveFeedbackText(feedback: CameraFeedback): String = when (feedback) {
-    CameraFeedback.PhotoSaved -> stringResource(R.string.feedback_photo_saved)
-    CameraFeedback.SnapshotSaved -> stringResource(R.string.feedback_snapshot_saved)
-    CameraFeedback.VideoSaved -> stringResource(R.string.feedback_video_saved)
-    CameraFeedback.VideoInterruptedSaved -> stringResource(R.string.feedback_video_interrupted_saved)
-    CameraFeedback.VideoMutedNoMic -> stringResource(R.string.feedback_video_muted_no_mic)
-    CameraFeedback.VideoBackConfirm -> stringResource(R.string.feedback_video_back_confirm)
-    CameraFeedback.VideoPauseFailed -> stringResource(R.string.feedback_video_pause_failed)
-    CameraFeedback.VideoFailed -> stringResource(R.string.feedback_video_failed)
-    CameraFeedback.CaptureFailed -> stringResource(R.string.feedback_capture_failed)
-    CameraFeedback.CameraUnavailable -> stringResource(R.string.feedback_camera_unavailable)
-    CameraFeedback.LowStorage -> stringResource(R.string.feedback_low_storage)
-    CameraFeedback.DevelopQueueFull -> stringResource(R.string.feedback_develop_queue_full)
-    CameraFeedback.ThermalThrottle -> stringResource(R.string.feedback_thermal_throttle)
-    CameraFeedback.SceneBoostReset -> stringResource(R.string.feedback_scene_boost_reset)
-    is CameraFeedback.PresetSaved -> stringResource(R.string.feedback_preset_saved, feedback.name)
 }

@@ -17,8 +17,8 @@ max_lines: 140
 | :--- | :--- | :--- |
 | `di/DispatcherModule.kt`, `di/AppModule.kt` | `DispatcherModule`, `AppModule`, `AppBindingsModule`, `@ApplicationScope` | Hilt `@Singleton` DI modules for dispatchers, `@ApplicationScope`, `BitmapGrader`, `BackgroundDevelopQueue` & ports |
 | `di/AppPorts.kt`, `di/AppPortImplementations.kt` | `CameraAudioFeedback`, `ThermalStateSource`, `ContentUriResolver`, `GalleryPreviewFacade`, `ElapsedClock` | Narrow injectable ports & Hilt-bound implementations replacing raw ViewModel constructor lambdas |
-| `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache & startup MediaStore/font initializer |
-| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` + `SingletonImageLoader.Factory` (offline Coil 3) planting debug `Timber`, `StrictMode` & `GekkaAppInitializer` |
+| `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache (`evictTransientBitmaps()`) & startup MediaStore/font initializer |
+| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp`, offline Coil 3 `SingletonImageLoader.Factory`, `onTrimMemory()` cache eviction & debug `Timber`/`StrictMode` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
 | `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
@@ -36,9 +36,11 @@ max_lines: 140
 ## Camera Feature (`ui/camera/`)
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `CameraUiState.kt` | `CameraUiState`, `CameraFeedback` | `@Stable` Camera screen state (`ImmutableList`/`ImmutableMap`) & `@Immutable` feedback events |
-| `CameraViewModel.kt` | `CameraViewModel` | Camera Use Case ViewModel (session token ownership, mid-REC hardware lock, capture/video/hints) |
-| `CameraScreen.kt` | `CameraScreen` | Zero-pill editorial Camera coordinator (0dp GPU framing, safe HUD insets, double-Back REC guard, overlays, deck) |
+| `CameraUiState.kt` | `CameraUiState`, `PresetUiSlice`, `OpticsUiSlice`, `CaptureUiSlice`, `VideoUiSlice`, `OverlayUiSlice`, `CameraFeedback` | Sliced `@Stable`/`@Immutable` Camera state (`ImmutableList`/`ImmutableMap`) & feedback events |
+| `CameraViewModel.kt` | `CameraViewModel` | Camera Use Case coordinator + `SavedStateHandle` process-death restoration |
+| `CameraVideoController.kt`, `CameraPhotoCaptureController.kt`, `CameraPresetController.kt` | `CameraVideoController`, `CameraPhotoCaptureController`, `CameraPresetController` | Extracted Camera ViewModel controllers for video REC/snapshot, photo/RAW capture & preset/LUT/thumbs |
+| `CameraScreen.kt` | `CameraScreen` | Zero-pill Camera coordinator (permissions, lifecycle, `BackHandler`, layout math) |
+| `components/CameraViewfinderViewport.kt`, `components/CameraTopOverlayBar.kt`, `components/CameraBottomDeck.kt`, `components/CameraOverlaySheets.kt` | `CameraViewfinderViewport`, `CameraTopOverlayBar`, `CameraBottomDeck`, `CameraOverlaySheets` | Sliced composable sections for GPU viewport/HUDs, top bar/banners, bottom deck & modal sheets |
 | `PermissionStateHelper.kt` | `PermissionStateHelper` | DataStore-backed (`ConcurrentHashMap`-cached) `CAMERA`/`RECORD_AUDIO` request tracker & App Settings deep-link |
 | `DeviceOrientationTracker.kt` | `DeviceOrientationTracker` | 15° hysteresis `OrientationEventListener` snapping to `0/90/180/270` |
 | `DeviceTiltTracker.kt` | `DeviceTiltTracker` | Low-power gravity/accelerometer roll tracker for Horizon Level (Waterpass) |
@@ -63,10 +65,11 @@ max_lines: 140
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
 | `GalleryEditorUiState.kt` | `GalleryEditorUiState`, `EditorFeedback` | `@Stable` Gallery Preview (`galleryFocusEpoch`, `ImmutableMap` bitmaps) & `@Immutable` feedback events |
-| `GalleryEditorViewModel.kt` | `GalleryEditorViewModel` | `DCIM/Gekka` loader, neutral `ORIGINAL` editing, 30-step Undo/Redo, debounced GPU preview & export |
+| `GalleryEditorViewModel.kt` | `GalleryEditorViewModel` | `DCIM/Gekka` coordinator, neutral `ORIGINAL` editing, export/trim & `SavedStateHandle` restoration |
+| `EditorHistoryManager.kt`, `EditorPreviewRenderer.kt`, `GalleryCarouselLoader.kt` | `EditorHistoryManager`, `EditorPreviewRenderer`, `GalleryCarouselLoader` | Extracted 30-step undo/redo stack, conflated preview/thumb renderer & sliding-window carousel loader |
 | `GalleryEditorScreen.kt` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel launching `EditorActivity` (`isLaunchingEditor` guard) |
 | `PhotoEditorScreen.kt` | `PhotoEditorScreen` | Dedicated Re-Preset Editor screen (`E0–E7`, `Buang Perubahan?` guard, post-save auto-return) |
-| `components/GalleryCircleRevealHost.kt` | `GalleryCircleRevealHost` | `54dp` circular thumbnail <-> full-screen morph (`rememberSaveable` open state) |
+| `components/GalleryCircleRevealHost.kt` | `GalleryCircleRevealHost` | `54dp` circular thumbnail <-> full-screen morph with `PredictiveBackHandler` gesture progress |
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + Media3 `ExoPlayer` controller (`ContentScale.Fit` matrix, exact seek, silent auto-play) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap, scrubber strip & 1-tap Frame Grab |
@@ -90,7 +93,9 @@ max_lines: 140
 | `components/SettingsToggleRows.kt` | `SettingsSectionHeader`, `SettingsSlidingSegmentedBar`, `GekkaPrecisionSwitch`, ... | Flat editorial dividers, sliding segmented bars & ripple-free precision switches |
 | `components/CustomPresetManagerSection.kt` | `CustomPresetManagerSection`, `RenamePresetDialog` | Conditional `Preset Saya` accordion (auto-hidden when empty) with derived swatches & obsidian rename/delete modals |
 | `test/.../ui/TestFakes.kt` | `MainDispatcherRule`, `FakePresetRepository`, `FakeCameraGateway`, `FakeVideoRecorderGateway`, `FakeMediaRepository` | Shared JVM test doubles for `:app` ViewModel tests |
-| `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Sound/region, storage, Camera2/Video Pause/Resume/Snapshot/Mic/Quality, atomic LUT commit, flip cooldown, volume shutter |
-| `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, Crop, Video Frame Grab, delete feedback, focus epoch |
+| `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Sound/region, storage, Camera2/Video Pause/Resume/Snapshot/Mic/Quality, atomic LUT commit, `SavedStateHandle`, Turbine |
+| `test/.../ui/editor/GalleryEditorViewModelTest.kt` | Unit Tests | Neutral `ORIGINAL`, `Kembalikan`, `.cube` Undo/Redo, Crop, Video Frame Grab, `SavedStateHandle`, Turbine |
+| `test/.../ui/editor/EditorHistoryManagerTest.kt` | Unit Tests | Bounded 30-step undo/redo stack & coalesced tweak history window |
+| `test/.../di/GalleryTransitionCacheTest.kt` | Unit Tests | `evictTransientBitmaps()` seed clearing & bounds preservation |
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
-| `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy & zero Log/GPS leaks |
+| `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy, predictive back & zero Log/GPS leaks |

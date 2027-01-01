@@ -26,7 +26,10 @@ max_lines: 100
 | `shader/OrganicRawShaders.kt` | `OrganicRawShaders` | GLSL ES 3.00 Bayer merge, Malvar-He-Cutler 5×5 demosaic, Camera2 color/filmic & YCbCr chroma-only denoise shaders |
 | `shader/OrganicRawGpuProcessor.kt` | `OrganicRawGpuProcessor` | Headless EGL14 ES3 `RAW_SENSOR` -> organic sRGB JPEG processor (multi-frame ghost-reject merge, 0% sharpen) |
 | `shader/ViewfinderFreezeBuffer.kt` | `ViewfinderFreezeBuffer` | GPU-to-GPU FBO snapshot & `glBlitFramebuffer` hold eliminating black viewfinder flashes on pause/resume |
-| `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` (`RENDERMODE_WHEN_DIRTY`, 1-shot raw snapshot capture, paused LUT flush, recording detach safety, dynamic sub-viewport) |
+| `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` lifecycle & public API facade (`RENDERMODE_WHEN_DIRTY`, dynamic sub-viewport, recording attach/detach) |
+| `shader/ViewfinderGlRenderer.kt` | `ViewfinderGlRenderer` | GL-thread `Renderer` (`HostCallbacks`), OES draw, snapshot capture & `EglRecordingSurface` feed |
+| `shader/ViewfinderFlipAnimator.kt` | `ViewfinderFlipAnimator` | Pure-Kotlin 2-phase 3D camera-flip fold & frosted-blur reveal timing/math |
+| `shader/RecordableEglConfigChooser.kt` | `RecordableEglConfigChooser` | `EGL_RECORDABLE_ANDROID` RGBA8 `EGLConfig` selector (ES3 -> ES2 fallback) |
 | `shader/ViewfinderSurfaceBridge.kt` | `ViewfinderSurfaceBridge` | `@Singleton` coordinator binding `GekkaViewfinderSurface` callbacks to `CameraEngine` & `LiveLutVideoRecorder` |
 | `video/EglRecordingSurface.kt` | `EglRecordingSurface` | Secondary EGL14 window surface matching `EGL_CONFIG_ID` (ES3->ES2 fallback) for `MediaRecorder` |
 | `video/VideoEncoderSelector.kt` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) quality prober (`supportedQualityOptions`), 4K/1080p/720p fallback & MP4 `orientationHint` |
@@ -40,7 +43,11 @@ max_lines: 100
 | `camera/GekkaShutterPcmSynthesizer.kt` | `GekkaShutterPcmSynthesizer` | Deterministic 48kHz 16-bit mono `140ms` crisp optical click PCM/WAV (`24ms` DAC-wake pre-roll, `-5.2 dBFS`) |
 | `camera/GekkaShutterSound.kt` | `GekkaShutterSound` | Async `SoundPool` (`USAGE_ASSISTANCE_SONIFICATION`) + `MODE_STREAM` fallback shutter, ringer/API 33+ region compliant |
 | `camera/AePrecaptureTracker.kt` | `AePrecaptureTracker` | Flash AE precapture state machine ignoring HAL3 `null`-AE partial results & unique frame counting |
-| `camera/CameraEngine.kt` | `CameraEngine` | Hardened Camera2 `CameraGateway` (session tokens, `threadEpoch`, invisible Face Metering, Video EIS/Torch, `RAW_SENSOR` burst, loop-safe Ext fallback, Flash/Pro Ext bypass, tap-AF 4s reset) |
+| `camera/CameraEngine.kt` | `CameraEngine` | Hardened Camera2 `CameraGateway` lifecycle, session/extension fallback & repeating request coordinator |
+| `camera/CameraThreadController.kt` | `CameraThreadController` | Dedicated single-threaded Camera2 `HandlerThread`, `Handler`, `Executor` & session token ownership |
+| `camera/CameraCharacteristicsSnapshot.kt` | `CameraCharacteristicsSnapshot`, `CameraCharacteristicsParser` | Immutable per-camera `CameraCharacteristics` capability snapshot & parser |
+| `camera/CameraAfMeteringController.kt` | `CameraAfMeteringController` | Tap-to-focus, AE/AF lock/unlock, EV-drag AE suspension & face metering controller |
+| `camera/CameraCaptureCoordinator.kt` | `CameraCaptureCoordinator` | Serialized `captureMutex` still JPEG & `RAW_SENSOR` burst capture + AE precapture convergence |
 | `camera/RawSensorMetadataExtractor.kt` | `RawSensorMetadataExtractor` | Resolves active physical camera CFA/BlackLevel/WB/XYZ->sRGB matrix & `STATISTICS_LENS_SHADING_CORRECTION_MAP` |
 | `camera/OrganicRawCaptureHelper.kt` | `OrganicRawCaptureHelper` | Native `RAW_SENSOR` plane copy, optional `DngCreator` encoding & `OrganicRawGpuProcessor` orchestration |
 
@@ -54,3 +61,4 @@ max_lines: 100
 | `camera/RawSensorMetadataExtractorTest.kt` | WB gain normalization & Camera2 XYZ D50 -> Linear sRGB matrix inversion |
 | `shader/ShaderSourcesTest.kt` | Single-source OES & 2D GLSL ES 3.00 parity & all 20 uniforms |
 | `shader/OrganicRawShadersTest.kt` | GLSL ES 3.00 declaration & uniform contract parity for `RAW Organik` shaders |
+| `shader/ViewfinderFlipAnimatorTest.kt` | Deterministic flip fold, blur-in/out, settle callback & watchdog timeout tests |

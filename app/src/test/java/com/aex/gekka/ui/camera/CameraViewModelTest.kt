@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.camera
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
@@ -15,7 +16,10 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoSceneBoost
+import com.aex.gekka.domain.model.PresetCategory
+import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.ThermalLevel
+import com.aex.gekka.domain.model.TimerOption
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.preset.BuiltInPresets
@@ -68,7 +72,8 @@ class CameraViewModelTest {
         val cameraGateway: FakeCameraGateway = FakeCameraGateway(),
         supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
         loadLut: (String) -> CubeLutData? = { null },
-        saveOrganicDngBytes: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null }
+        saveOrganicDngBytes: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null },
+        savedStateHandle: SavedStateHandle = SavedStateHandle()
     ) {
         val presetRepo = FakePresetRepository(initialSettings = initialSettings)
         val videoGateway = FakeVideoRecorderGateway()
@@ -94,6 +99,7 @@ class CameraViewModelTest {
         val videoStopSoundCalls: Int get() = audioFeedback.videoStopSoundCalls
 
         val viewModel = CameraViewModel(
+            savedStateHandle = savedStateHandle,
             deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
             cameraGateway = cameraGateway,
             mediaRepository = mediaRepo,
@@ -660,6 +666,34 @@ class CameraViewModelTest {
                 assertEquals(CaptureMode.VIDEO, videoState.captureMode)
                 cancelAndIgnoreRemainingEvents()
             }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `savedStateHandle restores capture mode lens tab flash and timer across process death`() = runBlocking {
+        val analogPreset = BuiltInPresets.ALL.first { it.category == PresetCategory.ANALOG }
+        val handle = SavedStateHandle(
+            mapOf(
+                CameraViewModel.KEY_CAPTURE_MODE to CaptureMode.VIDEO.name,
+                CameraViewModel.KEY_ACTIVE_LENS to LensType.WIDE.name,
+                CameraViewModel.KEY_ACTIVE_PRESET_TAB to PresetTab.ANALOG.name,
+                CameraViewModel.KEY_FLASH_MODE to FlashMode.ON.name,
+                CameraViewModel.KEY_TIMER_OPTION to TimerOption.TEN_SEC.name
+            )
+        )
+        val fixture = Fixture(
+            initialSettings = AppSettings(lastSelectedPresetId = analogPreset.id),
+            savedStateHandle = handle
+        )
+        try {
+            val s = fixture.viewModel.uiState.value
+            assertEquals(CaptureMode.VIDEO, s.captureMode)
+            assertEquals(LensType.WIDE, s.activeLens)
+            assertEquals(PresetTab.ANALOG, s.activePresetTab)
+            assertEquals(FlashMode.ON, s.flashMode)
+            assertEquals(TimerOption.TEN_SEC, s.timerOption)
         } finally {
             fixture.close()
         }

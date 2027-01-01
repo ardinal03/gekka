@@ -1,7 +1,8 @@
 package com.aex.gekka.ui.editor.components
 
 import android.graphics.RectF
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -24,7 +25,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 
 private val CircleExpandEasing = CubicBezierEasing(0.12f, 0.90f, 0.18f, 1.0f)
 private val CircleCollapseEasing = CubicBezierEasing(0.22f, 0.86f, 0.25f, 1.0f)
@@ -79,9 +84,25 @@ fun GalleryCircleRevealHost(
         }
     }
 
-    // Root BackHandler (lowest priority — inner EditMode & !showChrome BackHandlers run first)
-    BackHandler(enabled = true) {
-        requestExit()
+    // Root PredictiveBackHandler (lowest priority — inner EditMode & !showChrome BackHandlers run first)
+    PredictiveBackHandler(enabled = !isExiting) { backEvents: Flow<BackEventCompat> ->
+        try {
+            backEvents.collect { event ->
+                progress.snapTo((1f - event.progress * 0.45f).coerceIn(0.35f, 1f))
+            }
+            isExiting = true
+            progress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 270, easing = CircleCollapseEasing)
+            )
+            onFinishActivity()
+        } catch (e: CancellationException) {
+            if (!coroutineContext.isActive) throw e
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 200, easing = CircleExpandEasing)
+            )
+        }
     }
 
     val p = progress.value.coerceIn(0f, 1f)

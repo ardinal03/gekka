@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.editor
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.CameraPreset
@@ -50,8 +51,10 @@ class GalleryEditorViewModelTest {
         mediaRepo: FakeMediaRepository = FakeMediaRepository(),
         startInEditMode: Boolean = false,
         onPreviewRequested: (MediaUri) -> Unit = {},
-        openContentStream: (String) -> java.io.InputStream? = { null }
+        openContentStream: (String) -> java.io.InputStream? = { null },
+        savedStateHandle: SavedStateHandle = SavedStateHandle()
     ): GalleryEditorViewModel = GalleryEditorViewModel(
+        savedStateHandle = savedStateHandle,
         sourceUriValue = sourceUri.value,
         deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
         initialThumbnail = null,
@@ -468,6 +471,26 @@ class GalleryEditorViewModelTest {
             assertEquals(EditorCropAspect.RATIO_16_9, cropped.cropTransform.aspect)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `savedStateHandle restores source uri edit mode and preset tab across process death`() = runBlocking {
+        val restoredUri = "content://media/external/images/media/99"
+        val handle = SavedStateHandle(
+            mapOf(
+                "editor_source_uri" to restoredUri,
+                "editor_is_edit_mode" to true,
+                "editor_active_preset_tab" to PresetTab.CCD_2000S.name
+            )
+        )
+        val vm = createViewModel(
+            sourceUri = MediaUri("content://media/external/images/media/1"),
+            startInEditMode = false,
+            savedStateHandle = handle
+        )
+        assertEquals(MediaUri(restoredUri), vm.uiState.value.sourceUri)
+        assertTrue(vm.uiState.value.isEditing)
+        assertEquals(PresetTab.CCD_2000S, vm.uiState.value.activePresetTab)
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {
