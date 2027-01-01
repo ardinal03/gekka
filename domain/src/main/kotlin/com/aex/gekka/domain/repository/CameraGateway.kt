@@ -6,6 +6,7 @@ import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.SceneMetrics
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +48,12 @@ interface CameraGateway {
     ) = triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
     fun unlockAeAf() {}
     fun setAeLockSuspendedForEvDrag(suspended: Boolean) {}
+    fun setOrganicRawEnabled(enabled: Boolean) {}
+    suspend fun captureOrganicPhoto(
+        frameCount: Int,
+        includeDng: Boolean,
+        onBurstProgress: (Float) -> Unit = {}
+    ): OrganicCaptureResult? = null
     suspend fun captureJpegBytes(): ByteArray?
     fun acquireSessionToken(): Long = 0L
     fun releaseSession(token: Long) = release()

@@ -1093,6 +1093,7 @@ fun CameraScreen(
                 hasFrontCamera = state.hasFrontCamera,
                 lastPhotoThumbnail = state.lastPhotoThumbnail,
                 pendingDevelopCount = state.pendingDevelopCount,
+                organicBurstProgress = state.organicBurstProgress,
                 onGalleryClick = {
                     if (!state.isRecordingVideo && !state.isCapturing) {
                         val latestUri = state.lastSavedUri

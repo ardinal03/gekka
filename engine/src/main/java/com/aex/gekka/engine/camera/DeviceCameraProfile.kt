@@ -1,5 +1,6 @@
 package com.aex.gekka.engine.camera
 
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
@@ -89,6 +90,12 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
                 CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
             ) == true
 
+        val caps = backChars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+        val hasRawCap = caps?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true
+        val rawSizes = backChars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?.getOutputSizes(ImageFormat.RAW_SENSOR)
+        val supportsRawSensor = hasRawCap && rawSizes != null && rawSizes.isNotEmpty()
+
         val isoRangeRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val isoRange = if (isoRangeRaw != null) isoRangeRaw.lower..isoRangeRaw.upper else 50..3200
 
@@ -120,6 +127,7 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             supportsOpticalStabilization = supportsOis,
             supportsVideoStabilization = supportsVideoStab,
             supportsPreviewStabilization = supportsPreviewStab,
+            supportsRawSensor = supportsRawSensor,
             isoRange = isoRange,
             shutterRangeNanos = shutterRange,
             maxFocusDiopters = maxFocusDiopters,

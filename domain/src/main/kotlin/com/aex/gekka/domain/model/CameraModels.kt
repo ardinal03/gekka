@@ -27,6 +27,7 @@ enum class ExtensionMode {
  */
 enum class PhotoSceneBoost(val extensionMode: ExtensionMode) {
     STANDARD(ExtensionMode.AUTO),
+    ORGANIC(ExtensionMode.AUTO),
     NIGHT(ExtensionMode.NIGHT),
     PORTRAIT(ExtensionMode.BOKEH)
 }
@@ -92,3 +93,26 @@ data class ProOverrides(
     val manualFocusDiopters: Float? = null,
     val whiteBalanceKelvin: Int? = null
 )
+
+/**
+ * Result of an Organic RAW capture: primary sRGB JPEG bytes (ready for `ShaderSources.kt` grading)
+ * plus optional `.DNG` bytes when `AppSettings.saveOrganicDng` is enabled.
+ */
+data class OrganicCaptureResult(
+    val jpegBytes: ByteArray,
+    val dngBytes: ByteArray? = null
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is OrganicCaptureResult) return false
+        return jpegBytes.contentEquals(other.jpegBytes) &&
+            ((dngBytes == null && other.dngBytes == null) ||
+                (dngBytes != null && other.dngBytes != null && dngBytes.contentEquals(other.dngBytes)))
+    }
+
+    override fun hashCode(): Int {
+        var result = jpegBytes.contentHashCode()
+        result = 31 * result + (dngBytes?.contentHashCode() ?: 0)
+        return result
+    }
+}

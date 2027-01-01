@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.camera.ExposureBiasPolicy
+import com.aex.gekka.domain.camera.OrganicRawPolicy
 import com.aex.gekka.domain.camera.PhotoSceneBoostPolicy
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState
@@ -104,7 +105,8 @@ class CameraViewModel(
     private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
     private val teardownScope: CoroutineScope,
     private val clockMs: () -> Long = SystemClock::elapsedRealtime,
-    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() }
+    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() },
+    private val saveOrganicDngBytes: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null }
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
@@ -309,7 +311,8 @@ class CameraViewModel(
                 captureMode = state.captureMode,
                 flashMode = state.flashMode,
                 hasManualProOverrides = hasManualProOverrides(state.proOverrides),
-                activeLens = state.activeLens
+                activeLens = state.activeLens,
+                supportsRawSensor = caps.supportsRawSensor
             )
             val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
                 requested = state.activeSceneBoost,
@@ -401,6 +404,7 @@ class CameraViewModel(
                         recordVideoAudio = settings.recordVideoAudio,
                         mirrorFrontCamera = settings.mirrorFrontCamera,
                         keepOriginalPhoto = settings.keepOriginalPhoto,
+                        saveOrganicDng = settings.saveOrganicDng,
                         showStandardModeBanner = deviceIdentity.isStandardFallback &&
                             !settings.standardModeBannerDismissed,
                         showSwipeWhisper = !settings.hasSeenSwipeHint
@@ -415,7 +419,8 @@ class CameraViewModel(
                     captureMode = postSettingsState.captureMode,
                     flashMode = postSettingsState.flashMode,
                     hasManualProOverrides = hasManualProOverrides(proToApply),
-                    activeLens = postSettingsState.activeLens
+                    activeLens = postSettingsState.activeLens,
+                    supportsRawSensor = cameraGateway.capabilities.value.supportsRawSensor
                 )
                 val resolvedBoost = PhotoSceneBoostPolicy.resolveEffectiveBoost(
                     requested = postSettingsState.activeSceneBoost,
@@ -429,6 +434,7 @@ class CameraViewModel(
                             activeSceneBoost = resolvedBoost
                         )
                     }
+                    cameraGateway.setOrganicRawEnabled(resolvedBoost == PhotoSceneBoost.ORGANIC)
                 }
                 if ((presetChanged || !hasAppliedInitialPreset || boostChanged) &&
                     !_uiState.value.isRecordingVideo
@@ -573,6 +579,7 @@ class CameraViewModel(
             forceAutoExtension = state.captureMode == CaptureMode.VIDEO,
             extensionOverride = effective.extensionMode
         )
+        cameraGateway.setOrganicRawEnabled(effective == PhotoSceneBoost.ORGANIC)
         _uiState.update {
             it.copy(
                 activeSceneBoost = effective,
@@ -597,12 +604,14 @@ class CameraViewModel(
             captureMode = state.captureMode,
             flashMode = state.flashMode,
             hasManualProOverrides = hasManualProOverrides(state.proOverrides),
-            activeLens = state.activeLens
+            activeLens = state.activeLens,
+            supportsRawSensor = cameraGateway.capabilities.value.supportsRawSensor
         )
         val resolved = PhotoSceneBoostPolicy.resolveEffectiveBoost(state.activeSceneBoost, available)
         val wasActiveBoostReset = resolved == PhotoSceneBoost.STANDARD &&
             state.activeSceneBoost != PhotoSceneBoost.STANDARD
         if (available == state.availableSceneBoosts && resolved == state.activeSceneBoost) return
+        cameraGateway.setOrganicRawEnabled(resolved == PhotoSceneBoost.ORGANIC)
         val applied = if (!state.isRecordingVideo && wasActiveBoostReset) {
             applyPresetToCamera.applyWithResult(
                 preset = state.activePreset,
@@ -1309,7 +1318,44 @@ class CameraViewModel(
                 if (current.cameraSoundEnabled || isShutterSoundMandatory()) {
                     onPlayShutterSound()
                 }
-                val rawJpeg = cameraGateway.captureJpegBytes()
+                val useOrganicRaw = OrganicRawPolicy.shouldUseOrganicRaw(
+                    boost = current.activeSceneBoost,
+                    activeLens = current.activeLens,
+                    flashMode = current.flashMode,
+                    currentZoomRatio = current.currentZoomRatio,
+                    thermalLevel = currentThermalLevel,
+                    supportsRawSensor = cameraGateway.capabilities.value.supportsRawSensor
+                )
+                val organicResult = if (useOrganicRaw) {
+                    val frameCount = OrganicRawPolicy.resolveBurstFrameCount(
+                        iso = cameraGateway.sceneMetrics.value.iso,
+                        thermalLevel = currentThermalLevel
+                    )
+                    if (frameCount > 1) {
+                        _uiState.update { it.copy(organicBurstProgress = 0.08f) }
+                    }
+                    cameraGateway.captureOrganicPhoto(
+                        frameCount = frameCount,
+                        includeDng = current.saveOrganicDng,
+                        onBurstProgress = { progress ->
+                            if (frameCount > 1) {
+                                _uiState.update { it.copy(organicBurstProgress = progress.coerceIn(0.08f, 1f)) }
+                            }
+                        }
+                    ).also {
+                        _uiState.update { it.copy(organicBurstProgress = null) }
+                    }
+                } else {
+                    null
+                }
+                val dngBytes = organicResult?.dngBytes
+                if (dngBytes != null) {
+                    val dngPresetName = current.activePreset.name
+                    viewModelScope.launch(Dispatchers.IO) {
+                        saveOrganicDngBytes(dngBytes, dngPresetName)
+                    }
+                }
+                val rawJpeg = organicResult?.jpegBytes ?: cameraGateway.captureJpegBytes()
                 if (triggerSelfieFlash) {
                     _uiState.update { it.copy(isSelfieScreenFlashActive = false) }
                 }
@@ -1355,6 +1401,7 @@ class CameraViewModel(
                     it.copy(
                         isCapturing = false,
                         countdownSeconds = 0,
+                        organicBurstProgress = null,
                         isSelfieScreenFlashActive = false
                     )
                 }

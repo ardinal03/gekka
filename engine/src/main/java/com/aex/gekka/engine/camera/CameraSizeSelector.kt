@@ -67,4 +67,17 @@ internal object CameraSizeSelector {
             ?: choices.minByOrNull { abs(maxOf(it.width, it.height) - 4000) }
             ?: Size(4000, 3000)
     }
+
+    fun chooseRawCaptureSize(chars: CameraCharacteristics?): Size? {
+        val choices = chars?.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?.getOutputSizes(ImageFormat.RAW_SENSOR)
+            ?.toList()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+
+        return choices
+            .filter { maxOf(it.width, it.height) <= MAX_STILL_EDGE }
+            .maxByOrNull { it.width.toLong() * it.height.toLong() }
+            ?: choices.maxByOrNull { it.width.toLong() * it.height.toLong() }
+    }
 }

@@ -17,6 +17,7 @@ data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val isShutterSoundMandatory: Boolean = false,
     val supportsVideoStabilization: Boolean = true,
+    val supportsRawSensor: Boolean = false,
     val customPresets: List<CameraPreset> = emptyList(),
     val renamingPreset: CameraPreset? = null,
     val feedback: SettingsFeedback? = null,

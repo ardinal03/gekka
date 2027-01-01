@@ -24,6 +24,7 @@ data class DeviceCameraCapabilities(
     val supportsOpticalStabilization: Boolean = false,
     val supportsVideoStabilization: Boolean = false,
     val supportsPreviewStabilization: Boolean = false,
+    val supportsRawSensor: Boolean = false,
     val isoRange: IntRange = 50..3200,
     val shutterRangeNanos: LongRange = 250_000L..1_000_000_000L,
     val maxFocusDiopters: Float = 10.0f,

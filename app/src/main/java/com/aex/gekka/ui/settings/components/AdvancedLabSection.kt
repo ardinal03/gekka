@@ -47,6 +47,9 @@ import com.aex.gekka.ui.theme.GekkaColors
 fun AdvancedLabSection(
     proModeEnabled: Boolean,
     onProModeChange: (Boolean) -> Unit,
+    saveOrganicDng: Boolean,
+    supportsRawSensor: Boolean,
+    onSaveOrganicDngChange: (Boolean) -> Unit,
     onImportLutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -120,6 +123,20 @@ fun AdvancedLabSection(
                     subtitle = stringResource(R.string.settings_pro_mode_subtitle),
                     checked = proModeEnabled,
                     onCheckedChange = onProModeChange
+                )
+                SettingsHairlineDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_save_organic_dng_title),
+                    subtitle = stringResource(
+                        if (supportsRawSensor) {
+                            R.string.settings_save_organic_dng_subtitle
+                        } else {
+                            R.string.settings_save_organic_dng_unsupported
+                        }
+                    ),
+                    checked = supportsRawSensor && saveOrganicDng,
+                    enabled = supportsRawSensor,
+                    onCheckedChange = onSaveOrganicDngChange
                 )
                 SettingsHairlineDivider()
                 ImportLutActionRow(onClick = onImportLutClick)

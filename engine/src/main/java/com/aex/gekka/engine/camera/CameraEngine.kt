@@ -21,6 +21,7 @@ import android.hardware.camera2.params.Face
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.media.Image
 import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
@@ -39,15 +40,19 @@ import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.repository.CameraGateway
+import com.aex.gekka.engine.shader.OrganicRawGpuProcessor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -83,6 +88,8 @@ class CameraEngine(
     @Volatile
     private var activeExtensionKeys: Set<CaptureRequest.Key<*>>? = null
     private var imageReader: ImageReader? = null
+    private var rawImageReader: ImageReader? = null
+    private val organicGpuProcessor = OrganicRawGpuProcessor()
     private var previewSurface: Surface? = null
     private var previewSurfaceTexture: SurfaceTexture? = null
     private var previewWidth: Int = 1440
@@ -121,6 +128,8 @@ class CameraEngine(
     private var isVideoMode: Boolean = false
     @Volatile
     private var videoStabilizationEnabled: Boolean = true
+    @Volatile
+    private var organicRawEnabled: Boolean = false
     private var isSurfaceAttached: Boolean = false
     private var openGeneration: Long = 0L
     private var sessionGeneration: Long = 0L
@@ -402,6 +411,19 @@ class CameraEngine(
         postIfAlive { updateRepeatingRequestLocked() }
     }
 
+    override fun setOrganicRawEnabled(enabled: Boolean) {
+        postIfAlive {
+            if (organicRawEnabled == enabled) return@postIfAlive
+            organicRawEnabled = enabled
+            if (!isVideoMode && activeLens != LensType.FRONT && isSurfaceAttached && cameraDevice != null) {
+                val device = cameraDevice ?: return@postIfAlive
+                closeSessionsOnlyLocked()
+                rebuildStreamsForCurrentConfigLocked()
+                configureCaptureSessionLocked(device)
+            }
+        }
+    }
+
     override fun triggerTapToFocus(normalizedX: Float, normalizedY: Float) {
         triggerTapToFocus(normalizedX, normalizedY, 0, 0)
     }
@@ -628,6 +650,157 @@ class CameraEngine(
                     cancelAePrecaptureLocked()
                 }
             }
+        }
+    }
+
+    override suspend fun captureOrganicPhoto(
+        frameCount: Int,
+        includeDng: Boolean,
+        onBurstProgress: (Float) -> Unit
+    ): OrganicCaptureResult? = captureMutex.withLock {
+        val count = frameCount.coerceIn(1, MAX_ORGANIC_RAW_FRAMES)
+        val rawDeferred = CompletableDeferred<List<CapturedRawFrame>?>()
+        val config = currentRequestConfig()
+        val activeZoom = config.zoomRatio
+        val activeLensSnapshot = activeLens
+        val jpegOrientation = config.jpegOrientationDegrees
+
+        val posted = postIfAlive {
+            val device = cameraDevice
+            val rawReader = rawImageReader
+            val rawSurface = rawReader?.surface
+            val stdSession = captureSession
+            val localHandler = cameraHandler
+            if (device == null || rawReader == null || rawSurface == null || stdSession == null || !isSurfaceAttached || localHandler == null) {
+                rawDeferred.complete(null)
+                return@postIfAlive
+            }
+
+            try {
+                while (true) {
+                    val stale = rawReader.acquireNextImage() ?: break
+                    stale.close()
+                }
+            } catch (_: Exception) {
+                // Best-effort stale RAW drain
+            }
+
+            val pendingImages = mutableListOf<Image>()
+            val pendingResults = mutableListOf<TotalCaptureResult>()
+            val collectedFrames = mutableListOf<CapturedRawFrame>()
+            var dngCaptured = false
+
+            fun tryFinishOrPair() {
+                while (pendingImages.isNotEmpty() && pendingResults.isNotEmpty() && collectedFrames.size < count) {
+                    val img = pendingImages.removeAt(0)
+                    val res = pendingResults.removeAt(0)
+                    try {
+                        val dngBytes = if (includeDng && !dngCaptured && collectedFrames.isEmpty()) {
+                            dngCaptured = true
+                            val physChars = RawSensorMetadataExtractor.resolveActivePhysicalCharacteristics(
+                                cameraManager, activeCharacteristics, res
+                            )
+                            if (physChars != null) {
+                                OrganicRawCaptureHelper.encodeDngBytes(physChars, res, img, jpegOrientation)
+                            } else {
+                                null
+                            }
+                        } else {
+                            null
+                        }
+                        val buffer = OrganicRawCaptureHelper.copyRawImageToBuffer(img)
+                        collectedFrames.add(CapturedRawFrame(buffer = buffer, result = res, dngBytes = dngBytes))
+                        onBurstProgress(collectedFrames.size.toFloat() / count.toFloat())
+                    } finally {
+                        img.close()
+                    }
+                }
+                if (collectedFrames.size >= count && !rawDeferred.isCompleted) {
+                    rawReader.setOnImageAvailableListener(null, null)
+                    rawDeferred.complete(collectedFrames.toList())
+                }
+            }
+
+            rawReader.setOnImageAvailableListener({ reader ->
+                val img = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                if (rawDeferred.isCompleted) {
+                    img.close()
+                    return@setOnImageAvailableListener
+                }
+                pendingImages.add(img)
+                tryFinishOrPair()
+            }, localHandler)
+
+            val callback = object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureCompleted(
+                    session: CameraCaptureSession,
+                    request: CaptureRequest,
+                    result: TotalCaptureResult
+                ) {
+                    if (rawDeferred.isCompleted) return
+                    pendingResults.add(result)
+                    tryFinishOrPair()
+                }
+
+                override fun onCaptureFailed(
+                    session: CameraCaptureSession,
+                    request: CaptureRequest,
+                    failure: CaptureFailure
+                ) {
+                    if (!rawDeferred.isCompleted) {
+                        rawReader.setOnImageAvailableListener(null, null)
+                        pendingImages.forEach { safeClose { it.close() } }
+                        pendingImages.clear()
+                        rawDeferred.complete(if (collectedFrames.isNotEmpty()) collectedFrames.toList() else null)
+                    }
+                }
+
+                override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
+                    if (!rawDeferred.isCompleted) {
+                        rawReader.setOnImageAvailableListener(null, null)
+                        pendingImages.forEach { safeClose { it.close() } }
+                        pendingImages.clear()
+                        rawDeferred.complete(if (collectedFrames.isNotEmpty()) collectedFrames.toList() else null)
+                    }
+                }
+            }
+
+            runCatching {
+                val requests = List(count) {
+                    device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                        addTarget(rawSurface)
+                        CaptureRequestConfigurator.applyStillCaptureParams(this, config)
+                        set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE, CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON)
+                    }.build()
+                }
+                if (requests.size == 1) {
+                    stdSession.capture(requests[0], callback, localHandler)
+                } else {
+                    stdSession.captureBurst(requests, callback, localHandler)
+                }
+            }.onFailure {
+                rawReader.setOnImageAvailableListener(null, null)
+                pendingImages.forEach { safeClose { it.close() } }
+                pendingImages.clear()
+                if (!rawDeferred.isCompleted) rawDeferred.complete(null)
+            }
+        }
+        if (!posted) {
+            rawDeferred.complete(null)
+        }
+
+        val frames = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { rawDeferred.await() }
+        if (frames.isNullOrEmpty()) return@withLock null
+        withContext(Dispatchers.Default) {
+            OrganicRawCaptureHelper.developOrganicFrames(
+                cameraManager = cameraManager,
+                logicalChars = activeCharacteristics,
+                frames = frames,
+                activeLens = activeLensSnapshot,
+                currentZoomRatio = activeZoom,
+                jpegOrientationDegrees = jpegOrientation,
+                gpuProcessor = organicGpuProcessor
+            )
         }
     }
 
@@ -998,7 +1171,11 @@ class CameraEngine(
             )
 
     private fun effectiveSessionExtension(): ExtensionMode {
-        if (activeLens == LensType.FRONT || flashMode != FlashMode.OFF || hasManualProOverrides()) {
+        if (activeLens == LensType.FRONT ||
+            flashMode != FlashMode.OFF ||
+            hasManualProOverrides() ||
+            (organicRawEnabled && !isVideoMode)
+        ) {
             return ExtensionMode.AUTO
         }
         val requested = requestedExtension
@@ -1103,6 +1280,26 @@ class CameraEngine(
                     image.close()
                 }
             }, localHandler)
+        }
+
+        safeClose { rawImageReader?.setOnImageAvailableListener(null, null) }
+        safeClose { rawImageReader?.close() }
+        rawImageReader = null
+        val shouldAttachRaw = organicRawEnabled &&
+            _capabilities.value.supportsRawSensor &&
+            !isVideoMode &&
+            activeLens != LensType.FRONT &&
+            desiredExt == ExtensionMode.AUTO
+        if (shouldAttachRaw) {
+            val rawSize = CameraSizeSelector.chooseRawCaptureSize(chars)
+            if (rawSize != null) {
+                rawImageReader = ImageReader.newInstance(
+                    rawSize.width,
+                    rawSize.height,
+                    ImageFormat.RAW_SENSOR,
+                    MAX_RAW_IMAGES
+                )
+            }
         }
     }
 
@@ -1209,7 +1406,12 @@ class CameraEngine(
         expectedSessionGen: Long
     ) {
         configuringExtension = ExtensionMode.AUTO
-        val outputs = listOf(OutputConfiguration(prevSurface), OutputConfiguration(stillSurface))
+        val rawSurface = rawImageReader?.surface
+        val outputs = buildList {
+            add(OutputConfiguration(prevSurface))
+            add(OutputConfiguration(stillSurface))
+            if (rawSurface != null) add(OutputConfiguration(rawSurface))
+        }
         val sessionConfig = SessionConfiguration(
             SessionConfiguration.SESSION_REGULAR,
             outputs,
@@ -1663,6 +1865,9 @@ class CameraEngine(
         safeClose { imageReader?.setOnImageAvailableListener(null, null) }
         safeClose { imageReader?.close() }
         imageReader = null
+        safeClose { rawImageReader?.setOnImageAvailableListener(null, null) }
+        safeClose { rawImageReader?.close() }
+        rawImageReader = null
         activeCameraId = null
         activeCharacteristics = null
     }
@@ -1697,6 +1902,8 @@ class CameraEngine(
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
         private const val MAX_STILL_IMAGES = 2
+        private const val MAX_RAW_IMAGES = 6
+        private const val MAX_ORGANIC_RAW_FRAMES = 5
         private const val FACE_METERING_WEIGHT = 700
         private const val FACE_POLL_INTERVAL_MS = 250L
     }

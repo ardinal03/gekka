@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-01**: Shipped **RAW Organik (ADR-036)**: Mode Foto Organik (RAW_SENSOR 1/3/5-frame ISO/thermal burst + GLES 3.2 Malvar-He-Cutler & chroma-only denoise -> ShaderSources.kt JPEG), silent JPEG fallback, shutter ring & Lab DCIM/Gekka/RAW .DNG.
 - **2027-01-01**: Upgraded **Token-Efficient Workflow v2 (`ADR-035`)**: Direct-only `--for`, `max_bytes` caps, `outline.sh` (`>400 L` w/ `"""` skip), `verify.sh` (SARIF 0-warn gate), `--brief` & `--append-progress`.
 - **2026-12-31**: Completed **21-bug E2E regression fix (`ADR-034`)**: `GekkaWindowInsets`, dialog height fix, conflated Editor pump + `isNeutralIdentity` fast-path, `VideoTrimSheet` drag/scrubber fixes, `nudgeFrameDrain` & `CameraEngine` race fixes.
 - **2026-12-31**: Completed **35-item newbie UI/UX sweep (`ADR-033`)**: persisted permission state, honest Video Mic & `Interrupted` MP4 save, `bottomHudInsetDp` framing, `Adjust` preset-switch preservation, pause-on-drag trim, `48dp` sliders.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2026-12-31**: Completed **Live S25 Ultra (`SM-S938B`) Verification Sweep**: closed 9 concurrency/snapshot/pause-timer/MediaPlayer continuity gaps; verified `8ms` 4K60 A/V sync & seamless Frame Grab.
 - **2026-12-31**: Shipped **`v3.7` Video Capture Essentials (`ADR-029`)**: hardware-honest `VideoEncoderSelector`, `MediaRecorder.pause()/resume()` + GL gating, live-LUT GPU Video Snapshot, `Suara Mic` toggle & Gallery Frame Grab.
 - **2026-12-31**: Polished **A73 5G Haptics & Zero-Blink Presets**: calibrated `GekkaHaptics` ERM/X-axis detents, atomic `updateGradeAndLut()` commit & unified `BookmarkAdd` header hierarchy.
-- **2026-12-31**: Completed **Leica Visual De-Clutter (`v3.6.1`, `ADR-028`)**: `2.5dp` hairline `GekkaExpressiveSlider`, frameless `74×54dp` 1-line `PresetCarousel`, Pencil `Edit` icon, and Collage/Batch pruning.

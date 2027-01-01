@@ -153,6 +153,9 @@ fun SettingsSheet(
             AdvancedLabSection(
                 proModeEnabled = state.settings.proModeEnabled,
                 onProModeChange = viewModel::setProModeEnabled,
+                saveOrganicDng = state.settings.saveOrganicDng,
+                supportsRawSensor = state.supportsRawSensor,
+                onSaveOrganicDngChange = viewModel::setSaveOrganicDng,
                 onImportLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
             )
 

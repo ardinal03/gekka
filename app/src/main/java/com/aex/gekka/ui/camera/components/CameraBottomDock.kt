@@ -299,7 +299,8 @@ fun BottomThumbBar(
     onPauseResumeClick: () -> Unit = {},
     onVideoSnapshotClick: () -> Unit = {},
     onFlipClick: () -> Boolean,
-    pendingDevelopCount: Int = 0
+    pendingDevelopCount: Int = 0,
+    organicBurstProgress: Float? = null
 ) {
     val secondaryEnabled = !isRecordingVideo && !isCapturing && !isCountdownActive
 
@@ -486,6 +487,15 @@ fun BottomThumbBar(
                         modifier = Modifier.size(26.dp)
                     )
                 }
+            }
+            if (organicBurstProgress != null) {
+                CircularProgressIndicator(
+                    progress = { organicBurstProgress.coerceIn(0f, 1f) },
+                    color = GekkaColors.AccentAmber,
+                    trackColor = Color.Transparent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 

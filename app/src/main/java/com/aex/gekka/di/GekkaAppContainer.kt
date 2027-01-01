@@ -285,7 +285,8 @@ class GekkaAppContainer(private val appContext: Context) {
         teardownScope = appScope,
         renderPresetThumbnails = { rawSnapshot, presets ->
             presetThumbnailRenderer.renderThumbnails(rawSnapshot, presets)
-        }
+        },
+        saveOrganicDngBytes = mediaRepository::saveOrganicDngBytes
     )
 
     @Volatile

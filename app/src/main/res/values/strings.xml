@@ -133,6 +133,9 @@
     <string name="settings_advanced_lab_subtitle">Pro Mode &amp; custom filter import (.cube)</string>
     <string name="settings_pro_mode_title">Pro Mode (Manual Controls)</string>
     <string name="settings_pro_mode_subtitle">Unlock manual ISO, Shutter, Focus &amp; WB controls</string>
+    <string name="settings_save_organic_dng_title">Save .DNG (Organic RAW)</string>
+    <string name="settings_save_organic_dng_subtitle">Also save raw 12.5MP DNG to DCIM/Gekka/RAW when using Organic mode</string>
+    <string name="settings_save_organic_dng_unsupported">RAW_SENSOR capture is not supported by this camera</string>
     <string name="settings_custom_presets_title">My Presets</string>
     <string name="settings_custom_presets_subtitle">Manage personal presets &amp; .cube filters</string>
     <string name="settings_custom_presets_empty">Save from Adjust or import a .cube file</string>
@@ -305,6 +308,7 @@
     <string name="settings_keep_original_subtitle">Save a clean ungraded copy in DCIM/Gekka/Originals</string>
     <string name="quick_scene_boost">Photo Mode</string>
     <string name="scene_boost_standard">Standard</string>
+    <string name="scene_boost_organic">Organic</string>
     <string name="scene_boost_night">Night</string>
     <string name="scene_boost_portrait">Portrait</string>
     <string name="hint_boost_night_mode">Very dark — turn on Night Mode?</string>

@@ -97,7 +97,8 @@ class GekkaSettingsDataStore(
             standardModeBannerDismissed = prefs[KEY_STANDARD_BANNER_DISMISSED] ?: false,
             hasSeenSwipeHint = prefs[KEY_HAS_SEEN_SWIPE_HINT] ?: false,
             mirrorFrontCamera = prefs[KEY_MIRROR_FRONT_CAMERA] ?: true,
-            keepOriginalPhoto = prefs[KEY_KEEP_ORIGINAL_PHOTO] ?: false
+            keepOriginalPhoto = prefs[KEY_KEEP_ORIGINAL_PHOTO] ?: false,
+            saveOrganicDng = prefs[KEY_SAVE_ORGANIC_DNG] ?: false
         )
     }
 
@@ -119,6 +120,7 @@ class GekkaSettingsDataStore(
         prefs[KEY_HAS_SEEN_SWIPE_HINT] = settings.hasSeenSwipeHint
         prefs[KEY_MIRROR_FRONT_CAMERA] = settings.mirrorFrontCamera
         prefs[KEY_KEEP_ORIGINAL_PHOTO] = settings.keepOriginalPhoto
+        prefs[KEY_SAVE_ORGANIC_DNG] = settings.saveOrganicDng
     }
 
     companion object {
@@ -142,6 +144,7 @@ class GekkaSettingsDataStore(
         private val KEY_HAS_SEEN_SWIPE_HINT = booleanPreferencesKey("has_seen_swipe_hint")
         private val KEY_MIRROR_FRONT_CAMERA = booleanPreferencesKey("mirror_front_camera")
         private val KEY_KEEP_ORIGINAL_PHOTO = booleanPreferencesKey("keep_original_photo")
+        private val KEY_SAVE_ORGANIC_DNG = booleanPreferencesKey("save_organic_dng")
 
         private val corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 

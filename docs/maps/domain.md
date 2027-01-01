@@ -31,7 +31,8 @@ max_lines: 120
 | `camera/BackgroundDevelopQueue.kt` | `BackgroundDevelopQueue`, `DevelopResult` | Bounded serial (`max 3`) non-blocking photo develop queue with `countLock` & `NonCancellable` flush |
 | `camera/ExposureBiasPolicy.kt` | `ExposureBiasPolicy` | Computes daylight `-0.3 EV` baseline steps from `evStepSize` (skipped on `NIGHT` Extension) |
 | `camera/FaceMeteringTracker.kt` | `FaceMeteringTracker`, `SensorRegion`, `FaceMeteringUpdate` | Invisible Auto Face-Priority AE/AF metering tracker (`400ms` dwell, `800ms` grace, deadband, `<=1.5Hz`) |
-| `camera/PhotoSceneBoostPolicy.kt` | `PhotoSceneBoostPolicy` | Resolves hardware-supported `Standar/Malam/Potret` Camera2 Extension boosts & Selfie Screen Flash triggers |
+| `camera/PhotoSceneBoostPolicy.kt` | `PhotoSceneBoostPolicy` | Resolves hardware-supported `Standar/Organik/Malam/Potret` boosts, `RAW_SENSOR` eligibility & Selfie Screen Flash triggers |
+| `camera/OrganicRawPolicy.kt` | `OrganicRawPolicy` | Pure `RAW Organik` eligibility (`<=2.0x` zoom, Flash OFF, non-SEVERE) & ISO/thermal-adaptive `1/3/5`-frame burst policy |
 | `camera/LensSelectionPolicy.kt` | `LensSelectionPolicy` | 3-Tier adaptive multi-lens discovery (`0.6x–10x`, incl. `1.5x Street 35mm`) & Extension fallback |
 | `camera/AspectRatioCropMath.kt` | `AspectRatioCropMath`, `CenterCropScale`, `PixelCropRect` | Pure GL center-crop scaling, orientation-aware JPEG crop & Camera2 orientation math |
 | `camera/WhiteBalanceKelvinMapper.kt` | `WhiteBalanceKelvinMapper`, `RggbGains` | Pure Tanner-curve Kelvin (`2500K..8000K`) -> normalized RGGB gains |
@@ -55,7 +56,8 @@ max_lines: 120
 | `camera/BackgroundDevelopQueueTest.kt` | Bounded capacity (`maxPendingJobs`), serial FIFO order, `ATOMIC` & `NonCancellable` flush |
 | `camera/ExposureBiasPolicyTest.kt` | Daylight `-0.3 EV` step scaling (`0.1`/`1/6`/`1/3 EV`), `NIGHT` skip & clamping |
 | `camera/FaceMeteringTrackerTest.kt` | Area bounds (`1.5%..65%`), `400ms` dwell, `800ms` grace hold, deadband & throttle |
-| `camera/PhotoSceneBoostPolicyTest.kt` | `Standar/Malam/Potret` availability/bypass cycling & warm Selfie Screen Flash auto/manual triggers |
+| `camera/PhotoSceneBoostPolicyTest.kt` | `Standar/Organik/Malam/Potret` availability/bypass cycling & warm Selfie Screen Flash auto/manual triggers |
+| `camera/OrganicRawPolicyTest.kt` | `RAW Organik` zoom/flash/thermal eligibility & ISO-adaptive `1/3/5`-frame burst resolution |
 | `camera/LensSelectionPolicyTest.kt` | S25U 6-lens discovery (`0.6x–10x`), Z Flip 2-lens adaptation & Extension fallback |
 | `camera/ThermalPolicyResolverTest.kt` | `drawEveryNthFrame = 1` always + `MODERATE`/`SEVERE` preview FX relief |
 | `camera/WhiteBalanceKelvinMapperTest.kt` | Warm/cool RGGB gain curve & Kelvin clamping |

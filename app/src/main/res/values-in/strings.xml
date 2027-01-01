@@ -133,6 +133,9 @@
     <string name="settings_advanced_lab_subtitle">Mode Pro &amp; impor filter khusus (.cube)</string>
     <string name="settings_pro_mode_title">Mode Pro (Kontrol Manual)</string>
     <string name="settings_pro_mode_subtitle">Buka kontrol manual ISO, Shutter, Fokus &amp; WB</string>
+    <string name="settings_save_organic_dng_title">Simpan .DNG (RAW Organik)</string>
+    <string name="settings_save_organic_dng_subtitle">Simpan juga file mentah 12.5MP DNG ke DCIM/Gekka/RAW saat mode Organik aktif</string>
+    <string name="settings_save_organic_dng_unsupported">Kamera perangkat ini belum mendukung RAW_SENSOR</string>
     <string name="settings_custom_presets_title">Preset Saya</string>
     <string name="settings_custom_presets_subtitle">Kelola preset pribadi &amp; filter .cube</string>
     <string name="settings_custom_presets_empty">Simpan dari menu Atur atau impor .cube</string>
@@ -304,6 +307,7 @@
     <string name="settings_keep_original_subtitle">Salinan polos tersimpan rapi di DCIM/Gekka/Originals</string>
     <string name="quick_scene_boost">Mode Foto</string>
     <string name="scene_boost_standard">Standar</string>
+    <string name="scene_boost_organic">Organik</string>
     <string name="scene_boost_night">Malam</string>
     <string name="scene_boost_portrait">Potret</string>
     <string name="hint_boost_night_mode">Sangat gelap — aktifkan Mode Malam?</string>

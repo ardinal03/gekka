@@ -72,6 +72,11 @@ interface MediaRepository {
         presetName: String
     ): MediaUri? = null
 
+    suspend fun saveOrganicDngBytes(
+        dngBytes: ByteArray,
+        presetName: String
+    ): MediaUri? = null
+
     suspend fun extractVideoFrameToGallery(
         videoUri: MediaUri,
         positionMs: Long

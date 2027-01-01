@@ -132,6 +132,7 @@ fun QuickControlTray(
                 QuickTileSpec(
                     icon = when (sceneBoost) {
                         PhotoSceneBoost.STANDARD -> Icons.Outlined.PhotoCamera
+                        PhotoSceneBoost.ORGANIC -> Icons.Outlined.AutoAwesome
                         PhotoSceneBoost.NIGHT -> Icons.Outlined.NightsStay
                         PhotoSceneBoost.PORTRAIT -> Icons.Outlined.Portrait
                     },

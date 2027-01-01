@@ -33,7 +33,7 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
     fun cleanupStalePendingMedia(olderThanMs: Long = DEFAULT_STALE_PENDING_AGE_MS) {
         val cutoffSeconds = ((System.currentTimeMillis() - olderThanMs) / 1_000L).coerceAtLeast(0L)
-        for (relativePath in listOf(GEKKA_RELATIVE_PATH, GEKKA_ORIGINALS_RELATIVE_PATH)) {
+        for (relativePath in listOf(GEKKA_RELATIVE_PATH, GEKKA_ORIGINALS_RELATIVE_PATH, GEKKA_RAW_RELATIVE_PATH)) {
             val deleteArgs = Bundle().apply {
                 putString(
                     ContentResolver.QUERY_ARG_SQL_SELECTION,
@@ -60,6 +60,48 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
                     // Best-effort stale video cleanup
                 }
             }
+        }
+    }
+
+    fun saveDngBytes(
+        dngBytes: ByteArray,
+        presetSlug: String = Storage.DEFAULT_SLUG,
+        timestampMs: Long = System.currentTimeMillis()
+    ): Uri? {
+        if (dngBytes.isEmpty()) return null
+        val fileName = buildFileName(
+            prefix = Storage.PHOTO_PREFIX,
+            slug = presetSlug,
+            ext = "dng",
+            timestampMs = timestampMs
+        )
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/x-adobe-dng")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, GEKKA_RAW_RELATIVE_PATH)
+            put(MediaStore.MediaColumns.DATE_TAKEN, timestampMs)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = runCatching {
+            contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        }.getOrNull() ?: return null
+
+        return try {
+            contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.write(dngBytes)
+            } ?: error("MediaStore DNG OutputStream unavailable.")
+
+            val commit = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            val updated = contentResolver.update(uri, commit, null, null)
+            if (updated <= 0) error("Failed to commit pending DNG.")
+            uri
+        } catch (_: Throwable) {
+            try {
+                contentResolver.delete(uri, null, null)
+            } catch (_: Throwable) {
+                // Best-effort pending DNG cleanup
+            }
+            null
         }
     }
 
@@ -266,6 +308,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
         val GEKKA_RELATIVE_PATH: String = "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/"
         val GEKKA_ORIGINALS_RELATIVE_PATH: String =
             "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/${Storage.ORIGINALS_SUBFOLDER}/"
+        val GEKKA_RAW_RELATIVE_PATH: String =
+            "${Environment.DIRECTORY_DCIM}/${Storage.ALBUM_SUBFOLDER}/RAW/"
         private val SAFE_SLUG_REGEX = Regex("[^a-z0-9]+")
         private const val MAX_SLUG_LENGTH = 48
         private const val DEFAULT_STALE_PENDING_AGE_MS = 10L * 60L * 1_000L

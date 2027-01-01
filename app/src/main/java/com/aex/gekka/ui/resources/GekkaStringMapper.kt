@@ -102,6 +102,7 @@ object GekkaStringMapper {
     @StringRes
     fun photoSceneBoostRes(boost: PhotoSceneBoost): Int = when (boost) {
         PhotoSceneBoost.STANDARD -> R.string.scene_boost_standard
+        PhotoSceneBoost.ORGANIC -> R.string.scene_boost_organic
         PhotoSceneBoost.NIGHT -> R.string.scene_boost_night
         PhotoSceneBoost.PORTRAIT -> R.string.scene_boost_portrait
     }

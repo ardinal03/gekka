@@ -24,22 +24,27 @@ object PhotoSceneBoostPolicy {
         captureMode: CaptureMode,
         flashMode: FlashMode,
         hasManualProOverrides: Boolean,
-        activeLens: LensType = LensType.WIDE
+        activeLens: LensType = LensType.WIDE,
+        supportsRawSensor: Boolean = false
     ): List<PhotoSceneBoost> {
         if (captureMode != CaptureMode.PHOTO ||
             flashMode != FlashMode.OFF ||
-            hasManualProOverrides ||
             activeLens == LensType.FRONT
         ) {
             return listOf(PhotoSceneBoost.STANDARD)
         }
         return buildList {
             add(PhotoSceneBoost.STANDARD)
-            if (ExtensionMode.NIGHT in supportedExtensions) {
-                add(PhotoSceneBoost.NIGHT)
+            if (supportsRawSensor) {
+                add(PhotoSceneBoost.ORGANIC)
             }
-            if (ExtensionMode.BOKEH in supportedExtensions) {
-                add(PhotoSceneBoost.PORTRAIT)
+            if (!hasManualProOverrides) {
+                if (ExtensionMode.NIGHT in supportedExtensions) {
+                    add(PhotoSceneBoost.NIGHT)
+                }
+                if (ExtensionMode.BOKEH in supportedExtensions) {
+                    add(PhotoSceneBoost.PORTRAIT)
+                }
             }
         }
     }

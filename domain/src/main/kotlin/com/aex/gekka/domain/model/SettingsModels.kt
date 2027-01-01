@@ -34,7 +34,8 @@ data class AppSettings(
     val standardModeBannerDismissed: Boolean = false,
     val hasSeenSwipeHint: Boolean = false,
     val mirrorFrontCamera: Boolean = true,
-    val keepOriginalPhoto: Boolean = false
+    val keepOriginalPhoto: Boolean = false,
+    val saveOrganicDng: Boolean = false
 )
 
 /**

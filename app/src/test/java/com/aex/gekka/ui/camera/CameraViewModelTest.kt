@@ -11,6 +11,7 @@ import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.FlashMode
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.LensType
+import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoSceneBoost
 import com.aex.gekka.domain.model.ThermalLevel
@@ -61,7 +62,8 @@ class CameraViewModelTest {
         var mandatorySound: Boolean = false,
         val cameraGateway: FakeCameraGateway = FakeCameraGateway(),
         supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
-        loadLut: (String) -> CubeLutData? = { null }
+        loadLut: (String) -> CubeLutData? = { null },
+        saveOrganicDngBytes: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null }
     ) {
         val presetRepo = FakePresetRepository(initialSettings = initialSettings)
         val videoGateway = FakeVideoRecorderGateway()
@@ -108,7 +110,8 @@ class CameraViewModelTest {
             loadLut = loadLut,
             loadThumbnail = { null },
             teardownScope = appScope,
-            clockMs = { nowMs }
+            clockMs = { nowMs },
+            saveOrganicDngBytes = saveOrganicDngBytes
         )
 
         fun close() {
@@ -578,6 +581,58 @@ class CameraViewModelTest {
             fixture.viewModel.togglePauseVideoRecording()
             awaitCondition { !fixture.viewModel.uiState.value.isVideoPaused }
             assertEquals(1, fixture.videoGateway.resumeCalls)
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `organic raw boost captures RAW burst when supported and falls back to JPEG when null`() = runBlocking {
+        val rawCaps = DeviceCameraCapabilities(
+            backCameraId = "0",
+            frontCameraId = "1",
+            availableBackLenses = listOf(LensType.ULTRAWIDE, LensType.WIDE, LensType.PERISCOPE_5X),
+            hasFrontCamera = true,
+            minZoomRatio = 0.6f,
+            maxZoomRatio = 10.0f,
+            supportsRawSensor = true
+        )
+        var dngSavedCount = 0
+        val fixture = Fixture(
+            cameraGateway = FakeCameraGateway(initialCapabilities = rawCaps),
+            saveOrganicDngBytes = { _, _ ->
+                dngSavedCount++
+                MediaUri("content://media/external/images/media/999")
+            }
+        )
+        try {
+            fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.OFF)
+            awaitCondition {
+                com.aex.gekka.domain.model.PhotoSceneBoost.ORGANIC in fixture.viewModel.uiState.value.availableSceneBoosts
+            }
+            fixture.viewModel.setSceneBoost(com.aex.gekka.domain.model.PhotoSceneBoost.ORGANIC)
+            assertTrue(fixture.cameraGateway.organicRawModeActive)
+
+            // 1. Dark scene (ISO 1600 -> 5 frames), organic returns JPEG + DNG
+            fixture.cameraGateway.mutableSceneMetrics.value = com.aex.gekka.domain.model.SceneMetrics(iso = 1600)
+            fixture.presetRepo.updateSettings { it.copy(saveOrganicDng = true) }
+            awaitCondition { fixture.viewModel.uiState.value.saveOrganicDng }
+
+            fixture.cameraGateway.organicResultToReturn = com.aex.gekka.domain.model.OrganicCaptureResult(
+                jpegBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x01, 0xFF.toByte(), 0xD9.toByte()),
+                dngBytes = byteArrayOf(0x49, 0x49, 0x2A, 0x00)
+            )
+            fixture.viewModel.onPhotoShutterClicked()
+            awaitCondition { fixture.cameraGateway.organicCaptureCalls == 1 && dngSavedCount == 1 }
+            assertEquals(5, fixture.cameraGateway.lastOrganicFrameCount)
+            assertTrue(fixture.cameraGateway.lastOrganicIncludeDng)
+            assertEquals(0, fixture.cameraGateway.captureCalls)
+
+            // 2. If organic returns null, silently falls back to standard JPEG
+            fixture.cameraGateway.organicResultToReturn = null
+            awaitCondition { !fixture.viewModel.uiState.value.isCapturing }
+            fixture.viewModel.onPhotoShutterClicked()
+            awaitCondition { fixture.cameraGateway.captureCalls == 1 }
         } finally {
             fixture.close()
         }

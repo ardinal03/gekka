@@ -81,6 +81,9 @@ class SettingsViewModelTest {
         vm.clearFeedback()
         vm.deletePreset(custom.id)
         awaitCondition { vm.uiState.value.feedback == SettingsFeedback.PresetActionFailed }
+
+        vm.setSaveOrganicDng(true)
+        awaitCondition { vm.uiState.value.settings.saveOrganicDng }
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

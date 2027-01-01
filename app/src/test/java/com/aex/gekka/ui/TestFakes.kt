@@ -13,6 +13,7 @@ import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
+import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetCategory
@@ -169,7 +170,12 @@ class FakeCameraGateway(
     override val sceneMetrics: StateFlow<SceneMetrics> = mutableSceneMetrics.asStateFlow()
 
     var jpegToReturn: ByteArray? = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xD9.toByte())
+    var organicResultToReturn: OrganicCaptureResult? = null
     var captureCalls: Int = 0
+    var organicCaptureCalls: Int = 0
+    var lastOrganicFrameCount: Int = 0
+    var lastOrganicIncludeDng: Boolean = false
+    var organicRawModeActive: Boolean = false
     var lastLens: LensType = LensType.WIDE
     var lastExtensionMode: ExtensionMode = ExtensionMode.AUTO
     var lastFlashMode: FlashMode = FlashMode.OFF
@@ -210,6 +216,20 @@ class FakeCameraGateway(
     }
     override fun setAeLockSuspendedForEvDrag(suspended: Boolean) {
         isAeLockSuspendedForEv = suspended
+    }
+    override fun setOrganicRawEnabled(enabled: Boolean) {
+        organicRawModeActive = enabled
+    }
+    override suspend fun captureOrganicPhoto(
+        frameCount: Int,
+        includeDng: Boolean,
+        onBurstProgress: (Float) -> Unit
+    ): OrganicCaptureResult? {
+        organicCaptureCalls++
+        lastOrganicFrameCount = frameCount
+        lastOrganicIncludeDng = includeDng
+        onBurstProgress(1f)
+        return organicResultToReturn
     }
     override suspend fun captureJpegBytes(): ByteArray? {
         captureCalls++

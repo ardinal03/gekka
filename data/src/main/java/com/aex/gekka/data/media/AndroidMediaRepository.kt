@@ -114,6 +114,13 @@ class AndroidMediaRepository(
         )
     }
 
+    override suspend fun saveOrganicDngBytes(
+        dngBytes: ByteArray,
+        presetName: String
+    ): MediaUri? = withContext(Dispatchers.IO) {
+        saver.saveDngBytes(dngBytes = dngBytes, presetSlug = presetName)?.let { MediaUri(it.toString()) }
+    }
+
     private fun mirrorBitmapHorizontally(source: Bitmap): Bitmap {
         if (source.isRecycled) return source
         val matrix = Matrix().apply { postScale(-1f, 1f, source.width * 0.5f, source.height * 0.5f) }

@@ -68,7 +68,12 @@ class SettingsViewModel(
                     val supported = caps.backCameraId == null ||
                         caps.supportsVideoStabilization ||
                         caps.supportsPreviewStabilization
-                    _uiState.update { it.copy(supportsVideoStabilization = supported) }
+                    _uiState.update {
+                        it.copy(
+                            supportsVideoStabilization = supported,
+                            supportsRawSensor = caps.supportsRawSensor
+                        )
+                    }
                 }
             }
         }
@@ -93,6 +98,10 @@ class SettingsViewModel(
 
     fun setProModeEnabled(enabled: Boolean) {
         updateAppSettings { it.copy(proModeEnabled = enabled) }
+    }
+
+    fun setSaveOrganicDng(enabled: Boolean) {
+        updateAppSettings { it.copy(saveOrganicDng = enabled) }
     }
 
     fun startRenamePreset(preset: CameraPreset) {

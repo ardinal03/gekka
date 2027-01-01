@@ -50,6 +50,32 @@ class PhotoSceneBoostPolicyTest {
         )
         assertEquals(listOf(PhotoSceneBoost.STANDARD), proBypass)
 
+        val proWithRaw = PhotoSceneBoostPolicy.availableBoosts(
+            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH),
+            captureMode = CaptureMode.PHOTO,
+            flashMode = FlashMode.OFF,
+            hasManualProOverrides = true,
+            supportsRawSensor = true
+        )
+        assertEquals(listOf(PhotoSceneBoost.STANDARD, PhotoSceneBoost.ORGANIC), proWithRaw)
+
+        val fullWithRaw = PhotoSceneBoostPolicy.availableBoosts(
+            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH),
+            captureMode = CaptureMode.PHOTO,
+            flashMode = FlashMode.OFF,
+            hasManualProOverrides = false,
+            supportsRawSensor = true
+        )
+        assertEquals(
+            listOf(
+                PhotoSceneBoost.STANDARD,
+                PhotoSceneBoost.ORGANIC,
+                PhotoSceneBoost.NIGHT,
+                PhotoSceneBoost.PORTRAIT
+            ),
+            fullWithRaw
+        )
+
         val frontBypass = PhotoSceneBoostPolicy.availableBoosts(
             supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH),
             captureMode = CaptureMode.PHOTO,
