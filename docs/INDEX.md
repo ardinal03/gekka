@@ -35,6 +35,7 @@ max_bytes: 5500
 | Purpose | Doc |
 | :--- | :--- |
 | Checkpoint baseline, milestone status & latest 10 changelog entries (FIFO cap) | [PROGRESS.md](./ops/PROGRESS.md) |
+| 12-item non-root S25U hardware/computational Next Enhancement pool & placement rules | [ROADMAP.md](./ops/ROADMAP.md) |
 | Feature dev loop, `verify.sh`, `outline.sh`, ephemeral audit hygiene & release gate | [WORKFLOW.md](./ops/WORKFLOW.md) |
 | Architectural Decision Records (`ADR-001`..`ADR-035`) tagged by slice | [DECISIONS.md](./ops/DECISIONS.md) |
 | `v1.0.0` Keystore (`.jks`) creation, signed APK/AAB build & GitHub Release guide | [RELEASE_GUIDE.md](./ops/RELEASE_GUIDE.md) |
