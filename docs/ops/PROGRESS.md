@@ -26,7 +26,9 @@ max_bytes: 6500
 | **v1.0.0** | 35-issue deep hardening (`ADR-031`), Gecko-Iris Aperture icon (`ADR-032`), 35-item newbie UX sweep (`ADR-033`), 21-bug E2E regression fix (`ADR-034`), optional `.jks` signing, `README`/`CHANGELOG`/CI | **DONE** |
 
 ## Active Backlog / Next Focus
-- Ready for user `.jks` keystore creation (`docs/ops/RELEASE_GUIDE.md`) and `v1.0.0` signed APK/AAB build or tag release.
+- **Release**: Ready for user `.jks` keystore creation (`docs/ops/RELEASE_GUIDE.md`) and `v1.0.0` signed APK/AAB build or tag release.
+- **Next Enhancement — `LONG EXP` Mode**: 3rd `BottomModeRow` tab (`FOTO · VIDEO · LONG EXP`) with GLES 3.2 `1920×1440` ping-pong FBO live accumulation (`Jejak Cahaya` max-blend + `Air Halus` running mean), `2d/4d/8d/∞(60d)` duration + progress ring, cancel (`×`), AE/AWB lock, gentle shake warning, and auto-save via `BackgroundDevelopQueue`.
+- **Next Enhancement — Non-Root Extreme Zoom (AlmaZoom-style)**: Photo-only hardware-first zoom + 60fps GLES `texMatrix` digital extension (`100x` default / `1000x` Lab toggle on periscope; adaptive cap on non-periscope), zero-copy `>=20x` top-left Mini-Map PiP (1-tap reset), Tap-AF remap, and `2048px` smart crop + adaptive sharpen.
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
 - **2027-01-01**: Upgraded **Token-Efficient Workflow v2 (`ADR-035`)**: Direct-only `--for`, `max_bytes` caps, `outline.sh` (`>400 L` w/ `"""` skip), `verify.sh` (SARIF 0-warn gate), `--brief` & `--append-progress`.
