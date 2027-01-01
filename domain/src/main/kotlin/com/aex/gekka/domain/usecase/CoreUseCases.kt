@@ -1,6 +1,7 @@
 package com.aex.gekka.domain.usecase
 
 import com.aex.gekka.domain.device.DeviceTierClassifier
+import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.hints.SmartHintEvaluator
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraPreset
@@ -20,26 +21,29 @@ import com.aex.gekka.domain.model.SmartHint
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
-class GetDeviceIdentityUseCase {
+class GetDeviceIdentityUseCase @Inject constructor() {
     operator fun invoke(manufacturer: String, model: String): DeviceIdentity =
         DeviceTierClassifier.classify(manufacturer = manufacturer, model = model)
 }
 
-class ObserveAppSettingsUseCase(private val repository: PresetRepository) {
+class ObserveAppSettingsUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(): StateFlow<AppSettings> = repository.settings
 }
 
-class UpdateAppSettingsUseCase(private val repository: PresetRepository) {
+class UpdateAppSettingsUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(transform: (AppSettings) -> AppSettings) = repository.updateSettings(transform)
 }
 
-class EvaluateSmartHintUseCase(
-    private val evaluator: SmartHintEvaluator = SmartHintEvaluator()
+class EvaluateSmartHintUseCase @Inject constructor(
+    private val evaluator: SmartHintEvaluator
 ) {
+    constructor() : this(SmartHintEvaluator())
     operator fun invoke(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
@@ -63,19 +67,20 @@ class EvaluateSmartHintUseCase(
     fun resetSession() = evaluator.resetSession()
 }
 
-class ListGalleryPhotosUseCase(private val mediaRepository: MediaRepository) {
+class ListGalleryPhotosUseCase @Inject constructor(private val mediaRepository: MediaRepository) {
     suspend operator fun invoke(limit: Int = 60): List<GalleryPhotoItem> =
         mediaRepository.listRecentPhotos(limit)
 }
 
-class DeleteGalleryPhotoUseCase(private val mediaRepository: MediaRepository) {
+class DeleteGalleryPhotoUseCase @Inject constructor(private val mediaRepository: MediaRepository) {
     suspend operator fun invoke(uri: MediaUri): Boolean =
         mediaRepository.deleteAppPhoto(uri)
 }
 
-class ExportGradedPhotoUseCase(
+class ExportGradedPhotoUseCase @Inject constructor(
     private val presetRepository: PresetRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     suspend operator fun invoke(
         sourceUri: MediaUri,
@@ -89,7 +94,7 @@ class ExportGradedPhotoUseCase(
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
-            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+            withContext(ioDispatcher) { presetRepository.loadLut(path) }
         }
         return mediaRepository.exportGradedPhoto(
             sourceUri = sourceUri,

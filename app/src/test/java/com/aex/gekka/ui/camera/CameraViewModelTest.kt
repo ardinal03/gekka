@@ -34,9 +34,13 @@ import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.gekka.ui.FakeCameraAudioFeedback
 import com.aex.gekka.ui.FakeCameraGateway
+import com.aex.gekka.ui.FakeElapsedClock
+import com.aex.gekka.ui.FakeGalleryPreviewFacade
 import com.aex.gekka.ui.FakeMediaRepository
 import com.aex.gekka.ui.FakePresetRepository
+import com.aex.gekka.ui.FakeThermalStateSource
 import com.aex.gekka.ui.FakeVideoRecorderGateway
 import com.aex.gekka.ui.MainDispatcherRule
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +63,7 @@ class CameraViewModelTest {
 
     private class Fixture(
         initialSettings: AppSettings = AppSettings(),
-        var mandatorySound: Boolean = false,
+        initialMandatorySound: Boolean = false,
         val cameraGateway: FakeCameraGateway = FakeCameraGateway(),
         supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
         loadLut: (String) -> CubeLutData? = { null },
@@ -67,19 +71,31 @@ class CameraViewModelTest {
     ) {
         val presetRepo = FakePresetRepository(initialSettings = initialSettings)
         val videoGateway = FakeVideoRecorderGateway()
-        val mediaRepo = FakeMediaRepository()
-        val thermalFlow = MutableStateFlow(ThermalLevel.NORMAL)
+        val mediaRepo = FakeMediaRepository().apply {
+            onSaveOrganicDng = saveOrganicDngBytes
+        }
+        val thermalSource = FakeThermalStateSource()
+        val thermalFlow = thermalSource.mutableThermalLevel
+        val audioFeedback = FakeCameraAudioFeedback(mandatory = initialMandatorySound)
+        val elapsedClock = FakeElapsedClock(10_000L)
+        val previewFacade = FakeGalleryPreviewFacade(lutLoader = loadLut)
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val developQueue = BackgroundDevelopQueue(scope = appScope, workerDispatcher = Dispatchers.Unconfined)
 
-        var nowMs: Long = 10_000L
-        var shutterSoundCalls: Int = 0
-        var videoStartSoundCalls: Int = 0
-        var videoStopSoundCalls: Int = 0
+        var nowMs: Long
+            get() = elapsedClock.nowMs
+            set(value) { elapsedClock.nowMs = value }
+        var mandatorySound: Boolean
+            get() = audioFeedback.mandatory
+            set(value) { audioFeedback.mandatory = value }
+        val shutterSoundCalls: Int get() = audioFeedback.shutterSoundCalls
+        val videoStartSoundCalls: Int get() = audioFeedback.videoStartSoundCalls
+        val videoStopSoundCalls: Int get() = audioFeedback.videoStopSoundCalls
 
         val viewModel = CameraViewModel(
             deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
             cameraGateway = cameraGateway,
+            mediaRepository = mediaRepo,
             observePresets = ObservePresetsUseCase(presetRepo),
             observeAppSettings = ObserveAppSettingsUseCase(presetRepo),
             updateAppSettings = UpdateAppSettingsUseCase(presetRepo),
@@ -88,16 +104,10 @@ class CameraViewModelTest {
             resolveShaderGrade = ResolveShaderGradeUseCase(),
             evaluateSmartHint = EvaluateSmartHintUseCase(),
             applyPresetToCamera = ApplyPresetToCameraUseCase(cameraGateway),
-            developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepo, mediaRepo),
+            developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepo, mediaRepo, Dispatchers.Unconfined),
             backgroundDevelopQueue = developQueue,
-            thermalLevelFlow = thermalFlow,
-            onStartThermalMonitor = {},
-            onStopThermalMonitor = {},
-            onPlayShutterSound = { shutterSoundCalls++ },
-            onPlayVideoStartSound = { videoStartSoundCalls++ },
-            onPlayVideoStopSound = { videoStopSoundCalls++ },
-            isShutterSoundMandatory = { mandatorySound },
-            onReleaseShutterSound = {},
+            thermalStateSource = thermalSource,
+            audioFeedback = audioFeedback,
             startVideoRecording = StartVideoRecordingUseCase(mediaRepo, videoGateway),
             stopVideoRecording = StopVideoRecordingUseCase(mediaRepo, videoGateway),
             pauseVideoRecording = PauseVideoRecordingUseCase(videoGateway),
@@ -105,13 +115,11 @@ class CameraViewModelTest {
             saveVideoSnapshot = SaveVideoSnapshotUseCase(mediaRepo),
             supportedVideoQualities = supportedVideoQualities,
             videoRecordingStateFlow = videoGateway.recordingState,
-            hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
             listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
-            loadLut = loadLut,
-            loadThumbnail = { null },
+            galleryPreviewFacade = previewFacade,
             teardownScope = appScope,
-            clockMs = { nowMs },
-            saveOrganicDngBytes = saveOrganicDngBytes
+            ioDispatcher = Dispatchers.IO,
+            elapsedClock = elapsedClock
         )
 
         fun close() {

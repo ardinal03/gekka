@@ -2,14 +2,19 @@ package com.aex.gekka.ui.camera
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aex.gekka.di.ApplicationScope
+import com.aex.gekka.di.CameraAudioFeedback
+import com.aex.gekka.di.ElapsedClock
+import com.aex.gekka.di.GalleryPreviewFacade
+import com.aex.gekka.di.ThermalStateSource
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.camera.ExposureBiasPolicy
 import com.aex.gekka.domain.camera.OrganicRawPolicy
 import com.aex.gekka.domain.camera.PhotoSceneBoostPolicy
+import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.CaptureMode
@@ -35,6 +40,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.domain.repository.CameraGateway
+import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.usecase.ApplyPresetToCameraUseCase
 import com.aex.gekka.domain.usecase.DevelopCapturedJpegUseCase
 import com.aex.gekka.domain.usecase.EvaluateSmartHintUseCase
@@ -50,8 +56,9 @@ import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -64,6 +71,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
 
 /**
  * Pure Clean Architecture ViewModel consuming ONLY `:domain` contracts and Use Cases.
@@ -71,9 +79,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Re-probes Camera2 capabilities after runtime permission grant.
  * - Executes all video start/stop & LUT/disk operations off the Main Thread.
  */
-class CameraViewModel(
+@HiltViewModel
+class CameraViewModel @Inject constructor(
     private val deviceIdentity: DeviceIdentity,
     private val cameraGateway: CameraGateway,
+    private val mediaRepository: MediaRepository,
     private val observePresets: ObservePresetsUseCase,
     private val observeAppSettings: ObserveAppSettingsUseCase,
     private val updateAppSettings: UpdateAppSettingsUseCase,
@@ -84,29 +94,20 @@ class CameraViewModel(
     private val applyPresetToCamera: ApplyPresetToCameraUseCase,
     private val developCapturedJpeg: DevelopCapturedJpegUseCase,
     private val backgroundDevelopQueue: BackgroundDevelopQueue,
-    private val thermalLevelFlow: StateFlow<ThermalLevel>,
-    private val onStartThermalMonitor: () -> Unit,
-    private val onStopThermalMonitor: () -> Unit,
-    private val onPlayShutterSound: () -> Unit = {},
-    private val onPlayVideoStartSound: () -> Unit = {},
-    private val onPlayVideoStopSound: () -> Unit = {},
-    private val isShutterSoundMandatory: () -> Boolean = { false },
-    private val onReleaseShutterSound: () -> Unit = {},
+    private val thermalStateSource: ThermalStateSource,
+    private val audioFeedback: CameraAudioFeedback,
     private val startVideoRecording: StartVideoRecordingUseCase,
     private val stopVideoRecording: StopVideoRecordingUseCase,
-    private val pauseVideoRecording: PauseVideoRecordingUseCase? = null,
-    private val resumeVideoRecording: ResumeVideoRecordingUseCase? = null,
-    private val saveVideoSnapshot: SaveVideoSnapshotUseCase? = null,
-    private val supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
-    private val videoRecordingStateFlow: StateFlow<VideoRecordingState> = MutableStateFlow(VideoRecordingState.Idle),
-    private val hasEnoughStorage: (Long) -> Boolean = { true },
+    private val pauseVideoRecording: PauseVideoRecordingUseCase,
+    private val resumeVideoRecording: ResumeVideoRecordingUseCase,
+    private val saveVideoSnapshot: SaveVideoSnapshotUseCase,
+    private val supportedVideoQualities: List<@JvmSuppressWildcards VideoQualityOption>,
+    private val videoRecordingStateFlow: StateFlow<@JvmSuppressWildcards VideoRecordingState>,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
-    private val loadLut: (String) -> CubeLutData?,
-    private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
-    private val teardownScope: CoroutineScope,
-    private val clockMs: () -> Long = SystemClock::elapsedRealtime,
-    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() },
-    private val saveOrganicDngBytes: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null }
+    private val galleryPreviewFacade: GalleryPreviewFacade,
+    @param:ApplicationScope private val teardownScope: CoroutineScope,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val elapsedClock: ElapsedClock
 ) : ViewModel() {
 
     private var signatureFrameConfig = SignatureFrameConfig(enabled = false)
@@ -236,7 +237,7 @@ class CameraViewModel(
 
     fun onHostResumed() {
         pendingPauseStop = false
-        onStartThermalMonitor()
+        thermalStateSource.start()
         if (cameraGateway.capabilities.value.backCameraId == null) {
             probeHardwareCapabilities()
         }
@@ -265,7 +266,7 @@ class CameraViewModel(
 
     private fun observeThermalPower() {
         viewModelScope.launch {
-            thermalLevelFlow.collect { level ->
+            thermalStateSource.thermalLevel.collect { level ->
                 currentThermalLevel = level
                 if (level == ThermalLevel.SEVERE && !hasShownSevereThermalFeedback) {
                     hasShownSevereThermalFeedback = true
@@ -487,7 +488,7 @@ class CameraViewModel(
                     metrics = metrics,
                     activePreset = state.activePreset,
                     availableLenses = caps.allAvailableLenses,
-                    nowMs = clockMs(),
+                    nowMs = elapsedClock.elapsedRealtimeMs(),
                     supportedExtensions = if (allowExtensionHints) caps.supportedExtensions else emptySet(),
                     activeSceneBoost = state.activeSceneBoost
                 )
@@ -536,7 +537,7 @@ class CameraViewModel(
         presetThumbJob?.cancel()
         presetThumbJob = viewModelScope.launch {
             if (firstBatch.isNotEmpty()) {
-                val renderedFirst = runCatching { renderPresetThumbnails(seed, firstBatch) }
+                val renderedFirst = runCatching { galleryPreviewFacade.renderCameraPresetThumbnails(seed, firstBatch) }
                     .getOrDefault(emptyMap())
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedFirst.isNotEmpty()) {
@@ -547,7 +548,7 @@ class CameraViewModel(
             }
             // Quietly pre-warm remaining tabs so switching tabs never blinks from swatches to photos
             if (secondBatch.isNotEmpty()) {
-                val renderedRest = runCatching { renderPresetThumbnails(seed, secondBatch) }
+                val renderedRest = runCatching { galleryPreviewFacade.renderCameraPresetThumbnails(seed, secondBatch) }
                     .getOrDefault(emptyMap())
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedRest.isNotEmpty()) {
@@ -761,7 +762,7 @@ class CameraViewModel(
     fun clearPresetSwipeBanner() = _uiState.update { it.copy(presetSwipeBannerName = null) }
 
     fun toggleFavorite(presetId: String) {
-        viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
+        viewModelScope.launch(ioDispatcher) { toggleFavoritePreset(presetId) }
     }
 
     fun selectLens(lens: LensType) {
@@ -824,7 +825,7 @@ class CameraViewModel(
 
     fun canFlipCamera(): Boolean {
         val state = _uiState.value
-        val now = clockMs()
+        val now = elapsedClock.elapsedRealtimeMs()
         val recordingAllowsFlip = !state.isRecordingVideo || state.isVideoPaused
         return state.hasFrontCamera &&
             recordingAllowsFlip &&
@@ -836,7 +837,7 @@ class CameraViewModel(
 
     fun flipCamera(): Boolean {
         if (!canFlipCamera()) return false
-        lastFlipTimestampMs = clockMs()
+        lastFlipTimestampMs = elapsedClock.elapsedRealtimeMs()
         val state = _uiState.value
         if (state.isRecordingVideo && state.isVideoPaused) {
             _uiState.update { it.copy(isFlippingCameraWhilePaused = true, isAeAfLocked = false) }
@@ -1082,7 +1083,7 @@ class CameraViewModel(
         val state = _uiState.value
         viewModelScope.launch {
             try {
-                val saved = withContext(Dispatchers.IO) {
+                val saved = withContext(ioDispatcher) {
                     saveCustomPreset(
                         name = name,
                         basePreset = state.activePreset,
@@ -1147,7 +1148,7 @@ class CameraViewModel(
                 setSceneBoost(action.boost)
             }
             SmartHintAction.Acknowledge -> {
-                evaluateSmartHint.dismiss(hint.id, clockMs())
+                evaluateSmartHint.dismiss(hint.id, elapsedClock.elapsedRealtimeMs())
             }
         }
         _uiState.update { it.copy(activeHint = null) }
@@ -1176,7 +1177,7 @@ class CameraViewModel(
 
     fun dismissSmartHint() {
         val hint = _uiState.value.activeHint ?: return
-        evaluateSmartHint.dismiss(hint.id, clockMs())
+        evaluateSmartHint.dismiss(hint.id, elapsedClock.elapsedRealtimeMs())
         _uiState.update { it.copy(activeHint = null) }
     }
 
@@ -1270,7 +1271,7 @@ class CameraViewModel(
             return
         }
         if (state.isCapturing) return
-        if (!hasEnoughStorage(MIN_PHOTO_STORAGE_BYTES)) {
+        if (!mediaRepository.hasEnoughStorageBytes(MIN_PHOTO_STORAGE_BYTES)) {
             _uiState.update {
                 it.copy(
                     feedback = CameraFeedback.LowStorage,
@@ -1315,8 +1316,8 @@ class CameraViewModel(
                     _uiState.update { it.copy(isSelfieScreenFlashActive = true) }
                     delay(SELFIE_FLASH_PRE_CAPTURE_MS)
                 }
-                if (current.cameraSoundEnabled || isShutterSoundMandatory()) {
-                    onPlayShutterSound()
+                if (current.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
+                    audioFeedback.playShutterClick()
                 }
                 val useOrganicRaw = OrganicRawPolicy.shouldUseOrganicRaw(
                     boost = current.activeSceneBoost,
@@ -1351,8 +1352,8 @@ class CameraViewModel(
                 val dngBytes = organicResult?.dngBytes
                 if (dngBytes != null) {
                     val dngPresetName = current.activePreset.name
-                    viewModelScope.launch(Dispatchers.IO) {
-                        saveOrganicDngBytes(dngBytes, dngPresetName)
+                    viewModelScope.launch(ioDispatcher) {
+                        mediaRepository.saveOrganicDngBytes(dngBytes, dngPresetName)
                     }
                 }
                 val rawJpeg = organicResult?.jpegBytes ?: cameraGateway.captureJpegBytes()
@@ -1432,11 +1433,11 @@ class CameraViewModel(
         viewModelScope.launch {
             var ok = false
             try {
-                ok = withContext(Dispatchers.IO) {
+                ok = withContext(ioDispatcher) {
                     if (wantPause) {
-                        pauseVideoRecording?.invoke() ?: false
+                        pauseVideoRecording()
                     } else {
-                        resumeVideoRecording?.invoke() ?: false
+                        resumeVideoRecording()
                     }
                 }
             } finally {
@@ -1467,7 +1468,7 @@ class CameraViewModel(
             return
         }
         val state = _uiState.value
-        if (!hasEnoughStorage(MIN_PHOTO_STORAGE_BYTES)) {
+        if (!mediaRepository.hasEnoughStorageBytes(MIN_PHOTO_STORAGE_BYTES)) {
             if (!rawBitmap.isRecycled) rawBitmap.recycle()
             _uiState.update {
                 it.copy(
@@ -1482,7 +1483,7 @@ class CameraViewModel(
         val rotationDeg = deviceRotationDegrees
         val shouldUnmirrorFront = state.activeLens == LensType.FRONT && !state.mirrorFrontCamera
         viewModelScope.launch {
-            val savedUri = withContext(Dispatchers.IO) {
+            val savedUri = withContext(ioDispatcher) {
                 var oriented: Bitmap = rawBitmap
                 try {
                     val rot = ((rotationDeg % 360) + 360) % 360
@@ -1510,7 +1511,7 @@ class CameraViewModel(
                     val stream = ByteArrayOutputStream()
                     val ok = oriented.compress(Bitmap.CompressFormat.JPEG, 95, stream)
                     if (!ok) return@withContext null
-                    saveVideoSnapshot?.invoke(stream.toByteArray(), presetName)
+                    saveVideoSnapshot(stream.toByteArray(), presetName)
                 } catch (_: Throwable) {
                     null
                 } finally {
@@ -1551,7 +1552,7 @@ class CameraViewModel(
         if (state.isRecordingVideo) {
             stopActiveRecordingAsync()
         } else {
-            if (!hasEnoughStorage(MIN_VIDEO_STORAGE_BYTES)) {
+            if (!mediaRepository.hasEnoughStorageBytes(MIN_VIDEO_STORAGE_BYTES)) {
                 _uiState.update {
                     it.copy(
                         feedback = CameraFeedback.LowStorage,
@@ -1588,7 +1589,7 @@ class CameraViewModel(
 
     fun onHostPaused() {
         pendingPauseStop = true
-        onStopThermalMonitor()
+        thermalStateSource.stop()
         presetThumbJob?.cancel()
         pausedFlipWatchdogJob?.cancel()
         pausedFlipWatchdogJob = null
@@ -1646,7 +1647,7 @@ class CameraViewModel(
                     isStoppingVideo.set(false)
                 }
             }
-            onReleaseShutterSound()
+            audioFeedback.release()
             cameraGateway.releaseSession(token)
         }
     }
@@ -1661,7 +1662,7 @@ class CameraViewModel(
                 val userWantsAudio = _uiState.value.recordVideoAudio
                 val requestedAudio = hasAudioPermission && userWantsAudio
                 cameraGateway.setTargetVideoFps(targetFps)
-                val startedUri = withContext(Dispatchers.IO) {
+                val startedUri = withContext(ioDispatcher) {
                     startVideoRecording(
                         presetName = preset.name,
                         quality = videoQualityOption,
@@ -1681,7 +1682,7 @@ class CameraViewModel(
                 }
                 // If host paused while MediaRecorder was preparing, abort immediately to prevent background leak
                 if (pendingPauseStop) {
-                    withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
+                    withContext(ioDispatcher + NonCancellable) { stopVideoRecording() }
                     return@launch
                 }
                 val recorderAudioState = (videoRecordingStateFlow.value as? VideoRecordingState.Recording)?.hasAudioTrack
@@ -1704,17 +1705,17 @@ class CameraViewModel(
                         feedbackId = if (fellBackToSilent) ++feedbackSeq else it.feedbackId
                     )
                 }
-                if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
-                    onPlayVideoStartSound()
+                if (_uiState.value.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
+                    audioFeedback.playVideoStart()
                 }
                 recomputePowerPolicy()
                 recordingTimerJob?.cancel()
                 recordingTimerJob = viewModelScope.launch {
                     var activeElapsedMs = 0L
-                    var lastTickMs = clockMs()
+                    var lastTickMs = elapsedClock.elapsedRealtimeMs()
                     while (isActive) {
                         delay(RECORDING_TIMER_TICK_MS)
-                        val now = clockMs()
+                        val now = elapsedClock.elapsedRealtimeMs()
                         val deltaMs = (now - lastTickMs).coerceAtLeast(0L)
                         lastTickMs = now
                         if (!_uiState.value.isVideoPaused) {
@@ -1743,9 +1744,9 @@ class CameraViewModel(
         val targetScope = if (useTeardownScope) teardownScope else viewModelScope
         targetScope.launch {
             try {
-                val savedUri = withContext(Dispatchers.IO + NonCancellable) { stopVideoRecording() }
-                if (_uiState.value.cameraSoundEnabled || isShutterSoundMandatory()) {
-                    onPlayVideoStopSound()
+                val savedUri = withContext(ioDispatcher + NonCancellable) { stopVideoRecording() }
+                if (_uiState.value.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
+                    audioFeedback.playVideoStop()
                 }
                 _uiState.update {
                     it.copy(
@@ -1814,8 +1815,8 @@ class CameraViewModel(
             return
         }
         pendingAtomicLutCommit = commitGradeOnReady
-        lutLoadJob = viewModelScope.launch(Dispatchers.IO) {
-            val loaded = loadLut(lutPath)
+        lutLoadJob = viewModelScope.launch(ioDispatcher) {
+            val loaded = galleryPreviewFacade.loadLut(lutPath)
             if (isActive && loadedLutPath == lutPath) {
                 pendingAtomicLutCommit = false
                 _uiState.update { state ->
@@ -1845,7 +1846,7 @@ class CameraViewModel(
                 }
                 return@launch
             }
-            val thumb = runCatching { loadThumbnail(targetUri) }.getOrNull()
+            val thumb = runCatching { galleryPreviewFacade.loadThumbnail(targetUri) }.getOrNull()
             if (!isActive) return@launch
             _uiState.update {
                 it.copy(

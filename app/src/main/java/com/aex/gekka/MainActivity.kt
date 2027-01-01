@@ -11,40 +11,33 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.di.GalleryTransitionCache
 import com.aex.gekka.domain.model.CaptureMode
+import com.aex.gekka.engine.shader.ViewfinderSurfaceBridge
 import com.aex.gekka.ui.camera.CameraScreen
 import com.aex.gekka.ui.camera.CameraViewModel
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var viewfinderSurfaceBridge: ViewfinderSurfaceBridge
+
+    @Inject
+    lateinit var transitionCache: GalleryTransitionCache
 
     private val consumedVolumeKeys = mutableSetOf<Int>()
     private var isLaunchingGallery: Boolean = false
 
-    private val cameraViewModel: CameraViewModel by lazy {
-        val container = (application as GekkaApplication).container
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                container.createCameraViewModel() as T
-        }
-        ViewModelProvider(this, factory)[CameraViewModel::class.java]
-    }
-
-    private val settingsViewModel: SettingsViewModel by lazy {
-        val container = (application as GekkaApplication).container
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                container.createSettingsViewModel() as T
-        }
-        ViewModelProvider(this, factory)[SettingsViewModel::class.java]
-    }
+    private val cameraViewModel: CameraViewModel by viewModels()
+    private val settingsViewModel: SettingsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -58,7 +51,6 @@ class MainActivity : ComponentActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        val container = (application as GekkaApplication).container
         if (savedInstanceState == null) {
             applyShortcutIntentIfPresent(intent)
         }
@@ -68,12 +60,12 @@ class MainActivity : ComponentActivity() {
                 CameraScreen(
                     viewModel = cameraViewModel,
                     settingsViewModel = settingsViewModel,
-                    createViewfinderSurface = container::createViewfinderSurface,
-                    onGalleryThumbBoundsChanged = container::updateGalleryThumbBounds,
+                    createViewfinderSurface = viewfinderSurfaceBridge::createViewfinderSurface,
+                    onGalleryThumbBoundsChanged = transitionCache::updateGalleryThumbBounds,
                     onOpenGalleryEditor = { mediaUri ->
                         if (!isLaunchingGallery) {
                             isLaunchingGallery = true
-                            container.seedGalleryThumbnail(
+                            transitionCache.seedGalleryThumbnail(
                                 uri = mediaUri,
                                 bitmap = cameraViewModel.peekCachedThumbnail(mediaUri)
                             )

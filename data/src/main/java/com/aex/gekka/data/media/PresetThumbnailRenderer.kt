@@ -12,6 +12,7 @@ import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.PresetRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -23,7 +24,9 @@ import kotlin.math.min
  */
 class PresetThumbnailRenderer(
     private val bitmapGrader: BitmapGrader,
-    private val presetRepository: PresetRepository
+    private val presetRepository: PresetRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
     /**
      * Center-crops and scales any source photo or GPU frame into a crisp square sRGB seed bitmap.
@@ -63,7 +66,7 @@ class PresetThumbnailRenderer(
     suspend fun renderThumbnails(
         seed: Bitmap,
         presets: List<CameraPreset>
-    ): Map<String, Bitmap> = withContext(Dispatchers.Default) {
+    ): Map<String, Bitmap> = withContext(defaultDispatcher) {
         if (seed.isRecycled || presets.isEmpty()) return@withContext emptyMap()
         val output = LinkedHashMap<String, Bitmap>(presets.size)
         try {
@@ -101,7 +104,7 @@ class PresetThumbnailRenderer(
             opticalFx = preset.defaultOpticalFx
         )
         val lut = preset.lutAssetPath?.let { path ->
-            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+            withContext(ioDispatcher) { presetRepository.loadLut(path) }
         }
         return runCatching {
             bitmapGrader.grade(seed, grade, lut)

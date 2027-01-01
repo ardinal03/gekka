@@ -15,6 +15,7 @@ max_lines: 100
 ## Source Files
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
+| `di/EngineModule.kt` | `EngineBindingsModule`, `EngineModule` | Hilt `@Singleton` bindings/providers for `CameraGateway`, `VideoRecorderGateway`, `DeviceIdentity`, thermal & shutter sound |
 | `shader/ShaderSources.kt` | `ShaderSources` | Single-source GLSL ES 3.00 OES/2D grading (AgX highlight roll-off, skin-tone protection, corner CA, `cos⁴` vignette, multi-pass Halation, 2-octave grain & 3D LUT) |
 | `shader/HalationBloomPass.kt` | `HalationBloomPass` | Shared `1/8-res` 3-pass separable Gaussian Halation/Pro-Mist FBO pipeline for live OES & offscreen 2D |
 | `shader/LutTextureLoader.kt` | `LutTextureLoader` | Uploads `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`) |
@@ -26,6 +27,7 @@ max_lines: 100
 | `shader/OrganicRawGpuProcessor.kt` | `OrganicRawGpuProcessor` | Headless EGL14 ES3 `RAW_SENSOR` -> organic sRGB JPEG processor (multi-frame ghost-reject merge, 0% sharpen) |
 | `shader/ViewfinderFreezeBuffer.kt` | `ViewfinderFreezeBuffer` | GPU-to-GPU FBO snapshot & `glBlitFramebuffer` hold eliminating black viewfinder flashes on pause/resume |
 | `shader/GekkaViewfinderSurface.kt` | `GekkaViewfinderSurface` | Full-screen `GLSurfaceView` (`RENDERMODE_WHEN_DIRTY`, 1-shot raw snapshot capture, paused LUT flush, recording detach safety, dynamic sub-viewport) |
+| `shader/ViewfinderSurfaceBridge.kt` | `ViewfinderSurfaceBridge` | `@Singleton` coordinator binding `GekkaViewfinderSurface` callbacks to `CameraEngine` & `LiveLutVideoRecorder` |
 | `video/EglRecordingSurface.kt` | `EglRecordingSurface` | Secondary EGL14 window surface matching `EGL_CONFIG_ID` (ES3->ES2 fallback) for `MediaRecorder` |
 | `video/VideoEncoderSelector.kt` | `VideoEncoderSelector`, `SelectedVideoProfile` | Hardware AVC (`MediaCodecList`) quality prober (`supportedQualityOptions`), 4K/1080p/720p fallback & MP4 `orientationHint` |
 | `video/LiveLutVideoRecorder.kt` | `LiveLutVideoRecorder` | Thread-safe Android 12+ `MediaRecorder` (`pause`/`resume` + GL frame gate, error/audio-focus self-teardown, mic fallback) |

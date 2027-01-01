@@ -1,14 +1,18 @@
 package com.aex.gekka
 
 import android.app.Application
-import com.aex.gekka.di.GekkaAppContainer
+import com.aex.gekka.di.GekkaAppInitializer
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
+@HiltAndroidApp
 class GekkaApplication : Application() {
-    lateinit var container: GekkaAppContainer
-        private set
+
+    @Inject
+    lateinit var appInitializer: GekkaAppInitializer
 
     override fun onCreate() {
         super.onCreate()
-        container = GekkaAppContainer(applicationContext)
+        appInitializer.initialize()
     }
 }

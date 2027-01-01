@@ -15,8 +15,10 @@ max_lines: 140
 ## Entry Points, DI & Theme
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `di/GekkaAppContainer.kt` | `GekkaAppContainer` | Manual DI Composition Root binding `:data` & `:engine` to `:domain` Use Cases |
-| `GekkaApplication.kt` | `GekkaApplication` | Application singleton holding `GekkaAppContainer` |
+| `di/DispatcherModule.kt`, `di/AppModule.kt` | `DispatcherModule`, `AppModule`, `AppBindingsModule`, `@ApplicationScope` | Hilt `@Singleton` DI modules for dispatchers, `@ApplicationScope`, `BitmapGrader`, `BackgroundDevelopQueue` & ports |
+| `di/AppPorts.kt`, `di/AppPortImplementations.kt` | `CameraAudioFeedback`, `ThermalStateSource`, `ContentUriResolver`, `GalleryPreviewFacade`, `ElapsedClock` | Narrow injectable ports & Hilt-bound implementations replacing raw ViewModel constructor lambdas |
+| `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache & startup MediaStore/font initializer |
+| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` Application entry point running `GekkaAppInitializer` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
 | `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |

@@ -2,6 +2,9 @@ package com.aex.gekka.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aex.gekka.di.CameraAudioFeedback
+import com.aex.gekka.di.ContentUriResolver
+import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -11,19 +14,21 @@ import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
 import com.aex.gekka.domain.usecase.RenameCustomPresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
-import kotlinx.coroutines.Dispatchers
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
+import javax.inject.Inject
 
 /**
  * Pure Clean Architecture ViewModel for Gekka Settings Sheet consuming ONLY `:domain` Use Cases.
  */
-class SettingsViewModel(
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
     deviceIdentity: DeviceIdentity,
     private val observeAppSettings: ObserveAppSettingsUseCase,
     private val updateAppSettings: UpdateAppSettingsUseCase,
@@ -31,17 +36,17 @@ class SettingsViewModel(
     private val renameCustomPreset: RenameCustomPresetUseCase,
     private val deleteCustomPreset: DeleteCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
-    private val openContentStream: (String) -> InputStream?,
-    private val resolveDisplayName: (String) -> String? = { null },
-    private val isShutterSoundMandatory: () -> Boolean = { false },
-    capabilitiesFlow: StateFlow<DeviceCameraCapabilities>? = null
+    private val contentUriResolver: ContentUriResolver,
+    private val audioFeedback: CameraAudioFeedback,
+    capabilitiesFlow: StateFlow<@JvmSuppressWildcards DeviceCameraCapabilities>,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
 
     private var feedbackSeq: Long = 0L
     private val _uiState = MutableStateFlow(
         SettingsUiState(
             deviceIdentity = deviceIdentity,
-            isShutterSoundMandatory = isShutterSoundMandatory()
+            isShutterSoundMandatory = audioFeedback.isMandatoryByRegion()
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -52,7 +57,7 @@ class SettingsViewModel(
                 _uiState.update {
                     it.copy(
                         settings = appSettings,
-                        isShutterSoundMandatory = isShutterSoundMandatory()
+                        isShutterSoundMandatory = audioFeedback.isMandatoryByRegion()
                     )
                 }
             }
@@ -62,25 +67,23 @@ class SettingsViewModel(
                 _uiState.update { it.copy(customPresets = all.filter { p -> !p.isBuiltIn }) }
             }
         }
-        if (capabilitiesFlow != null) {
-            viewModelScope.launch {
-                capabilitiesFlow.collect { caps ->
-                    val supported = caps.backCameraId == null ||
-                        caps.supportsVideoStabilization ||
-                        caps.supportsPreviewStabilization
-                    _uiState.update {
-                        it.copy(
-                            supportsVideoStabilization = supported,
-                            supportsRawSensor = caps.supportsRawSensor
-                        )
-                    }
+        viewModelScope.launch {
+            capabilitiesFlow.collect { caps ->
+                val supported = caps.backCameraId == null ||
+                    caps.supportsVideoStabilization ||
+                    caps.supportsPreviewStabilization
+                _uiState.update {
+                    it.copy(
+                        supportsVideoStabilization = supported,
+                        supportsRawSensor = caps.supportsRawSensor
+                    )
                 }
             }
         }
     }
 
     fun setCameraSoundEnabled(enabled: Boolean) {
-        if (isShutterSoundMandatory()) return
+        if (audioFeedback.isMandatoryByRegion()) return
         updateAppSettings { it.copy(cameraSoundEnabled = enabled) }
     }
 
@@ -118,7 +121,7 @@ class SettingsViewModel(
         if (clean.isEmpty()) return
         _uiState.update { it.copy(renamingPreset = null) }
         viewModelScope.launch {
-            val renamed = withContext(Dispatchers.IO) {
+            val renamed = withContext(ioDispatcher) {
                 renameCustomPreset(target.id, clean)
             }
             _uiState.update {
@@ -136,7 +139,7 @@ class SettingsViewModel(
 
     fun deletePreset(presetId: String) {
         viewModelScope.launch {
-            val deleted = withContext(Dispatchers.IO) {
+            val deleted = withContext(ioDispatcher) {
                 deleteCustomPreset(presetId)
             }
             _uiState.update {
@@ -158,10 +161,10 @@ class SettingsViewModel(
 
     fun importCubeLutFromUri(uriString: String) {
         viewModelScope.launch {
-            val imported = withContext(Dispatchers.IO) {
+            val imported = withContext(ioDispatcher) {
                 runCatching {
-                    val stream = openContentStream(uriString) ?: return@runCatching null
-                    val displayName = resolveDisplayName(uriString)
+                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runCatching null
+                    val displayName = contentUriResolver.resolveDisplayName(uriString)
                     stream.use { importCubeLut(displayName, it) }
                 }.getOrNull()
             }

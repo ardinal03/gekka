@@ -6,8 +6,9 @@ import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import javax.inject.Inject
 
-class StartVideoRecordingUseCase(
+class StartVideoRecordingUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val videoRecorder: VideoRecorderGateway
 ) {
@@ -42,7 +43,7 @@ class StartVideoRecordingUseCase(
     }
 }
 
-class PauseVideoRecordingUseCase(
+class PauseVideoRecordingUseCase @Inject constructor(
     private val videoRecorder: VideoRecorderGateway
 ) {
     operator fun invoke(): Boolean = try {
@@ -52,7 +53,7 @@ class PauseVideoRecordingUseCase(
     }
 }
 
-class ResumeVideoRecordingUseCase(
+class ResumeVideoRecordingUseCase @Inject constructor(
     private val videoRecorder: VideoRecorderGateway
 ) {
     operator fun invoke(): Boolean = try {
@@ -62,7 +63,7 @@ class ResumeVideoRecordingUseCase(
     }
 }
 
-class StopVideoRecordingUseCase(
+class StopVideoRecordingUseCase @Inject constructor(
     private val mediaRepository: MediaRepository,
     private val videoRecorder: VideoRecorderGateway
 ) {
@@ -78,7 +79,7 @@ class StopVideoRecordingUseCase(
     }
 }
 
-class SaveVideoSnapshotUseCase(
+class SaveVideoSnapshotUseCase @Inject constructor(
     private val mediaRepository: MediaRepository
 ) {
     suspend operator fun invoke(jpegBytes: ByteArray, presetName: String): MediaUri? {
@@ -87,7 +88,7 @@ class SaveVideoSnapshotUseCase(
     }
 }
 
-class ExtractVideoFrameUseCase(
+class ExtractVideoFrameUseCase @Inject constructor(
     private val mediaRepository: MediaRepository
 ) {
     suspend operator fun invoke(videoUri: MediaUri, positionMs: Long): MediaUri? {
@@ -98,7 +99,7 @@ class ExtractVideoFrameUseCase(
     }
 }
 
-class TrimVideoUseCase(
+class TrimVideoUseCase @Inject constructor(
     private val mediaRepository: MediaRepository
 ) {
     suspend operator fun invoke(request: VideoTrimRequest): MediaUri? {

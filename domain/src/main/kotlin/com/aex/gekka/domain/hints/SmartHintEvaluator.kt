@@ -11,6 +11,7 @@ import com.aex.gekka.domain.model.SmartHint
 import com.aex.gekka.domain.model.SmartHintAction
 import com.aex.gekka.domain.model.SmartHintType
 import com.aex.gekka.domain.preset.BuiltInPresets
+import javax.inject.Inject
 
 /**
  * Thread-safe, pure heuristic evaluator for subtle viewfinder Smart Hints.
@@ -20,6 +21,11 @@ class SmartHintEvaluator(
     dwellMs: Long = HintConfig.DEFAULT_DWELL_MS,
     cooldownMs: Long = HintConfig.DEFAULT_COOLDOWN_MS
 ) {
+    @Inject
+    constructor() : this(
+        dwellMs = HintConfig.DEFAULT_DWELL_MS,
+        cooldownMs = HintConfig.DEFAULT_COOLDOWN_MS
+    )
     private val safeDwellMs = dwellMs.coerceAtLeast(0L)
     private val safeCooldownMs = cooldownMs.coerceAtLeast(0L)
     private var pendingCandidateId: String? = null

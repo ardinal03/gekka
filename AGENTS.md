@@ -6,7 +6,7 @@
 - For `*.cube` LUTs, read `StartLine=1..15` header only.
 
 ## 2. Architecture, SRP & Feature-First Focus
-- **4-Module Clean Arch**: `:domain` (pure JVM) <- `:data`, `:engine` <- `:app` (Compose + `GekkaAppContainer`). Keep files single-responsibility (`<= ~180 LOC`).
+- **4-Module Clean Arch**: `:domain` (pure JVM + `javax.inject`) <- `:data`, `:engine` <- `:app` (Compose + Dagger Hilt 2.61 + KSP 2.3.16; Multi-Activity preserved). Keep files single-responsibility (`<= ~180 LOC`).
 - **No Premature Deployment**: NEVER touch release signing, Play Store configs, CI/CD release triggers, unsolicited ADB installs/probes, or `git push` unless explicitly requested.
 
 ## 3. Product Guardrails

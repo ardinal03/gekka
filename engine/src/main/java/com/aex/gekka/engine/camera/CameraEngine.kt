@@ -46,6 +46,7 @@ import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.engine.shader.OrganicRawGpuProcessor
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,7 +67,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Sensor-oriented tap-to-focus with automatic `CONTROL_AF_TRIGGER_CANCEL` recovery after 4s.
  */
 class CameraEngine(
-    private val cameraManager: CameraManager
+    private val cameraManager: CameraManager,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : CameraGateway {
 
     private val prober = CameraCapabilityProber(cameraManager)
@@ -791,7 +793,7 @@ class CameraEngine(
 
         val frames = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { rawDeferred.await() }
         if (frames.isNullOrEmpty()) return@withLock null
-        withContext(Dispatchers.Default) {
+        withContext(defaultDispatcher) {
             OrganicRawCaptureHelper.developOrganicFrames(
                 cameraManager = cameraManager,
                 logicalChars = activeCharacteristics,

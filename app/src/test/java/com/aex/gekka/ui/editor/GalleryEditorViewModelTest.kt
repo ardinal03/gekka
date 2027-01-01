@@ -22,9 +22,14 @@ import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
+import com.aex.gekka.ui.FakeContentUriResolver
+import com.aex.gekka.ui.FakeGalleryPreviewFacade
 import com.aex.gekka.ui.FakeMediaRepository
 import com.aex.gekka.ui.FakePresetRepository
 import com.aex.gekka.ui.MainDispatcherRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -46,10 +51,12 @@ class GalleryEditorViewModelTest {
         onPreviewRequested: (MediaUri) -> Unit = {},
         openContentStream: (String) -> java.io.InputStream? = { null }
     ): GalleryEditorViewModel = GalleryEditorViewModel(
-        sourceUri = sourceUri,
+        sourceUriValue = sourceUri.value,
         deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
         initialThumbnail = null,
         startInEditMode = startInEditMode,
+        initialSeedIsFullPreview = false,
+        mediaRepository = mediaRepo,
         listGalleryPhotos = ListGalleryPhotosUseCase(mediaRepo),
         deleteGalleryPhoto = DeleteGalleryPhotoUseCase(mediaRepo),
         observePresets = ObservePresetsUseCase(presetRepo),
@@ -58,18 +65,18 @@ class GalleryEditorViewModelTest {
         toggleFavoritePreset = ToggleFavoritePresetUseCase(presetRepo),
         saveCustomPreset = SaveCustomPresetUseCase(presetRepo),
         importCubeLut = ImportCubeLutUseCase(presetRepo),
-        exportGradedPhoto = ExportGradedPhotoUseCase(presetRepo, mediaRepo),
+        exportGradedPhoto = ExportGradedPhotoUseCase(presetRepo, mediaRepo, Dispatchers.Unconfined),
         extractVideoFrame = ExtractVideoFrameUseCase(mediaRepo),
         trimVideo = TrimVideoUseCase(mediaRepo),
-        hasEnoughStorage = mediaRepo::hasEnoughStorageBytes,
-        loadLut = { null },
-        loadOriginalPreview = { uri ->
-            onPreviewRequested(uri)
-            null
-        },
-        loadThumbnail = { null },
-        renderPreview = { _, _, _, _, _, _, _, _ -> null },
-        openContentStream = openContentStream
+        galleryPreviewFacade = FakeGalleryPreviewFacade(
+            originalPreviewLoader = { uri ->
+                onPreviewRequested(uri)
+                null
+            }
+        ),
+        contentUriResolver = FakeContentUriResolver(openStream = openContentStream),
+        teardownScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        ioDispatcher = Dispatchers.Unconfined
     )
 
     @Test

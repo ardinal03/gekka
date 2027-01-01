@@ -1,5 +1,11 @@
 package com.aex.gekka.ui
 
+import android.graphics.Bitmap
+import com.aex.gekka.di.CameraAudioFeedback
+import com.aex.gekka.di.ContentUriResolver
+import com.aex.gekka.di.ElapsedClock
+import com.aex.gekka.di.GalleryPreviewFacade
+import com.aex.gekka.di.ThermalStateSource
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState
@@ -21,6 +27,7 @@ import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SignatureFrameConfig
+import com.aex.gekka.domain.model.ThermalLevel
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.model.VideoTrimRequest
@@ -28,6 +35,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.domain.repository.MediaRepository
+import com.aex.gekka.ui.editor.ExternalMediaMeta
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 import kotlinx.coroutines.Dispatchers
@@ -355,6 +363,11 @@ class FakeMediaRepository(
 
     override fun hasEnoughStorageBytes(minBytes: Long): Boolean = enoughStorage
 
+    var onSaveOrganicDng: suspend (ByteArray, String) -> MediaUri? = { _, _ -> null }
+
+    override suspend fun saveOrganicDngBytes(dngBytes: ByteArray, presetName: String): MediaUri? =
+        onSaveOrganicDng(dngBytes, presetName)
+
     override suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
         grade: ResolvedShaderGrade,
@@ -416,4 +429,76 @@ class FakeMediaRepository(
         return true
     }
     override fun discardPendingVideo(uri: MediaUri) { discardedVideos += uri }
+}
+
+class FakeCameraAudioFeedback(var mandatory: Boolean = false) : CameraAudioFeedback {
+    var shutterSoundCalls: Int = 0
+    var videoStartSoundCalls: Int = 0
+    var videoStopSoundCalls: Int = 0
+    var releaseCalls: Int = 0
+
+    override fun playShutterClick() { shutterSoundCalls++ }
+    override fun playVideoStart() { videoStartSoundCalls++ }
+    override fun playVideoStop() { videoStopSoundCalls++ }
+    override fun isMandatoryByRegion(): Boolean = mandatory
+    override fun release() { releaseCalls++ }
+}
+
+class FakeThermalStateSource(initial: ThermalLevel = ThermalLevel.NORMAL) : ThermalStateSource {
+    val mutableThermalLevel = MutableStateFlow(initial)
+    override val thermalLevel: StateFlow<ThermalLevel> = mutableThermalLevel.asStateFlow()
+    var startCalls: Int = 0
+    var stopCalls: Int = 0
+
+    override fun start() { startCalls++ }
+    override fun stop() { stopCalls++ }
+}
+
+class FakeContentUriResolver(
+    var openStream: (String) -> InputStream? = { null },
+    var displayName: (String) -> String? = { null },
+    var fileSizeBytes: (String) -> Long? = { null },
+    var externalMediaInfo: (String) -> ExternalMediaMeta? = { null }
+) : ContentUriResolver {
+    override fun openInputStream(uriString: String): InputStream? = openStream(uriString)
+    override fun resolveDisplayName(uriString: String): String? = displayName(uriString)
+    override fun resolveFileSizeBytes(uriString: String): Long? = fileSizeBytes(uriString)
+    override fun resolveExternalMediaInfo(uriString: String): ExternalMediaMeta? = externalMediaInfo(uriString)
+}
+
+class FakeGalleryPreviewFacade(
+    var lutLoader: (String) -> CubeLutData? = { null },
+    var originalPreviewLoader: suspend (MediaUri) -> Bitmap? = { null },
+    var thumbnailLoader: suspend (MediaUri) -> Bitmap? = { null }
+) : GalleryPreviewFacade {
+    override fun loadLut(path: String): CubeLutData? = lutLoader(path)
+    override suspend fun loadOriginalPreview(uri: MediaUri): Bitmap? = originalPreviewLoader(uri)
+    override suspend fun loadThumbnail(uri: MediaUri): Bitmap? = thumbnailLoader(uri)
+    override suspend fun loadPhotoDateTakenMs(uri: MediaUri): Long? = null
+    override suspend fun renderPreview(
+        original: Bitmap,
+        grade: ResolvedShaderGrade,
+        lutData: CubeLutData?,
+        frameConfig: SignatureFrameConfig,
+        deviceMarketingName: String,
+        presetName: String,
+        dateStampText: String?,
+        cropTransform: PhotoCropTransform
+    ): Bitmap? = null
+
+    override suspend fun renderCameraPresetThumbnails(
+        rawSnapshot: Bitmap,
+        presets: List<CameraPreset>
+    ): Map<String, Bitmap> = emptyMap()
+
+    override suspend fun renderEditorPresetThumbnails(
+        fullBitmap: Bitmap,
+        presets: List<CameraPreset>
+    ): Map<String, Bitmap> = emptyMap()
+
+    override suspend fun loadVideoTimelineStrip(uri: MediaUri, durationMs: Long): List<Bitmap> = emptyList()
+}
+
+class FakeElapsedClock(var nowMs: Long = 10_000L) : ElapsedClock {
+    override fun elapsedRealtimeMs(): Long = nowMs
 }

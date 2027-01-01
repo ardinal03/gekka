@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -21,8 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.di.GalleryTransitionCache
 import com.aex.gekka.domain.model.GekkaConstants
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.editor.GalleryEditorViewModel
@@ -31,34 +31,39 @@ import com.aex.gekka.ui.theme.ExternalSaveCompleteOverlay
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.GekkaTheme
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.lifecycle.withCreationCallback
+import javax.inject.Inject
 
 /**
  * Dedicated full-screen opaque AMOLED `#000000` Activity for Gekka Photo Re-Preset Studio.
  * Supports both in-app Gallery launch (returns `RESULT_OK` URI) and external Share / Shortcut
  * launch (displays post-save `Bagikan` / `Selesai` overlay).
  */
+@AndroidEntryPoint
 class EditorActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var transitionCache: GalleryTransitionCache
 
     private lateinit var fromExternalShareState: androidx.compose.runtime.MutableState<Boolean>
     private lateinit var externalSavedUriState: androidx.compose.runtime.MutableState<MediaUri?>
     private val pendingReplacePhotoState = mutableStateOf<Pair<MediaUri, Boolean>?>(null)
 
-    private val editorViewModel: GalleryEditorViewModel by lazy {
-        val container = (application as GekkaApplication).container
-        val sourceUri = MediaUri(intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
-        val seeded = container.consumeEditorPreviewSeed(sourceUri)
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                container.createGalleryEditorViewModel(
-                    sourceUri = sourceUri,
+    private val editorViewModel: GalleryEditorViewModel by viewModels(
+        extrasProducer = {
+            val sourceUri = MediaUri(intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
+            val seeded = transitionCache.consumeEditorPreviewSeed(sourceUri)
+            defaultViewModelCreationExtras.withCreationCallback<GalleryEditorViewModel.Factory> { factory ->
+                factory.create(
+                    sourceUri = sourceUri.value,
                     initialThumbnail = seeded?.first,
                     startInEditMode = true,
                     initialSeedIsFullPreview = seeded?.second == true
-                ) as T
+                )
+            }
         }
-        ViewModelProvider(this, factory)[GalleryEditorViewModel::class.java]
-    }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -27,9 +27,9 @@ flowchart TD
 ```
 
 ### Core Architectural Invariants
-1. **Pure JVM `:domain`**: Configured with `kotlin("jvm")`. Cannot import `android.*`, `:data`, `:engine`, or `:app`.
-2. **Data/Engine Decoupling**: `:data` and `:engine` depend solely on `:domain` and never on each other; `:data` invokes GPU grading exclusively via `:data`'s `BitmapGrader` functional port wired in `GekkaAppContainer`.
-3. **Single Composition Root**: Only `app/.../di/GekkaAppContainer.kt` instantiates concrete `:data` and `:engine` implementations. All `ViewModel` and Compose screens consume `:domain` Use Cases and models only.
+1. **Pure JVM `:domain`**: Configured with `kotlin("jvm")` + `javax.inject:1` (`@Inject`, `@IoDispatcher`/`@DefaultDispatcher`/`@MainDispatcher` qualifiers). Cannot import `android.*`, `dagger.*`, `:data`, `:engine`, or `:app`.
+2. **Data/Engine Decoupling**: `:data` and `:engine` depend solely on `:domain` and never on each other; `:data` invokes GPU grading exclusively via `:data`'s `BitmapGrader` functional port wired in `AppModule`.
+3. **Per-Module Hilt Composition (`ADR-037`)**: Hilt 2.61 + KSP 2.3.16 (`DataModule`, `EngineModule`, `AppModule`, `DispatcherModule`) wires `:data` & `:engine` into `:domain` Use Cases and `@HiltViewModel`s (`@AssistedInject` for `GalleryEditorViewModel`); `GekkaAppContainer` is deleted.
 4. **Strict SRP Files (`ADR-015`)**: One class, interface, Use Case, GL helper, or distinct Compose section per focused file (target `<= ~180 LOC`).
 5. **Single Color Truth (`ADR-004`)**: Live viewfinder (`SurfaceTexture` OES), photo capture FBO, live-LUT MP4 recording, and Gallery Re-Preset Editor compile identical `ShaderSources.GRADE_COMMON_GLSL` math.
 6. **100% Offline & Play Store Compliant (`ADR-012`, `ADR-013`)**: Zero `INTERNET` permission, zero broad storage permissions (`READ_MEDIA_IMAGES`/`READ_EXTERNAL_STORAGE`), zero fixed portrait orientation lock. Only `CAMERA` and optional `RECORD_AUDIO`.
@@ -63,7 +63,7 @@ flowchart LR
 
 | Area | Locked Choice |
 | :--- | :--- |
-| **SDK & Build** | Android 17 (`compileSdk 37.1`, `targetSdk 37`, `minSdk 31`), Gradle `9.9.4`, JDK 21 Daemon Toolchain (Foojay `1.0.0`), AGP `9.5.3` (Built-in Kotlin `2.5.0`) |
+| **SDK & Build** | Android 17 (`compileSdk 37.1`, `targetSdk 37`, `minSdk 31`), Gradle `9.9.4`, JDK 21 Daemon Toolchain (Foojay `1.0.0`), AGP `9.5.3` (Built-in Kotlin `2.5.0`), KSP `2.3.16`, Dagger Hilt `2.61` |
 | **UI & Theme** | Jetpack Compose BOM `2026.12.00`, Material Icons Extended, SplashScreen API, offline Plus Jakarta Sans + JetBrains Mono TTFs |
 | **Storage & Media** | Jetpack DataStore Preferences (`AppSettings`), atomic Gson `2.15.0` JSON (`PresetCatalogDiskStore`, R8-protected via `data/consumer-rules.pro`), AndroidX ExifInterface, Android System Photo Picker (`PickVisualMedia`), scoped `DCIM/Gekka` MediaStore |
 | **Camera & Graphics** | Native Camera2 HAL + Camera2 Extensions (zero CameraX deps), OpenGL ES 3.2 (GLSL ES 3.00 OES + 2D), Headless EGL14 FBO, Android 12+ `MediaRecorder` + `MediaCodecList` |

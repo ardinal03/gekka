@@ -2,15 +2,20 @@ package com.aex.gekka.ui.settings
 
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.ColorGradeParams
+import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.usecase.DeleteCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ImportCubeLutUseCase
 import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
 import com.aex.gekka.domain.usecase.RenameCustomPresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.gekka.ui.FakeCameraAudioFeedback
+import com.aex.gekka.ui.FakeContentUriResolver
 import com.aex.gekka.ui.FakePresetRepository
 import com.aex.gekka.ui.MainDispatcherRule
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +39,10 @@ class SettingsViewModelTest {
             renameCustomPreset = RenameCustomPresetUseCase(repo),
             deleteCustomPreset = DeleteCustomPresetUseCase(repo),
             importCubeLut = ImportCubeLutUseCase(repo),
-            openContentStream = { null }
+            contentUriResolver = FakeContentUriResolver(),
+            audioFeedback = FakeCameraAudioFeedback(),
+            capabilitiesFlow = MutableStateFlow(DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)),
+            ioDispatcher = Dispatchers.Unconfined
         )
 
         assertFalse(vm.uiState.value.settings.cameraSoundEnabled)
@@ -71,7 +79,10 @@ class SettingsViewModelTest {
             renameCustomPreset = RenameCustomPresetUseCase(repo),
             deleteCustomPreset = DeleteCustomPresetUseCase(repo),
             importCubeLut = ImportCubeLutUseCase(repo),
-            openContentStream = { null }
+            contentUriResolver = FakeContentUriResolver(),
+            audioFeedback = FakeCameraAudioFeedback(),
+            capabilitiesFlow = MutableStateFlow(DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)),
+            ioDispatcher = Dispatchers.Unconfined
         )
 
         vm.startRenamePreset(custom)

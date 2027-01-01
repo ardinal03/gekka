@@ -13,6 +13,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -24,16 +25,17 @@ class AndroidMediaRepository(
     private val reader: GalleryPhotoReader,
     private val bitmapGrader: BitmapGrader,
     private val videoFrameExtractor: VideoFrameExtractor? = null,
-    private val videoTrimmer: VideoTrimmer? = null
+    private val videoTrimmer: VideoTrimmer? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : MediaRepository {
 
     override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             reader.listAppOwnedPhotos(limit)
         }
 
     override suspend fun deleteAppPhoto(uri: MediaUri): Boolean =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             reader.deleteAppOwnedPhoto(uri.value.toUri())
         }
 
@@ -70,7 +72,7 @@ class AndroidMediaRepository(
         dateStampText: String?,
         mirrorHorizontal: Boolean,
         saveOriginalCopy: Boolean
-    ): MediaUri? = withContext(Dispatchers.IO) {
+    ): MediaUri? = withContext(ioDispatcher) {
         val targetAspect = if (aspectRatio == PhotoAspectRatio.FULL &&
             fullAspectOverride != null &&
             fullAspectOverride.isFinite() &&
@@ -117,7 +119,7 @@ class AndroidMediaRepository(
     override suspend fun saveOrganicDngBytes(
         dngBytes: ByteArray,
         presetName: String
-    ): MediaUri? = withContext(Dispatchers.IO) {
+    ): MediaUri? = withContext(ioDispatcher) {
         saver.saveDngBytes(dngBytes = dngBytes, presetSlug = presetName)?.let { MediaUri(it.toString()) }
     }
 
@@ -148,7 +150,7 @@ class AndroidMediaRepository(
         deviceMarketingName: String,
         dateStampText: String?,
         cropTransform: PhotoCropTransform
-    ): MediaUri? = withContext(Dispatchers.IO) {
+    ): MediaUri? = withContext(ioDispatcher) {
         val uri = sourceUri.value.toUri()
         val exifMetadata = reader.readSafeExifFromUri(uri)
         val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
@@ -176,7 +178,7 @@ class AndroidMediaRepository(
     override suspend fun saveVideoSnapshotJpeg(
         jpegBytes: ByteArray,
         presetName: String
-    ): MediaUri? = withContext(Dispatchers.IO) {
+    ): MediaUri? = withContext(ioDispatcher) {
         if (jpegBytes.isEmpty()) return@withContext null
         saver.saveRawJpegBytes(
             jpegBytes = jpegBytes,
@@ -187,13 +189,13 @@ class AndroidMediaRepository(
     override suspend fun extractVideoFrameToGallery(
         videoUri: MediaUri,
         positionMs: Long
-    ): MediaUri? = withContext(Dispatchers.IO) {
+    ): MediaUri? = withContext(ioDispatcher) {
         videoFrameExtractor?.extractAndSaveFrame(videoUri.value.toUri(), positionMs)
             ?.let { MediaUri(it.toString()) }
     }
 
     override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             videoTrimmer?.trimToGallery(
                 sourceUri = request.sourceUri.value.toUri(),
                 startMs = request.startMs,

@@ -10,16 +10,17 @@ import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.PresetRepository
 import kotlinx.coroutines.flow.StateFlow
 import java.io.InputStream
+import javax.inject.Inject
 
-class ObservePresetsUseCase(private val repository: PresetRepository) {
+class ObservePresetsUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(): StateFlow<List<CameraPreset>> = repository.presets
 }
 
-class ToggleFavoritePresetUseCase(private val repository: PresetRepository) {
+class ToggleFavoritePresetUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(presetId: String) = repository.toggleFavorite(presetId)
 }
 
-class SaveCustomPresetUseCase(private val repository: PresetRepository) {
+class SaveCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(
         name: String,
         taglineId: String = "",
@@ -82,21 +83,21 @@ class SaveCustomPresetUseCase(private val repository: PresetRepository) {
     ): CameraPreset = repository.saveCustomPreset(name, taglineId, grade, hardware, lutAssetPath)
 }
 
-class RenameCustomPresetUseCase(private val repository: PresetRepository) {
+class RenameCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(presetId: String, newName: String): Boolean =
         repository.renameCustomPreset(presetId, newName)
 }
 
-class DeleteCustomPresetUseCase(private val repository: PresetRepository) {
+class DeleteCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(presetId: String): Boolean = repository.deleteCustomPreset(presetId)
 }
 
-class ImportCubeLutUseCase(private val repository: PresetRepository) {
+class ImportCubeLutUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(presetName: String?, inputStream: InputStream): CameraPreset =
         repository.importCubeLutAsPreset(presetName, inputStream)
 }
 
-class ResolveShaderGradeUseCase {
+class ResolveShaderGradeUseCase @Inject constructor() {
     operator fun invoke(
         preset: CameraPreset,
         tweak: SimpleTweak,

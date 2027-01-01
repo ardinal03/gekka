@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -20,8 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import com.aex.gekka.di.GalleryTransitionCache
 import com.aex.gekka.domain.model.GekkaConstants
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.ui.editor.GalleryEditorScreen
@@ -29,30 +29,37 @@ import com.aex.gekka.ui.editor.GalleryEditorViewModel
 import com.aex.gekka.ui.editor.components.GalleryCircleRevealHost
 import com.aex.gekka.ui.theme.ExternalSaveCompleteOverlay
 import com.aex.gekka.ui.theme.GekkaTheme
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.lifecycle.withCreationCallback
+import javax.inject.Inject
 
 /**
  * Dedicated translucent-window Activity for Gekka Gallery Preview Carousel & Re-Preset Studio.
  * Uses shared-coordinate circular reveal (`GalleryCircleRevealHost`) from/to the Camera's `54.dp`
  * bottom-left preview circle so opening and EVERY back/dismiss mechanism share the exact same arc.
  */
+@AndroidEntryPoint
 class GalleryActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var transitionCache: GalleryTransitionCache
 
     private var restoredSourceUri: String? = null
 
-    private val editorViewModel: GalleryEditorViewModel by lazy {
-        val container = (application as GekkaApplication).container
-        val sourceUri = MediaUri(restoredSourceUri ?: intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
-        val initialThumbnail = container.consumeGallerySeed(sourceUri)
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                container.createGalleryEditorViewModel(
-                    sourceUri = sourceUri,
-                    initialThumbnail = initialThumbnail
-                ) as T
+    private val editorViewModel: GalleryEditorViewModel by viewModels(
+        extrasProducer = {
+            val sourceUri = MediaUri(restoredSourceUri ?: intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
+            val initialThumbnail = transitionCache.consumeGallerySeed(sourceUri)
+            defaultViewModelCreationExtras.withCreationCallback<GalleryEditorViewModel.Factory> { factory ->
+                factory.create(
+                    sourceUri = sourceUri.value,
+                    initialThumbnail = initialThumbnail,
+                    startInEditMode = false,
+                    initialSeedIsFullPreview = false
+                )
+            }
         }
-        ViewModelProvider(this, factory)[GalleryEditorViewModel::class.java]
-    }
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         disableSystemActivityTransitions()
@@ -67,9 +74,8 @@ class GalleryActivity : ComponentActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        val container = (application as GekkaApplication).container
         val fromExternalShare = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
-        val originBoundsPx = if (fromExternalShare) null else container.readGalleryThumbBounds()
+        val originBoundsPx = if (fromExternalShare) null else transitionCache.readGalleryThumbBounds()
         val viewModel = editorViewModel
 
         setContent {
@@ -87,7 +93,7 @@ class GalleryActivity : ComponentActivity() {
                             fromExternalShare = fromExternalShare,
                             onExternalVideoSaved = { saved -> externalSavedVideoUriStr = saved.value },
                             onOpenPhotoEditor = { uri, bitmap, isFullPreview ->
-                                container.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
+                                transitionCache.seedEditorPreviewSeed(uri, bitmap, isFullPreview)
                                 EditorActivity.createIntent(this@GalleryActivity, uri)
                             },
                             onNavigateBack = onRequestExit

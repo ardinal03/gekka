@@ -2,6 +2,7 @@ package com.aex.gekka.domain.usecase
 
 import com.aex.gekka.domain.camera.ExposureBiasPolicy
 import com.aex.gekka.domain.camera.LensSelectionPolicy
+import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.LensType
@@ -14,8 +15,10 @@ import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
 data class AppliedCameraRecipe(
     val lens: LensType,
@@ -23,7 +26,9 @@ data class AppliedCameraRecipe(
     val baselineEvSteps: Int
 )
 
-class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
+class ApplyPresetToCameraUseCase @Inject constructor(
+    private val cameraGateway: CameraGateway
+) {
     operator fun invoke(
         preset: CameraPreset,
         currentLens: LensType,
@@ -79,9 +84,10 @@ class ApplyPresetToCameraUseCase(private val cameraGateway: CameraGateway) {
     }
 }
 
-class DevelopCapturedJpegUseCase(
+class DevelopCapturedJpegUseCase @Inject constructor(
     private val presetRepository: PresetRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     suspend operator fun invoke(
         rawJpegBytes: ByteArray,
@@ -98,7 +104,7 @@ class DevelopCapturedJpegUseCase(
     ): MediaUri? {
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
-            withContext(Dispatchers.IO) { presetRepository.loadLut(path) }
+            withContext(ioDispatcher) { presetRepository.loadLut(path) }
         }
         return mediaRepository.saveCapturedJpegWithAspect(
             jpegBytes = rawJpegBytes,
@@ -116,7 +122,7 @@ class DevelopCapturedJpegUseCase(
     }
 }
 
-class CaptureGradedPhotoUseCase(
+class CaptureGradedPhotoUseCase @Inject constructor(
     private val cameraGateway: CameraGateway,
     private val presetRepository: PresetRepository,
     private val mediaRepository: MediaRepository

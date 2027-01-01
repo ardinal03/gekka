@@ -3,6 +3,10 @@ package com.aex.gekka.ui.editor
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aex.gekka.di.ApplicationScope
+import com.aex.gekka.di.ContentUriResolver
+import com.aex.gekka.di.GalleryPreviewFacade
+import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.EditorCropAspect
@@ -19,6 +23,7 @@ import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.DateStampFormatter
+import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
 import com.aex.gekka.domain.usecase.ExtractVideoFrameUseCase
@@ -30,8 +35,12 @@ import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -42,7 +51,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -59,12 +67,14 @@ data class ExternalMediaMeta(
  * - Maintains an OOM-safe LRU bitmap window around the active page for instant zero-flicker swiping.
  * - Transitions on-demand into Re-Preset Edit Mode sharing the exact GLSL shader math as Camera.
  */
-class GalleryEditorViewModel(
-    private val sourceUri: MediaUri,
+@HiltViewModel(assistedFactory = GalleryEditorViewModel.Factory::class)
+class GalleryEditorViewModel @AssistedInject constructor(
+    @Assisted("sourceUri") sourceUriValue: String,
     private val deviceIdentity: DeviceIdentity,
-    initialThumbnail: Bitmap? = null,
-    private val startInEditMode: Boolean = false,
-    private val initialSeedIsFullPreview: Boolean = false,
+    @Assisted initialThumbnail: Bitmap?,
+    @Assisted("startInEditMode") private val startInEditMode: Boolean,
+    @Assisted("initialSeedIsFullPreview") private val initialSeedIsFullPreview: Boolean,
+    private val mediaRepository: MediaRepository,
     private val listGalleryPhotos: ListGalleryPhotosUseCase,
     private val deleteGalleryPhoto: DeleteGalleryPhotoUseCase,
     private val observePresets: ObservePresetsUseCase,
@@ -74,31 +84,25 @@ class GalleryEditorViewModel(
     private val saveCustomPreset: SaveCustomPresetUseCase,
     private val importCubeLut: ImportCubeLutUseCase,
     private val exportGradedPhoto: ExportGradedPhotoUseCase,
-    private val extractVideoFrame: ExtractVideoFrameUseCase? = null,
-    private val trimVideo: TrimVideoUseCase? = null,
-    private val loadVideoTimelineStrip: suspend (MediaUri, Long) -> List<Bitmap> = { _, _ -> emptyList() },
-    private val hasEnoughStorage: (Long) -> Boolean = { true },
-    private val teardownScope: CoroutineScope? = null,
-    private val loadLut: (String) -> CubeLutData?,
-    private val loadOriginalPreview: suspend (MediaUri) -> Bitmap?,
-    private val loadThumbnail: suspend (MediaUri) -> Bitmap?,
-    private val loadPhotoDateTakenMs: suspend (MediaUri) -> Long? = { null },
-    private val renderPreview: suspend (
-        Bitmap,
-        ResolvedShaderGrade,
-        CubeLutData?,
-        SignatureFrameConfig,
-        String,
-        String,
-        String?,
-        PhotoCropTransform
-    ) -> Bitmap?,
-    private val openContentStream: (String) -> InputStream?,
-    private val resolveDisplayName: (String) -> String? = { null },
-    private val resolveFileSizeBytes: (String) -> Long? = { null },
-    private val resolveExternalMediaInfo: (String) -> ExternalMediaMeta? = { null },
-    private val renderPresetThumbnails: suspend (Bitmap, List<CameraPreset>) -> Map<String, Bitmap> = { _, _ -> emptyMap() }
+    private val extractVideoFrame: ExtractVideoFrameUseCase,
+    private val trimVideo: TrimVideoUseCase,
+    private val galleryPreviewFacade: GalleryPreviewFacade,
+    private val contentUriResolver: ContentUriResolver,
+    @param:ApplicationScope private val teardownScope: CoroutineScope,
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
+
+    private val sourceUri: MediaUri = MediaUri(sourceUriValue)
+
+    @AssistedFactory
+    interface Factory {
+        fun create(
+            @Assisted("sourceUri") sourceUri: String,
+            initialThumbnail: Bitmap? = null,
+            @Assisted("startInEditMode") startInEditMode: Boolean = false,
+            @Assisted("initialSeedIsFullPreview") initialSeedIsFullPreview: Boolean = false
+        ): GalleryEditorViewModel
+    }
 
     private var previewRenderJob: Job? = null
     private var previewRenderDirty: Boolean = false
@@ -221,7 +225,7 @@ class GalleryEditorViewModel(
         if (startInEditMode) {
             if (initialSeedIsFullPreview && _uiState.value.originalBitmap != null) {
                 viewModelScope.launch {
-                    sourceDateTakenMs = loadPhotoDateTakenMs(sourceUri)
+                    sourceDateTakenMs = galleryPreviewFacade.loadPhotoDateTakenMs(sourceUri)
                 }
                 generateEditorPresetThumbnailsForActiveTab()
             } else {
@@ -240,7 +244,7 @@ class GalleryEditorViewModel(
         if (_uiState.value.previewBitmaps.containsKey(key) || !inFlightPreviews.add(key)) return
         viewModelScope.launch {
             try {
-                val decoded = loadOriginalPreview(uri)
+                val decoded = galleryPreviewFacade.loadOriginalPreview(uri)
                 if (decoded != null) {
                     _uiState.update { st ->
                         val updatedMap = st.previewBitmaps + (key to decoded)
@@ -283,7 +287,7 @@ class GalleryEditorViewModel(
     private fun loadGalleryCarousel(focusUri: MediaUri) {
         galleryLoadJob?.cancel()
         galleryLoadJob = viewModelScope.launch {
-            val gekkaPhotos = withContext(Dispatchers.IO) {
+            val gekkaPhotos = withContext(ioDispatcher) {
                 runCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
             }
             val existingIdx = gekkaPhotos.indexOfFirst { it.uri == focusUri }
@@ -296,12 +300,12 @@ class GalleryEditorViewModel(
                 resolvedList = gekkaPhotos
                 resolvedIndex = 0
             } else {
-                val dateMs = loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
-                val meta = withContext(Dispatchers.IO) { resolveExternalMediaInfo(focusUri.value) }
+                val dateMs = galleryPreviewFacade.loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
+                val meta = withContext(ioDispatcher) { contentUriResolver.resolveExternalMediaInfo(focusUri.value) }
                 val externalItem = GalleryPhotoItem(
                     id = nextExternalId--,
                     uri = focusUri,
-                    displayName = resolveDisplayName(focusUri.value).orEmpty(),
+                    displayName = contentUriResolver.resolveDisplayName(focusUri.value).orEmpty(),
                     dateTakenMs = dateMs,
                     width = meta?.width ?: 0,
                     height = meta?.height ?: 0,
@@ -357,7 +361,7 @@ class GalleryEditorViewModel(
         if (_uiState.value.thumbnailBitmaps.containsKey(key) || !inFlightThumbnails.add(key)) return
         viewModelScope.launch {
             try {
-                val thumb = withContext(Dispatchers.IO) { loadThumbnail(uri) }
+                val thumb = withContext(ioDispatcher) { galleryPreviewFacade.loadThumbnail(uri) }
                 if (thumb != null) {
                     _uiState.update { state ->
                         if (state.thumbnailBitmaps.containsKey(key)) {
@@ -473,12 +477,12 @@ class GalleryEditorViewModel(
         }
 
         viewModelScope.launch {
-            val dateMs = loadPhotoDateTakenMs(newUri) ?: System.currentTimeMillis()
-            val meta = withContext(Dispatchers.IO) { resolveExternalMediaInfo(newUri.value) }
+            val dateMs = galleryPreviewFacade.loadPhotoDateTakenMs(newUri) ?: System.currentTimeMillis()
+            val meta = withContext(ioDispatcher) { contentUriResolver.resolveExternalMediaInfo(newUri.value) }
             val externalItem = GalleryPhotoItem(
                 id = nextExternalId--,
                 uri = newUri,
-                displayName = resolveDisplayName(newUri.value).orEmpty(),
+                displayName = contentUriResolver.resolveDisplayName(newUri.value).orEmpty(),
                 dateTakenMs = dateMs,
                 width = meta?.width ?: 0,
                 height = meta?.height ?: 0,
@@ -569,7 +573,7 @@ class GalleryEditorViewModel(
                 }
                 if (!inFlightPreviews.add(key)) continue
                 try {
-                    val decoded = loadOriginalPreview(item.uri)
+                    val decoded = galleryPreviewFacade.loadOriginalPreview(item.uri)
                     if (decoded != null) {
                         _uiState.update { st ->
                             val updatedMap = st.previewBitmaps + (key to decoded)
@@ -603,8 +607,8 @@ class GalleryEditorViewModel(
     private fun loadPhotoInternal(uri: MediaUri) {
         photoLoadJob?.cancel()
         photoLoadJob = viewModelScope.launch {
-            val loaded = loadOriginalPreview(uri)
-            val dateTaken = loadPhotoDateTakenMs(uri)
+            val loaded = galleryPreviewFacade.loadOriginalPreview(uri)
+            val dateTaken = galleryPreviewFacade.loadPhotoDateTakenMs(uri)
             if (_uiState.value.sourceUri != uri) return@launch
             sourceDateTakenMs = dateTaken
             if (loaded == null) {
@@ -663,7 +667,7 @@ class GalleryEditorViewModel(
         presetThumbJob?.cancel()
         presetThumbJob = viewModelScope.launch {
             if (firstBatch.isNotEmpty()) {
-                val renderedFirst = runCatching { renderPresetThumbnails(source, firstBatch) }
+                val renderedFirst = runCatching { galleryPreviewFacade.renderEditorPresetThumbnails(source, firstBatch) }
                     .getOrDefault(emptyMap())
                 if (renderedFirst.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
@@ -672,7 +676,7 @@ class GalleryEditorViewModel(
                 }
             }
             if (secondBatch.isNotEmpty() && presetThumbSeedSource === source) {
-                val renderedRest = runCatching { renderPresetThumbnails(source, secondBatch) }
+                val renderedRest = runCatching { galleryPreviewFacade.renderEditorPresetThumbnails(source, secondBatch) }
                     .getOrDefault(emptyMap())
                 if (renderedRest.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
@@ -835,7 +839,7 @@ class GalleryEditorViewModel(
     }
 
     fun toggleFavorite(presetId: String) {
-        viewModelScope.launch(Dispatchers.IO) { toggleFavoritePreset(presetId) }
+        viewModelScope.launch(ioDispatcher) { toggleFavoritePreset(presetId) }
     }
 
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
@@ -1076,7 +1080,7 @@ class GalleryEditorViewModel(
         val uri = _uiState.value.sourceUri
         _uiState.update { it.copy(isInfoSheetOpen = true, activePhotoSizeBytes = null) }
         viewModelScope.launch {
-            val bytes = withContext(Dispatchers.IO) { resolveFileSizeBytes(uri.value) }
+            val bytes = withContext(ioDispatcher) { contentUriResolver.resolveFileSizeBytes(uri.value) }
             if (_uiState.value.sourceUri == uri) {
                 _uiState.update { it.copy(activePhotoSizeBytes = bytes) }
             }
@@ -1171,8 +1175,8 @@ class GalleryEditorViewModel(
     }
 
     suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
-        withContext(Dispatchers.IO) {
-            runCatching { loadVideoTimelineStrip(videoUri, durationMs) }.getOrDefault(emptyList())
+        withContext(ioDispatcher) {
+            runCatching { galleryPreviewFacade.loadVideoTimelineStrip(videoUri, durationMs) }.getOrDefault(emptyList())
         }
 
     fun trimActiveVideo(
@@ -1186,7 +1190,7 @@ class GalleryEditorViewModel(
         if (state.isSavingTrim) return
         val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
         if (!active.isVideo) return
-        if (!hasEnoughStorage(MIN_TRIM_STORAGE_BYTES)) {
+        if (!mediaRepository.hasEnoughStorageBytes(MIN_TRIM_STORAGE_BYTES)) {
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
@@ -1195,11 +1199,10 @@ class GalleryEditorViewModel(
             }
             return
         }
-        val trimmer = trimVideo ?: return
         _uiState.update { it.copy(isSavingTrim = true) }
         viewModelScope.launch {
-            val savedUri = withContext(Dispatchers.IO) {
-                trimmer(
+            val savedUri = withContext(ioDispatcher) {
+                trimVideo(
                     VideoTrimRequest(
                         sourceUri = active.uri,
                         startMs = startMs,
@@ -1230,7 +1233,7 @@ class GalleryEditorViewModel(
 
     fun grabVideoFrame(videoUri: MediaUri, positionMs: Long) {
         if (_uiState.value.isGrabbingVideoFrame) return
-        if (!hasEnoughStorage(MIN_EXPORT_STORAGE_BYTES)) {
+        if (!mediaRepository.hasEnoughStorageBytes(MIN_EXPORT_STORAGE_BYTES)) {
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
@@ -1239,11 +1242,10 @@ class GalleryEditorViewModel(
             }
             return
         }
-        val extractor = extractVideoFrame ?: return
         _uiState.update { it.copy(isGrabbingVideoFrame = true) }
         viewModelScope.launch {
-            val savedUri = withContext(Dispatchers.IO) {
-                extractor(videoUri, positionMs)
+            val savedUri = withContext(ioDispatcher) {
+                extractVideoFrame(videoUri, positionMs)
             }
             _uiState.update {
                 it.copy(
@@ -1269,7 +1271,7 @@ class GalleryEditorViewModel(
         val state = _uiState.value
         viewModelScope.launch {
             try {
-                val saved = withContext(Dispatchers.IO) {
+                val saved = withContext(ioDispatcher) {
                     saveCustomPreset(
                         name = name,
                         basePreset = state.activePreset,
@@ -1317,10 +1319,10 @@ class GalleryEditorViewModel(
 
     fun importCubeLutFromUri(uriString: String, displayName: String? = null) {
         viewModelScope.launch {
-            val imported = withContext(Dispatchers.IO) {
+            val imported = withContext(ioDispatcher) {
                 runCatching {
-                    val stream = openContentStream(uriString) ?: return@runCatching null
-                    val resolvedName = displayName ?: resolveDisplayName(uriString)
+                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runCatching null
+                    val resolvedName = displayName ?: contentUriResolver.resolveDisplayName(uriString)
                     stream.use { importCubeLut(resolvedName, it) }
                 }.getOrNull()
             }
@@ -1354,7 +1356,7 @@ class GalleryEditorViewModel(
     fun exportToGallery() {
         val state = _uiState.value
         if (state.isExporting || state.originalBitmap == null) return
-        if (!hasEnoughStorage(MIN_EXPORT_STORAGE_BYTES)) {
+        if (!mediaRepository.hasEnoughStorageBytes(MIN_EXPORT_STORAGE_BYTES)) {
             _uiState.update {
                 it.copy(
                     feedback = EditorFeedback.LowStorage,
@@ -1365,7 +1367,7 @@ class GalleryEditorViewModel(
         }
         // Flip isExporting synchronously on the calling thread to block rapid double-tap duplicates
         _uiState.update { it.copy(isExporting = true) }
-        val exportScope = teardownScope ?: viewModelScope
+        val exportScope = teardownScope
         exportScope.launch {
             try {
                 val dateStampText = if (state.opticalFx.dateStampEnabled) {
@@ -1404,7 +1406,7 @@ class GalleryEditorViewModel(
 
     private fun refreshGekkaGalleryAfterExport() {
         viewModelScope.launch {
-            val refreshed = withContext(Dispatchers.IO) {
+            val refreshed = withContext(ioDispatcher) {
                 runCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
             }
             if (refreshed.isEmpty()) return@launch
@@ -1455,7 +1457,7 @@ class GalleryEditorViewModel(
                 val lutData = if (lutPath == activeLutCache.first) {
                     activeLutCache.second
                 } else {
-                    withContext(Dispatchers.IO) { lutPath?.let { loadLut(it) } }.also {
+                    withContext(ioDispatcher) { lutPath?.let { galleryPreviewFacade.loadLut(it) } }.also {
                         activeLutCache = lutPath to it
                     }
                 }
@@ -1465,7 +1467,7 @@ class GalleryEditorViewModel(
                     null
                 }
 
-                val nextGraded = renderPreview(
+                val nextGraded = galleryPreviewFacade.renderPreview(
                     original,
                     grade,
                     lutData,

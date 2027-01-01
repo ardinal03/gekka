@@ -31,3 +31,12 @@ max_bytes: 7500
 | 10 | **Low-Light Boost + Torch Dimmer** | API 35 `CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY` for bright zero-lag night viewfinder + API 33 `turnOnTorchWithStrengthLevel` 5-level hardware LED brightness control. | Low-Light Silent / Torch Stepper |
 | 11 | **Manual WB Kelvin + Tint & Gray-Card** | Camera2 `RggbChannelVector` manual Kelvin (`2000K–10000K`) + Tint + 1-tap eyedropper gray-card WB calibration for accurate skin tones & film looks. | `Mode Pro` |
 | 12 | **Custom `.cube` 3D LUT Import** | Offline import of user `.cube` (`17³`/`33³`) 3D LUTs directly into Gekka's live viewfinder, video & Editor GLES 3.2 pipeline. | `Settings > Lanjutan & Lab` |
+
+## Codebase Refactor & Modernization Phases (Multi-Activity Preserved)
+
+| Phase | Branch | Scope & Standard Libraries | Status |
+| :---: | :--- | :--- | :--- |
+| 1 | `refactor/hilt-di` | Dagger Hilt 2.61 + KSP 2.3.16 per-module DI, `@IoDispatcher`/`@DefaultDispatcher`/`@MainDispatcher`, `@HiltViewModel` & ports | **DONE** |
+| 2 | `refactor/error-handling-logging` | Fix 60 silent `catch` blocks + `CancellationException` rethrow, `Timber`, `LeakCanary` & `StrictMode` (debug) | POOLED |
+| 3 | `refactor/modern-libraries` | `kotlinx.serialization` (replace Gson + broad R8 keep), `Coil 3`, `Media3` (`ExoPlayer` + `Transformer`), `collectAsStateWithLifecycle` + `derivedStateOf`, `kotlinx.collections.immutable` + `@Immutable`/`@Stable`, `Turbine`, `profileinstaller`, drop `material-icons-extended` | POOLED |
+| 4 | `refactor/decompose-god-classes` | Decompose `CameraEngine`, `CameraViewModel`, `GalleryEditorViewModel`, `CameraScreen`, `GekkaViewfinderSurface` + slice `CameraUiState` | POOLED |

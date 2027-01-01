@@ -15,6 +15,7 @@ max_lines: 80
 ## Source Files
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
+| `di/DataModule.kt` | `DataModule` | Hilt `@Singleton` providers for DataStore, repositories, MediaStore saver, reader, trimmer & loaders |
 | `local/GekkaSettingsDataStore.kt` | `GekkaSettingsDataStore` | Jetpack DataStore Preferences (`ReplaceFileCorruptionHandler`, atomic `update(transform)`) |
 | `local/PresetCatalogDiskStore.kt` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog (`defaultLutIntensity`, `glowStyle`) + bundled `asset://luts/` & 12 MB user `.cube` loader |
 | `local/LocalPresetRepository.kt` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, 24-entry RAM LUT cache, strict FIFO `Channel` settings queue, ref-counted delete protecting `asset://`) |

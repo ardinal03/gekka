@@ -59,7 +59,7 @@ ShareEntryActivity (exported="true": ACTION_SEND/EDIT image/* + Edit Foto Home S
 
 ## 4. DI Composition Root & Resources (`di/`, `ui/resources/`, `res/`)
 
-- **`GekkaApplication` / `GekkaAppContainer`**: Manual singleton Composition Root wiring `:data` (`GekkaSettingsDataStore`, `LocalPresetRepository`, `AndroidMediaRepository`) and `:engine` (`OffscreenBitmapProcessor`, `CameraEngine`, `LiveLutVideoRecorder`, `ThermalMonitor`, `GekkaShutterSound`) into `:domain` Use Cases.
+- **`GekkaApplication` & Hilt DI (`di/`, `ADR-037`)**: `@HiltAndroidApp` triggers `GekkaAppInitializer`; `DispatcherModule`, `AppModule`, `AppPorts`/`AppPortImplementations`, and `GalleryTransitionCache` wire `:data` (`DataModule`) and `:engine` (`EngineModule`, `ViewfinderSurfaceBridge`) into `@AndroidEntryPoint` Activities and `@HiltViewModel`s.
 - **Localization (`values/strings.xml` EN + `values-in/strings.xml` ID + `xml/locales_config.xml`)**:
   - Aesthetic concise **English** preset names + `Original` (EN) / `Asli` (ID) for Editor neutral identity.
   - Zero-jargon newbie surface copy: Indonesian uses everyday words (`Tekstur`, `Pendar`, `Tanggal`, `Potong`, `Luruskan`, `Standar/Film/Kotak/Story`, `Lebar/Jalanan/Potret`); `.cube` import stays hidden inside `Settings > Lanjutan & Lab`.

@@ -7,6 +7,7 @@ import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -17,15 +18,17 @@ import kotlinx.coroutines.withContext
  */
 class GalleryPreviewLoader(
     private val reader: GalleryPhotoReader,
-    private val bitmapGrader: BitmapGrader
+    private val bitmapGrader: BitmapGrader,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
     suspend fun loadOriginalPreview(sourceUri: MediaUri, maxEdgePx: Int = PREVIEW_MAX_EDGE): Bitmap? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             reader.decodeOrientedBitmap(sourceUri.value.toUri(), maxEdgePx)
         }
 
     suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             reader.readPhotoDateTakenMs(sourceUri.value.toUri())
         }
 
@@ -38,7 +41,7 @@ class GalleryPreviewLoader(
         presetName: String,
         dateStampText: String? = null,
         cropTransform: PhotoCropTransform = PhotoCropTransform.IDENTITY
-    ): Bitmap? = withContext(Dispatchers.Default) {
+    ): Bitmap? = withContext(defaultDispatcher) {
         if (original.isRecycled) return@withContext null
         var cropped: Bitmap? = null
         var graded: Bitmap? = null
