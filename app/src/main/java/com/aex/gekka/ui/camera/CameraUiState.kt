@@ -1,6 +1,8 @@
 package com.aex.gekka.ui.camera
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CaptureMode
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -21,7 +23,13 @@ import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.ViewfinderPowerPolicy
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
 
+@Immutable
 sealed interface CameraFeedback {
     data object PhotoSaved : CameraFeedback
     data object SnapshotSaved : CameraFeedback
@@ -40,9 +48,10 @@ sealed interface CameraFeedback {
     data class PresetSaved(val name: String) : CameraFeedback
 }
 
+@Stable
 data class CameraUiState(
     val deviceIdentity: DeviceIdentity,
-    val presets: List<CameraPreset> = BuiltInPresets.ALL,
+    val presets: ImmutableList<CameraPreset> = BuiltInPresets.ALL.toImmutableList(),
     val activePreset: CameraPreset = BuiltInPresets.DEFAULT,
     val activePresetTab: PresetTab = PresetTab.DAILY_PICKS,
     val tweak: SimpleTweak = SimpleTweak.DEFAULT,
@@ -50,7 +59,7 @@ data class CameraUiState(
     val resolvedGrade: ResolvedShaderGrade,
     val activeLutData: CubeLutData? = null,
     val deviceRotationDegrees: Int = 0,
-    val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
+    val availableBackLenses: ImmutableList<LensType> = persistentListOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
     val hasBackFlashUnit: Boolean = true,
     val activeLens: LensType = LensType.WIDE,
@@ -68,17 +77,17 @@ data class CameraUiState(
     val photoAspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
     val signatureFrame: SignatureFrameConfig = SignatureFrameConfig(enabled = false),
     val videoQuality: VideoQualityOption = VideoQualityOption.UHD_4K_30,
-    val supportedVideoQualities: List<VideoQualityOption> = VideoQualityOption.entries,
+    val supportedVideoQualities: ImmutableList<VideoQualityOption> = VideoQualityOption.entries.toImmutableList(),
     val videoStabilizationEnabled: Boolean = true,
     val recordVideoAudio: Boolean = true,
     val mirrorFrontCamera: Boolean = true,
     val keepOriginalPhoto: Boolean = false,
     val saveOrganicDng: Boolean = false,
     val activeSceneBoost: PhotoSceneBoost = PhotoSceneBoost.STANDARD,
-    val availableSceneBoosts: List<PhotoSceneBoost> = listOf(PhotoSceneBoost.STANDARD),
+    val availableSceneBoosts: ImmutableList<PhotoSceneBoost> = persistentListOf(PhotoSceneBoost.STANDARD),
     val organicBurstProgress: Float? = null,
     val isSelfieScreenFlashActive: Boolean = false,
-    val presetThumbnails: Map<String, Bitmap> = emptyMap(),
+    val presetThumbnails: ImmutableMap<String, Bitmap> = persistentMapOf(),
     val activeHint: SmartHint? = null,
     val showStandardModeBanner: Boolean = false,
     val showSwipeWhisper: Boolean = false,

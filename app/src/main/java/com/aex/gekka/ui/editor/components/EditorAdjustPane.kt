@@ -23,11 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material.icons.outlined.WbSunny
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -111,7 +107,7 @@ internal fun EditorAdjustPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             AdjustHardwareTile(
-                icon = Icons.Outlined.WbSunny,
+                icon = GekkaIcons.WbSunny,
                 label = stringResource(R.string.editor_adj_brightness),
                 value = tweak.brightness,
                 selected = activeParam == AdjustParam.BRIGHTNESS,
@@ -119,7 +115,7 @@ internal fun EditorAdjustPane(
                 modifier = Modifier.weight(1f)
             )
             AdjustHardwareTile(
-                icon = Icons.Outlined.Thermostat,
+                icon = GekkaIcons.Thermostat,
                 label = stringResource(R.string.editor_adj_warmth),
                 value = tweak.warmth,
                 selected = activeParam == AdjustParam.WARMTH,
@@ -127,7 +123,7 @@ internal fun EditorAdjustPane(
                 modifier = Modifier.weight(1f)
             )
             AdjustHardwareTile(
-                icon = Icons.Outlined.AutoFixHigh,
+                icon = GekkaIcons.AutoFixHigh,
                 label = stringResource(R.string.editor_adj_clarity),
                 value = tweak.clarity,
                 selected = activeParam == AdjustParam.CLARITY,
@@ -213,7 +209,7 @@ internal fun EditorAdjustPane(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.RestartAlt,
+                    imageVector = GekkaIcons.RestartAlt,
                     contentDescription = stringResource(R.string.action_reset),
                     tint = GekkaColors.TextPrimary.copy(alpha = 0.84f),
                     modifier = Modifier.size(18.dp)

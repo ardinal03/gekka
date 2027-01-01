@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -68,7 +69,7 @@ fun PhotoEditorScreen(
     onPhotoExported: (MediaUri) -> Unit,
     onCloseEditor: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeToolTab by rememberSaveable { mutableStateOf<EditorToolTab?>(EditorToolTab.PRESET) }
     var isCanvasZoomed by remember { mutableStateOf(false) }
     var isStraightening by remember { mutableStateOf(false) }

@@ -32,7 +32,7 @@ class LocalPresetStoreTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `persists favorites, Gson custom presets, and async Jetpack DataStore settings across reloads`() =
+    fun `persists favorites, kotlinx serialization custom presets, and async Jetpack DataStore settings across reloads`() =
         runBlocking {
             val dir = tempFolder.newFolder("gekka_store")
             val dsFile = File(dir, "gekka_settings.preferences_pb")
@@ -320,6 +320,42 @@ class LocalPresetStoreTest {
             assertEquals(BuiltInPresets.GOLD_200.grade.glowStyle, reloadedDerived.grade.glowStyle)
             assertTrue(reloaded.deleteCustomPreset(derived.id))
             assertTrue(File(assetsRoot, "luts/gold_200.cube").exists())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `kotlinx serialization decodes partial and unknown-key catalog JSON safely`() = runBlocking {
+        val dir = tempFolder.newFolder("gekka_schema_drift")
+        val catalogFile = File(dir, Storage.PRESET_CATALOG_FILE)
+        catalogFile.writeText(
+            """
+            {
+              "legacyField": 42,
+              "favorites": ["${BuiltInPresets.DEFAULT.id}", null, ""],
+              "customPresets": [
+                {
+                  "id": "custom_legacy_1",
+                  "name": "Legacy Film",
+                  "extraUnknown": true,
+                  "grade": { "warmth": 0.25 }
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+        val dsFile = File(dir, "schema_ds.preferences_pb")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStore = GekkaSettingsDataStore.createForFile(dsFile, scope)
+        try {
+            val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            repo.awaitSettingsSync()
+            val loaded = repo.presets.value.firstOrNull { it.id == "custom_legacy_1" }
+            assertNotNull(loaded)
+            assertEquals("Legacy Film", loaded!!.name)
+            assertEquals(0.25f, loaded.grade.warmth, 0.0001f)
+            assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DEFAULT.id }.isFavorite)
         } finally {
             scope.cancel()
         }

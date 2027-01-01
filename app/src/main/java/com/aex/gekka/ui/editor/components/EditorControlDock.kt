@@ -20,11 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BlurOn
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.Tune
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,7 +82,7 @@ fun EditorBottomTabBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             EditorBottomTabItem(
-                icon = Icons.Outlined.AutoAwesome,
+                icon = GekkaIcons.AutoAwesome,
                 label = stringResource(R.string.editor_tab_preset),
                 selected = activeToolTab == EditorToolTab.PRESET,
                 hasIndicatorDot = hasPresetOverride && activeToolTab != EditorToolTab.PRESET,
@@ -94,7 +90,7 @@ fun EditorBottomTabBar(
                 modifier = Modifier.weight(1f)
             )
             EditorBottomTabItem(
-                icon = Icons.Outlined.Tune,
+                icon = GekkaIcons.Tune,
                 label = stringResource(R.string.editor_tab_adjust),
                 selected = activeToolTab == EditorToolTab.ADJUST,
                 hasIndicatorDot = hasAdjustOverride && activeToolTab != EditorToolTab.ADJUST,
@@ -102,7 +98,7 @@ fun EditorBottomTabBar(
                 modifier = Modifier.weight(1f)
             )
             EditorBottomTabItem(
-                icon = Icons.Outlined.BlurOn,
+                icon = GekkaIcons.BlurOn,
                 label = stringResource(R.string.editor_tab_effects),
                 selected = activeToolTab == EditorToolTab.EFFECTS,
                 hasIndicatorDot = hasEffectsOverride && activeToolTab != EditorToolTab.EFFECTS,
@@ -110,7 +106,7 @@ fun EditorBottomTabBar(
                 modifier = Modifier.weight(1f)
             )
             EditorBottomTabItem(
-                icon = Icons.Outlined.Crop,
+                icon = GekkaIcons.Crop,
                 label = stringResource(R.string.editor_tab_crop),
                 selected = activeToolTab == EditorToolTab.CROP,
                 hasIndicatorDot = hasCropOverride && activeToolTab != EditorToolTab.CROP,

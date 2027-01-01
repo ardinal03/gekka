@@ -9,7 +9,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,14 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +49,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -149,7 +141,7 @@ fun BottomLookAndMenuRow(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
-                imageVector = Icons.Outlined.ExpandLess,
+                imageVector = GekkaIcons.ExpandLess,
                 contentDescription = stringResource(R.string.cd_look_drawer),
                 tint = GekkaColors.AccentAmber,
                 modifier = Modifier
@@ -177,7 +169,7 @@ fun BottomLookAndMenuRow(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.Apps,
+                imageVector = GekkaIcons.Apps,
                 contentDescription = stringResource(R.string.cd_flying_menu),
                 tint = when {
                     !quickMenuEnabled -> GekkaColors.TextSecondary.copy(alpha = 0.4f)
@@ -382,7 +374,7 @@ fun BottomThumbBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isVideoPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    imageVector = if (isVideoPaused) GekkaIcons.PlayArrow else GekkaIcons.Pause,
                     contentDescription = stringResource(
                         if (isVideoPaused) R.string.cd_resume_video else R.string.cd_pause_video
                     ),
@@ -391,7 +383,7 @@ fun BottomThumbBar(
                 )
             }
         } else {
-            val thumbImage = remember(lastPhotoThumbnail) { lastPhotoThumbnail?.asImageBitmap() }
+            val validThumb = lastPhotoThumbnail?.takeIf { !it.isRecycled }
             val galleryLongClickLabel = stringResource(R.string.cd_gallery_long_press)
             Box(
                 modifier = Modifier
@@ -419,9 +411,9 @@ fun BottomThumbBar(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (thumbImage != null) {
-                    Image(
-                        bitmap = thumbImage,
+                if (validThumb != null) {
+                    AsyncImage(
+                        model = validThumb,
                         contentDescription = stringResource(R.string.cd_gallery),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
@@ -430,7 +422,7 @@ fun BottomThumbBar(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Outlined.PhotoLibrary,
+                        imageVector = GekkaIcons.PhotoLibrary,
                         contentDescription = stringResource(R.string.cd_gallery),
                         tint = if (secondaryEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
                         modifier = Modifier.size(26.dp)
@@ -481,7 +473,7 @@ fun BottomThumbBar(
             ) {
                 if (isCountdownActive) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = GekkaIcons.Close,
                         contentDescription = null,
                         tint = GekkaColors.BackgroundPure,
                         modifier = Modifier.size(26.dp)
@@ -561,7 +553,7 @@ fun BottomThumbBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Cached,
+                    imageVector = GekkaIcons.Cached,
                     contentDescription = stringResource(R.string.cd_flip_camera),
                     tint = if (flipEnabled) GekkaColors.TextPrimary else GekkaColors.TextSecondary,
                     modifier = Modifier

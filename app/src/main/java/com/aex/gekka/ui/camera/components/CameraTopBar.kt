@@ -35,14 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FlashAuto
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.TimerOff
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -252,11 +245,11 @@ private fun CollapsedTopBarRow(
     val flashSupported = if (isFrontCamera) !isVideoMode else hasBackFlashUnit
     val torchEnabled = controlsEnabled && flashSupported
     val flashIcon = when {
-        !flashSupported -> Icons.Outlined.FlashOff
-        isVideoMode -> if (flashMode == FlashMode.ON) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff
-        flashMode == FlashMode.OFF -> Icons.Outlined.FlashOff
-        flashMode == FlashMode.AUTO -> Icons.Outlined.FlashAuto
-        else -> Icons.Outlined.FlashOn
+        !flashSupported -> GekkaIcons.FlashOff
+        isVideoMode -> if (flashMode == FlashMode.ON) GekkaIcons.FlashOn else GekkaIcons.FlashOff
+        flashMode == FlashMode.OFF -> GekkaIcons.FlashOff
+        flashMode == FlashMode.AUTO -> GekkaIcons.FlashAuto
+        else -> GekkaIcons.FlashOn
     }
     val flashDesc = stringResource(
         when {
@@ -310,7 +303,7 @@ private fun CollapsedTopBarRow(
         )
 
         TopMorphIconAction(
-            icon = Icons.Outlined.Settings,
+            icon = GekkaIcons.Settings,
             contentDescription = stringResource(R.string.tray_settings),
             active = false,
             enabled = controlsEnabled,
@@ -426,7 +419,7 @@ private fun TopTimerAction(
         horizontalArrangement = Arrangement.Center
     ) {
         ShadowedTopIcon(
-            icon = if (active) Icons.Outlined.Timer else Icons.Outlined.TimerOff,
+            icon = if (active) GekkaIcons.Timer else GekkaIcons.TimerOff,
             contentDescription = stringResource(R.string.cd_timer_state, label),
             tint = tint,
             iconSize = 21.dp
@@ -527,21 +520,21 @@ private fun InlineFlashSelectorRow(
     ) {
         InlineTopOption(
             label = stringResource(R.string.flash_off),
-            icon = Icons.Outlined.FlashOff,
+            icon = GekkaIcons.FlashOff,
             selected = selected == FlashMode.OFF,
             shadow = shadow,
             onClick = { onSelect(FlashMode.OFF) }
         )
         InlineTopOption(
             label = stringResource(R.string.flash_auto),
-            icon = Icons.Outlined.FlashAuto,
+            icon = GekkaIcons.FlashAuto,
             selected = selected == FlashMode.AUTO,
             shadow = shadow,
             onClick = { onSelect(FlashMode.AUTO) }
         )
         InlineTopOption(
             label = stringResource(R.string.flash_on),
-            icon = Icons.Outlined.FlashOn,
+            icon = GekkaIcons.FlashOn,
             selected = selected == FlashMode.ON,
             shadow = shadow,
             onClick = { onSelect(FlashMode.ON) }
@@ -564,21 +557,21 @@ private fun InlineTimerSelectorRow(
     ) {
         InlineTopOption(
             label = stringResource(R.string.timer_off),
-            icon = Icons.Outlined.TimerOff,
+            icon = GekkaIcons.TimerOff,
             selected = selected == TimerOption.OFF,
             shadow = shadow,
             onClick = { onSelect(TimerOption.OFF) }
         )
         InlineTopOption(
             label = stringResource(R.string.timer_3s),
-            icon = Icons.Outlined.Timer,
+            icon = GekkaIcons.Timer,
             selected = selected == TimerOption.THREE_SEC,
             shadow = shadow,
             onClick = { onSelect(TimerOption.THREE_SEC) }
         )
         InlineTopOption(
             label = stringResource(R.string.timer_10s),
-            icon = Icons.Outlined.Timer,
+            icon = GekkaIcons.Timer,
             selected = selected == TimerOption.TEN_SEC,
             shadow = shadow,
             onClick = { onSelect(TimerOption.TEN_SEC) }
@@ -787,7 +780,7 @@ fun StandardModeBanner(text: String, onDismiss: () -> Unit) {
             modifier = Modifier.size(GekkaDimens.MinTouchTarget)
         ) {
             Icon(
-                imageVector = Icons.Outlined.Close,
+                imageVector = GekkaIcons.Close,
                 contentDescription = stringResource(R.string.cd_dismiss),
                 tint = GekkaColors.TextSecondary,
                 modifier = Modifier.size(18.dp)

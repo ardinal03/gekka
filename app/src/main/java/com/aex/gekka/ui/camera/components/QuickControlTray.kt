@@ -22,18 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.CropFree
-import androidx.compose.material.icons.outlined.Grain
-import androidx.compose.material.icons.outlined.GridOn
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.MicOff
-import androidx.compose.material.icons.outlined.NightsStay
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Portrait
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -102,7 +91,7 @@ fun QuickControlTray(
     val tiles = buildList {
         add(
             QuickTileSpec(
-                icon = Icons.Outlined.GridOn,
+                icon = GekkaIcons.GridOn,
                 label = stringResource(R.string.tray_grid),
                 value = stringResource(if (gridEnabled) R.string.gekka_state_on else R.string.gekka_state_off),
                 active = gridEnabled,
@@ -113,7 +102,7 @@ fun QuickControlTray(
             val micEffectivelyOn = hasAudioPermission && recordVideoAudio
             add(
                 QuickTileSpec(
-                    icon = if (micEffectivelyOn) Icons.Outlined.Mic else Icons.Outlined.MicOff,
+                    icon = if (micEffectivelyOn) GekkaIcons.Mic else GekkaIcons.MicOff,
                     label = stringResource(R.string.tray_video_mic),
                     value = stringResource(
                         when {
@@ -131,10 +120,10 @@ fun QuickControlTray(
             add(
                 QuickTileSpec(
                     icon = when (sceneBoost) {
-                        PhotoSceneBoost.STANDARD -> Icons.Outlined.PhotoCamera
-                        PhotoSceneBoost.ORGANIC -> Icons.Outlined.AutoAwesome
-                        PhotoSceneBoost.NIGHT -> Icons.Outlined.NightsStay
-                        PhotoSceneBoost.PORTRAIT -> Icons.Outlined.Portrait
+                        PhotoSceneBoost.STANDARD -> GekkaIcons.PhotoCamera
+                        PhotoSceneBoost.ORGANIC -> GekkaIcons.AutoAwesome
+                        PhotoSceneBoost.NIGHT -> GekkaIcons.NightsStay
+                        PhotoSceneBoost.PORTRAIT -> GekkaIcons.Portrait
                     },
                     label = stringResource(R.string.quick_scene_boost),
                     value = stringResource(GekkaStringMapper.photoSceneBoostRes(sceneBoost)),
@@ -146,7 +135,7 @@ fun QuickControlTray(
         if (captureMode == CaptureMode.PHOTO) {
             add(
                 QuickTileSpec(
-                    icon = Icons.Outlined.CropFree,
+                    icon = GekkaIcons.CropFree,
                     label = stringResource(R.string.tray_frame),
                     value = when {
                         !signatureFrame.enabled -> stringResource(R.string.gekka_state_off)
@@ -161,7 +150,7 @@ fun QuickControlTray(
             )
             add(
                 QuickTileSpec(
-                    icon = Icons.Outlined.CalendarToday,
+                    icon = GekkaIcons.CalendarToday,
                     label = stringResource(R.string.tray_date),
                     value = stringResource(
                         if (opticalFx.dateStampEnabled) R.string.gekka_state_on else R.string.gekka_state_off
@@ -173,7 +162,7 @@ fun QuickControlTray(
         }
         add(
             QuickTileSpec(
-                icon = Icons.Outlined.Grain,
+                icon = GekkaIcons.Grain,
                 label = stringResource(R.string.tray_grain),
                 value = stringResource(GekkaStringMapper.grainLevelRes(opticalFx.grain)),
                 active = opticalFx.grain != GrainLevel.OFF,
@@ -182,7 +171,7 @@ fun QuickControlTray(
         )
         add(
             QuickTileSpec(
-                icon = Icons.Outlined.AutoAwesome,
+                icon = GekkaIcons.AutoAwesome,
                 label = stringResource(R.string.tray_glow),
                 value = stringResource(
                     if (opticalFx.glowEnabled) R.string.gekka_state_on else R.string.gekka_state_off
@@ -215,7 +204,7 @@ fun QuickControlTray(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
+                imageVector = GekkaIcons.KeyboardArrowDown,
                 contentDescription = stringResource(R.string.cd_dismiss),
                 tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
                 modifier = Modifier.size(18.dp)

@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Tune
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -76,7 +74,7 @@ fun LookDrawer(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
+                imageVector = GekkaIcons.KeyboardArrowDown,
                 contentDescription = stringResource(R.string.cd_dismiss),
                 tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
                 modifier = Modifier.size(18.dp)
@@ -103,7 +101,7 @@ fun LookDrawer(
                 modifier = Modifier.size(GekkaDimens.MinTouchTarget)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Tune,
+                    imageVector = GekkaIcons.Tune,
                     contentDescription = stringResource(R.string.action_tweak),
                     tint = if (hasFineTweak) GekkaColors.AccentAmber else GekkaColors.TextPrimary,
                     modifier = Modifier.size(20.dp)

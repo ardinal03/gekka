@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.settings
 
+import app.cash.turbine.test
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.ColorGradeParams
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
@@ -95,6 +96,34 @@ class SettingsViewModelTest {
 
         vm.setSaveOrganicDng(true)
         awaitCondition { vm.uiState.value.settings.saveOrganicDng }
+    }
+
+    @Test
+    fun `turbine observes reactive settings emissions on toggle`() = runBlocking {
+        val repo = FakePresetRepository()
+        val vm = SettingsViewModel(
+            deviceIdentity = DeviceTierClassifier.classify("Samsung", "SM-S938B"),
+            observeAppSettings = ObserveAppSettingsUseCase(repo),
+            updateAppSettings = UpdateAppSettingsUseCase(repo),
+            observePresets = ObservePresetsUseCase(repo),
+            renameCustomPreset = RenameCustomPresetUseCase(repo),
+            deleteCustomPreset = DeleteCustomPresetUseCase(repo),
+            importCubeLut = ImportCubeLutUseCase(repo),
+            contentUriResolver = FakeContentUriResolver(),
+            audioFeedback = FakeCameraAudioFeedback(),
+            capabilitiesFlow = MutableStateFlow(DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)),
+            ioDispatcher = Dispatchers.Unconfined
+        )
+
+        vm.uiState.test {
+            val initial = awaitItem()
+            assertFalse(initial.settings.proModeEnabled)
+
+            vm.setProModeEnabled(true)
+            val updated = expectMostRecentItem()
+            assertTrue(updated.settings.proModeEnabled)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

@@ -2,6 +2,8 @@ package com.aex.gekka.ui.camera
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import java.io.ByteArrayOutputStream
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -154,7 +156,7 @@ class CameraViewModel @Inject constructor(
                 SimpleTweak.DEFAULT,
                 BuiltInPresets.DEFAULT.defaultOpticalFx
             ),
-            supportedVideoQualities = supportedVideoQualities.ifEmpty { listOf(VideoQualityOption.FHD_1080_30) },
+            supportedVideoQualities = supportedVideoQualities.ifEmpty { listOf(VideoQualityOption.FHD_1080_30) }.toImmutableList(),
             videoQuality = resolveSupportedVideoQuality(VideoQualityOption.UHD_4K_30, supportedVideoQualities),
             showStandardModeBanner = deviceIdentity.isStandardFallback
         )
@@ -323,7 +325,7 @@ class CameraViewModel @Inject constructor(
                 available = availableBoosts
             )
             state.copy(
-                availableBackLenses = caps.availableBackLenses,
+                availableBackLenses = caps.availableBackLenses.toImmutableList(),
                 hasFrontCamera = caps.hasFrontCamera,
                 hasBackFlashUnit = caps.hasBackFlashUnit,
                 minZoomRatio = minZ,
@@ -334,7 +336,7 @@ class CameraViewModel @Inject constructor(
                 isoRange = caps.isoRange,
                 shutterRangeNanos = caps.shutterRangeNanos,
                 maxFocusDiopters = caps.maxFocusDiopters,
-                availableSceneBoosts = availableBoosts,
+                availableSceneBoosts = availableBoosts.toImmutableList(),
                 activeSceneBoost = resolvedBoost
             )
         }
@@ -387,7 +389,7 @@ class CameraViewModel @Inject constructor(
                     }
 
                     state.copy(
-                        presets = presetList,
+                        presets = presetList.toImmutableList(),
                         activePreset = nextActive,
                         activePresetTab = nextTab,
                         tweak = nextTweak,
@@ -434,7 +436,7 @@ class CameraViewModel @Inject constructor(
                 if (availableBoosts != postSettingsState.availableSceneBoosts || boostChanged) {
                     _uiState.update {
                         it.copy(
-                            availableSceneBoosts = availableBoosts,
+                            availableSceneBoosts = availableBoosts.toImmutableList(),
                             activeSceneBoost = resolvedBoost
                         )
                     }
@@ -546,7 +548,7 @@ class CameraViewModel @Inject constructor(
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedFirst.isNotEmpty()) {
                     _uiState.update { current ->
-                        current.copy(presetThumbnails = current.presetThumbnails + renderedFirst)
+                        current.copy(presetThumbnails = (current.presetThumbnails + renderedFirst).toImmutableMap())
                     }
                 }
             }
@@ -558,7 +560,7 @@ class CameraViewModel @Inject constructor(
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedRest.isNotEmpty()) {
                     _uiState.update { current ->
-                        current.copy(presetThumbnails = current.presetThumbnails + renderedRest)
+                        current.copy(presetThumbnails = (current.presetThumbnails + renderedRest).toImmutableMap())
                     }
                 }
             }
@@ -632,7 +634,7 @@ class CameraViewModel @Inject constructor(
         }
         _uiState.update { current ->
             current.copy(
-                availableSceneBoosts = available,
+                availableSceneBoosts = available.toImmutableList(),
                 activeSceneBoost = resolved,
                 exposureOffset = applied?.baselineEvSteps ?: current.exposureOffset,
                 baselineExposureOffset = applied?.baselineEvSteps ?: current.baselineExposureOffset,
@@ -1104,7 +1106,7 @@ class CameraViewModel @Inject constructor(
                         current.presets + saved
                     }
                     current.copy(
-                        presets = updatedPresets,
+                        presets = updatedPresets.toImmutableList(),
                         activePreset = saved,
                         activePresetTab = PresetTab.CUSTOM,
                         tweak = SimpleTweak.DEFAULT,

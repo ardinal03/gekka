@@ -25,10 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Flare
-import androidx.compose.material.icons.outlined.Grain
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,7 +92,7 @@ internal fun EditorEffectsPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             EditorFxHardwareTile(
-                icon = Icons.Outlined.Grain,
+                icon = GekkaIcons.Grain,
                 label = stringResource(R.string.editor_fx_grain_label),
                 value = stringResource(GekkaStringMapper.grainLevelRes(opticalFx.grain)),
                 active = opticalFx.grain != GrainLevel.OFF,
@@ -103,7 +100,7 @@ internal fun EditorEffectsPane(
                 modifier = Modifier.weight(1f)
             )
             EditorFxHardwareTile(
-                icon = Icons.Outlined.Flare,
+                icon = GekkaIcons.Flare,
                 label = stringResource(R.string.editor_fx_glow_label),
                 value = stringResource(
                     if (opticalFx.glowEnabled) R.string.editor_fx_on else R.string.editor_fx_off
@@ -113,7 +110,7 @@ internal fun EditorEffectsPane(
                 modifier = Modifier.weight(1f)
             )
             EditorFxHardwareTile(
-                icon = Icons.Outlined.CalendarToday,
+                icon = GekkaIcons.CalendarToday,
                 label = stringResource(R.string.editor_fx_date_label),
                 value = stringResource(
                     if (opticalFx.dateStampEnabled) R.string.editor_fx_on else R.string.editor_fx_off

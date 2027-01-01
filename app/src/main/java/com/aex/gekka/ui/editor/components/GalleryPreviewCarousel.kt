@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -26,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +36,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import coil3.compose.AsyncImage
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -101,7 +101,9 @@ fun GalleryPreviewCarousel(
         onZoomStateChanged(activePageZoomed)
     }
 
-    val dismissProgress = (dismissOffsetY.value / maxDragPx).coerceIn(0f, 1f)
+    val dismissProgress by remember {
+        derivedStateOf { (dismissOffsetY.value / maxDragPx).coerceIn(0f, 1f) }
+    }
     LaunchedEffect(dismissProgress) {
         onDismissProgressChange(dismissProgress)
     }
@@ -397,9 +399,8 @@ private fun ZoomablePreviewPage(
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null && !bitmap.isRecycled) {
-            val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-            Image(
-                bitmap = imageBitmap,
+            AsyncImage(
+                model = bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier

@@ -18,12 +18,12 @@ max_lines: 140
 | `di/DispatcherModule.kt`, `di/AppModule.kt` | `DispatcherModule`, `AppModule`, `AppBindingsModule`, `@ApplicationScope` | Hilt `@Singleton` DI modules for dispatchers, `@ApplicationScope`, `BitmapGrader`, `BackgroundDevelopQueue` & ports |
 | `di/AppPorts.kt`, `di/AppPortImplementations.kt` | `CameraAudioFeedback`, `ThermalStateSource`, `ContentUriResolver`, `GalleryPreviewFacade`, `ElapsedClock` | Narrow injectable ports & Hilt-bound implementations replacing raw ViewModel constructor lambdas |
 | `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache & startup MediaStore/font initializer |
-| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` Application entry point planting debug `Timber`, `StrictMode` & `GekkaAppInitializer` |
+| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` + `SingletonImageLoader.Factory` (offline Coil 3) planting debug `Timber`, `StrictMode` & `GekkaAppInitializer` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
 | `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
 | `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio (`RESULT_OK` or external Share/Done overlay) |
-| `ui/theme/GekkaTheme.kt` | `GekkaTheme`, `GekkaColors`, `GekkaDimens`, `GekkaTypography` | Dark AMOLED palette, spacing & offline Plus Jakarta Sans + JetBrains Mono typography |
+| `ui/theme/GekkaTheme.kt`, `GekkaIcons.kt` | `GekkaTheme`, `GekkaColors`, `GekkaIcons` | Dark AMOLED palette, spacing, offline TTF typography & 49 self-contained Material 24dp vector icons |
 | `ui/theme/GekkaSlider.kt` | `GekkaSlider` | Sleek 3dp Warm-Amber Leica/Halide slider |
 | `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | Ultra-minimal `2.5dp` Leica hairline slider (unipolar/bipolar, circular Amber thumb, disabled state) |
 | `ui/theme/GekkaBottomSheet.kt` | `GekkaBottomSheet` | In-hierarchy editorial bottom sheet (`scrimAlpha`, `BackHandler`, drag dismiss) |
@@ -36,7 +36,7 @@ max_lines: 140
 ## Camera Feature (`ui/camera/`)
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `CameraUiState.kt` | `CameraUiState`, `CameraFeedback` | Immutable Camera screen state & feedback events |
+| `CameraUiState.kt` | `CameraUiState`, `CameraFeedback` | `@Stable` Camera screen state (`ImmutableList`/`ImmutableMap`) & `@Immutable` feedback events |
 | `CameraViewModel.kt` | `CameraViewModel` | Camera Use Case ViewModel (session token ownership, mid-REC hardware lock, capture/video/hints) |
 | `CameraScreen.kt` | `CameraScreen` | Zero-pill editorial Camera coordinator (0dp GPU framing, safe HUD insets, double-Back REC guard, overlays, deck) |
 | `PermissionStateHelper.kt` | `PermissionStateHelper` | DataStore-backed (`ConcurrentHashMap`-cached) `CAMERA`/`RECORD_AUDIO` request tracker & App Settings deep-link |
@@ -62,13 +62,13 @@ max_lines: 140
 ## Gallery & Photo Editor (`ui/editor/`)
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
-| `GalleryEditorUiState.kt` | `GalleryEditorUiState`, `EditorFeedback` | Immutable Gallery Preview (`galleryFocusEpoch`, LRU bitmaps) & Editor state |
+| `GalleryEditorUiState.kt` | `GalleryEditorUiState`, `EditorFeedback` | `@Stable` Gallery Preview (`galleryFocusEpoch`, `ImmutableMap` bitmaps) & `@Immutable` feedback events |
 | `GalleryEditorViewModel.kt` | `GalleryEditorViewModel` | `DCIM/Gekka` loader, neutral `ORIGINAL` editing, 30-step Undo/Redo, debounced GPU preview & export |
 | `GalleryEditorScreen.kt` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel launching `EditorActivity` (`isLaunchingEditor` guard) |
 | `PhotoEditorScreen.kt` | `PhotoEditorScreen` | Dedicated Re-Preset Editor screen (`E0–E7`, `Buang Perubahan?` guard, post-save auto-return) |
 | `components/GalleryCircleRevealHost.kt` | `GalleryCircleRevealHost` | `54dp` circular thumbnail <-> full-screen morph (`rememberSaveable` open state) |
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
-| `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + `MediaPlayer` controller (`ContentScale.Fit` matrix, `prepareAsync` state sync, paused scrub frame reveal) |
+| `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + Media3 `ExoPlayer` controller (`ContentScale.Fit` matrix, exact seek, silent auto-play) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap, scrubber strip & 1-tap Frame Grab |
 | `components/VideoTrimSheet.kt` | `VideoTrimSheet` | Full-screen AMOLED Lossless Video Trim & Mute overlay with looping `TextureView`, 8-thumb strip & dual Warm Amber handles |
 | `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, 1-tap Photo Picker, parted filmstrip & 4-icon bar (`Share · Edit Pencil · Info · Delete`) |

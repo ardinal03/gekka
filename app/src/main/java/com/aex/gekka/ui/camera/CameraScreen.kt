@@ -36,9 +36,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +44,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +143,7 @@ fun CameraScreen(
     val haptic = LocalHapticFeedback.current
     val gekkaHaptics = rememberGekkaHaptics()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     var hasCameraPermission by remember {
         mutableStateOf(PermissionStateHelper.isGranted(context, Manifest.permission.CAMERA))
@@ -903,7 +901,7 @@ fun CameraScreen(
                                 .size(GekkaDimens.MinTouchTarget)
                         ) {
                             Icon(
-                                imageVector = if (torchOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                                imageVector = if (torchOn) GekkaIcons.FlashOn else GekkaIcons.FlashOff,
                                 contentDescription = stringResource(R.string.cd_torch_state, torchStateText),
                                 tint = if (torchOn) GekkaColors.AccentAmber else GekkaColors.TextPrimary,
                                 modifier = Modifier.size(22.dp)

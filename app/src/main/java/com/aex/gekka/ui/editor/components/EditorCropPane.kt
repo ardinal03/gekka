@@ -24,10 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flip
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -148,7 +145,7 @@ fun EditorCropPane(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Rotate90DegreesCw,
+                    imageVector = GekkaIcons.Rotate90DegreesCw,
                     contentDescription = stringResource(R.string.editor_crop_rotate),
                     tint = if (cropTransform.normalizedQuarterTurns != 0) {
                         GekkaColors.AccentAmber
@@ -186,7 +183,7 @@ fun EditorCropPane(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Flip,
+                    imageVector = GekkaIcons.Flip,
                     contentDescription = stringResource(R.string.editor_crop_flip),
                     tint = if (cropTransform.flipHorizontal) {
                         GekkaColors.AccentAmber
@@ -257,7 +254,7 @@ fun EditorCropPane(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.RestartAlt,
+                    imageVector = GekkaIcons.RestartAlt,
                     contentDescription = stringResource(R.string.editor_crop_reset),
                     tint = if (hasCropEdit) {
                         GekkaColors.TextPrimary.copy(alpha = 0.84f)

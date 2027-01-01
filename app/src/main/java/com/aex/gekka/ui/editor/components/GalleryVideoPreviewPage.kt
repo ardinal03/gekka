@@ -30,12 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +77,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Samsung One UI 7 style inline Video Preview & Playback page for Gekka `DCIM/Gekka` MP4 clips:
- * - Uses GPU-composited `TextureView` + `MediaPlayer` (zero `SurfaceView` translucent window
+ * - Uses GPU-composited `TextureView` + Media3 `ExoPlayer` (zero `SurfaceView` translucent window
  *   hole-punching, 100% compatible with circle-morph clipping and rounded pull-down dismiss).
  * - Auto-plays silently in a smooth loop once the pager settles (`180ms` debounce).
  * - Poster stays 100% opaque until `MEDIA_INFO_VIDEO_RENDERING_START` renders frame 0, and snaps
@@ -362,7 +357,7 @@ private fun OneUiVideoControlStrip(
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         OneUiCircleControl(
-            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            icon = if (isPlaying) GekkaIcons.Pause else GekkaIcons.PlayArrow,
             contentDescription = stringResource(
                 if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
             ),
@@ -404,9 +399,9 @@ private fun OneUiVideoControlStrip(
 
         OneUiCircleControl(
             icon = if (isMuted) {
-                Icons.AutoMirrored.Rounded.VolumeOff
+                GekkaIcons.VolumeOff
             } else {
-                Icons.AutoMirrored.Rounded.VolumeUp
+                GekkaIcons.VolumeUp
             },
             contentDescription = stringResource(R.string.cd_toggle_mute),
             tint = if (isMuted) GekkaColors.TextPrimary.copy(alpha = 0.86f) else GekkaColors.AccentAmber,
@@ -426,7 +421,7 @@ private fun OneUiVideoControlStrip(
             }
         } else {
             OneUiCircleControl(
-                icon = Icons.Outlined.PhotoCamera,
+                icon = GekkaIcons.PhotoCamera,
                 contentDescription = stringResource(R.string.cd_grab_video_frame),
                 tint = GekkaColors.TextPrimary.copy(alpha = 0.90f),
                 onClick = onGrabFrame

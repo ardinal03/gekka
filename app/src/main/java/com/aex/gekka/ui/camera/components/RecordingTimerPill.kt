@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MicOff
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -109,7 +108,7 @@ fun RecordingTimerPill(
         if (isMuted) {
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
-                imageVector = Icons.Outlined.MicOff,
+                imageVector = GekkaIcons.MicOff,
                 contentDescription = stringResource(R.string.video_mic_muted),
                 tint = GekkaColors.TextSecondary,
                 modifier = Modifier.size(13.dp)

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.collections.immutable.toImmutableList
 import javax.inject.Inject
 
 /**
@@ -65,7 +66,7 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             observePresets().collect { all ->
-                _uiState.update { it.copy(customPresets = all.filter { p -> !p.isBuiltIn }) }
+                _uiState.update { it.copy(customPresets = all.filter { p -> !p.isBuiltIn }.toImmutableList()) }
             }
         }
         viewModelScope.launch {

@@ -14,12 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoFixHigh
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material.icons.outlined.WbSunny
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +75,7 @@ fun SimpleTweakSheet(
                         modifier = Modifier.size(GekkaDimens.MinTouchTarget)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.RestartAlt,
+                            imageVector = GekkaIcons.RestartAlt,
                             contentDescription = stringResource(R.string.action_reset),
                             tint = GekkaColors.TextSecondary,
                             modifier = Modifier.size(20.dp)
@@ -97,7 +92,7 @@ fun SimpleTweakSheet(
                         modifier = Modifier.size(GekkaDimens.MinTouchTarget)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.BookmarkAdd,
+                            imageVector = GekkaIcons.BookmarkAdd,
                             contentDescription = stringResource(R.string.editor_save_preset),
                             tint = GekkaColors.AccentAmber,
                             modifier = Modifier.size(20.dp)
@@ -114,19 +109,19 @@ fun SimpleTweakSheet(
                 .padding(horizontal = GekkaDimens.SpaceXl, vertical = GekkaDimens.SpaceXs)
         ) {
             HumanSliderRow(
-                icon = Icons.Outlined.WbSunny,
+                icon = GekkaIcons.WbSunny,
                 label = stringResource(R.string.slider_brightness),
                 value = tweak.brightness,
                 onValueChange = { v -> onUpdateTweak { it.copy(brightness = v) } }
             )
             HumanSliderRow(
-                icon = Icons.Outlined.Thermostat,
+                icon = GekkaIcons.Thermostat,
                 label = stringResource(R.string.slider_warmth),
                 value = tweak.warmth,
                 onValueChange = { v -> onUpdateTweak { it.copy(warmth = v) } }
             )
             HumanSliderRow(
-                icon = Icons.Outlined.AutoFixHigh,
+                icon = GekkaIcons.AutoFixHigh,
                 label = stringResource(R.string.slider_clarity),
                 value = tweak.clarity,
                 onValueChange = { v -> onUpdateTweak { it.copy(clarity = v) } }

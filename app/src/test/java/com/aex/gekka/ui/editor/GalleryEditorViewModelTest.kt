@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.editor
 
+import app.cash.turbine.test
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.EditorCropAspect
@@ -446,6 +447,27 @@ class GalleryEditorViewModelTest {
         assertEquals(PresetTab.CUSTOM, vm.uiState.value.activePresetTab)
         assertTrue(vm.uiState.value.presets.any { it.name == "My Warm Look" })
         assertTrue(vm.uiState.value.canUndo)
+    }
+
+    @Test
+    fun `turbine observes reactive preset tab and crop transform emissions`() = runBlocking {
+        val vm = createViewModel(
+            sourceUri = MediaUri("content://media/external/images/media/1"),
+            startInEditMode = true
+        )
+        vm.uiState.test {
+            val initial = awaitItem()
+            assertEquals(PresetTab.DAILY_PICKS, initial.activePresetTab)
+
+            vm.selectPresetTab(PresetTab.ANALOG)
+            val tabbed = expectMostRecentItem()
+            assertEquals(PresetTab.ANALOG, tabbed.activePresetTab)
+
+            vm.setCropAspect(EditorCropAspect.RATIO_16_9)
+            val cropped = expectMostRecentItem()
+            assertEquals(EditorCropAspect.RATIO_16_9, cropped.cropTransform.aspect)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private suspend fun awaitCondition(timeoutMs: Long = 1_500L, predicate: () -> Boolean) {

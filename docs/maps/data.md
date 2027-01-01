@@ -17,10 +17,10 @@ max_lines: 80
 | :--- | :--- | :--- |
 | `di/DataModule.kt` | `DataModule` | Hilt `@Singleton` providers for DataStore, repositories, MediaStore saver, reader, trimmer & loaders |
 | `local/GekkaSettingsDataStore.kt` | `GekkaSettingsDataStore` | Jetpack DataStore Preferences (`ReplaceFileCorruptionHandler`, atomic `update(transform)`) |
-| `local/PresetCatalogDiskStore.kt` | `PresetCatalogDiskStore` | Atomic `fd.sync()` nullable-DTO Gson catalog (`defaultLutIntensity`, `glowStyle`) + bundled `asset://luts/` & 12 MB user `.cube` loader |
+| `local/PresetCatalogDiskStore.kt` | `PresetCatalogDiskStore` | Atomic `fd.sync()` `kotlinx.serialization` catalog (`defaultLutIntensity`, `glowStyle`) + bundled `asset://luts/` & 12 MB user `.cube` loader |
 | `local/LocalPresetRepository.kt` | `LocalPresetRepository` | Thread-safe `PresetRepository` (`catalogLock`, 24-entry RAM LUT cache, strict FIFO `Channel` settings queue, ref-counted delete protecting `asset://`) |
 | `assets/luts/*.cube` (17 files) | Bundled `17³` Film LUTs | Offline precision 3D `.cube` film stock LUTs for all 17 built-in presets (~1.96 MB raw) |
-| `data/consumer-rules.pro` | R8 Keep Rules | Retains Gson DTOs in `com.aex.gekka.data.local.*` under `:app:minifyReleaseWithR8` |
+| `data/consumer-rules.pro` | R8 Keep Rules | Minimal consumer rules (`kotlinx.serialization` ships its own rules) |
 | `media/BitmapGrader.kt` | `BitmapGrader` | Decoupled functional port injected by `:app/di` so `:data` never depends on `:engine` |
 | `media/PresetThumbnailRenderer.kt` | `PresetThumbnailRenderer` | Renders `144×144` sRGB live-graded preset card thumbnails for Camera `LookDrawer` & Photo Editor |
 | `media/PhotoCropRenderer.kt` | `PhotoCropRenderer` | Non-destructive 90° rotation, zero-black-corner straighten & aspect crop for Editor preview + export |
@@ -29,7 +29,7 @@ max_lines: 80
 | `media/PolaroidAndFilmFrameDrawer.kt` | `PolaroidAndFilmFrameDrawer` | Dedicated Canvas drawers for warm cream Polaroid instant print & 35mm sprocket negative rebate |
 | `media/MediaStoreSaver.kt` | `MediaStoreSaver` | Scoped `DCIM/Gekka` + `Originals` JPEG (`saveJpeg`/`saveRawJpegBytes`) & MP4 writer (`MATCH_ONLY`, `Boolean` `commitPendingVideo`) |
 | `media/VideoFrameExtractor.kt` | `VideoFrameExtractor` | Extracts full-resolution upright frame at playback timestamp via `MediaMetadataRetriever` and saves to `DCIM/Gekka` |
-| `media/VideoTrimmer.kt` | `VideoTrimmer` | Lossless `<0.5s` `MediaExtractor`/`MediaMuxer` MP4 trimmer + optional audio strip & fast 8-frame timeline strip extractor |
+| `media/VideoTrimmer.kt` | `VideoTrimmer` | Media3 `Transformer` (`experimentalSetTrimOptimizationEnabled`) MP4 trimmer + optional audio strip & 8-frame timeline strip extractor |
 | `media/GalleryPhotoReader.kt` | `GalleryPhotoReader`, `SafeExifMetadata` | `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`), picker-safe `DATE_TAKEN`, 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF |
 | `media/GalleryPreviewLoader.kt` | `GalleryPreviewLoader` | Fast `<=1280px` original + GPU-graded + Date Stamp + Signature Frame loader with cancellation recycling |
 | `media/AndroidMediaRepository.kt` | `AndroidMediaRepository` | Concrete `MediaRepository` coordinating reader, selfie mirror, `Originals` backup, `BitmapGrader`, renderers & saver |

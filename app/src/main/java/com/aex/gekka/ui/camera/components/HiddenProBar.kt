@@ -27,8 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -451,7 +450,7 @@ private fun ProControlSliderStrip(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Outlined.Refresh,
+                imageVector = GekkaIcons.Refresh,
                 contentDescription = stringResource(R.string.pro_value_auto),
                 tint = GekkaColors.AccentAmber,
                 modifier = Modifier.size(18.dp)

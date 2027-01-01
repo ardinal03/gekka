@@ -27,8 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WbSunny
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -804,7 +803,7 @@ private fun VerticalEvSliderColumn(
 
             // Sliding & rotating Sun icon riding 1:1 with user's finger
             Icon(
-                imageVector = Icons.Outlined.WbSunny,
+                imageVector = GekkaIcons.WbSunny,
                 contentDescription = null,
                 tint = GekkaColors.AccentAmber,
                 modifier = Modifier

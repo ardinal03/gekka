@@ -6,7 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,15 +31,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ContentCut
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.rounded.PlayArrow
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,8 +51,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import coil3.compose.AsyncImage
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -132,7 +123,7 @@ fun GalleryPreviewTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PreviewIconAction(
-            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            icon = GekkaIcons.ArrowBack,
             contentDescription = stringResource(R.string.cd_back),
             onClick = onBack
         )
@@ -168,7 +159,7 @@ fun GalleryPreviewTopBar(
         }
 
         PreviewIconAction(
-            icon = Icons.Outlined.PhotoLibrary,
+            icon = GekkaIcons.PhotoLibrary,
             contentDescription = stringResource(R.string.gallery_menu_pick_photo),
             onClick = onPickOtherPhoto
         )
@@ -329,7 +320,7 @@ fun GalleryPreviewBottomBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             PreviewIconAction(
-                icon = Icons.Outlined.Share,
+                icon = GekkaIcons.Share,
                 contentDescription = stringResource(
                     if (isVideo) R.string.cd_share_video else R.string.cd_share_photo
                 ),
@@ -337,7 +328,7 @@ fun GalleryPreviewBottomBar(
                 onClick = onShare
             )
             PreviewIconAction(
-                icon = if (isVideo) Icons.Outlined.ContentCut else Icons.Outlined.Edit,
+                icon = if (isVideo) GekkaIcons.ContentCut else GekkaIcons.Edit,
                 contentDescription = stringResource(
                     if (isVideo) R.string.video_trim_title else R.string.action_edit
                 ),
@@ -345,7 +336,7 @@ fun GalleryPreviewBottomBar(
                 onClick = onEnterEditMode
             )
             PreviewIconAction(
-                icon = Icons.Outlined.Info,
+                icon = GekkaIcons.Info,
                 contentDescription = stringResource(
                     if (isVideo) R.string.cd_video_info else R.string.cd_photo_info
                 ),
@@ -353,7 +344,7 @@ fun GalleryPreviewBottomBar(
                 onClick = onShowInfo
             )
             PreviewIconAction(
-                icon = Icons.Outlined.DeleteOutline,
+                icon = GekkaIcons.DeleteOutline,
                 contentDescription = stringResource(
                     if (isVideo) R.string.cd_delete_video else R.string.cd_delete_photo
                 ),
@@ -426,10 +417,9 @@ private fun PartedFilmstripItem(
                 .background(Color.White.copy(alpha = 0.08f))
                 .border(if (selected) 1.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
         ) {
-            if (bitmap != null) {
-                val imageBitmap = remember(bitmap) { bitmap.asImageBitmap() }
-                Image(
-                    bitmap = imageBitmap,
+            if (bitmap != null && !bitmap.isRecycled) {
+                AsyncImage(
+                    model = bitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -445,7 +435,7 @@ private fun PartedFilmstripItem(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = GekkaIcons.PlayArrow,
                         contentDescription = null,
                         tint = Color.White.copy(alpha = 0.94f),
                         modifier = Modifier.size(10.dp)

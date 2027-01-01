@@ -24,10 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -144,7 +141,7 @@ fun CustomPresetManagerSection(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.Outlined.ExpandMore,
+                    imageVector = GekkaIcons.ExpandMore,
                     contentDescription = null,
                     tint = GekkaColors.TextSecondary,
                     modifier = Modifier
@@ -244,13 +241,13 @@ private fun CustomPresetItemRow(
             modifier = Modifier.weight(1f)
         )
         FlatPresetIconAction(
-            icon = Icons.Outlined.Edit,
+            icon = GekkaIcons.Edit,
             contentDescription = stringResource(R.string.cd_rename_preset),
             tint = GekkaColors.TextSecondary,
             onClick = onRenameClick
         )
         FlatPresetIconAction(
-            icon = Icons.Outlined.DeleteOutline,
+            icon = GekkaIcons.DeleteOutline,
             contentDescription = stringResource(R.string.cd_delete_preset),
             tint = GekkaColors.TextSecondary.copy(alpha = 0.78f),
             onClick = onDeleteClick

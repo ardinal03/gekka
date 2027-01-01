@@ -42,6 +42,11 @@ import timber.log.Timber
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -181,10 +186,10 @@ class GalleryEditorViewModel @AssistedInject constructor(
         return GalleryEditorUiState(
             sourceUri = sourceUri,
             deviceIdentity = deviceIdentity,
-            galleryPhotos = listOf(seedItem),
+            galleryPhotos = persistentListOf(seedItem),
             currentPhotoIndex = 0,
             isLoadingGallery = false,
-            thumbnailBitmaps = mapOf(sourceUri.value to validThumb)
+            thumbnailBitmaps = persistentMapOf(sourceUri.value to validThumb)
         )
     }
 
@@ -217,7 +222,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         state.activePresetTab
                     }
                     state.copy(
-                        presets = presetList,
+                        presets = presetList.toImmutableList(),
                         activePreset = resolvedActive,
                         activePresetTab = nextTab
                     )
@@ -250,7 +255,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 val decoded = galleryPreviewFacade.loadOriginalPreview(uri)
                 if (decoded != null) {
                     _uiState.update { st ->
-                        val updatedMap = st.previewBitmaps + (key to decoded)
+                        val updatedMap = (st.previewBitmaps + (key to decoded)).toImmutableMap()
                         val isCurrent = st.sourceUri == uri
                         st.copy(
                             previewBitmaps = updatedMap,
@@ -322,7 +327,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
             val activeItem = resolvedList.getOrNull(resolvedIndex)
             _uiState.update { state ->
                 state.copy(
-                    galleryPhotos = resolvedList,
+                    galleryPhotos = resolvedList.toImmutableList(),
                     currentPhotoIndex = resolvedIndex,
                     galleryFocusEpoch = ++galleryFocusSeq,
                     sourceUri = activeItem?.uri ?: focusUri,
@@ -370,7 +375,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         if (state.thumbnailBitmaps.containsKey(key)) {
                             state
                         } else {
-                            state.copy(thumbnailBitmaps = state.thumbnailBitmaps + (key to thumb))
+                            state.copy(thumbnailBitmaps = (state.thumbnailBitmaps + (key to thumb)).toImmutableMap())
                         }
                     }
                 }
@@ -455,7 +460,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                     sourceUri = newUri,
                     originalBitmap = cached,
                     gradedBitmap = cached,
-                    presetThumbnails = emptyMap(),
+                    presetThumbnails = persistentMapOf(),
                     isLoadingPhoto = cached == null,
                     loadFailed = false,
                     hasAppliedEdit = false,
@@ -495,13 +500,13 @@ class GalleryEditorViewModel @AssistedInject constructor(
             sourceDateTakenMs = dateMs
             _uiState.update { current ->
                 current.copy(
-                    galleryPhotos = listOf(externalItem) + current.galleryPhotos,
+                    galleryPhotos = (listOf(externalItem) + current.galleryPhotos).toImmutableList(),
                     currentPhotoIndex = 0,
                     galleryFocusEpoch = ++galleryFocusSeq,
                     sourceUri = newUri,
                     originalBitmap = null,
                     gradedBitmap = null,
-                    presetThumbnails = emptyMap(),
+                    presetThumbnails = persistentMapOf(),
                     isLoadingPhoto = true,
                     loadFailed = false,
                     hasAppliedEdit = false,
@@ -540,8 +545,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
 
             // Trim far-away full previews & thumbnails to prevent unbounded RAM growth on large galleries
             _uiState.update { state ->
-                val prunedPreviews = state.previewBitmaps.filterKeys { it in keepUris }
-                val prunedThumbs = state.thumbnailBitmaps.filterKeys { it in keepThumbUris }
+                val prunedPreviews = state.previewBitmaps.filterKeys { it in keepUris }.toImmutableMap()
+                val prunedThumbs = state.thumbnailBitmaps.filterKeys { it in keepThumbUris }.toImmutableMap()
                 if (prunedPreviews.size == state.previewBitmaps.size &&
                     prunedThumbs.size == state.thumbnailBitmaps.size
                 ) {
@@ -579,11 +584,11 @@ class GalleryEditorViewModel @AssistedInject constructor(
                     val decoded = galleryPreviewFacade.loadOriginalPreview(item.uri)
                     if (decoded != null) {
                         _uiState.update { st ->
-                            val updatedMap = st.previewBitmaps + (key to decoded)
+                            val updatedMap = (st.previewBitmaps + (key to decoded)).toImmutableMap()
                             val isCurrent = st.sourceUri == item.uri
                             st.copy(
                                 previewBitmaps = updatedMap,
-                                failedPreviewUris = st.failedPreviewUris - key,
+                                failedPreviewUris = (st.failedPreviewUris - key).toImmutableSet(),
                                 originalBitmap = if (isCurrent) decoded else st.originalBitmap,
                                 gradedBitmap = if (isCurrent && !st.hasAppliedEdit) decoded else st.gradedBitmap,
                                 isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
@@ -594,7 +599,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         _uiState.update { st ->
                             val isCurrent = st.sourceUri == item.uri
                             st.copy(
-                                failedPreviewUris = st.failedPreviewUris + key,
+                                failedPreviewUris = (st.failedPreviewUris + key).toImmutableSet(),
                                 isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
                                 loadFailed = if (isCurrent) true else st.loadFailed
                             )
@@ -627,7 +632,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 _uiState.update { current ->
                     needsRerender = current.hasAppliedEdit
                     current.copy(
-                        previewBitmaps = current.previewBitmaps + (uri.value to loaded),
+                        previewBitmaps = (current.previewBitmaps + (uri.value to loaded)).toImmutableMap(),
                         originalBitmap = loaded,
                         gradedBitmap = if (current.hasAppliedEdit) current.gradedBitmap else loaded,
                         isLoadingPhoto = false,
@@ -658,7 +663,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
             state.presetThumbnails
         } else {
             presetThumbSeedSource = source
-            _uiState.update { it.copy(presetThumbnails = emptyMap()) }
+            _uiState.update { it.copy(presetThumbnails = persistentMapOf()) }
             emptyMap()
         }
         val tabPresets = listOf(CameraPreset.ORIGINAL) + state.activePresetTab.filterPresets(state.presets)
@@ -675,7 +680,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 }.getOrDefault(emptyMap())
                 if (renderedFirst.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
-                        current.copy(presetThumbnails = current.presetThumbnails + renderedFirst)
+                        current.copy(presetThumbnails = (current.presetThumbnails + renderedFirst).toImmutableMap())
                     }
                 }
             }
@@ -685,7 +690,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 }.getOrDefault(emptyMap())
                 if (renderedRest.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
-                        current.copy(presetThumbnails = current.presetThumbnails + renderedRest)
+                        current.copy(presetThumbnails = (current.presetThumbnails + renderedRest).toImmutableMap())
                     }
                 }
             }
@@ -1136,7 +1141,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 sourceDateTakenMs = nextItem.dateTakenMs
                 _uiState.update { st ->
                     st.copy(
-                        galleryPhotos = updatedList,
+                        galleryPhotos = updatedList.toImmutableList(),
                         currentPhotoIndex = nextIndex,
                         galleryFocusEpoch = ++galleryFocusSeq,
                         sourceUri = nextItem.uri,
@@ -1144,8 +1149,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         gradedBitmap = cached,
                         isLoadingPhoto = cached == null,
                         isInfoSheetOpen = false,
-                        previewBitmaps = st.previewBitmaps - active.uri.value,
-                        thumbnailBitmaps = st.thumbnailBitmaps - active.uri.value,
+                        previewBitmaps = (st.previewBitmaps - active.uri.value).toImmutableMap(),
+                        thumbnailBitmaps = (st.thumbnailBitmaps - active.uri.value).toImmutableMap(),
                         feedback = when {
                             isExternal -> EditorFeedback.RemovedFromPreview
                             active.isVideo -> EditorFeedback.VideoDeleted
@@ -1293,7 +1298,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         current.presets + saved
                     }
                     current.copy(
-                        presets = updatedPresets,
+                        presets = updatedPresets.toImmutableList(),
                         activePreset = saved,
                         activePresetTab = PresetTab.CUSTOM,
                         tweak = SimpleTweak.DEFAULT,
@@ -1420,7 +1425,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
             if (refreshed.isEmpty()) return@launch
             val currentUri = _uiState.value.sourceUri
             val newIndex = refreshed.indexOfFirst { it.uri == currentUri }.coerceAtLeast(0)
-            _uiState.update { it.copy(galleryPhotos = refreshed, currentPhotoIndex = newIndex) }
+            _uiState.update { it.copy(galleryPhotos = refreshed.toImmutableList(), currentPhotoIndex = newIndex) }
         }
     }
 
@@ -1433,8 +1438,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
             it.copy(
                 gradedBitmap = null,
                 originalBitmap = null,
-                previewBitmaps = emptyMap(),
-                thumbnailBitmaps = emptyMap()
+                previewBitmaps = persistentMapOf(),
+                thumbnailBitmaps = persistentMapOf()
             )
         }
     }

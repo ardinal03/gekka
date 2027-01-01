@@ -2,13 +2,18 @@ package com.aex.gekka
 
 import android.app.Application
 import android.os.StrictMode
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
 import com.aex.gekka.di.GekkaAppInitializer
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import javax.inject.Inject
 
 @HiltAndroidApp
-class GekkaApplication : Application() {
+class GekkaApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var appInitializer: GekkaAppInitializer
@@ -37,4 +42,14 @@ class GekkaApplication : Application() {
         }
         appInitializer.initialize()
     }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.20)
+                    .build()
+            }
+            .crossfade(false)
+            .build()
 }

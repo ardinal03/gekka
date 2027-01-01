@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -84,7 +81,7 @@ fun ExternalSaveCompleteOverlay(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Check,
+                    imageVector = GekkaIcons.Check,
                     contentDescription = null,
                     tint = GekkaColors.AccentAmber,
                     modifier = Modifier.size(24.dp)
@@ -132,7 +129,7 @@ fun ExternalSaveCompleteOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Share,
+                        imageVector = GekkaIcons.Share,
                         contentDescription = null,
                         tint = Color.Black,
                         modifier = Modifier.size(16.dp)

@@ -18,12 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Redo
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.RestartAlt
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,19 +87,19 @@ fun EditorTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         EditorTopIconAction(
-            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            icon = GekkaIcons.ArrowBack,
             contentDescription = stringResource(R.string.cd_close_editor),
             enabled = !isExporting,
             onClick = onExitEditor
         )
         EditorTopIconAction(
-            icon = Icons.AutoMirrored.Outlined.Undo,
+            icon = GekkaIcons.Undo,
             contentDescription = stringResource(R.string.cd_undo),
             enabled = canUndo && !isExporting,
             onClick = onUndo
         )
         EditorTopIconAction(
-            icon = Icons.AutoMirrored.Outlined.Redo,
+            icon = GekkaIcons.Redo,
             contentDescription = stringResource(R.string.cd_redo),
             enabled = canRedo && !isExporting,
             onClick = onRedo
@@ -118,7 +113,7 @@ fun EditorTopBar(
             exit = fadeOut(tween(120))
         ) {
             EditorTopIconAction(
-                icon = Icons.Outlined.BookmarkAdd,
+                icon = GekkaIcons.BookmarkAdd,
                 contentDescription = stringResource(R.string.editor_save_preset),
                 enabled = canSaveCustomPreset && !isExporting,
                 tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),
@@ -127,7 +122,7 @@ fun EditorTopBar(
         }
 
         EditorTopIconAction(
-            icon = Icons.Outlined.RestartAlt,
+            icon = GekkaIcons.RestartAlt,
             contentDescription = stringResource(R.string.action_revert),
             enabled = hasAppliedEdit && !isExporting,
             tint = GekkaColors.TextPrimary.copy(alpha = 0.86f),

@@ -28,11 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -85,7 +81,7 @@ import kotlin.math.abs
 /**
  * Ultra-minimal AMOLED `#000000` inline Lossless Video Trim & Mute overlay for Gallery videos.
  * - Loops live preview between `[startMs..endMs]` on its own `TextureView` (background Gallery
- *   `MediaPlayer` is released while open so zero dual-4K decoders contend).
+ *   Media3 `ExoPlayer` is released while open so zero dual-4K decoders contend).
  * - Displays 8 fast keyframe strip thumbnails, dual Warm Amber handles, resulting duration,
  *   and a single `Suara / Bisu` toggle.
  */
@@ -385,7 +381,7 @@ fun VideoTrimSheet(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                imageVector = if (isPlaying) GekkaIcons.Pause else GekkaIcons.PlayArrow,
                                 contentDescription = stringResource(
                                     if (isPlaying) R.string.cd_pause_video else R.string.cd_play_video
                                 ),
@@ -434,9 +430,9 @@ fun VideoTrimSheet(
                 ) {
                     Icon(
                         imageVector = if (keepAudio) {
-                            Icons.AutoMirrored.Rounded.VolumeUp
+                            GekkaIcons.VolumeUp
                         } else {
-                            Icons.AutoMirrored.Rounded.VolumeOff
+                            GekkaIcons.VolumeOff
                         },
                         contentDescription = null,
                         tint = if (keepAudio) GekkaColors.TextPrimary else GekkaColors.AccentAmber,

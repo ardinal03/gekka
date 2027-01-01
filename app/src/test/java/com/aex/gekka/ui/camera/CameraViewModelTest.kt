@@ -1,6 +1,7 @@
 package com.aex.gekka.ui.camera
 
 import androidx.lifecycle.viewModelScope
+import app.cash.turbine.test
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.device.DeviceTierClassifier
 import com.aex.gekka.domain.model.AppSettings
@@ -641,6 +642,24 @@ class CameraViewModelTest {
             awaitCondition { !fixture.viewModel.uiState.value.isCapturing }
             fixture.viewModel.onPhotoShutterClicked()
             awaitCondition { fixture.cameraGateway.captureCalls == 1 }
+        } finally {
+            fixture.close()
+        }
+    }
+
+    @Test
+    fun `turbine observes reactive capture mode and grid emissions`() = runBlocking {
+        val fixture = Fixture()
+        try {
+            fixture.viewModel.uiState.test {
+                val initial = awaitItem()
+                assertEquals(CaptureMode.PHOTO, initial.captureMode)
+
+                fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+                val videoState = expectMostRecentItem()
+                assertEquals(CaptureMode.VIDEO, videoState.captureMode)
+                cancelAndIgnoreRemainingEvents()
+            }
         } finally {
             fixture.close()
         }

@@ -24,8 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
+import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -176,7 +175,7 @@ fun ImportLutActionRow(onClick: () -> Unit) {
         }
         Spacer(modifier = Modifier.width(8.dp))
         Icon(
-            imageVector = Icons.Outlined.ChevronRight,
+            imageVector = GekkaIcons.ChevronRight,
             contentDescription = null,
             tint = GekkaColors.TextSecondary,
             modifier = Modifier.size(18.dp)

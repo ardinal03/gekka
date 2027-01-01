@@ -7,19 +7,28 @@ import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes as Media3AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import timber.log.Timber
 
 /**
- * SRP lifecycle controller binding [MediaPlayer] to a GPU-composited [TextureView] for inline
+ * SRP lifecycle controller binding Media3 [ExoPlayer] to a GPU-composited [TextureView] for inline
  * gallery video preview (zero `SurfaceView` translucent-window hole-punching, exact `ContentScale.Fit`
  * aspect-ratio [Matrix] matching the upright poster frame).
  */
 internal class GalleryVideoPlayerController {
-    private var mediaPlayer: MediaPlayer? = null
+    private var exoPlayer: ExoPlayer? = null
     private var videoSurface: Surface? = null
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -40,6 +49,7 @@ internal class GalleryVideoPlayerController {
         }
     }
 
+    @OptIn(UnstableApi::class)
     fun startOnSurface(
         context: Context,
         uri: Uri,
@@ -65,76 +75,79 @@ internal class GalleryVideoPlayerController {
         pendingSeekMs = resumePositionMs.takeIf { it > 0 }
         val surface = Surface(surfaceTexture)
         videoSurface = surface
-        val mp = MediaPlayer()
-        mediaPlayer = mp
+
+        val playerAudioAttrs = Media3AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        val player = ExoPlayer.Builder(context.applicationContext)
+            .setHandleAudioBecomingNoisy(true)
+            .setSeekParameters(SeekParameters.EXACT)
+            .setAudioAttributes(playerAudioAttrs, /* handleAudioFocus = */ false)
+            .build()
+        exoPlayer = player
+
         runCatching {
-            mp.setDataSource(context, uri)
-            mp.setSurface(surface)
-            mp.isLooping = true
-            mp.setOnVideoSizeChangedListener { _, w, h ->
-                if (w > 0 && h > 0) {
-                    videoWidth = w
-                    videoHeight = h
-                    updateTransform(
-                        textureView = textureView,
-                        viewWidth = textureView.width.coerceAtLeast(viewWidth),
-                        viewHeight = textureView.height.coerceAtLeast(viewHeight),
-                        posterHint = posterHint
-                    )
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.setVideoSurface(surface)
+            player.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (exoPlayer !== player) return
+                    if (videoSize.width > 0 && videoSize.height > 0) {
+                        videoWidth = videoSize.width
+                        videoHeight = videoSize.height
+                        updateTransform(
+                            textureView = textureView,
+                            viewWidth = textureView.width.coerceAtLeast(viewWidth),
+                            viewHeight = textureView.height.coerceAtLeast(viewHeight),
+                            posterHint = posterHint
+                        )
+                    }
                 }
-            }
-            mp.setOnInfoListener { _, what, _ ->
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
-                    onFirstFrameRendered()
+
+                override fun onRenderedFirstFrame() {
+                    if (exoPlayer === player) {
+                        onFirstFrameRendered()
+                    }
                 }
-                false
-            }
-            mp.setOnSeekCompleteListener {
-                if (mediaPlayer === mp) {
-                    onFirstFrameRendered()
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (exoPlayer !== player) return
+                    if (playbackState == Player.STATE_READY && !isPrepared) {
+                        isPrepared = true
+                        val liveMuted = desiredMuted
+                        val livePaused = desiredPaused
+                        player.volume = if (liveMuted) 0f else 1f
+                        if (!liveMuted && !livePaused) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
+
+                        val rawDur = player.duration
+                        val safeDur = if (rawDur != C.TIME_UNSET && rawDur > 0L) rawDur.toInt() else 0
+                        onPreparedDuration(safeDur)
+
+                        val targetSeek = pendingSeekMs
+                        pendingSeekMs = null
+                        if (targetSeek != null && targetSeek > 0 && (safeDur == 0 || targetSeek <= safeDur)) {
+                            player.seekTo(targetSeek.toLong())
+                        }
+                        player.playWhenReady = !livePaused
+                        if (!livePaused) {
+                            onPlaybackStarted()
+                        }
+                    }
                 }
-            }
-            mp.setOnPreparedListener { prepared ->
-                if (mediaPlayer !== prepared) return@setOnPreparedListener
-                isPrepared = true
-                // Read live desiredMuted / desiredPaused / pendingSeekMs so user actions or ON_PAUSE
-                // arriving while prepareAsync() was in flight are honored instead of clobbered.
-                val liveMuted = desiredMuted
-                val livePaused = desiredPaused
-                val vol = if (liveMuted) 0f else 1f
-                if (!liveMuted && !livePaused) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
-                prepared.setVolume(vol, vol)
-                if (prepared.videoWidth > 0 && prepared.videoHeight > 0) {
-                    videoWidth = prepared.videoWidth
-                    videoHeight = prepared.videoHeight
-                    updateTransform(
-                        textureView = textureView,
-                        viewWidth = textureView.width.coerceAtLeast(viewWidth),
-                        viewHeight = textureView.height.coerceAtLeast(viewHeight),
-                        posterHint = posterHint
-                    )
+
+                override fun onPlayerError(error: PlaybackException) {
+                    if (exoPlayer !== player) return
+                    Timber.w(error, "ExoPlayer playback error for %s", uri)
+                    release()
+                    onError()
                 }
-                onPreparedDuration(prepared.duration)
-                val targetSeek = pendingSeekMs
-                pendingSeekMs = null
-                if (targetSeek != null && targetSeek > 0 && targetSeek <= prepared.duration) {
-                    prepared.seekTo(targetSeek.toLong(), MediaPlayer.SEEK_CLOSEST)
-                } else if (livePaused) {
-                    // Decode & present frame 0 so paused scrubbing reveals TextureView cleanly
-                    prepared.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
-                }
-                if (!livePaused) {
-                    prepared.start()
-                    onPlaybackStarted()
-                }
-            }
-            mp.setOnErrorListener { _, _, _ ->
-                release()
-                onError()
-                true
-            }
-            mp.prepareAsync()
-        }.onFailure {
+            })
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+        }.onFailure { err ->
+            Timber.w(err, "Failed to initialize ExoPlayer for %s", uri)
             release()
             onError()
         }
@@ -149,7 +162,7 @@ internal class GalleryVideoPlayerController {
         if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) return
         var dispW = videoWidth.toFloat()
         var dispH = videoHeight.toFloat()
-        // Match upright poster aspect orientation when MediaPlayer reports unrotated coded dimensions
+        // Match upright poster aspect orientation when coded video dimensions are unrotated
         if (posterHint != null && !posterHint.isRecycled && posterHint.width > 0 && posterHint.height > 0) {
             val posterPortrait = posterHint.height > posterHint.width
             val videoPortrait = dispH > dispW
@@ -174,8 +187,11 @@ internal class GalleryVideoPlayerController {
     fun pause() {
         desiredPaused = true
         runSafely {
-            val mp = mediaPlayer
-            if (mp != null && isPrepared && mp.isPlaying) mp.pause()
+            val player = exoPlayer
+            if (player != null && isPrepared) {
+                player.playWhenReady = false
+                player.pause()
+            }
         }
         abandonPlaybackAudioFocus()
     }
@@ -184,12 +200,12 @@ internal class GalleryVideoPlayerController {
         desiredPaused = false
         desiredMuted = muted
         runSafely {
-            val mp = mediaPlayer
-            if (mp != null && isPrepared && !mp.isPlaying) {
-                val vol = if (muted) 0f else 1f
-                mp.setVolume(vol, vol)
+            val player = exoPlayer
+            if (player != null && isPrepared) {
+                player.volume = if (muted) 0f else 1f
                 if (!muted) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
-                mp.start()
+                player.playWhenReady = true
+                player.play()
             }
         }
     }
@@ -200,7 +216,7 @@ internal class GalleryVideoPlayerController {
             return
         }
         runSafely {
-            mediaPlayer?.seekTo(targetMs.toLong(), MediaPlayer.SEEK_CLOSEST)
+            exoPlayer?.seekTo(targetMs.toLong())
         }
     }
 
@@ -212,35 +228,29 @@ internal class GalleryVideoPlayerController {
             } else {
                 abandonPlaybackAudioFocus()
             }
-            val vol = if (muted) 0f else 1f
-            mediaPlayer?.setVolume(vol, vol)
+            exoPlayer?.volume = if (muted) 0f else 1f
         }
     }
 
     fun currentPositionOrNull(): Int? =
-        if (!isPrepared) null else runCatching { mediaPlayer?.currentPosition }.getOrNull()
+        if (!isPrepared) null else runCatching { exoPlayer?.currentPosition?.toInt() }.getOrNull()
 
     fun durationOrNull(): Int? =
-        if (!isPrepared) null else runCatching { mediaPlayer?.duration }.getOrNull()
+        if (!isPrepared) null else runCatching {
+            val d = exoPlayer?.duration ?: C.TIME_UNSET
+            if (d != C.TIME_UNSET && d >= 0L) d.toInt() else null
+        }.getOrNull()
 
     fun release() {
-        val wasPrepared = isPrepared
         isPrepared = false
         abandonPlaybackAudioFocus()
         onFocusLostPause = null
-        val mp = mediaPlayer
-        mediaPlayer = null
-        if (mp != null) {
-            runSafely { mp.setOnPreparedListener(null) }
-            runSafely { mp.setOnInfoListener(null) }
-            runSafely { mp.setOnSeekCompleteListener(null) }
-            runSafely { mp.setOnErrorListener(null) }
-            runSafely { mp.setOnVideoSizeChangedListener(null) }
-            if (wasPrepared) {
-                runSafely { mp.stop() }
-            }
-            runSafely { mp.reset() }
-            runSafely { mp.release() }
+        val player = exoPlayer
+        exoPlayer = null
+        if (player != null) {
+            runSafely { player.stop() }
+            runSafely { player.clearVideoSurface() }
+            runSafely { player.release() }
         }
         videoSurface?.release()
         videoSurface = null
@@ -272,7 +282,7 @@ internal class GalleryVideoPlayerController {
         try {
             block()
         } catch (e: Exception) {
-            Timber.d(e, "Best-effort MediaPlayer control during swipe/teardown")
+            Timber.d(e, "Best-effort ExoPlayer control during swipe/teardown")
         }
     }
 }

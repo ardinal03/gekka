@@ -16,8 +16,9 @@ import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.CubeLutParseException
 import com.aex.gekka.domain.preset.CubeLutParser
 import timber.log.Timber
-import com.google.gson.Gson
-import com.google.gson.GsonBuilder
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -25,14 +26,16 @@ import java.io.InputStream
 import java.util.UUID
 
 /**
- * Nullable Gson DTOs preventing Gson's Unsafe/reflection bypass from injecting `null`
- * into non-null Kotlin properties when reading partial or schema-drifted JSON files.
+ * Nullable `kotlinx.serialization` DTOs with defaults so partial or schema-drifted JSON files
+ * decode safely without injecting invalid defaults into domain models.
  */
+@Serializable
 internal data class PresetCatalogSnapshotDto(
     val favorites: List<String?>? = null,
     val customPresets: List<CameraPresetDto?>? = null
 )
 
+@Serializable
 internal data class CameraPresetDto(
     val id: String? = null,
     val name: String? = null,
@@ -47,6 +50,7 @@ internal data class CameraPresetDto(
     val isFavorite: Boolean? = null
 )
 
+@Serializable
 internal data class ColorGradeParamsDto(
     val exposureBias: Float? = null,
     val contrast: Float? = null,
@@ -68,6 +72,7 @@ internal data class ColorGradeParamsDto(
     val chromaticAberration: Float? = null
 )
 
+@Serializable
 internal data class HardwareRecipeDto(
     val preferredLens: String? = null,
     val preferredExtension: String? = null,
@@ -83,14 +88,19 @@ internal data class PresetCatalogSnapshot(
 
 /**
  * Focused disk persistence helper responsible solely for crash-safe (`fsync` + atomic rename)
- * Gson catalog serialization and bounded, canonicalized internal `.cube` 3D LUT file storage.
+ * `kotlinx.serialization` catalog serialization and bounded, canonicalized internal `.cube` 3D LUT file storage.
  */
 internal class PresetCatalogDiskStore(
     private val rootDir: File,
     private val bundledLutOpener: ((String) -> InputStream?)? = null
 ) {
 
-    private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
+    private val json = Json {
+        prettyPrint = true
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+        encodeDefaults = true
+    }
     private val storeFile = File(rootDir, Storage.PRESET_CATALOG_FILE)
     private val lutsDir = File(rootDir, Storage.LUTS_SUBDIR)
     private val builtInIds: Set<String> = BuiltInPresets.ALL.map { it.id }.toSet()
@@ -105,8 +115,9 @@ internal class PresetCatalogDiskStore(
     fun readSnapshot(): PresetCatalogSnapshot? {
         if (!storeFile.exists() || storeFile.length() > MAX_CATALOG_BYTES) return null
         return runCatching {
-            val dto = gson.fromJson(storeFile.readText(Charsets.UTF_8), PresetCatalogSnapshotDto::class.java)
-                ?: return null
+            val dto = json.decodeFromString<PresetCatalogSnapshotDto>(
+                storeFile.readText(Charsets.UTF_8)
+            )
             val safeFavorites = dto.favorites.orEmpty().mapNotNull { it?.takeIf(String::isNotBlank) }
             val seenIds = mutableSetOf<String>()
             val safeCustoms = dto.customPresets.orEmpty().mapNotNull { presetDto ->
@@ -124,7 +135,7 @@ internal class PresetCatalogDiskStore(
         writeAtomically(
             target = storeFile,
             temp = File(rootDir, Storage.PRESET_CATALOG_TEMP_FILE),
-            content = gson.toJson(dto)
+            content = json.encodeToString(dto)
         )
     }
 

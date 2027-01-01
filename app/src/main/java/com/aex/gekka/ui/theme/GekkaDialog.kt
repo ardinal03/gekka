@@ -32,8 +32,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLengthReject
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -237,7 +235,7 @@ fun GekkaDialogTextField(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = GekkaIcons.Close,
                         contentDescription = stringResource(R.string.cd_clear_text),
                         tint = GekkaColors.TextSecondary.copy(alpha = 0.72f),
                         modifier = Modifier.size(16.dp)
