@@ -43,6 +43,7 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.gson)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.timber)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 

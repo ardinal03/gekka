@@ -6,6 +6,8 @@ import com.aex.gekka.R
 import com.aex.gekka.data.media.DateStampRenderer
 import com.aex.gekka.data.media.SignatureFrameRenderer
 import com.aex.gekka.domain.repository.MediaRepository
+import com.aex.gekka.domain.util.runSuspendCatching
+import com.aex.gekka.ui.camera.PermissionStateHelper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -24,14 +26,15 @@ class GekkaAppInitializer @Inject constructor(
 ) {
     fun initialize() {
         appScope.launch {
+            PermissionStateHelper.preload(appContext)
             mediaRepository.cleanupStalePendingMedia()
-            SignatureFrameRenderer.customBoldTypeface = runCatching {
+            SignatureFrameRenderer.customBoldTypeface = runSuspendCatching {
                 ResourcesCompat.getFont(appContext, R.font.plus_jakarta_sans_bold)
             }.getOrNull()
-            SignatureFrameRenderer.customRegularTypeface = runCatching {
+            SignatureFrameRenderer.customRegularTypeface = runSuspendCatching {
                 ResourcesCompat.getFont(appContext, R.font.plus_jakarta_sans_regular)
             }.getOrNull()
-            DateStampRenderer.customDateTypeface = runCatching {
+            DateStampRenderer.customDateTypeface = runSuspendCatching {
                 ResourcesCompat.getFont(appContext, R.font.jetbrains_mono_semibold)
             }.getOrNull()
         }

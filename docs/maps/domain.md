@@ -16,6 +16,7 @@ max_lines: 120
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
 | `di/DispatcherQualifiers.kt` | `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher` | Pure-JVM `javax.inject.Qualifier` annotations for coroutine dispatchers |
+| `util/SafeCatch.kt` | `rethrowIfCancellation`, `runSuspendCatching` | Coroutine-safe exception helpers ensuring `CancellationException` is never swallowed |
 | `model/GekkaConstants.kt` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized cross-module constants registry |
 | `model/GekkaPalette.kt` | `GekkaPalette` | Shared ARGB hex color registry for `:app` theme & `:data` frame renderer |
 | `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, optical roll-off/skin/CA, `GlowStyle`, Optical FX & Frame models |

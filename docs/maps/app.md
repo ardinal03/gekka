@@ -18,7 +18,7 @@ max_lines: 140
 | `di/DispatcherModule.kt`, `di/AppModule.kt` | `DispatcherModule`, `AppModule`, `AppBindingsModule`, `@ApplicationScope` | Hilt `@Singleton` DI modules for dispatchers, `@ApplicationScope`, `BitmapGrader`, `BackgroundDevelopQueue` & ports |
 | `di/AppPorts.kt`, `di/AppPortImplementations.kt` | `CameraAudioFeedback`, `ThermalStateSource`, `ContentUriResolver`, `GalleryPreviewFacade`, `ElapsedClock` | Narrow injectable ports & Hilt-bound implementations replacing raw ViewModel constructor lambdas |
 | `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache & startup MediaStore/font initializer |
-| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` Application entry point running `GekkaAppInitializer` |
+| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp` Application entry point planting debug `Timber`, `StrictMode` & `GekkaAppInitializer` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
 | `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
@@ -39,7 +39,7 @@ max_lines: 140
 | `CameraUiState.kt` | `CameraUiState`, `CameraFeedback` | Immutable Camera screen state & feedback events |
 | `CameraViewModel.kt` | `CameraViewModel` | Camera Use Case ViewModel (session token ownership, mid-REC hardware lock, capture/video/hints) |
 | `CameraScreen.kt` | `CameraScreen` | Zero-pill editorial Camera coordinator (0dp GPU framing, safe HUD insets, double-Back REC guard, overlays, deck) |
-| `PermissionStateHelper.kt` | `PermissionStateHelper` | Persisted `CAMERA`/`RECORD_AUDIO` request tracker detecting permanent denial across restarts & routing to App Settings |
+| `PermissionStateHelper.kt` | `PermissionStateHelper` | DataStore-backed (`ConcurrentHashMap`-cached) `CAMERA`/`RECORD_AUDIO` request tracker & App Settings deep-link |
 | `DeviceOrientationTracker.kt` | `DeviceOrientationTracker` | 15° hysteresis `OrientationEventListener` snapping to `0/90/180/270` |
 | `DeviceTiltTracker.kt` | `DeviceTiltTracker` | Low-power gravity/accelerometer roll tracker for Horizon Level (Waterpass) |
 | `components/CameraPermissionGate.kt` | `CameraPermissionGate` | Dark Gekka runtime `CAMERA` permission gate with Settings deep-link |

@@ -22,6 +22,7 @@ import com.aex.gekka.ui.camera.CameraViewModel
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaTheme
 import dagger.hilt.android.AndroidEntryPoint
+import timber.log.Timber
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -74,7 +75,8 @@ class MainActivity : ComponentActivity() {
                                     GalleryActivity.createIntent(this, mediaUri)
                                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                 )
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                Timber.w(e, "Failed to launch GalleryActivity")
                                 isLaunchingGallery = false
                             }
                         }

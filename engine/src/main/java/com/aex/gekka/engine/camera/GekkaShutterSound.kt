@@ -8,9 +8,12 @@ import android.media.AudioTrack
 import android.media.MediaActionSound
 import android.media.SoundPool
 import android.os.Build
+import timber.log.Timber
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * Reliable, ringer-aware & region-compliant shutter / video audio cue controller (`v3.6-A`).
@@ -35,6 +38,10 @@ class GekkaShutterSound(context: Context) {
     private val audioExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "gekka-shutter-audio").apply { isDaemon = true }
     }
+    private val cleanupScheduler: ScheduledExecutorService =
+        Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "gekka-shutter-cleanup").apply { isDaemon = true }
+        }
 
     private var actionSound: MediaActionSound? = null
     private var soundPool: SoundPool? = null
@@ -63,8 +70,8 @@ class GekkaShutterSound(context: Context) {
         }
         try {
             audioExecutor.execute(task)
-        } catch (_: Exception) {
-            // Executor already shut down
+        } catch (e: Exception) {
+            Timber.d(e, "Audio executor already shut down")
         }
     }
 
@@ -77,20 +84,21 @@ class GekkaShutterSound(context: Context) {
         synchronized(soundLock) {
             try {
                 actionSound?.release()
-            } catch (_: Exception) {
-                // Best-effort teardown
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort MediaActionSound release")
             }
             actionSound = null
             try {
                 soundPool?.release()
-            } catch (_: Exception) {
-                // Best-effort teardown
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort SoundPool release")
             }
             soundPool = null
             loadedSoundId = 0
             isSoundPoolReady = false
         }
         audioExecutor.shutdown()
+        cleanupScheduler.shutdown()
     }
 
     private fun preloadCrispShutterLocked() {
@@ -120,8 +128,8 @@ class GekkaShutterSound(context: Context) {
                 }
                 soundPool = pool
                 loadedSoundId = pool.load(wavFile.absolutePath, 1)
-            } catch (_: Exception) {
-                // Best-effort SoundPool preload; fallback streams PCM directly
+            } catch (e: Exception) {
+                Timber.d(e, "SoundPool preload failed; fallback streams PCM directly")
             }
         }
     }
@@ -187,19 +195,35 @@ class GekkaShutterSound(context: Context) {
                 .setBufferSizeInBytes(bufferBytes)
                 .build()
             track = created
-            if (created.state != AudioTrack.STATE_INITIALIZED) return
+            if (created.state != AudioTrack.STATE_INITIALIZED) {
+                try {
+                    created.release()
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort uninitialized AudioTrack release")
+                }
+                return
+            }
             created.play()
             created.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-            // Brief drain wait so the short 140ms PCM plays cleanly before release
-            Thread.sleep(GekkaShutterPcmSynthesizer.DURATION_MS.toLong() + 20L)
-            created.stop()
-        } catch (_: Exception) {
-            // Best-effort shutter sound playback
-        } finally {
+            val drainDelayMs = GekkaShutterPcmSynthesizer.DURATION_MS.toLong() + 20L
+            cleanupScheduler.schedule({
+                try {
+                    created.stop()
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort AudioTrack stop")
+                }
+                try {
+                    created.release()
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort AudioTrack release")
+                }
+            }, drainDelayMs, TimeUnit.MILLISECONDS)
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort shutter sound playback")
             try {
                 track?.release()
-            } catch (_: Exception) {
-                // Best-effort AudioTrack release
+            } catch (releaseErr: Exception) {
+                Timber.d(releaseErr, "Best-effort AudioTrack release after failure")
             }
         }
     }
@@ -213,8 +237,8 @@ class GekkaShutterSound(context: Context) {
         }
         try {
             audioExecutor.execute { playSystemActionSound(soundType) }
-        } catch (_: Exception) {
-            // Executor already shut down
+        } catch (e: Exception) {
+            Timber.d(e, "Audio executor already shut down")
         }
     }
 
@@ -229,8 +253,8 @@ class GekkaShutterSound(context: Context) {
                     actionSound = created
                 }
                 player.play(soundType)
-            } catch (_: Exception) {
-                // Best-effort shutter sound playback
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort system shutter sound playback")
             }
         }
     }

@@ -32,6 +32,7 @@ import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.GekkaTheme
 import dagger.hilt.android.AndroidEntryPoint
+import timber.log.Timber
 import dagger.hilt.android.lifecycle.withCreationCallback
 import javax.inject.Inject
 
@@ -179,7 +180,8 @@ class EditorActivity : ComponentActivity() {
         }
         try {
             startActivity(Intent.createChooser(shareIntent, null))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to launch share chooser for image")
             Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
         }
     }

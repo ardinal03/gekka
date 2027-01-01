@@ -19,6 +19,7 @@ import com.aex.gekka.domain.camera.AspectRatioCropMath
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.GekkaConstants.Storage
+import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -120,8 +121,8 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     )
                 }
             }
-        } catch (_: Exception) {
-            // Gracefully return any items read so far if MediaStore is temporarily unavailable
+        } catch (e: Exception) {
+            Timber.w(e, "MediaStore image query failed; returning %d items", items.size)
         }
         return items
     }
@@ -186,8 +187,8 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                     )
                 }
             }
-        } catch (_: Exception) {
-            // Gracefully return any items read so far if MediaStore is temporarily unavailable
+        } catch (e: Exception) {
+            Timber.w(e, "MediaStore video query failed; returning %d items", items.size)
         }
         return items
     }
@@ -255,13 +256,14 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                 val uprightW = if (normRot == 90 || normRot == 270) rawH else rawW
                 val uprightH = if (normRot == 90 || normRot == 270) rawW else rawH
                 ExternalMediaInfo(isVideo = true, width = uprightW, height = uprightH, durationMs = dur)
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Timber.w(e, "Failed to read external video metadata for %s", uri)
                 ExternalMediaInfo(isVideo = true, width = 0, height = 0, durationMs = 0L)
             } finally {
                 try {
                     retriever.release()
-                } catch (_: Exception) {
-                    // Best-effort release
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
                 }
             }
         }
@@ -300,13 +302,14 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
                 if (rawW <= 0 || rawH <= 0) return null
                 val normRot = ((rot % 360) + 360) % 360
                 if (normRot == 90 || normRot == 270) rawH to rawW else rawW to rawH
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Timber.d(e, "Failed to probe video dimensions for %s", uri)
                 null
             } finally {
                 try {
                     retriever.release()
-                } catch (_: Exception) {
-                    // Best-effort release
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
                 }
             }
         }
@@ -446,8 +449,8 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             } finally {
                 try {
                     retriever.release()
-                } catch (_: Exception) {
-                    // Best-effort MediaMetadataRetriever release
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
                 }
             }
         }.getOrNull()

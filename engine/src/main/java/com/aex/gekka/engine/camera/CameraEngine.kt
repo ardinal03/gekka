@@ -43,6 +43,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.domain.model.ProOverrides
 import com.aex.gekka.domain.model.SceneMetrics
+import timber.log.Timber
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.engine.shader.OrganicRawGpuProcessor
 import kotlinx.coroutines.CompletableDeferred
@@ -589,8 +590,8 @@ class CameraEngine(
                     val stale = imageReader?.acquireNextImage() ?: break
                     stale.close()
                 }
-            } catch (_: Exception) {
-                // Best-effort stale frame drain
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort stale frame drain")
             }
 
             runCatching {
@@ -683,8 +684,8 @@ class CameraEngine(
                     val stale = rawReader.acquireNextImage() ?: break
                     stale.close()
                 }
-            } catch (_: Exception) {
-                // Best-effort stale RAW drain
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort stale RAW drain")
             }
 
             val pendingImages = mutableListOf<Image>()
@@ -937,8 +938,8 @@ class CameraEngine(
                 )
             }
             stdSession.capture(builder.build(), null, localHandler)
-        } catch (_: Exception) {
-            // Best-effort AE precapture reset
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort AE precapture reset")
         }
     }
 
@@ -1036,12 +1037,13 @@ class CameraEngine(
             return
         }
 
-        if (cameraDevice != null && activeCameraId == targetCameraId) {
+        val existingDevice = cameraDevice
+        if (existingDevice != null && activeCameraId == targetCameraId) {
             if (forceSurfaceRebuild) {
                 closeSessionsOnlyLocked()
                 rebuildStreamsForCurrentConfigLocked()
             }
-            configureCaptureSessionLocked(cameraDevice!!)
+            configureCaptureSessionLocked(existingDevice)
             return
         }
 
@@ -1276,7 +1278,8 @@ class CameraEngine(
                     val bytes = ByteArray(buffer.remaining())
                     buffer.get(bytes)
                     pendingCapture?.complete(bytes)
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    Timber.w(e, "Failed to read captured JPEG image bytes")
                     pendingCapture?.complete(null)
                 } finally {
                     image.close()
@@ -1536,9 +1539,10 @@ class CameraEngine(
                 zoomRatio = config.zoomRatio
             )
         } catch (err: CameraAccessException) {
+            Timber.w(err, "CameraAccessException starting repeating request")
             _sessionState.value = CameraSessionState.Error(err.message ?: "Camera access error.")
-        } catch (_: Exception) {
-            // Session may have been closed mid-reconfigure; next openOrReconfigureLocked recovers cleanly
+        } catch (e: Exception) {
+            Timber.d(e, "Session closed mid-reconfigure; next openOrReconfigureLocked recovers")
         }
     }
 
@@ -1563,8 +1567,8 @@ class CameraEngine(
             ) {
                 extSession.capture(afBuilder.build(), localExecutor, object : CameraExtensionSession.ExtensionCaptureCallback() {})
             }
-        } catch (_: Exception) {
-            // Ignore transient AF trigger failures during lens or session switches
+        } catch (e: Exception) {
+            Timber.d(e, "Transient AF trigger failure during lens/session switch")
         }
     }
 
@@ -1593,8 +1597,8 @@ class CameraEngine(
                     object : CameraExtensionSession.ExtensionCaptureCallback() {}
                 )
             }
-        } catch (_: Exception) {
-            // Best-effort AF unlock
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort AF unlock")
         }
     }
 
@@ -1877,8 +1881,8 @@ class CameraEngine(
     private inline fun safeClose(action: () -> Unit) {
         try {
             action()
-        } catch (_: Exception) {
-            // Best-effort Camera2 resource teardown
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort Camera2 resource teardown")
         }
     }
 

@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-01**: Phase 2 (refactor/error-handling-logging): Timber+LeakCanary+StrictMode (debug), SafeCatch CancellationException guard, logged 90+ silent catches, PermissionStateHelper DataStore migration, fixed !! & Thread.sleep.
 - **2027-01-01**: refactor(di): migrated to Dagger Hilt 2.61 + KSP 2.3.16 per-module DI, injected coroutine dispatchers, converted ViewModels to @HiltViewModel/@AssistedInject, deleted GekkaAppContainer, ADR-037 & 4-phase ROADMAP
 - **2027-01-01**: Shipped **RAW Organik (ADR-036)**: Mode Foto Organik (RAW_SENSOR 1/3/5-frame ISO/thermal burst + GLES 3.2 Malvar-He-Cutler & chroma-only denoise -> ShaderSources.kt JPEG), silent JPEG fallback, shutter ring & Lab DCIM/Gekka/RAW .DNG.
 - **2027-01-01**: Upgraded **Token-Efficient Workflow v2 (`ADR-035`)**: Direct-only `--for`, `max_bytes` caps, `outline.sh` (`>400 L` w/ `"""` skip), `verify.sh` (SARIF 0-warn gate), `--brief` & `--append-progress`.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2026-12-31**: Completed **`v1.0.0` Deep Hardening & Release Prep (`ADR-031`)**: 35 GL/Camera2/OOM/security fixes, explicit GPS EXIF strip, `versionCode=1`, optional `.jks` signing, `README`/`CHANGELOG`/CI (`0/0/0` Lint, `4.5MB` R8 APK).
 - **2026-12-31**: Shipped **`v3.8` Final Photo & Video Polish (`ADR-030`)**: 15 audit fixes, AE/AF Lock, Video `0/3/10s` timer, Paused Flip, Front Video mirror parity, lossless `VideoTrimmer` + Mute, `ImageAndVideo` share & `Cermin` crop flip.
 - **2026-12-31**: Completed **Live S25 Ultra (`SM-S938B`) Verification Sweep**: closed 9 concurrency/snapshot/pause-timer/MediaPlayer continuity gaps; verified `8ms` 4K60 A/V sync & seamless Frame Grab.
-- **2026-12-31**: Shipped **`v3.7` Video Capture Essentials (`ADR-029`)**: hardware-honest `VideoEncoderSelector`, `MediaRecorder.pause()/resume()` + GL gating, live-LUT GPU Video Snapshot, `Suara Mic` toggle & Gallery Frame Grab.

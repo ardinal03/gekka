@@ -16,6 +16,7 @@ import com.aex.gekka.domain.repository.VideoRecorderGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
 import java.util.concurrent.Executors
 
 /**
@@ -187,6 +188,7 @@ class LiveLutVideoRecorder(
             )
             true
         } catch (err: Throwable) {
+            Timber.w(err, "Failed to start MediaRecorder")
             synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
             abandonRecordingAudioFocusLocked()
             safeCleanup { recorder.reset() }
@@ -207,7 +209,8 @@ class LiveLutVideoRecorder(
         val ok = try {
             recorder.pause()
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to pause MediaRecorder")
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             false
         }
@@ -233,7 +236,8 @@ class LiveLutVideoRecorder(
         val ok = try {
             recorder.resume()
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to resume MediaRecorder")
             false
         }
         if (ok) {
@@ -341,8 +345,8 @@ class LiveLutVideoRecorder(
     private inline fun safeCleanup(action: () -> Unit) {
         try {
             action()
-        } catch (_: Exception) {
-            // Best-effort MediaRecorder / file descriptor teardown
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
         }
     }
 

@@ -16,6 +16,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.engine.video.EglRecordingSurface
+import timber.log.Timber
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
@@ -275,7 +276,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
         val completed = try {
             latch.await(ATTACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (_: InterruptedException) {
+        } catch (e: InterruptedException) {
+            Timber.d(e, "Interrupted while attaching recording surface")
             Thread.currentThread().interrupt()
             false
         }
@@ -316,7 +318,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
         try {
             latch.await(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (_: InterruptedException) {
+        } catch (e: InterruptedException) {
+            Timber.d(e, "Interrupted while detaching recording surface")
             Thread.currentThread().interrupt()
         }
     }
@@ -415,7 +418,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
         try {
             latch.await(FREEZE_CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (_: InterruptedException) {
+        } catch (e: InterruptedException) {
+            Timber.d(e, "Interrupted while capturing viewfinder freeze frame")
             Thread.currentThread().interrupt()
         }
     }
@@ -435,7 +439,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             }
             val released = try {
                 latch.await(RELEASE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            } catch (_: InterruptedException) {
+            } catch (e: InterruptedException) {
+                Timber.d(e, "Interrupted while releasing GL surface")
                 Thread.currentThread().interrupt()
                 false
             }
@@ -611,8 +616,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
                         hasPendingBufferSize = false
                     }
                 }
-            } catch (_: Exception) {
-                // Skip transient SurfaceTexture frame update error during surface teardown
+            } catch (e: Exception) {
+                Timber.d(e, "Skipped transient SurfaceTexture frame update during teardown")
             }
 
             // Always draw a full frame inside onDrawFrame() before GLSurfaceView swaps buffers
@@ -1061,10 +1066,9 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
             val configs = arrayOfNulls<EGLConfig>(1)
             val numConfigs = IntArray(1)
             for (spec in candidates) {
-                if (egl.eglChooseConfig(display, spec, configs, 1, numConfigs) &&
-                    numConfigs[0] > 0 && configs[0] != null
-                ) {
-                    return configs[0]!!
+                if (egl.eglChooseConfig(display, spec, configs, 1, numConfigs) && numConfigs[0] > 0) {
+                    val chosen = configs[0]
+                    if (chosen != null) return chosen
                 }
             }
             error("Unable to select a compatible RGBA8 EGLConfig for Gekka viewfinder.")

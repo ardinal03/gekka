@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import timber.log.Timber
 
 /**
  * SRP lifecycle controller binding [MediaPlayer] to a GPU-composited [TextureView] for inline
@@ -270,8 +271,8 @@ internal class GalleryVideoPlayerController {
     private inline fun runSafely(block: () -> Unit) {
         try {
             block()
-        } catch (_: Exception) {
-            // Best-effort MediaPlayer control during rapid swipe/teardown
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort MediaPlayer control during swipe/teardown")
         }
     }
 }

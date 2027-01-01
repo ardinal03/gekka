@@ -15,6 +15,7 @@ import androidx.core.graphics.createBitmap
 import androidx.exifinterface.media.ExifInterface
 import com.aex.gekka.domain.model.GekkaConstants
 import com.aex.gekka.domain.model.GekkaConstants.Storage
+import timber.log.Timber
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -50,14 +51,14 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             }
             try {
                 contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-            } catch (_: Exception) {
-                // Best-effort stale image cleanup
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort stale image cleanup for %s", relativePath)
             }
             if (relativePath == GEKKA_RELATIVE_PATH) {
                 try {
                     contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-                } catch (_: Exception) {
-                    // Best-effort stale video cleanup
+                } catch (e: Exception) {
+                    Timber.d(e, "Best-effort stale video cleanup")
                 }
             }
         }
@@ -95,11 +96,12 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             val updated = contentResolver.update(uri, commit, null, null)
             if (updated <= 0) error("Failed to commit pending DNG.")
             uri
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to save DNG bytes to MediaStore")
             try {
                 contentResolver.delete(uri, null, null)
-            } catch (_: Throwable) {
-                // Best-effort pending DNG cleanup
+            } catch (cleanupErr: Throwable) {
+                Timber.d(cleanupErr, "Best-effort pending DNG cleanup")
             }
             null
         }
@@ -164,7 +166,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             val updatedRows = contentResolver.update(uri, committed, null, null)
             if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore photo.")
             uri
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to save JPEG bitmap to MediaStore")
             discardPendingUri(uri)
             null
         } finally {
@@ -214,7 +217,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
             val updatedRows = contentResolver.update(uri, committed, null, null)
             if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore photo.")
             uri
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to save raw JPEG bytes to MediaStore")
             discardPendingUri(uri)
             null
         }
@@ -252,7 +256,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 discardPendingUri(uri)
                 false
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to commit pending video %s", uri)
             discardPendingUri(uri)
             false
         }
@@ -261,8 +266,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
     fun discardPendingUri(uri: Uri) {
         try {
             contentResolver.delete(uri, null, null)
-        } catch (_: Exception) {
-            // Best-effort cleanup
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort pending URI delete for %s", uri)
         }
     }
 
@@ -299,8 +304,8 @@ class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }
                 exif.saveAttributes()
             }
-        } catch (_: Exception) {
-            // Best-effort EXIF preservation; JPEG remains valid if device rejects rw descriptor
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
         }
     }
 

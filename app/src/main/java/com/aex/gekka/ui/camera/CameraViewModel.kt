@@ -56,7 +56,10 @@ import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.gekka.domain.util.rethrowIfCancellation
+import com.aex.gekka.domain.util.runSuspendCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
+import timber.log.Timber
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -537,8 +540,9 @@ class CameraViewModel @Inject constructor(
         presetThumbJob?.cancel()
         presetThumbJob = viewModelScope.launch {
             if (firstBatch.isNotEmpty()) {
-                val renderedFirst = runCatching { galleryPreviewFacade.renderCameraPresetThumbnails(seed, firstBatch) }
-                    .getOrDefault(emptyMap())
+                val renderedFirst = runSuspendCatching {
+                    galleryPreviewFacade.renderCameraPresetThumbnails(seed, firstBatch)
+                }.getOrDefault(emptyMap())
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedFirst.isNotEmpty()) {
                     _uiState.update { current ->
@@ -548,8 +552,9 @@ class CameraViewModel @Inject constructor(
             }
             // Quietly pre-warm remaining tabs so switching tabs never blinks from swatches to photos
             if (secondBatch.isNotEmpty()) {
-                val renderedRest = runCatching { galleryPreviewFacade.renderCameraPresetThumbnails(seed, secondBatch) }
-                    .getOrDefault(emptyMap())
+                val renderedRest = runSuspendCatching {
+                    galleryPreviewFacade.renderCameraPresetThumbnails(seed, secondBatch)
+                }.getOrDefault(emptyMap())
                 if (!isActive || latestRawSnapshot !== seed) return@launch
                 if (renderedRest.isNotEmpty()) {
                     _uiState.update { current ->
@@ -1512,7 +1517,9 @@ class CameraViewModel @Inject constructor(
                     val ok = oriented.compress(Bitmap.CompressFormat.JPEG, 95, stream)
                     if (!ok) return@withContext null
                     saveVideoSnapshot(stream.toByteArray(), presetName)
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    e.rethrowIfCancellation()
+                    Timber.w(e, "Failed to capture video snapshot")
                     null
                 } finally {
                     if (oriented !== rawBitmap && !oriented.isRecycled) {
@@ -1837,7 +1844,7 @@ class CameraViewModel @Inject constructor(
     private fun refreshLastPhotoThumbnail(explicitUri: MediaUri? = null) {
         thumbnailLoadJob?.cancel()
         thumbnailLoadJob = viewModelScope.launch {
-            val targetUri = explicitUri ?: runCatching {
+            val targetUri = explicitUri ?: runSuspendCatching {
                 listGalleryPhotos(limit = 1).firstOrNull()?.uri
             }.getOrNull()
             if (targetUri == null) {

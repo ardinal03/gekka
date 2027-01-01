@@ -37,6 +37,7 @@ max_bytes: 7500
 | Phase | Branch | Scope & Standard Libraries | Status |
 | :---: | :--- | :--- | :--- |
 | 1 | `refactor/hilt-di` | Dagger Hilt 2.61 + KSP 2.3.16 per-module DI, `@IoDispatcher`/`@DefaultDispatcher`/`@MainDispatcher`, `@HiltViewModel` & ports | **DONE** |
-| 2 | `refactor/error-handling-logging` | Fix 60 silent `catch` blocks + `CancellationException` rethrow, `Timber`, `LeakCanary` & `StrictMode` (debug) | POOLED |
+| 2 | `refactor/error-handling-logging` | Fix 90+ silent `catch` blocks + `CancellationException` rethrow (`SafeCatch`), `Timber`, `LeakCanary`, `StrictMode`, `PermissionStateHelper` DataStore, fix `!!` & `Thread.sleep` | **DONE** |
 | 3 | `refactor/modern-libraries` | `kotlinx.serialization` (replace Gson + broad R8 keep), `Coil 3`, `Media3` (`ExoPlayer` + `Transformer`), `collectAsStateWithLifecycle` + `derivedStateOf`, `kotlinx.collections.immutable` + `@Immutable`/`@Stable`, `Turbine`, `profileinstaller`, drop `material-icons-extended` | POOLED |
-| 4 | `refactor/decompose-god-classes` | Decompose `CameraEngine`, `CameraViewModel`, `GalleryEditorViewModel`, `CameraScreen`, `GekkaViewfinderSurface` + slice `CameraUiState` | POOLED |
+| 4 | `refactor/decompose-god-classes` | Decompose `CameraEngine`, `CameraViewModel`, `GalleryEditorViewModel`, `CameraScreen`, `GekkaViewfinderSurface`, slice `CameraUiState`, `SavedStateHandle` (process death), `onTrimMemory()` cache eviction & predictive back | POOLED |
+| 5 | `refactor/testing-static-analysis` | Test hygiene (`runBlocking` -> `runTest` + `StandardTestDispatcher`), Compose UI / Hilt `androidTest`, module coverage, `Detekt`, `ktlint`, `.editorconfig` & `app/lint.xml` | POOLED |

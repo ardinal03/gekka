@@ -9,6 +9,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import timber.log.Timber
 import java.nio.ByteBuffer
 
 /**
@@ -197,18 +198,19 @@ class VideoTrimmer(
             muxer = null
             closeQuietly(outputPfd)
             if (saver.commitPendingVideo(pendingUri)) pendingUri else null
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to trim video to gallery")
             if (muxerStarted) {
                 try {
                     muxer?.stop()
-                } catch (_: Exception) {
-                    // Best-effort muxer stop
+                } catch (stopErr: Exception) {
+                    Timber.d(stopErr, "Best-effort muxer stop")
                 }
             }
             try {
                 muxer?.release()
-            } catch (_: Exception) {
-                // Best-effort muxer release
+            } catch (releaseErr: Exception) {
+                Timber.d(releaseErr, "Best-effort muxer release")
             }
             closeQuietly(outputPfd)
             saver.discardPendingUri(pendingUri)
@@ -216,13 +218,13 @@ class VideoTrimmer(
         } finally {
             try {
                 videoExtractor.release()
-            } catch (_: Exception) {
-                // Ignore
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort videoExtractor release")
             }
             try {
                 audioExtractor.release()
-            } catch (_: Exception) {
-                // Ignore
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort audioExtractor release")
             }
             closeQuietly(inputPfd)
         }
@@ -254,13 +256,14 @@ class VideoTrimmer(
                 if (bmp != null) result += bmp
             }
             result
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to extract video timeline strip")
             result
         } finally {
             try {
                 retriever.release()
-            } catch (_: Exception) {
-                // Ignore
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort MediaMetadataRetriever release")
             }
             closeQuietly(pfd)
         }
@@ -272,13 +275,14 @@ class VideoTrimmer(
             retriever.setDataSource(pfd.fileDescriptor)
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
                 ?.toIntOrNull() ?: 0
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.d(e, "Unable to read video rotation metadata")
             0
         } finally {
             try {
                 retriever.release()
-            } catch (_: Exception) {
-                // Ignore
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort MediaMetadataRetriever release")
             }
         }
     }
@@ -337,8 +341,8 @@ class VideoTrimmer(
     private fun closeQuietly(pfd: ParcelFileDescriptor) {
         try {
             pfd.close()
-        } catch (_: Exception) {
-            // Ignore
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort ParcelFileDescriptor close")
         }
     }
 

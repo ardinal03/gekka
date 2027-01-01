@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import timber.log.Timber
 
 /**
  * Single-responsibility helper extracting a full-resolution upright frame from a recorded MP4
@@ -29,20 +30,21 @@ class VideoFrameExtractor(
                 bitmap = captured,
                 presetSlug = "frame"
             )
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.w(e, "Failed to extract video frame at %d ms", positionMs)
             null
         } finally {
             try {
                 if (frame != null && !frame.isRecycled) {
                     frame.recycle()
                 }
-            } catch (_: Exception) {
-                // Ignore recycle error
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort frame bitmap recycle")
             }
             try {
                 retriever.release()
-            } catch (_: Exception) {
-                // Ignore release error
+            } catch (e: Exception) {
+                Timber.d(e, "Best-effort MediaMetadataRetriever release")
             }
         }
     }

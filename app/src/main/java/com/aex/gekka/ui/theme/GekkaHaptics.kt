@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import timber.log.Timber
 
 /**
  * Tactile Leica / mechanical camera haptic controller:
@@ -30,13 +31,15 @@ class GekkaHaptics(
         val manager = context.applicationContext
             .getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
         manager?.defaultVibrator?.takeIf { it.hasVibrator() }
-    } catch (_: Throwable) {
+    } catch (e: Throwable) {
+        Timber.d(e, "VibratorManager unavailable")
         null
     }
 
     private val hasAmplitudeControl: Boolean = try {
         vibrator?.hasAmplitudeControl() == true
-    } catch (_: Throwable) {
+    } catch (e: Throwable) {
+        Timber.d(e, "Unable to query vibrator amplitude control")
         false
     }
 
@@ -122,16 +125,16 @@ class GekkaHaptics(
                         .compose()
                     vibrateWithTouchAttributes(vib, effect)
                     return
-                } catch (_: Throwable) {
-                    // Fall through to waveform
+                } catch (e: Throwable) {
+                    Timber.d(e, "Composition haptic failed, falling back to waveform")
                 }
             }
             try {
                 val effect = VibrationEffect.createWaveform(longArrayOf(0L, 18L, 45L, 28L), -1)
                 vibrateWithTouchAttributes(vib, effect)
                 return
-            } catch (_: Throwable) {
-                // Fall through to view feedback
+            } catch (e: Throwable) {
+                Timber.d(e, "Waveform haptic failed, falling back to view feedback")
             }
         }
         view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -151,7 +154,8 @@ class GekkaHaptics(
             }
             val effect = VibrationEffect.createOneShot(durationMs, resolvedAmplitude)
             vibrateWithUsage(vib, effect, usage)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.d(e, "OneShot haptic failed")
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
@@ -167,7 +171,8 @@ class GekkaHaptics(
                 .addPrimitive(primitiveId, scale)
                 .compose()
             vibrateWithUsage(vib, effect, usage)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.d(e, "Primitive haptic failed, falling back to one-shot")
             vibrateOneShot(vib, durationMs = 18L, amplitude = 140, usage = usage)
         }
     }
@@ -189,7 +194,8 @@ class GekkaHaptics(
         val vib = vibrator ?: return false
         return try {
             vib.areAllPrimitivesSupported(primitiveId)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Timber.d(e, "Primitive support query failed")
             false
         }
     }

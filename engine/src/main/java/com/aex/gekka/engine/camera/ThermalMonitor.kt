@@ -6,6 +6,7 @@ import com.aex.gekka.domain.model.ThermalLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
 
 /**
  * Lightweight Android 12+ [PowerManager.OnThermalStatusChangedListener] wrapper exposing
@@ -32,8 +33,8 @@ class ThermalMonitor(context: Context) {
             _thermalLevel.value = mapStatus(pm.currentThermalStatus)
             pm.addThermalStatusListener(listener)
             registered = true
-        } catch (_: Exception) {
-            // Best-effort thermal monitoring on OEMs restricting thermal listener
+        } catch (e: Exception) {
+            Timber.d(e, "Thermal status listener restricted by OEM")
         }
     }
 
@@ -42,8 +43,8 @@ class ThermalMonitor(context: Context) {
         if (!registered) return
         try {
             pm.removeThermalStatusListener(listener)
-        } catch (_: Exception) {
-            // Best-effort unregister
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort thermal listener unregister")
         }
         registered = false
     }

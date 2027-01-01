@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import timber.log.Timber
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -128,7 +129,8 @@ fun GalleryEditorScreen(
         }
         try {
             context.startActivity(Intent.createChooser(intent, shareChooserTitle))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to launch share chooser from gallery")
             viewModel.emitFeedback(EditorFeedback.ShareFailed)
         }
     }
@@ -273,7 +275,8 @@ fun GalleryEditorScreen(
                         )
                         try {
                             editorLauncher.launch(intent)
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Timber.w(e, "Failed to launch EditorActivity")
                             isLaunchingEditor = false
                         }
                     }

@@ -35,7 +35,10 @@ import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
+import com.aex.gekka.domain.util.rethrowIfCancellation
+import com.aex.gekka.domain.util.runSuspendCatching
 import dagger.assisted.Assisted
+import timber.log.Timber
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -288,7 +291,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
         galleryLoadJob?.cancel()
         galleryLoadJob = viewModelScope.launch {
             val gekkaPhotos = withContext(ioDispatcher) {
-                runCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
+                runSuspendCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
             }
             val existingIdx = gekkaPhotos.indexOfFirst { it.uri == focusUri }
             val resolvedList: List<GalleryPhotoItem>
@@ -667,8 +670,9 @@ class GalleryEditorViewModel @AssistedInject constructor(
         presetThumbJob?.cancel()
         presetThumbJob = viewModelScope.launch {
             if (firstBatch.isNotEmpty()) {
-                val renderedFirst = runCatching { galleryPreviewFacade.renderEditorPresetThumbnails(source, firstBatch) }
-                    .getOrDefault(emptyMap())
+                val renderedFirst = runSuspendCatching {
+                    galleryPreviewFacade.renderEditorPresetThumbnails(source, firstBatch)
+                }.getOrDefault(emptyMap())
                 if (renderedFirst.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
                         current.copy(presetThumbnails = current.presetThumbnails + renderedFirst)
@@ -676,8 +680,9 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 }
             }
             if (secondBatch.isNotEmpty() && presetThumbSeedSource === source) {
-                val renderedRest = runCatching { galleryPreviewFacade.renderEditorPresetThumbnails(source, secondBatch) }
-                    .getOrDefault(emptyMap())
+                val renderedRest = runSuspendCatching {
+                    galleryPreviewFacade.renderEditorPresetThumbnails(source, secondBatch)
+                }.getOrDefault(emptyMap())
                 if (renderedRest.isNotEmpty() && presetThumbSeedSource === source) {
                     _uiState.update { current ->
                         current.copy(presetThumbnails = current.presetThumbnails + renderedRest)
@@ -1176,7 +1181,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
 
     suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
         withContext(ioDispatcher) {
-            runCatching { galleryPreviewFacade.loadVideoTimelineStrip(videoUri, durationMs) }.getOrDefault(emptyList())
+            runSuspendCatching { galleryPreviewFacade.loadVideoTimelineStrip(videoUri, durationMs) }
+                .getOrDefault(emptyList())
         }
 
     fun trimActiveVideo(
@@ -1303,7 +1309,9 @@ class GalleryEditorViewModel @AssistedInject constructor(
                 }
                 generateEditorPresetThumbnailsForActiveTab()
                 schedulePreviewRender(debounceMs = 0L)
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                e.rethrowIfCancellation()
+                Timber.w(e, "Failed to save custom preset from editor")
                 _uiState.update {
                     it.copy(
                         isSavePresetDialogOpen = false,
@@ -1320,8 +1328,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
     fun importCubeLutFromUri(uriString: String, displayName: String? = null) {
         viewModelScope.launch {
             val imported = withContext(ioDispatcher) {
-                runCatching {
-                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runCatching null
+                runSuspendCatching {
+                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runSuspendCatching null
                     val resolvedName = displayName ?: contentUriResolver.resolveDisplayName(uriString)
                     stream.use { importCubeLut(resolvedName, it) }
                 }.getOrNull()
@@ -1407,7 +1415,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
     private fun refreshGekkaGalleryAfterExport() {
         viewModelScope.launch {
             val refreshed = withContext(ioDispatcher) {
-                runCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
+                runSuspendCatching { listGalleryPhotos(limit = MAX_GALLERY_ITEMS) }.getOrDefault(emptyList())
             }
             if (refreshed.isEmpty()) return@launch
             val currentUri = _uiState.value.sourceUri

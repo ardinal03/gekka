@@ -11,6 +11,7 @@ import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.PresetRepository
+import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +97,7 @@ class PresetThumbnailRenderer(
 
     private suspend fun renderSingle(seed: Bitmap, preset: CameraPreset): Bitmap? {
         if (preset.isOriginal) {
-            return runCatching { seed.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+            return runSuspendCatching { seed.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
         }
         val grade = SliderMapper.resolveGrade(
             preset = preset,
@@ -106,7 +107,7 @@ class PresetThumbnailRenderer(
         val lut = preset.lutAssetPath?.let { path ->
             withContext(ioDispatcher) { presetRepository.loadLut(path) }
         }
-        return runCatching {
+        return runSuspendCatching {
             bitmapGrader.grade(seed, grade, lut)
         }.getOrNull()
     }

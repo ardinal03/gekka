@@ -11,7 +11,9 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.LegacyPresetIdMigrator
 import com.aex.gekka.domain.repository.PresetRepository
+import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CompletableDeferred
+import timber.log.Timber
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +86,7 @@ class LocalPresetRepository(
             for (op in settingsQueue) {
                 when (op) {
                     is SettingsQueueOp.Transform -> {
-                        val persisted = runCatching { settingsDataStore.update(op.fn) }.getOrNull()
+                        val persisted = runSuspendCatching { settingsDataStore.update(op.fn) }.getOrNull()
                         synchronized(settingsLock) {
                             val remaining = pendingSettingsWrites.decrementAndGet().coerceAtLeast(0)
                             if (persisted != null && remaining == 0) {
@@ -255,8 +257,8 @@ class LocalPresetRepository(
     private fun persistAndEmitLocked() {
         try {
             diskStore.writeSnapshot(favoriteIds.toList(), customPresets.toList())
-        } catch (_: Exception) {
-            // Best-effort persistence on storage-full (ENOSPC); keep in-memory state consistent
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to persist preset snapshot (keeping in-memory state)")
         }
         emitPresetsLocked()
     }

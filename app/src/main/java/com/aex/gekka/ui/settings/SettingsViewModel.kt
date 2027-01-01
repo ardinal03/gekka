@@ -14,6 +14,7 @@ import com.aex.gekka.domain.usecase.ObserveAppSettingsUseCase
 import com.aex.gekka.domain.usecase.ObservePresetsUseCase
 import com.aex.gekka.domain.usecase.RenameCustomPresetUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
+import com.aex.gekka.domain.util.runSuspendCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -162,8 +163,8 @@ class SettingsViewModel @Inject constructor(
     fun importCubeLutFromUri(uriString: String) {
         viewModelScope.launch {
             val imported = withContext(ioDispatcher) {
-                runCatching {
-                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runCatching null
+                runSuspendCatching {
+                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runSuspendCatching null
                     val displayName = contentUriResolver.resolveDisplayName(uriString)
                     stream.use { importCubeLut(displayName, it) }
                 }.getOrNull()

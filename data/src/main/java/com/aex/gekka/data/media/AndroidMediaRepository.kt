@@ -13,7 +13,10 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
+import com.aex.gekka.domain.util.rethrowIfCancellation
+import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineDispatcher
+import timber.log.Timber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -100,8 +103,9 @@ class AndroidMediaRepository(
                     exifMetadata = exifMetadata,
                     relativePath = MediaStoreSaver.GEKKA_ORIGINALS_RELATIVE_PATH
                 )
-            } catch (_: Throwable) {
-                // Best-effort original backup; never block primary graded save
+            } catch (e: Throwable) {
+                e.rethrowIfCancellation()
+                Timber.w(e, "Best-effort original backup failed; continuing primary graded save")
             }
         }
         gradeFrameAndSave(
@@ -156,7 +160,9 @@ class AndroidMediaRepository(
         val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
         val cropped = try {
             PhotoCropRenderer.applyIfNeeded(decoded, cropTransform)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            e.rethrowIfCancellation()
+            Timber.w(e, "Failed to apply crop transform during export")
             if (!decoded.isRecycled) decoded.recycle()
             return@withContext null
         }
@@ -249,7 +255,9 @@ class AndroidMediaRepository(
                 presetSlug = presetName,
                 exifMetadata = exifMetadata
             )?.let { MediaUri(it.toString()) }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            e.rethrowIfCancellation()
+            Timber.w(e, "Failed to grade and save photo")
             null
         } finally {
             if (finalBitmap != null && finalBitmap !== stamped && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {

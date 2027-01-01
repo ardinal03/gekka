@@ -9,6 +9,7 @@ import com.aex.gekka.domain.camera.LensSelectionPolicy
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.ExtensionMode
+import timber.log.Timber
 
 /**
  * Runtime Camera2 capability prober (zero hardcoded Samsung physical camera IDs).
@@ -63,8 +64,8 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
                     cameraManager.getCameraCharacteristics(physicalId)
                         .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                         ?.forEach { add(it) }
-                } catch (_: Exception) {
-                    // Some OEMs restrict direct physical camera characteristic queries
+                } catch (e: Exception) {
+                    Timber.d(e, "Physical camera characteristics query restricted for %s", physicalId)
                 }
             }
         }.distinct()
@@ -146,8 +147,8 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
             if (CameraExtensionCharacteristics.EXTENSION_NIGHT in raw) supported += ExtensionMode.NIGHT
             if (CameraExtensionCharacteristics.EXTENSION_BOKEH in raw) supported += ExtensionMode.BOKEH
             if (CameraExtensionCharacteristics.EXTENSION_HDR in raw) supported += ExtensionMode.HDR
-        } catch (_: Exception) {
-            // Devices without Camera2 Extensions gracefully fall back to AUTO
+        } catch (e: Exception) {
+            Timber.d(e, "Camera2 Extensions unavailable for %s, falling back to AUTO", cameraId)
         }
         return supported
     }

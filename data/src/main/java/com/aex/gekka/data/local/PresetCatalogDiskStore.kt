@@ -15,6 +15,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.CubeLutParseException
 import com.aex.gekka.domain.preset.CubeLutParser
+import timber.log.Timber
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import java.io.ByteArrayOutputStream
@@ -165,8 +166,8 @@ internal class PresetCatalogDiskStore(
             if (canonical.isFile) {
                 canonical.delete()
             }
-        } catch (_: Exception) {
-            // Best-effort cleanup of internal LUT file
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort cleanup of internal LUT file %s", lutAssetPath)
         }
     }
 
@@ -208,8 +209,8 @@ internal class PresetCatalogDiskStore(
         } catch (t: Throwable) {
             try {
                 if (temp.exists()) temp.delete()
-            } catch (_: Exception) {
-                // Best-effort temp cleanup
+            } catch (cleanupErr: Exception) {
+                Timber.d(cleanupErr, "Best-effort temp file cleanup")
             }
             throw t
         }
@@ -222,8 +223,8 @@ internal class PresetCatalogDiskStore(
                     file.delete()
                 }
             }
-        } catch (_: Exception) {
-            // Best-effort orphan cleanup
+        } catch (e: Exception) {
+            Timber.d(e, "Best-effort orphan temp file cleanup")
         }
     }
 
