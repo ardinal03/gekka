@@ -95,9 +95,9 @@ Sumber: `gradle/libs.versions.toml` serta `build.gradle.kts` root dan per modul.
 ## 4. Urutan Prioritas, Antrean File Output & Status Checklist
 
 ### Phase 0 — Build, Toolchain & Library/Dependency Utama (Prioritas #1)
-- [ ] Pending — `docs/audit/01-deps-gradle-toolchain.md` — Root & module Gradle, `libs.versions.toml`, `gradle.properties`, Detekt/ktlint, ProGuard/R8, `compose_compiler_config.conf`
-- [ ] Pending — `docs/audit/02-deps-media-imaging.md` — **Media3 (`exoplayer`, `transformer`, `common`)**, **Coil 3**, **ExifInterface** (audit versi, hardening, dan peluang integrasi langsung ke `:data`/`:engine`/`:app`)
-- [ ] Pending — `docs/audit/03-deps-runtime-storage-di.md` — **Coroutines**, **Kotlinx Serialization**, **Immutable Collections**, **DataStore**, **Hilt/KSP**, **AndroidX Core/Lifecycle/ProfileInstaller**, **Timber**, **LeakCanary**
+- [x] Done — `docs/audit/01-deps-gradle-toolchain.md` — Root & module Gradle, `libs.versions.toml`, `gradle.properties`, Detekt/ktlint, ProGuard/R8, `compose_compiler_config.conf`
+- [x] Done — `docs/audit/02-deps-media-imaging.md` — **Media3 (`exoplayer`, `transformer`, `common`)**, **Coil 3**, **ExifInterface** (audit versi, hardening, dan peluang integrasi langsung ke `:data`/`:engine`/`:app`)
+- [x] Done — `docs/audit/03-deps-runtime-storage-di.md` — **Coroutines**, **Kotlinx Serialization**, **Immutable Collections**, **DataStore**, **Hilt/KSP**, **AndroidX Core/Lifecycle/ProfileInstaller**, **Timber**, **LeakCanary**
 
 ### Phase 1 — `:domain` (Pure JVM, 9 slice — 35 file)
 - [ ] Pending — `docs/audit/04-domain-model.md` — `domain/src/main/kotlin/com/aex/gekka/domain/model` (9 file)
