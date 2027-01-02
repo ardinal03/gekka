@@ -110,10 +110,10 @@ Sumber: `gradle/libs.versions.toml` serta `build.gradle.kts` root dan per modul.
 - [x] Done — `docs/audit/11-domain-repository.md` — `domain/src/main/kotlin/com/aex/gekka/domain/repository` (4 file)
 - [x] Done — `docs/audit/12-domain-usecase.md` — `domain/src/main/kotlin/com/aex/gekka/domain/usecase` (4 file)
 
-### Phase 2 — `:data` (Storage, Serialization & Media IO, 3 slice — 16 file + 17 LUTs)
-- [ ] Pending — `docs/audit/13-data-di.md` — `data/src/main/java/com/aex/gekka/data/di` (1 file)
-- [ ] Pending — `docs/audit/14-data-local.md` — `data/src/main/java/com/aex/gekka/data/local` (3 file)
-- [ ] Pending — `docs/audit/15-data-media.md` — `data/src/main/java/com/aex/gekka/data/media` (12 file + `assets/luts/` 17 `.cube`)
+### Phase 2 — `:data` (Storage, Serialization & Media IO, 3 slice — 23 file + 17 LUTs)
+- [x] Done — `docs/audit/13-data-di.md` — `data/src/main/java/com/aex/gekka/data/di` (1 file)
+- [x] Done — `docs/audit/14-data-local.md` — `data/src/main/java/com/aex/gekka/data/local` (5 file)
+- [x] Done — `docs/audit/15-data-media.md` — `data/src/main/java/com/aex/gekka/data/media` (17 file + `assets/luts/` 17 `.cube`)
 
 ### Phase 3 — `:engine` (Camera2 HAL, GLES 3.2 & Video Pipeline, 4 slice — 35 file)
 - [ ] Pending — `docs/audit/16-engine-di.md` — `engine/src/main/java/com/aex/gekka/engine/di` (1 file)
