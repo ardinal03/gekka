@@ -67,11 +67,7 @@ internal class CameraCaptureCoordinator(
         host = host,
         aePrecaptureTracker = aePrecaptureTracker,
         onPendingJpegChanged = { deferred ->
-            if (deferred != null) {
-                pendingCapture = deferred
-            } else {
-                pendingCapture = null
-            }
+            pendingCapture = deferred
         },
         onPendingAePrecaptureChanged = { precapture -> pendingAePrecapture = precapture },
         getPendingAePrecapture = { pendingAePrecapture },

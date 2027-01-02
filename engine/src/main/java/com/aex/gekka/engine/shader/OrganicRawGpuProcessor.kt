@@ -89,9 +89,9 @@ internal class OrganicRawGpuProcessor {
             }
 
             GLES30.glGetError()
-            mergeProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.RAW_MERGE_FRAGMENT_SHADER)
-            devProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.RAW_DEVELOP_FRAGMENT_SHADER)
-            denoiseProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.CHROMA_DENOISE_FRAGMENT_SHADER)
+            mergeProg = compileProgram(OrganicRawShaders.RAW_MERGE_FRAGMENT_SHADER)
+            devProg = compileProgram(OrganicRawShaders.RAW_DEVELOP_FRAGMENT_SHADER)
+            denoiseProg = compileProgram(OrganicRawShaders.CHROMA_DENOISE_FRAGMENT_SHADER)
 
             GLES30.glGenTextures(texIds.size, texIds, 0)
             GLES30.glGenFramebuffers(fboIds.size, fboIds, 0)
@@ -109,7 +109,7 @@ internal class OrganicRawGpuProcessor {
             uploadRaw16Ui(refRawTex, width, height, frames[0].buffer)
 
             // Prepare float Bayer texture (either merged or direct normalized from frame 0)
-            allocateFloatTex(accumTex, GLES30.GL_R32F, GLES30.GL_RED, width, height)
+            allocateR32fTex(accumTex, width, height)
             val normalizerScale: Float
             if (frames.size == 1) {
                 // Upload single frame directly as normalized R16F/R32F via float buffer
@@ -124,18 +124,18 @@ internal class OrganicRawGpuProcessor {
                 GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES30.GL_RED, GLES30.GL_FLOAT, initBuf)
 
                 val pingTex = candRawTex // reuse for cand upload; ping-pong via devTex
-                allocateFloatTex(devTex, GLES30.GL_R32F, GLES30.GL_RED, width, height)
+                allocateR32fTex(devTex, width, height)
                 var srcAccum = accumTex
                 var dstAccum = devTex
                 for (i in 1 until frames.size) {
                     uploadRaw16Ui(pingTex, width, height, frames[i].buffer)
                     bindFbo(fboIds[0], dstAccum, width, height)
                     GLES30.glUseProgram(mergeProg)
-                    bindTexUnit(0, GLES30.GL_TEXTURE_2D, refRawTex)
+                    bindTexUnit(0, refRawTex)
                     GLES30.glUniform1i(GLES30.glGetUniformLocation(mergeProg, "uRefBayer"), 0)
-                    bindTexUnit(1, GLES30.GL_TEXTURE_2D, pingTex)
+                    bindTexUnit(1, pingTex)
                     GLES30.glUniform1i(GLES30.glGetUniformLocation(mergeProg, "uFrameBayer"), 1)
-                    bindTexUnit(2, GLES30.GL_TEXTURE_2D, srcAccum)
+                    bindTexUnit(2, srcAccum)
                     GLES30.glUniform1i(GLES30.glGetUniformLocation(mergeProg, "uAccumTex"), 2)
                     GLES30.glUniform1f(GLES30.glGetUniformLocation(mergeProg, "uAccumWeight"), i.toFloat())
                     GLES30.glUniform1f(GLES30.glGetUniformLocation(mergeProg, "uFrameWhite"), metadata.whiteLevel)
@@ -162,9 +162,9 @@ internal class OrganicRawGpuProcessor {
             allocateRgba8Tex(devTex, width, height)
             bindFbo(fboIds[1], devTex, width, height)
             GLES30.glUseProgram(devProg)
-            bindTexUnit(0, GLES30.GL_TEXTURE_2D, accumTex)
+            bindTexUnit(0, accumTex)
             GLES30.glUniform1i(GLES30.glGetUniformLocation(devProg, "uBayerTex"), 0)
-            bindTexUnit(1, GLES30.GL_TEXTURE_2D, lscTex)
+            bindTexUnit(1, lscTex)
             GLES30.glUniform1i(GLES30.glGetUniformLocation(devProg, "uLscTex"), 1)
             GLES30.glUniform4fv(GLES30.glGetUniformLocation(devProg, "uBlackLevel"), 1, metadata.blackLevel, 0)
             GLES30.glUniform1f(GLES30.glGetUniformLocation(devProg, "uWhiteLevel"), metadata.whiteLevel)
@@ -181,7 +181,7 @@ internal class OrganicRawGpuProcessor {
             allocateRgba8Tex(outTex, width, height)
             bindFbo(fboIds[2], outTex, width, height)
             GLES30.glUseProgram(denoiseProg)
-            bindTexUnit(0, GLES30.GL_TEXTURE_2D, devTex)
+            bindTexUnit(0, devTex)
             GLES30.glUniform1i(GLES30.glGetUniformLocation(denoiseProg, "uDevelopedTex"), 0)
             GLES30.glUniform2i(GLES30.glGetUniformLocation(denoiseProg, "uTexSize"), width, height)
             drawQuad()
@@ -262,13 +262,13 @@ internal class OrganicRawGpuProcessor {
         }
     }
 
-    private fun allocateFloatTex(texId: Int, internalFmt: Int, fmt: Int, w: Int, h: Int) {
+    private fun allocateR32fTex(texId: Int, w: Int, h: Int) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, internalFmt, w, h, 0, fmt, GLES30.GL_FLOAT, null)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, w, h, 0, GLES30.GL_RED, GLES30.GL_FLOAT, null)
     }
 
     private fun allocateRgba8Tex(texId: Int, w: Int, h: Int) {
@@ -290,9 +290,9 @@ internal class OrganicRawGpuProcessor {
         GLES30.glViewport(0, 0, w, h)
     }
 
-    private fun bindTexUnit(unit: Int, target: Int, texId: Int) {
+    private fun bindTexUnit(unit: Int, texId: Int) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
-        GLES30.glBindTexture(target, texId)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
     }
 
     private fun drawQuad() {
@@ -309,8 +309,8 @@ internal class OrganicRawGpuProcessor {
         GLES30.glDisableVertexAttribArray(1)
     }
 
-    private fun compileProgram(vsSrc: String, fsSrc: String): Int {
-        val vs = compileShader(GLES30.GL_VERTEX_SHADER, vsSrc)
+    private fun compileProgram(fsSrc: String): Int {
+        val vs = compileShader(GLES30.GL_VERTEX_SHADER, OrganicRawShaders.FULLSCREEN_VERTEX_SHADER)
         val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fsSrc)
         val prog = GLES30.glCreateProgram()
         check(prog != 0) { "glCreateProgram failed." }

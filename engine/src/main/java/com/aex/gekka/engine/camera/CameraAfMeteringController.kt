@@ -1,6 +1,5 @@
 package com.aex.gekka.engine.camera
 
-import android.graphics.Rect
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice

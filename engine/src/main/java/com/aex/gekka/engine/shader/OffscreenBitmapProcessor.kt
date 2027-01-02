@@ -17,7 +17,6 @@ import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.preset.CubeLutData
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Headless EGL14 offscreen OpenGL ES 3.2 processor for still photos and Gallery Re-Preset Editor.

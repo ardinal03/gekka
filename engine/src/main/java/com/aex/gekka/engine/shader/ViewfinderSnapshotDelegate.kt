@@ -75,7 +75,7 @@ internal class ViewfinderSnapshotDelegate {
             val maxEdge = pendingGradedSnapshotMaxEdgePx
             val refW = (recordingW ?: baseW).coerceAtLeast(1)
             val refH = (recordingH ?: baseH).coerceAtLeast(1)
-            val (snapW, snapH) = if (refH >= refW) {
+            val [snapW, snapH] = if (refH >= refW) {
                 val h = maxEdge.coerceAtMost(1920)
                 val w = ((h.toFloat() * refW.toFloat() / refH.toFloat()).roundToInt())
                     .coerceIn(64, 1920)

@@ -171,24 +171,21 @@ public class GekkaShutterSound(context: Context) {
             mediaVolume = mediaVol
         )
 
-        if (targetRoute == ShutterAudioRoute.SYSTEM_SONIFICATION) {
-            synchronized(soundLock) {
-                val pool = soundPool
-                if (pool != null && isSoundPoolReady && loadedSoundId != 0) {
-                    val streamId = pool.play(loadedSoundId, 0.92f, 0.92f, 1, 0, 1.0f)
-                    if (streamId != 0) return
-                }
-            }
-            // SoundPool still loading on very first instant tap -> stream immediately
-            playStreamedPcm(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-            return
-        }
-
         when (targetRoute) {
+            ShutterAudioRoute.SYSTEM_SONIFICATION -> {
+                synchronized(soundLock) {
+                    val pool = soundPool
+                    if (pool != null && isSoundPoolReady && loadedSoundId != 0) {
+                        val streamId = pool.play(loadedSoundId, 0.92f, 0.92f, 1, 0, 1.0f)
+                        if (streamId != 0) return
+                    }
+                }
+                // SoundPool still loading on very first instant tap -> stream immediately
+                playStreamedPcm(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            }
             ShutterAudioRoute.NOTIFICATION_FALLBACK -> playStreamedPcm(AudioAttributes.USAGE_NOTIFICATION)
             ShutterAudioRoute.MEDIA_FALLBACK -> playStreamedPcm(AudioAttributes.USAGE_MEDIA)
             ShutterAudioRoute.SILENT -> Unit
-            ShutterAudioRoute.SYSTEM_SONIFICATION -> Unit
         }
     }
 

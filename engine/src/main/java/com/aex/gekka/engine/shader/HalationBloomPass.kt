@@ -51,11 +51,9 @@ internal class HalationBloomPass(private val isExternalOes: Boolean) {
             release()
         }
         extractProgramId = linkProgram(
-            ShaderSources.VERTEX_SHADER_QUAD,
             ShaderSources.buildHalationExtractShader(isExternalOes)
         )
         blurProgramId = linkProgram(
-            ShaderSources.VERTEX_SHADER_QUAD,
             ShaderSources.HALATION_BLUR_FRAGMENT_SHADER
         )
         extractTexMatrixLoc = GLES30.glGetUniformLocation(extractProgramId, ShaderUniforms.TEX_MATRIX)
@@ -216,8 +214,8 @@ internal class HalationBloomPass(private val isExternalOes: Boolean) {
         GLES30.glDisableVertexAttribArray(1)
     }
 
-    private fun linkProgram(vertexSrc: String, fragmentSrc: String): Int {
-        val vs = compileShader(GLES30.GL_VERTEX_SHADER, vertexSrc)
+    private fun linkProgram(fragmentSrc: String): Int {
+        val vs = compileShader(GLES30.GL_VERTEX_SHADER, ShaderSources.VERTEX_SHADER_QUAD)
         val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fragmentSrc)
         val program = GLES30.glCreateProgram()
         if (program == 0) {

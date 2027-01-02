@@ -21,7 +21,7 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Thread-safe Android 12+ (`minSdk 31`) MediaRecorder controller wired to [GekkaViewfinderSurface]'s
+ * Thread-safe Android 12+ (`minSdk 31`) MediaRecorder controller wired to [com.aex.gekka.engine.shader.GekkaViewfinderSurface]'s
  * GPU shader pipeline for real-time live-LUT MP4 recording into scoped `DCIM/Gekka/`.
  * - Verifies synchronous EGL surface attach before starting encoding.
  * - Falls back to truncated silent recording if microphone is busy.

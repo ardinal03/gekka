@@ -32,7 +32,7 @@ internal object CameraSizeSelector {
                 ?.takeIf { it.isNotEmpty() }
             ?: return Size(1920, 1440)
 
-        val (w, h) = choosePreviewDimensions(
+        val [w, h] = choosePreviewDimensions(
             rawChoices = rawChoices.map { it.width to it.height },
             targetWidth = targetWidth,
             targetHeight = targetHeight
@@ -47,9 +47,9 @@ internal object CameraSizeSelector {
     ): Pair<Int, Int> {
         if (rawChoices.isEmpty()) return 1920 to 1440
 
-        val bounded = rawChoices.filter { (w, h) -> w <= MAX_PREVIEW_EDGE && h <= MAX_PREVIEW_EDGE }
-        val qualityPool = bounded.filter { (w, h) -> minOf(w, h) >= MIN_PREFERRED_PREVIEW_SHORT_EDGE }
-            .ifEmpty { bounded.filter { (w, h) -> minOf(w, h) >= MIN_FALLBACK_PREVIEW_SHORT_EDGE } }
+        val bounded = rawChoices.filter { [w, h] -> w <= MAX_PREVIEW_EDGE && h <= MAX_PREVIEW_EDGE }
+        val qualityPool = bounded.filter { [w, h] -> minOf(w, h) >= MIN_PREFERRED_PREVIEW_SHORT_EDGE }
+            .ifEmpty { bounded.filter { [w, h] -> minOf(w, h) >= MIN_FALLBACK_PREVIEW_SHORT_EDGE } }
             .ifEmpty { bounded }
             .ifEmpty { rawChoices }
 
@@ -57,7 +57,7 @@ internal object CameraSizeSelector {
         // cameras share identical FOV & aspect ratio (eliminates aspect jumps on preset/mode switches
         // and keeps 3:4 photo framing 100% WYSIWYG with the 4:3 still capture sensor).
         val preferredLongEdge = maxOf(targetWidth, targetHeight).coerceIn(1440, 1920)
-        return qualityPool.minByOrNull { (w, h) ->
+        return qualityPool.minByOrNull { [w, h] ->
             val longEdge = maxOf(w, h)
             val shortEdge = minOf(w, h).coerceAtLeast(1)
             val ratio = longEdge.toFloat() / shortEdge.toFloat()
@@ -76,16 +76,16 @@ internal object CameraSizeSelector {
                 ?.takeIf { it.isNotEmpty() }
             ?: return Size(4000, 3000)
 
-        val (w, h) = chooseStillDimensions(choices.map { it.width to it.height })
+        val [w, h] = chooseStillDimensions(choices.map { it.width to it.height })
         return Size(w, h)
     }
 
     internal fun chooseStillDimensions(choices: List<Pair<Int, Int>>): Pair<Int, Int> {
         if (choices.isEmpty()) return 4000 to 3000
         return choices
-            .filter { (w, h) -> maxOf(w, h) <= MAX_STILL_EDGE }
-            .maxByOrNull { (w, h) -> w.toLong() * h.toLong() }
-            ?: choices.minByOrNull { (w, h) -> abs(maxOf(w, h) - 4000) }
+            .filter { [w, h] -> maxOf(w, h) <= MAX_STILL_EDGE }
+            .maxByOrNull { [w, h] -> w.toLong() * h.toLong() }
+            ?: choices.minByOrNull { [w, h] -> abs(maxOf(w, h) - 4000) }
             ?: (4000 to 3000)
     }
 

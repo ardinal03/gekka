@@ -14,7 +14,7 @@ import com.aex.gekka.domain.preset.CubeLutData
  * Full-screen OpenGL ES 3.2 viewfinder [GLSurfaceView] for Gekka:
  * - Preserves EGLContext across `onPause`/`onResume` (no shader recompilation stutter).
  * - Runs `RENDERMODE_WHEN_DIRTY` (1:1 camera frame pacing; 120Hz bursts during 3D flip).
- * - Applies true aspect-ratio center-crop matrices and feeds [EglRecordingSurface].
+ * - Applies true aspect-ratio center-crop matrices and feeds [com.aex.gekka.engine.video.EglRecordingSurface].
  */
 public class GekkaViewfinderSurface @JvmOverloads constructor(
     context: Context,

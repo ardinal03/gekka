@@ -22,7 +22,7 @@ class LiveLutVideoRecorderStateTest {
 
         recorder.recordingState.test {
             assertEquals(VideoRecordingState.Idle, awaitItem())
-            val (uri, stoppedCleanly) = recorder.stopRecording()
+            val [uri, stoppedCleanly] = recorder.stopRecording()
             assertNull(uri)
             assertFalse(stoppedCleanly)
             recorder.release()

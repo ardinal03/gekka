@@ -5,5 +5,5 @@
     public <init>(android.content.Context, android.util.AttributeSet);
 }
 -keep class com.aex.gekka.engine.di.** { *; }
--keep class * extends com.aex.gekka.domain.camera.CameraGateway { *; }
--keep class * extends com.aex.gekka.domain.video.VideoRecorderGateway { *; }
+-keep class * implements com.aex.gekka.domain.repository.CameraGateway { *; }
+-keep class * implements com.aex.gekka.domain.repository.VideoRecorderGateway { *; }
