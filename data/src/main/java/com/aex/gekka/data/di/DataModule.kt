@@ -25,85 +25,72 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import timber.log.Timber
 import java.io.File
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object DataModule {
+public object DataModule {
 
     @Provides
     @Singleton
-    fun provideGalleryPhotoReader(@ApplicationContext context: Context): GalleryPhotoReader =
+    public fun provideGalleryPhotoReader(@ApplicationContext context: Context): GalleryPhotoReader =
         GalleryPhotoReader(context.contentResolver)
 
     @Provides
     @Singleton
-    fun provideGekkaSettingsDataStore(
+    public fun providePresetRepository(
         @ApplicationContext context: Context,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): GekkaSettingsDataStore = GekkaSettingsDataStore.create(
-        context = context,
-        scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    )
+    ): PresetRepository {
+        val settingsDataStore = GekkaSettingsDataStore.create(
+            context = context,
+            scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+        )
+        return LocalPresetRepository(
+            rootDir = File(context.filesDir, Storage.PRESET_STORE_DIR),
+            settingsDataStore = settingsDataStore,
+            ioScope = CoroutineScope(
+                SupervisorJob() + ioDispatcher + CoroutineExceptionHandler { _, err ->
+                    Timber.e(err, "Uncaught exception in LocalPresetRepository ioScope")
+                }
+            ),
+            bundledLutOpener = { assetPath ->
+                runCatching { context.assets.open(assetPath) }.getOrNull()
+            }
+        )
+    }
 
     @Provides
     @Singleton
-    fun providePresetRepository(
+    public fun provideVideoTrimmer(
+        @ApplicationContext context: Context
+    ): VideoTrimmer = VideoTrimmer(context, MediaStoreSaver(context.contentResolver))
+
+    @Provides
+    @Singleton
+    public fun provideMediaRepository(
         @ApplicationContext context: Context,
-        settingsDataStore: GekkaSettingsDataStore,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): PresetRepository = LocalPresetRepository(
-        rootDir = File(context.filesDir, Storage.PRESET_STORE_DIR),
-        settingsDataStore = settingsDataStore,
-        ioScope = CoroutineScope(
-            SupervisorJob() + ioDispatcher + CoroutineExceptionHandler { _, _ -> }
-        ),
-        bundledLutOpener = { assetPath ->
-            runCatching { context.assets.open(assetPath) }.getOrNull()
-        }
-    )
-
-    @Provides
-    @Singleton
-    fun provideMediaStoreSaver(@ApplicationContext context: Context): MediaStoreSaver =
-        MediaStoreSaver(context.contentResolver)
-
-    @Provides
-    @Singleton
-    fun provideVideoFrameExtractor(
-        @ApplicationContext context: Context,
-        saver: MediaStoreSaver
-    ): VideoFrameExtractor = VideoFrameExtractor(context, saver)
-
-    @Provides
-    @Singleton
-    fun provideVideoTrimmer(
-        @ApplicationContext context: Context,
-        saver: MediaStoreSaver
-    ): VideoTrimmer = VideoTrimmer(context, saver)
-
-    @Provides
-    @Singleton
-    fun provideMediaRepository(
-        saver: MediaStoreSaver,
         reader: GalleryPhotoReader,
         bitmapGrader: BitmapGrader,
-        videoFrameExtractor: VideoFrameExtractor,
         videoTrimmer: VideoTrimmer,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): MediaRepository = AndroidMediaRepository(
-        saver = saver,
-        reader = reader,
-        bitmapGrader = bitmapGrader,
-        videoFrameExtractor = videoFrameExtractor,
-        videoTrimmer = videoTrimmer,
-        ioDispatcher = ioDispatcher
-    )
+    ): MediaRepository {
+        val saver = MediaStoreSaver(context.contentResolver)
+        return AndroidMediaRepository(
+            saver = saver,
+            reader = reader,
+            bitmapGrader = bitmapGrader,
+            videoFrameExtractor = VideoFrameExtractor(context, saver),
+            videoTrimmer = videoTrimmer,
+            ioDispatcher = ioDispatcher
+        )
+    }
 
     @Provides
     @Singleton
-    fun provideGalleryPreviewLoader(
+    public fun provideGalleryPreviewLoader(
         reader: GalleryPhotoReader,
         bitmapGrader: BitmapGrader,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
@@ -117,7 +104,7 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun providePresetThumbnailRenderer(
+    public fun providePresetThumbnailRenderer(
         bitmapGrader: BitmapGrader,
         presetRepository: PresetRepository,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,

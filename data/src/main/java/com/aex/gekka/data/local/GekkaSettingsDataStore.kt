@@ -32,7 +32,7 @@ import java.io.IOException
  * Jetpack DataStore Preferences adapter for Gekka [AppSettings].
  * Protected by [ReplaceFileCorruptionHandler] and provides atomic read-modify-write [update].
  */
-class GekkaSettingsDataStore(
+internal class GekkaSettingsDataStore(
     private val dataStore: DataStore<Preferences>
 ) {
     val settingsFlow: Flow<AppSettings> = dataStore.data

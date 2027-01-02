@@ -27,14 +27,14 @@ import kotlin.coroutines.resume
  * enabled (remuxing GOP-aligned segments without re-encoding when possible) and `MediaMetadataRetriever`
  * for lightweight timeline keyframe thumbnails.
  */
-class VideoTrimmer(
+public class VideoTrimmer internal constructor(
     context: Context,
     private val saver: MediaStoreSaver
 ) {
     private val appContext = context.applicationContext
 
     @OptIn(UnstableApi::class, ExperimentalApi::class)
-    suspend fun trimToGallery(
+    public suspend fun trimToGallery(
         sourceUri: Uri,
         startMs: Long,
         endMs: Long,
@@ -133,7 +133,7 @@ class VideoTrimmer(
      * Extracts [count] lightweight keyframe thumbnails (`<=160px`, `<120ms` total on 4K 60fps)
      * for the `VideoTrimSheet` timeline strip.
      */
-    fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
+    public fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
         val safeCount = count.coerceIn(2, 12)
         val safeDur = durationMs.coerceIn(500L, MAX_SAFE_TRIM_MS)
         val pfd = runCatching {
@@ -176,7 +176,7 @@ class VideoTrimmer(
         }
     }
 
-    companion object {
+    public companion object {
         private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
     }
 }

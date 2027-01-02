@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 /**
  * Privacy-safe camera EXIF subset (explicitly excludes all GPS/location tags).
  */
-data class SafeExifMetadata(
+internal data class SafeExifMetadata(
     val make: String? = null,
     val model: String? = null,
     val dateTimeOriginal: String? = null,
@@ -47,14 +47,14 @@ data class SafeExifMetadata(
  *   scoped `Bundle` query args (`IS_PENDING = 0`, `IS_TRASHED = 0`, `QUERY_ARG_LIMIT`).
  * - Decodes 50MP/200MP S25 Ultra photos safely without OOM spikes + full 8-way EXIF orientation.
  */
-class GalleryPhotoReader(private val contentResolver: ContentResolver) {
+public class GalleryPhotoReader(private val contentResolver: ContentResolver) {
 
     private data class IndexedGalleryItem(
         val dateAddedSec: Long,
         val item: GalleryPhotoItem
     )
 
-    fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> {
+    public fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> {
         val safeLimit = limit.coerceAtLeast(1)
         val images = queryAppOwnedImages(safeLimit)
         val videos = queryAppOwnedVideos(safeLimit)
@@ -215,11 +215,11 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         putInt(ContentResolver.QUERY_ARG_LIMIT, limit)
     }
 
-    fun deleteAppOwnedPhoto(uri: Uri): Boolean = runCatching {
+    public fun deleteAppOwnedPhoto(uri: Uri): Boolean = runCatching {
         contentResolver.delete(uri, null, null) > 0
     }.getOrDefault(false)
 
-    data class ExternalMediaInfo(
+    public data class ExternalMediaInfo(
         val isVideo: Boolean,
         val width: Int,
         val height: Int,
@@ -230,7 +230,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
      * Reads true MIME type (video vs image), upright pixel dimensions, and video duration for
      * external Photo Picker / Share URIs (including `content://media/picker/...` & WhatsApp URIs).
      */
-    fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo {
+    public fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo {
         val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
         val isVideo = mime.startsWith("video/", ignoreCase = true) ||
             uri.toString().contains("/video/", ignoreCase = true)
@@ -280,7 +280,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
      * Reads true upright pixel dimensions for external photos (EXIF-adjusted `inJustDecodeBounds`)
      * or videos (`MediaMetadataRetriever` rotation-adjusted) without allocating full bitmaps.
      */
-    fun readUprightDimensions(uri: Uri): Pair<Int, Int>? {
+    public fun readUprightDimensions(uri: Uri): Pair<Int, Int>? {
         val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
         if (mime.startsWith("video/", ignoreCase = true) ||
             uri.toString().contains("/video/", ignoreCase = true)
@@ -335,7 +335,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         }.getOrNull()
     }
 
-    fun readPhotoDateTakenMs(uri: Uri): Long? {
+    public fun readPhotoDateTakenMs(uri: Uri): Long? {
         val exifDate = runCatching {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val exif = ExifInterface(stream)
@@ -397,7 +397,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         return null
     }
 
-    fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
+    public fun decodeOrientedBitmap(uri: Uri, maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX): Bitmap? =
         runCatching {
             val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
             if (isVideoUri(uri)) {
@@ -460,11 +460,11 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         }.getOrNull()
     }
 
-    fun readSafeExifFromBytes(jpegBytes: ByteArray): SafeExifMetadata? = runCatching {
+    internal fun readSafeExifFromBytes(jpegBytes: ByteArray): SafeExifMetadata? = runCatching {
         extractSafeExif(ExifInterface(ByteArrayInputStream(jpegBytes)))
     }.getOrNull()
 
-    fun readSafeExifFromUri(uri: Uri): SafeExifMetadata? = runCatching {
+    internal fun readSafeExifFromUri(uri: Uri): SafeExifMetadata? = runCatching {
         contentResolver.openInputStream(uri)?.use { stream ->
             extractSafeExif(ExifInterface(stream))
         }
@@ -484,7 +484,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
         flash = exif.getAttribute(ExifInterface.TAG_FLASH)
     )
 
-    fun decodeOrientedBytes(
+    internal fun decodeOrientedBytes(
         jpegBytes: ByteArray,
         maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX,
         portraitTargetAspect: Float? = null
@@ -511,7 +511,7 @@ class GalleryPhotoReader(private val contentResolver: ContentResolver) {
             applyOrientationCropAndScale(raw, orientation, safeMaxEdge, portraitTargetAspect)
         }.getOrNull()
 
-    companion object {
+    public companion object {
         internal fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
             // Use a 15/16 (93.75%) floor so 50MP (8160x6120 -> 4080) uses sampleSize=2 and
             // 200MP (16320x12240 -> 4080) uses sampleSize=4 against maxEdgePx=4096, avoiding

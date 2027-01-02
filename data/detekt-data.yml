@@ -1,0 +1,21 @@
+# Data-specific strict Detekt rules layered on top of config/detekt/detekt.yml
+exceptions:
+  SwallowedException:
+    active: true
+    ignoredExceptionTypes:
+      - "InterruptedException"
+      - "NumberFormatException"
+      - "ParseException"
+      - "MalformedURLException"
+  TooGenericExceptionCaught:
+    active: true
+
+style:
+  ForbiddenComment:
+    active: true
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  SleepInsteadOfDelay:
+    active: true

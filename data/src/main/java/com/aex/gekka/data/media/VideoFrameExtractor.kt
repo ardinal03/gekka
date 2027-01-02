@@ -10,7 +10,7 @@ import timber.log.Timber
  * Single-responsibility helper extracting a full-resolution upright frame from a recorded MP4
  * at the user's chosen playback timestamp and saving it cleanly into `DCIM/Gekka/`.
  */
-class VideoFrameExtractor(
+internal class VideoFrameExtractor(
     context: Context,
     private val saver: MediaStoreSaver
 ) {

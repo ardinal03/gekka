@@ -25,7 +25,7 @@ import java.util.Locale
  * with ZERO broad storage permissions, validated `IS_PENDING` commits, `DATE_TAKEN` metadata,
  * and bounded filename length (ext4/f2fs `NAME_MAX` safe).
  */
-class MediaStoreSaver(private val contentResolver: ContentResolver) {
+internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
 
     fun hasEnoughStorageBytes(minBytes: Long): Boolean = runCatching {
         val stat = StatFs(Environment.getExternalStorageDirectory().path)

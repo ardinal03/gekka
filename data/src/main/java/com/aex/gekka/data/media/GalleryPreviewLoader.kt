@@ -16,23 +16,23 @@ import kotlinx.coroutines.withContext
  * Decodes fast downsampled (`<= 1280px`) EXIF-oriented previews and renders GPU-graded bitmaps
  * (+ optional Leica Signature Frame) for the in-app Gallery Re-Preset Editor.
  */
-class GalleryPreviewLoader(
+public class GalleryPreviewLoader(
     private val reader: GalleryPhotoReader,
     private val bitmapGrader: BitmapGrader,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
-    suspend fun loadOriginalPreview(sourceUri: MediaUri, maxEdgePx: Int = PREVIEW_MAX_EDGE): Bitmap? =
+    public suspend fun loadOriginalPreview(sourceUri: MediaUri, maxEdgePx: Int = PREVIEW_MAX_EDGE): Bitmap? =
         withContext(ioDispatcher) {
             reader.decodeOrientedBitmap(sourceUri.value.toUri(), maxEdgePx)
         }
 
-    suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
+    public suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
         withContext(ioDispatcher) {
             reader.readPhotoDateTakenMs(sourceUri.value.toUri())
         }
 
-    suspend fun renderGradedPreview(
+    public suspend fun renderGradedPreview(
         original: Bitmap,
         grade: ResolvedShaderGrade,
         lutData: CubeLutData?,
@@ -99,7 +99,7 @@ class GalleryPreviewLoader(
         }.getOrNull()
     }
 
-    companion object {
+    public companion object {
         private const val PREVIEW_MAX_EDGE = 1280
     }
 }

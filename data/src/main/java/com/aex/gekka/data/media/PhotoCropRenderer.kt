@@ -13,7 +13,7 @@ import com.aex.gekka.domain.model.PhotoCropTransform
  * orientation-aware aspect ratio center-cropping identically for both Photo Editor preview
  * and full-resolution export.
  */
-object PhotoCropRenderer {
+internal object PhotoCropRenderer {
 
     fun applyIfNeeded(source: Bitmap, transform: PhotoCropTransform): Bitmap {
         val normalized = transform.normalized()

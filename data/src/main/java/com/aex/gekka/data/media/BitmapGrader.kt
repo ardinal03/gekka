@@ -7,6 +7,6 @@ import com.aex.gekka.domain.preset.CubeLutData
 /**
  * Decoupled callback injected by the Composition Root (`:app/di`) so `:data` never depends on `:engine`.
  */
-fun interface BitmapGrader {
-    fun grade(source: Bitmap, grade: ResolvedShaderGrade, lutData: CubeLutData?): Bitmap
+public fun interface BitmapGrader {
+    public fun grade(source: Bitmap, grade: ResolvedShaderGrade, lutData: CubeLutData?): Bitmap
 }

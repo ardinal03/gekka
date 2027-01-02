@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * - Reference-counts shared `.cube` LUT files before deletion.
  * - Guards all disk writes against `IOException` / storage-full crashes.
  */
-class LocalPresetRepository(
+internal class LocalPresetRepository(
     rootDir: File,
     private val settingsDataStore: GekkaSettingsDataStore = GekkaSettingsDataStore.createForFile(
         File(rootDir, Storage.SETTINGS_DATASTORE_FILE)

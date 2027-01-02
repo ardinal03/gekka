@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 /**
  * Concrete Android implementation of `:domain`'s [MediaRepository].
  */
-class AndroidMediaRepository(
+internal class AndroidMediaRepository(
     private val saver: MediaStoreSaver,
     private val reader: GalleryPhotoReader,
     private val bitmapGrader: BitmapGrader,

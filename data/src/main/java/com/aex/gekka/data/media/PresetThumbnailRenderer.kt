@@ -23,7 +23,7 @@ import kotlin.math.min
  * Generates compact (`144×144` sRGB) GPU-graded visual thumbnails for preset cards in both
  * Camera `LookDrawer` (1-shot viewfinder snapshot) and Photo Editor (`EditorPresetPane`).
  */
-class PresetThumbnailRenderer(
+public class PresetThumbnailRenderer(
     private val bitmapGrader: BitmapGrader,
     private val presetRepository: PresetRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -32,7 +32,7 @@ class PresetThumbnailRenderer(
     /**
      * Center-crops and scales any source photo or GPU frame into a crisp square sRGB seed bitmap.
      */
-    fun createSquareSeed(
+    public fun createSquareSeed(
         source: Bitmap,
         edgePx: Int = Storage.PRESET_THUMB_EDGE_PX
     ): Bitmap? {
@@ -64,7 +64,7 @@ class PresetThumbnailRenderer(
      * Grades a batch of presets against [seed] sequentially on a background thread using the
      * shared GPU shader pipeline + RAM-cached 3D `.cube` LUTs.
      */
-    suspend fun renderThumbnails(
+    public suspend fun renderThumbnails(
         seed: Bitmap,
         presets: List<CameraPreset>
     ): Map<String, Bitmap> = withContext(defaultDispatcher) {

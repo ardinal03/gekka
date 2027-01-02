@@ -12,12 +12,12 @@ import kotlin.math.min
  * phosphor outer halo, amber body, and warm-gold LED core at the upright bottom-right corner.
  * Applied strictly BEFORE [SignatureFrameRenderer] so Date Stamp & Signature Frame stay independent.
  */
-object DateStampRenderer {
+public object DateStampRenderer {
 
     @Volatile
-    var customDateTypeface: Typeface? = null
+    public var customDateTypeface: Typeface? = null
 
-    fun applyIfEnabled(source: Bitmap, dateStampText: String?): Bitmap {
+    public fun applyIfEnabled(source: Bitmap, dateStampText: String?): Bitmap {
         if (source.isRecycled) return source
         val text = dateStampText?.trim()?.takeIf { it.isNotEmpty() } ?: return source
         val mutable = source.copy(Bitmap.Config.ARGB_8888, true) ?: return source
