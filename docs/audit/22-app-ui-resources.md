@@ -1,0 +1,26 @@
+# Audit Slice 22: `app-ui-resources`
+
+## 1. Ringkasan Slice & Acuan Dependency Phase 0
+- **Modul / Package**: `app/src/main/java/com/aex/gekka/ui/resources` (1 file: `GekkaStringMapper.kt`) + `app/src/main/res/` (`values/strings.xml`, `values-in/strings.xml`, `values/themes.xml`, `values/colors.xml`, `xml/data_extraction_rules.xml`, `xml/locales_config.xml`, `xml/shortcuts.xml`, `drawable*/`, `mipmap*/`)
+- **Acuan Phase 0**: `01-deps-gradle-toolchain.md` (`minSdk 31`, `targetSdk 37`, offline-first), `03-deps-runtime-storage-di.md` (`DataStore` persistence & backup/D2D extraction safety).
+
+## 2. Daftar Temuan
+| ID | Severity | Lokasi | Kategori | Dampak | Rekomendasi Hardening / Integrasi Library |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `22-01` | High | `data_extraction_rules.xml:10` (`PermissionStateHelper.kt:36-50,92-97`) | Data Extraction / Privacy & Permission State | `<device-transfer>` menyertakan seluruh direktori `datastore/` (`<include domain="file" path="datastore/" />`), sehingga `gekka_permissions.preferences_pb` ikut terbawa ke perangkat baru. Setelah transfer, `CAMERA` belum granted di OS tetapi `wasRequested == true` dan `shouldShowRequestPermissionRationale == false`, membuat `isPermanentlyDenied()` bernilai `true` dan mengunci pengguna di gate Android Settings saat peluncuran pertama (`CameraPermissionGate.kt:68,79`). | Batasi `<device-transfer>` hanya ke `<include domain="file" path="datastore/gekka_settings.preferences_pb" />` (atau tambahkan `<exclude domain="file" path="datastore/gekka_permissions.preferences_pb" />`). |
+| `22-02` | Medium | `drawable-nodpi/ic_splash_logo.webp`, `values/themes.xml:21-25` | Memory / Cold-Start Asset Sizing | `ic_splash_logo.webp` (`1024x1024`, `176 KB`) di `drawable-nodpi` memicu alokasi bitmap `~4.0 MB` ARGB_8888 saat cold start untuk `Theme.SplashScreen`, padahal konten non-transparannya hanya beradius `304px` dan `ic_launcher_monochrome.xml` sudah tersedia dalam format `<vector>`. | Konversi ikon splash ke `<vector>` drawable ringan (atau perkecil aset raster ke `432x432`/`576x576`) untuk memangkas alokasi cold-start dan ukuran APK. |
+| `22-03` | Low | `xml/data_extraction_rules.xml:4-7` | Privacy / Backup Exclusion | `<cloud-backup>` baru mengecualikan `file` dan `sharedpref`; `database`, `external`, dan `root` belum dieksklusi secara eksplisit sebagai *defense-in-depth* Android 12+. | Tambahkan `<exclude domain="database" path="." />`, `<exclude domain="external" path="." />`, dan `<exclude domain="root" path="." />` di `<cloud-backup>`. |
+| `22-04` | Low | `values/themes.xml:3-8` | Theme / Edge-to-Edge Window Chrome | `Theme.Gekka` tidak menyetel `android:statusBarColor`, `android:navigationBarColor` (`@android:color/transparent`), atau `android:colorAccent` (`#E5A93B`), sehingga frame pre-Compose atau widget sistem jatuh ke warna default Material. | Tambahkan atribut transparan untuk system bars dan `android:colorAccent` `#E5A93B` pada `Theme.Gekka`. |
+| `22-05` | Low | `values-in/strings.xml:319`, `values/strings.xml` | Localization / Shortcut Label & Copy Parity | `shortcut_video_short` di `values-in` adalah `"Rekam Video"` (11 karakter, di atas batas anjuran `<= 10` karakter shortcut launcher), terdapat sedikit variasi copy (`COLLECTION & LAB` vs `KOLEKSI & LANJUTAN`, `feedback_lut_imported`), serta atribut `formatted="false"` yang tidak terpakai pada `permission_camera_*`. | Persingkat `shortcut_video_short` menjadi `"Video"` / `"Rekam"`, selaraskan copy EN/ID bila perlu, dan hapus `formatted="false"` yang redundan. |
+| `22-06` | Low | `GekkaStringMapper.kt:117-125` | Localization / Preset Tagline Fallback | Untuk preset non-bawaan dengan `taglineId` non-blank, `presetTagline()` mengembalikan string tersebut apa adanya; jika preset hasil migrasi menyimpan teks mentah satu bahasa di `taglineId`, pergantian locale tidak memengaruhi tagline. | Pastikan preset kustom mengosongkan `taglineId` (fallback ke `R.string.tagline_custom_default`) atau hanya menyimpan input pengguna. |
+
+## 3. Baseline Terverifikasi Baik
+- **Paritas EN/ID 100%**: Seluruh 306 `<string>` dan 1 `<plurals>` (`cd_custom_preset_count`) cocok 1:1 antara `values/strings.xml` dan `values-in/strings.xml` dengan format specifier identik (`%1$s`, `%1$d`, `%3$.1f`, dll.) dan aturan plural CLDR yang benar; nol hardcoded user-facing string di `GekkaStringMapper.kt`.
+- **Keamanan `shortcuts.xml`**: Shortcut `edit_photo` (`ShareEntryActivity`) dan `record_video` (`MainActivity`) memakai `targetPackage="com.aex.gekka"` dan `targetClass` eksplisit; `ShareEntryActivity.kt:112` menolak skema `file://` dan hanya menerima `content://` dengan `FLAG_GRANT_READ_URI_PERMISSION`.
+- **Adaptive Icons & Locales**: `locales_config.xml` mendeklarasikan `en` dan `id`; ikon adaptif (`mipmap-anydpi/ic_launcher*.xml`) berada aman di dalam safe-zone `66dp`.
+
+## 4. Catatan Library / Integrasi
+- Tidak ada kebutuhan library baru untuk slice resources; `Theme.SplashScreen` (`core-splashscreen:1.2.0`) dan `AppCompatDelegate`/per-app language (`locales_config.xml`) selaras dengan konfigurasi `minSdk 31` / `targetSdk 37`.
+
+## 5. Rencana Verifikasi
+- Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`
