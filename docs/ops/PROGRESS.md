@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: Hardening Batch 0: added wajib libs, scaffolded :baselineprofile, enabled app/domain warningsAsErrors + app lint + R8 Timber strip + wrapper sha256; verify --full PASS.
 - **2027-01-02**: Audit docs 30-33 added (hardening roadmap, wajib library spec, test matrix, 224-finding tracker) & linked in 00-INDEX
 - **2027-01-02**: Disabled explicitApi() in :data and :engine, stripped redundant public modifiers across 16 Kotlin files, updated horizontal docs, and verified with verify.sh --full.
 - **2027-01-02**: Removed redundant params in AndroidMediaRepository, GalleryMediaStoreQueries, and PresetCatalogDiskStore; cleaned up dead code/warnings in :data and :engine; verify.sh --full green.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-02**: Phase 5 (refactor/testing-static-analysis): migrated runBlocking->runTest+StandardTestDispatcher, added Compose/Hilt androidTest & module tests, configured Detekt+ktlint+.editorconfig+app/lint.xml.
 - **2027-01-01**: Phase 4 (`refactor/decompose-god-classes`): decomposed `GekkaViewfinderSurface`, `CameraEngine`, `CameraViewModel`, `GalleryEditorViewModel`, `CameraScreen`; sliced `CameraUiState`; `SavedStateHandle`, `onTrimMemory()`, `PredictiveBackHandler`.
 - **2027-01-01**: Phase 3 (`refactor/modern-libraries`): `kotlinx.serialization`, Media3 (`ExoPlayer`+`Transformer`), offline Coil 3, `GekkaIcons`, `collectAsStateWithLifecycle`, `derivedStateOf`, `ImmutableList`/`@Stable`, `profileinstaller`, Turbine.
-- **2027-01-01**: Phase 2 (refactor/error-handling-logging): Timber+LeakCanary+StrictMode (debug), SafeCatch CancellationException guard, logged 90+ silent catches, PermissionStateHelper DataStore migration, fixed !! & Thread.sleep.

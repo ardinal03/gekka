@@ -28,8 +28,8 @@ Key yang sudah ada (`kotlinx-collections-immutable`, `turbine`, `androidx-media3
 ```toml
 [versions]
 robolectric = "4.14.1"
-baselineprofile = "1.3.3" # selaraskan dengan versi kompatibel AGP 9.5.3 saat Batch 0
-benchmarkMacro = "1.3.3"
+baselineprofile = "1.5.0" # selaraskan dengan versi kompatibel AGP 9.5.3 saat Batch 0
+benchmarkMacro = "1.5.0"
 
 [libraries]
 coil-video = { group = "io.coil-kt.coil3", name = "coil-video", version.ref = "coil" }

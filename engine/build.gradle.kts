@@ -34,6 +34,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -53,6 +54,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.media3.effect)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.timber)
     implementation(libs.hilt.android)
@@ -61,4 +63,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
 }

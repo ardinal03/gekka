@@ -9,7 +9,7 @@
 
 | Fase | Slice | Dokumen Audit | Critical | High | Medium | Low | Total | Status Batch |
 | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **0** | `01` | [01-deps-gradle-toolchain.md](./01-deps-gradle-toolchain.md) | 0 | 2 | 2 | 2 | 6 | Batch 0 — Pending |
+| **0** | `01` | [01-deps-gradle-toolchain.md](./01-deps-gradle-toolchain.md) | 0 | 2 | 2 | 2 | 6 | Batch 0 — Done (01-03/01-04 deferred) |
 | **0** | `02` | [02-deps-media-imaging.md](./02-deps-media-imaging.md) | 0 | 2 | 2 | 1 | 5 | Batch 0/2/5 — Pending |
 | **0** | `03` | [03-deps-runtime-storage-di.md](./03-deps-runtime-storage-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 0/4 — Pending |
 | **1** | `04`–`12` | `:domain` (`04-domain-model.md` .. `12-domain-usecase.md`) | 0 | 6 | 20 | 13 | 39 | Batch 1 — Pending |
@@ -30,15 +30,15 @@
 | **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
 | **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
 | **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **0 / 6 Batch** |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **1 / 6 Batch** |
 
 ---
 
 ## 2. Checklist Critical (2) & High (56) per Batch Eksekusi
 
 ### Batch 0 — Build, Toolchain & Katalog Dependensi (`01`–`03`)
-- [ ] **01-01** (`High`) — `app/build.gradle.kts`, `domain/build.gradle.kts`: aktifkan `allWarningsAsErrors.set(true)` & blok `lint` `:app`.
-- [ ] **01-02** (`High`) — `app/proguard-rules.pro`: tambahkan `-assumenosideeffects` untuk menghapus `Timber.v/d/i` di release.
+- [x] **01-01** (`High`) — `app/build.gradle.kts`, `domain/build.gradle.kts`: aktifkan `allWarningsAsErrors.set(true)` & blok `lint` `:app`.
+- [x] **01-02** (`High`) — `app/proguard-rules.pro`: tambahkan `-assumenosideeffects` untuk menghapus `Timber.v/d/i` di release.
 - [ ] **02-01** (`High`) — `GalleryVideoPlayerController.kt`, `VideoTrimmer.kt`: perbaiki audio focus Media3 (`handleAudioFocus = true`) & kebersihan log `Uri`.
 - [ ] **02-02** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
 - [ ] **03-01** (`High`) — `PermissionStateHelper.kt`: tambah `ReplaceFileCorruptionHandler` dan migrasikan store ke `:data`.
