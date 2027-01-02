@@ -55,7 +55,7 @@ class ShaderSourcesTest {
         assertTrue(extract2d.contains("sampler2D uInputTex"))
         assertTrue(ShaderSources.HALATION_BLUR_FRAGMENT_SHADER.contains(ShaderUniforms.BLUR_DIRECTION))
 
-        val (bw, bh) = HalationBloomPass.computeBloomSize(4000, 3000)
+        val [bw, bh] = HalationBloomPass.computeBloomSize(4000, 3000)
         assertTrue(bw in 48..256 && bh in 48..256)
     }
 }

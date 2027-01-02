@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: Engine audit & hardening: SRP split 5 >400L files, strict -Werror/explicitApi/lint/detekt, fixed thread/EGL/RAW/video/shutter races, added androidx.annotation & Turbine tests
 - **2027-01-02**: Phase 5 (refactor/testing-static-analysis): migrated runBlocking->runTest+StandardTestDispatcher, added Compose/Hilt androidTest & module tests, configured Detekt+ktlint+.editorconfig+app/lint.xml.
 - **2027-01-01**: Phase 4 (`refactor/decompose-god-classes`): decomposed `GekkaViewfinderSurface`, `CameraEngine`, `CameraViewModel`, `GalleryEditorViewModel`, `CameraScreen`; sliced `CameraUiState`; `SavedStateHandle`, `onTrimMemory()`, `PredictiveBackHandler`.
 - **2027-01-01**: Phase 3 (`refactor/modern-libraries`): `kotlinx.serialization`, Media3 (`ExoPlayer`+`Transformer`), offline Coil 3, `GekkaIcons`, `collectAsStateWithLifecycle`, `derivedStateOf`, `ImmutableList`/`@Stable`, `profileinstaller`, Turbine.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-01**: Upgraded **Token-Efficient Workflow v2 (`ADR-035`)**: Direct-only `--for`, `max_bytes` caps, `outline.sh` (`>400 L` w/ `"""` skip), `verify.sh` (SARIF 0-warn gate), `--brief` & `--append-progress`.
 - **2026-12-31**: Completed **21-bug E2E regression fix (`ADR-034`)**: `GekkaWindowInsets`, dialog height fix, conflated Editor pump + `isNeutralIdentity` fast-path, `VideoTrimSheet` drag/scrubber fixes, `nudgeFrameDrain` & `CameraEngine` race fixes.
 - **2026-12-31**: Completed **35-item newbie UI/UX sweep (`ADR-033`)**: persisted permission state, honest Video Mic & `Interrupted` MP4 save, `bottomHudInsetDp` framing, `Adjust` preset-switch preservation, pause-on-drag trim, `48dp` sliders.
-- **2026-12-31**: Upgraded **Adaptive Gecko-Iris Aperture Lens icon (`ADR-032`)**: high-DPI `mipmap-*` foreground WebPs (`62dp` safe halo), satin obsidian gradient background, 6-blade monochrome & SplashScreen wiring.
