@@ -2,7 +2,6 @@ package com.aex.gekka.domain.usecase
 
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.ColorGradeParams
-import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SimpleTweak

@@ -35,13 +35,17 @@ class PhotoCropTransformTest {
     @Test
     fun `center crop respects source orientation for landscape and portrait photos`() {
         // Landscape 4000x3000 cropped to 1:1 -> 3000x3000
-        assertEquals(3000 to 3000, PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_1_1))
+        val actual1x1 = PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_1_1)
+        assertEquals(3000 to 3000, actual1x1)
         // Landscape 4000x3000 cropped to 16:9 -> 4000x2250
-        assertEquals(4000 to 2250, PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_16_9))
+        val actualLandscape16x9 = PhotoCropTransform.computeCenterCropBounds(4000, 3000, EditorCropAspect.RATIO_16_9)
+        assertEquals(4000 to 2250, actualLandscape16x9)
         // Portrait 3000x4000 cropped to 16:9 -> 2250x4000
-        assertEquals(2250 to 4000, PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.RATIO_16_9))
+        val actualPortrait16x9 = PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.RATIO_16_9)
+        assertEquals(2250 to 4000, actualPortrait16x9)
         // Original keeps exact dimensions
-        assertEquals(3000 to 4000, PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.ORIGINAL))
+        val actualOriginal = PhotoCropTransform.computeCenterCropBounds(3000, 4000, EditorCropAspect.ORIGINAL)
+        assertEquals(3000 to 4000, actualOriginal)
     }
 
     @Test

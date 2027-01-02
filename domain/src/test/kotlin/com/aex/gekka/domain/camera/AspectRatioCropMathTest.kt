@@ -35,14 +35,11 @@ class AspectRatioCropMathTest {
 
     @Test
     fun `returns identity scale when aspect ratios match or dimensions invalid`() {
-        assertEquals(
-            CenterCropScale(1f, 1f),
-            AspectRatioCropMath.computeCenterCropScale(1080, 1920, 720, 1280)
-        )
-        assertEquals(
-            CenterCropScale(1f, 1f),
-            AspectRatioCropMath.computeCenterCropScale(0, 1920, 1080, 1920)
-        )
+        val actualMatch = AspectRatioCropMath.computeCenterCropScale(1080, 1920, 720, 1280)
+        assertEquals(CenterCropScale(1f, 1f), actualMatch)
+
+        val actualInvalid = AspectRatioCropMath.computeCenterCropScale(0, 1920, 1080, 1920)
+        assertEquals(CenterCropScale(1f, 1f), actualInvalid)
     }
 
     @Test
@@ -64,34 +61,22 @@ class AspectRatioCropMathTest {
     @Test
     fun `center crops still photos to 9x16, 1x1, and inverted landscape 16x9 cleanly`() {
         // Portrait 3:4 (3000x4000) -> 3:4 identity
-        assertEquals(
-            PixelCropRect(0, 0, 3000, 4000),
-            AspectRatioCropMath.computeStillCropRect(3000, 4000, 3f / 4f)
-        )
+        val actual3x4 = AspectRatioCropMath.computeStillCropRect(3000, 4000, 3f / 4f)
+        assertEquals(PixelCropRect(0, 0, 3000, 4000), actual3x4)
         // Portrait 3:4 (3000x4000) -> 1:1 square (3000x3000 centered)
-        assertEquals(
-            PixelCropRect(0, 500, 3000, 3000),
-            AspectRatioCropMath.computeStillCropRect(3000, 4000, 1f)
-        )
+        val actual1x1 = AspectRatioCropMath.computeStillCropRect(3000, 4000, 1f)
+        assertEquals(PixelCropRect(0, 500, 3000, 3000), actual1x1)
         // Portrait 3:4 (3000x4000) -> 9:16 (2250x4000 centered)
-        assertEquals(
-            PixelCropRect(375, 0, 2250, 4000),
-            AspectRatioCropMath.computeStillCropRect(3000, 4000, 9f / 16f)
-        )
+        val actual9x16 = AspectRatioCropMath.computeStillCropRect(3000, 4000, 9f / 16f)
+        assertEquals(PixelCropRect(375, 0, 2250, 4000), actual9x16)
         // Landscape 4:3 (4000x3000) with 9:16 portrait target -> natural 16:9 landscape (4000x2250)
-        assertEquals(
-            PixelCropRect(0, 375, 4000, 2250),
-            AspectRatioCropMath.computeStillCropRect(4000, 3000, 9f / 16f)
-        )
+        val actualLandscape16x9 = AspectRatioCropMath.computeStillCropRect(4000, 3000, 9f / 16f)
+        assertEquals(PixelCropRect(0, 375, 4000, 2250), actualLandscape16x9)
         // Portrait 3:4 (3000x4000) -> 3:2 film ratio (2666x4000 centered)
-        assertEquals(
-            PixelCropRect(167, 0, 2666, 4000),
-            AspectRatioCropMath.computeStillCropRect(3000, 4000, 2f / 3f)
-        )
+        val actual2x3 = AspectRatioCropMath.computeStillCropRect(3000, 4000, 2f / 3f)
+        assertEquals(PixelCropRect(167, 0, 2666, 4000), actual2x3)
         // Landscape 4:3 (4000x3000) with 2:3 portrait target -> natural 3:2 landscape (4000x2666)
-        assertEquals(
-            PixelCropRect(0, 167, 4000, 2666),
-            AspectRatioCropMath.computeStillCropRect(4000, 3000, 2f / 3f)
-        )
+        val actualLandscape3x2 = AspectRatioCropMath.computeStillCropRect(4000, 3000, 2f / 3f)
+        assertEquals(PixelCropRect(0, 167, 4000, 2666), actualLandscape3x2)
     }
 }

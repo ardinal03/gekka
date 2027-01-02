@@ -52,6 +52,7 @@ class BackgroundDevelopQueue(
     )
     val results: SharedFlow<DevelopResult> = _results.asSharedFlow()
 
+    @Suppress("UnnecessaryOptInAnnotation")
     @OptIn(DelicateCoroutinesApi::class)
     fun tryEnqueue(developBlock: suspend () -> MediaUri?): Boolean {
         synchronized(countLock) {
