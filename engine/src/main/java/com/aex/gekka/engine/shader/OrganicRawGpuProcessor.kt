@@ -10,8 +10,10 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES30
+import androidx.annotation.GuardedBy
 import androidx.core.graphics.createBitmap
 import com.aex.gekka.engine.camera.RawSensorMetadata
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -30,6 +32,7 @@ internal data class RawFrameBuffer(
  */
 internal class OrganicRawGpuProcessor {
 
+    @GuardedBy("lock")
     private val lock = Any()
 
     fun developToJpegBytes(
@@ -39,11 +42,9 @@ internal class OrganicRawGpuProcessor {
         require(frames.isNotEmpty()) { "At least one RAW frame is required." }
         val width = frames.first().width
         val height = frames.first().height
+        require(width > 0 && height > 0) { "Invalid RAW frame dimensions: ${width}x${height}." }
 
-        val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        check(display != EGL14.EGL_NO_DISPLAY) { "EGL display unavailable." }
-        val version = IntArray(2)
-        EGL14.eglInitialize(display, version, 0, version, 1)
+        val display = HeadlessEglDisplay.acquireInitializedDisplay()
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -64,21 +65,39 @@ internal class OrganicRawGpuProcessor {
                 intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE),
                 0
             )
+            check(context != EGL14.EGL_NO_CONTEXT) {
+                "Failed to create ES3 EGLContext (err=0x${EGL14.eglGetError().toString(16)})."
+            }
             surface = EGL14.eglCreatePbufferSurface(
                 display,
                 config,
                 intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE),
                 0
             )
-            check(EGL14.eglMakeCurrent(display, surface, surface, context)) { "eglMakeCurrent failed." }
+            check(surface != EGL14.EGL_NO_SURFACE) {
+                "Failed to create 1x1 EGL pbuffer surface (err=0x${EGL14.eglGetError().toString(16)})."
+            }
+            check(EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                "eglMakeCurrent failed (err=0x${EGL14.eglGetError().toString(16)})."
+            }
             madeCurrent = true
 
+            val maxTexSize = IntArray(1)
+            GLES30.glGetIntegerv(GLES30.GL_MAX_TEXTURE_SIZE, maxTexSize, 0)
+            check(maxTexSize[0] <= 0 || (width <= maxTexSize[0] && height <= maxTexSize[0])) {
+                "RAW frame ${width}x${height} exceeds GPU GL_MAX_TEXTURE_SIZE (${maxTexSize[0]})."
+            }
+
+            GLES30.glGetError()
             mergeProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.RAW_MERGE_FRAGMENT_SHADER)
             devProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.RAW_DEVELOP_FRAGMENT_SHADER)
             denoiseProg = compileProgram(OrganicRawShaders.FULLSCREEN_VERTEX_SHADER, OrganicRawShaders.CHROMA_DENOISE_FRAGMENT_SHADER)
 
             GLES30.glGenTextures(texIds.size, texIds, 0)
             GLES30.glGenFramebuffers(fboIds.size, fboIds, 0)
+            check(texIds.all { it != 0 } && fboIds.all { it != 0 }) {
+                "Failed to allocate RAW GPU textures/FBOs."
+            }
 
             val refRawTex = texIds[0]
             val candRawTex = texIds[1]
@@ -172,15 +191,19 @@ internal class OrganicRawGpuProcessor {
             pixels.rewind()
 
             val rawBitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.SRGB))
-            rawBitmap.copyPixelsFromBuffer(pixels)
-
-            val upright = rotateBitmapIfNeeded(rawBitmap, metadata.jpegOrientationDegrees)
-            if (upright !== rawBitmap) rawBitmap.recycle()
-
-            val out = ByteArrayOutputStream(width * height / 3)
-            upright.compress(Bitmap.CompressFormat.JPEG, 96, out)
-            upright.recycle()
-            out.toByteArray()
+            var upright: Bitmap? = null
+            try {
+                rawBitmap.copyPixelsFromBuffer(pixels)
+                upright = rotateBitmapIfNeeded(rawBitmap, metadata.jpegOrientationDegrees)
+                val out = ByteArrayOutputStream(width * height / 3)
+                upright.compress(Bitmap.CompressFormat.JPEG, 96, out)
+                out.toByteArray()
+            } finally {
+                if (upright != null && upright !== rawBitmap) {
+                    upright.recycle()
+                }
+                rawBitmap.recycle()
+            }
         } finally {
             if (madeCurrent) {
                 if (mergeProg != 0) GLES30.glDeleteProgram(mergeProg)
@@ -192,7 +215,6 @@ internal class OrganicRawGpuProcessor {
             }
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
         }
     }
 
@@ -215,15 +237,13 @@ internal class OrganicRawGpuProcessor {
     private fun raw16ToFloatBuffer(buf: ByteBuffer, count: Int, whiteLevel: Float): FloatBuffer {
         buf.rewind()
         val shortBuf = buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        val floats = FloatArray(count)
+        val outFloatBuf = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         val invWhite = 1.0f / whiteLevel.coerceAtLeast(1f)
         for (i in 0 until count) {
-            floats[i] = (shortBuf.get(i).toInt() and 0xFFFF) * invWhite
+            outFloatBuf.put((shortBuf.get(i).toInt() and 0xFFFF) * invWhite)
         }
-        return ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
-            put(floats)
-            rewind()
-        }
+        outFloatBuf.rewind()
+        return outFloatBuf
     }
 
     private fun uploadLscTexture(texId: Int, meta: RawSensorMetadata) {
@@ -263,6 +283,10 @@ internal class OrganicRawGpuProcessor {
     private fun bindFbo(fboId: Int, texId: Int, w: Int, h: Int) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texId, 0)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        check(status == GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            "RAW GPU FBO incomplete (status=0x${status.toString(16)})"
+        }
         GLES30.glViewport(0, 0, w, h)
     }
 
@@ -289,18 +313,36 @@ internal class OrganicRawGpuProcessor {
         val vs = compileShader(GLES30.GL_VERTEX_SHADER, vsSrc)
         val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fsSrc)
         val prog = GLES30.glCreateProgram()
+        check(prog != 0) { "glCreateProgram failed." }
         GLES30.glAttachShader(prog, vs)
         GLES30.glAttachShader(prog, fs)
         GLES30.glLinkProgram(prog)
         GLES30.glDeleteShader(vs)
         GLES30.glDeleteShader(fs)
+        val linked = IntArray(1)
+        GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, linked, 0)
+        if (linked[0] == 0) {
+            val info = GLES30.glGetProgramInfoLog(prog)
+            GLES30.glDeleteProgram(prog)
+            Timber.e("RAW shader program link failed: %s", info)
+            error("RAW shader program link failed: $info")
+        }
         return prog
     }
 
     private fun compileShader(type: Int, src: String): Int {
         val shader = GLES30.glCreateShader(type)
+        check(shader != 0) { "glCreateShader failed for type $type." }
         GLES30.glShaderSource(shader, src)
         GLES30.glCompileShader(shader)
+        val compiled = IntArray(1)
+        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, compiled, 0)
+        if (compiled[0] == 0) {
+            val info = GLES30.glGetShaderInfoLog(shader)
+            GLES30.glDeleteShader(shader)
+            Timber.e("RAW shader compile failed: %s", info)
+            error("RAW shader compile failed: $info")
+        }
         return shader
     }
 

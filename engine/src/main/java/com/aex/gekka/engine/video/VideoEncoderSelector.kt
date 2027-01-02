@@ -4,6 +4,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
+import timber.log.Timber
 
 internal data class SelectedVideoProfile(
     val width: Int,
@@ -102,6 +103,8 @@ internal object VideoEncoderSelector {
                 }.getOrNull()
             }
             .toList()
+    }.onFailure { err ->
+        Timber.w(err, "Failed to query hardware AVC codec capabilities")
     }.getOrDefault(emptyList())
 
     private fun normalizeRightAngle(degrees: Int): Int {

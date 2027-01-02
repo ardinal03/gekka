@@ -11,6 +11,7 @@ import android.opengl.EGLSurface
 import android.opengl.GLES30
 import android.opengl.GLUtils
 import android.opengl.Matrix
+import androidx.annotation.GuardedBy
 import androidx.core.graphics.createBitmap
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.preset.CubeLutData
@@ -25,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 public class OffscreenBitmapProcessor {
 
+    @GuardedBy("renderLock")
     private val renderLock = Any()
 
     public fun render(
@@ -45,9 +47,7 @@ public class OffscreenBitmapProcessor {
         val width = uploadBitmap.width.coerceAtLeast(1)
         val height = uploadBitmap.height.coerceAtLeast(1)
 
-        val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        check(display != EGL14.EGL_NO_DISPLAY) { "EGL display is unavailable." }
-        ensureDisplayInitialized(display)
+        val display = HeadlessEglDisplay.acquireInitializedDisplay()
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -229,18 +229,5 @@ public class OffscreenBitmapProcessor {
         val numConfigs = IntArray(1)
         val ok = EGL14.eglChooseConfig(display, configAttribs, 0, configs, 0, 1, numConfigs, 0)
         return if (ok && numConfigs[0] > 0) configs[0] else null
-    }
-
-    private companion object {
-        private val displayInitialized = AtomicBoolean(false)
-
-        private fun ensureDisplayInitialized(display: EGLDisplay) {
-            if (displayInitialized.get()) return
-            val version = IntArray(2)
-            check(EGL14.eglInitialize(display, version, 0, version, 1)) {
-                "Failed to initialize EGL14 display."
-            }
-            displayInitialized.set(true)
-        }
     }
 }

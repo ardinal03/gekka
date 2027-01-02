@@ -1,5 +1,6 @@
 package com.aex.gekka.engine.camera
 
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraExtensionSession
@@ -48,7 +49,7 @@ internal class StillJpegCaptureRunner(
                     val stale = reader.acquireNextImage() ?: break
                     stale.close()
                 }
-            } catch (e: Exception) {
+            } catch (e: IllegalStateException) {
                 Timber.d(e, "Best-effort stale frame drain")
             }
 
@@ -250,7 +251,9 @@ internal class StillJpegCaptureRunner(
                 )
             }
             stdSession.capture(builder.build(), null, localHandler)
-        } catch (e: Exception) {
+        } catch (e: CameraAccessException) {
+            Timber.d(e, "Best-effort AE precapture reset")
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort AE precapture reset")
         }
     }

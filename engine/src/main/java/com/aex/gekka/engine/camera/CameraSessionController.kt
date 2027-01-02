@@ -328,7 +328,10 @@ internal class CameraSessionController(
                     val bytes = ByteArray(buffer.remaining())
                     buffer.get(bytes)
                     captureCoordinator.completePendingJpeg(bytes)
-                } catch (e: Throwable) {
+                } catch (e: IllegalStateException) {
+                    Timber.w(e, "Failed to read captured JPEG image bytes")
+                    captureCoordinator.completePendingJpeg(null)
+                } catch (e: java.nio.BufferUnderflowException) {
                     Timber.w(e, "Failed to read captured JPEG image bytes")
                     captureCoordinator.completePendingJpeg(null)
                 } finally {
@@ -567,8 +570,10 @@ internal class CameraSessionController(
         } catch (err: CameraAccessException) {
             Timber.w(err, "CameraAccessException starting repeating request")
             onSessionStateChanged(CameraSessionState.Error(err.message ?: "Camera access error."))
-        } catch (e: Exception) {
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Session closed mid-reconfigure; next openOrReconfigureLocked recovers")
+        } catch (e: IllegalArgumentException) {
+            Timber.d(e, "Invalid repeating request parameter during reconfigure")
         }
     }
 
@@ -655,7 +660,9 @@ internal class CameraSessionController(
     private inline fun safeClose(action: () -> Unit) {
         try {
             action()
-        } catch (e: Exception) {
+        } catch (e: CameraAccessException) {
+            Timber.d(e, "Best-effort Camera2 resource teardown")
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort Camera2 resource teardown")
         }
     }

@@ -210,17 +210,19 @@ public class CameraEngine(
     }
 
     override fun setExposureOffset(evSteps: Int) {
-        if (settings.exposureOffset == evSteps) return
-        settings.exposureOffset = evSteps
         threadController.postIfAlive {
+            if (settings.exposureOffset == evSteps) return@postIfAlive
+            settings.exposureOffset = evSteps
             sessionController.updateRepeatingRequestLocked()
         }
     }
 
     override fun setReduceEdgeSharpening(enabled: Boolean) {
-        if (settings.reduceEdgeSharpening == enabled) return
-        settings.reduceEdgeSharpening = enabled
-        threadController.postIfAlive { sessionController.updateRepeatingRequestLocked() }
+        threadController.postIfAlive {
+            if (settings.reduceEdgeSharpening == enabled) return@postIfAlive
+            settings.reduceEdgeSharpening = enabled
+            sessionController.updateRepeatingRequestLocked()
+        }
     }
 
     override fun setFlashMode(mode: FlashMode) {
@@ -252,21 +254,27 @@ public class CameraEngine(
 
     override fun setTargetVideoFps(fps: Int?) {
         val normalized = fps?.takeIf { it > 0 }
-        if (settings.targetVideoFps == normalized) return
-        settings.targetVideoFps = normalized
-        threadController.postIfAlive { sessionController.updateRepeatingRequestLocked() }
+        threadController.postIfAlive {
+            if (settings.targetVideoFps == normalized) return@postIfAlive
+            settings.targetVideoFps = normalized
+            sessionController.updateRepeatingRequestLocked()
+        }
     }
 
     override fun setVideoMode(enabled: Boolean) {
-        if (settings.isVideoMode == enabled) return
-        settings.isVideoMode = enabled
-        threadController.postIfAlive { sessionController.updateRepeatingRequestLocked() }
+        threadController.postIfAlive {
+            if (settings.isVideoMode == enabled) return@postIfAlive
+            settings.isVideoMode = enabled
+            sessionController.updateRepeatingRequestLocked()
+        }
     }
 
     override fun setVideoStabilizationEnabled(enabled: Boolean) {
-        if (settings.videoStabilizationEnabled == enabled) return
-        settings.videoStabilizationEnabled = enabled
-        threadController.postIfAlive { sessionController.updateRepeatingRequestLocked() }
+        threadController.postIfAlive {
+            if (settings.videoStabilizationEnabled == enabled) return@postIfAlive
+            settings.videoStabilizationEnabled = enabled
+            sessionController.updateRepeatingRequestLocked()
+        }
     }
 
     override fun setOrganicRawEnabled(enabled: Boolean) {

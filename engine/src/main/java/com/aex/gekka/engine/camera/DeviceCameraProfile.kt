@@ -1,6 +1,7 @@
 package com.aex.gekka.engine.camera
 
 import android.graphics.ImageFormat
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
@@ -64,7 +65,9 @@ internal class CameraCapabilityProber(private val cameraManager: CameraManager) 
                     cameraManager.getCameraCharacteristics(physicalId)
                         .get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
                         ?.forEach { add(it) }
-                } catch (e: Exception) {
+                } catch (e: CameraAccessException) {
+                    Timber.d(e, "Physical camera characteristics query restricted for %s", physicalId)
+                } catch (e: IllegalArgumentException) {
                     Timber.d(e, "Physical camera characteristics query restricted for %s", physicalId)
                 }
             }
@@ -135,7 +138,8 @@ internal class CameraCapabilityProber(private val cameraManager: CameraManager) 
             exposureCompRange = evRange,
             exposureCompStepEv = evStepEv
         )
-    }.getOrElse {
+    }.getOrElse { err ->
+        Timber.w(err, "CameraCapabilityProber failed; returning empty capabilities")
         DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)
     }
 
@@ -147,7 +151,9 @@ internal class CameraCapabilityProber(private val cameraManager: CameraManager) 
             if (CameraExtensionCharacteristics.EXTENSION_NIGHT in raw) supported += ExtensionMode.NIGHT
             if (CameraExtensionCharacteristics.EXTENSION_BOKEH in raw) supported += ExtensionMode.BOKEH
             if (CameraExtensionCharacteristics.EXTENSION_HDR in raw) supported += ExtensionMode.HDR
-        } catch (e: Exception) {
+        } catch (e: CameraAccessException) {
+            Timber.d(e, "Camera2 Extensions unavailable for %s, falling back to AUTO", cameraId)
+        } catch (e: IllegalArgumentException) {
             Timber.d(e, "Camera2 Extensions unavailable for %s, falling back to AUTO", cameraId)
         }
         return supported

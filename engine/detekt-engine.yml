@@ -8,7 +8,7 @@ exceptions:
       - "ParseException"
       - "MalformedURLException"
   TooGenericExceptionCaught:
-    active: false
+    active: true
 
 style:
   ForbiddenComment:

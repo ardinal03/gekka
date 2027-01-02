@@ -7,6 +7,7 @@ import timber.log.Timber
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Manages [GekkaViewfinderSurface] host lifecycle transitions, pending LUT/recording flushes,
@@ -48,13 +49,11 @@ internal class ViewfinderSurfaceLifecycleHelper(
     @Volatile
     private var isHostPausedState: Boolean = false
 
-    @Volatile
-    private var freshFramesSinceResume: Int = 0
+    private val freshFramesSinceResume = AtomicInteger(0)
 
     fun onWarmupFrameArrived() {
         if (!isHostPausedState) {
-            val count = freshFramesSinceResume + 1
-            freshFramesSinceResume = count
+            val count = freshFramesSinceResume.incrementAndGet()
             if (count >= RESUME_WARMUP_FRAMES) {
                 isResumeWarmupActive = false
             }
@@ -213,7 +212,7 @@ internal class ViewfinderSurfaceLifecycleHelper(
     fun onHostResume() {
         setKeepScreenOn(true)
         isHostPausedState = false
-        freshFramesSinceResume = 0
+        freshFramesSinceResume.set(0)
         if (isGlThreadPaused) {
             isGlThreadPaused = false
             resumeGl()
@@ -227,7 +226,7 @@ internal class ViewfinderSurfaceLifecycleHelper(
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
-            freshFramesSinceResume = 0
+            freshFramesSinceResume.set(0)
             captureFreezeFrameBlocking()
         }
         renderer.markSurfaceDetached()
@@ -241,7 +240,7 @@ internal class ViewfinderSurfaceLifecycleHelper(
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
-            freshFramesSinceResume = 0
+            freshFramesSinceResume.set(0)
             captureFreezeFrameBlocking()
         }
         renderer.markSurfaceDetached()

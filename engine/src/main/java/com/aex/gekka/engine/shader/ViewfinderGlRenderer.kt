@@ -5,6 +5,8 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView.Renderer
 import android.opengl.Matrix
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
 import com.aex.gekka.domain.camera.AspectRatioCropMath
@@ -40,6 +42,7 @@ internal class ViewfinderGlRenderer(
     private val snapshotDelegate = ViewfinderSnapshotDelegate()
     private val recordingController = ViewfinderRecordingController()
     private val flipAnimator = ViewfinderFlipAnimator()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile
     var mirrorFrontCamera: Boolean = true
@@ -184,7 +187,7 @@ internal class ViewfinderGlRenderer(
                     hasPendingBufferSize = false
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Skipped transient SurfaceTexture frame update during teardown")
         }
 
@@ -240,7 +243,7 @@ internal class ViewfinderGlRenderer(
 
         val nowMs = SystemClock.elapsedRealtime()
         if (frameUpdated && flipAnimator.onNewFrameArrived()) {
-            onFlipSettled?.invoke()
+            onFlipSettled?.let { listener -> mainHandler.post(listener) }
         }
         val flipTransform = flipAnimator.computeFrame(
             nowMs = nowMs,

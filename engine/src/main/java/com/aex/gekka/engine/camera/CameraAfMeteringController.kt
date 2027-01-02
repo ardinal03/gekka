@@ -1,6 +1,7 @@
 package com.aex.gekka.engine.camera
 
 import android.graphics.Rect
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraExtensionSession
@@ -328,7 +329,9 @@ internal class CameraAfMeteringController(
             ) {
                 extSession.capture(afBuilder.build(), localExecutor, object : CameraExtensionSession.ExtensionCaptureCallback() {})
             }
-        } catch (e: Exception) {
+        } catch (e: CameraAccessException) {
+            Timber.d(e, "Transient AF trigger failure during lens/session switch")
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Transient AF trigger failure during lens/session switch")
         }
     }
@@ -358,7 +361,9 @@ internal class CameraAfMeteringController(
                     object : CameraExtensionSession.ExtensionCaptureCallback() {}
                 )
             }
-        } catch (e: Exception) {
+        } catch (e: CameraAccessException) {
+            Timber.d(e, "Best-effort AF unlock")
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort AF unlock")
         }
     }

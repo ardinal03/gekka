@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
+import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
@@ -61,8 +62,9 @@ public class LiveLutVideoRecorder(
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
             focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
         ) {
-            if (mediaRecorder == null) return@OnAudioFocusChangeListener
+            val activeRecorder = synchronized(recorderLock) { mediaRecorder } ?: return@OnAudioFocusChangeListener
             _recordingState.value = VideoRecordingState.Interrupted("Audio focus interrupted")
+            abortActiveRecorderAsync(activeRecorder)
         }
     }
 
@@ -122,9 +124,25 @@ public class LiveLutVideoRecorder(
         attach: (Surface, Int, Int, Int) -> Boolean,
         onErrorMsg: (String) -> Unit
     ): Boolean {
-        val pfd = runCatching {
+        val pfd = try {
             appContext.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rwt")
-        }.getOrNull() ?: return false
+                ?: run {
+                    onErrorMsg("Failed to open video output file descriptor.")
+                    return false
+                }
+        } catch (err: IOException) {
+            Timber.w(err, "Failed to open video output file descriptor")
+            onErrorMsg(err.message ?: "Failed to open video output file descriptor.")
+            return false
+        } catch (err: SecurityException) {
+            Timber.w(err, "Permission denied opening video output file descriptor")
+            onErrorMsg(err.message ?: "Permission denied opening video output file descriptor.")
+            return false
+        } catch (err: IllegalArgumentException) {
+            Timber.w(err, "Invalid video output URI")
+            onErrorMsg(err.message ?: "Invalid video output URI.")
+            return false
+        }
 
         val profile = VideoEncoderSelector.selectProfile(config)
         val videoW = profile.width
@@ -187,17 +205,40 @@ public class LiveLutVideoRecorder(
                 hasAudioTrack = withAudio
             )
             true
-        } catch (err: Throwable) {
+        } catch (err: IllegalStateException) {
             Timber.w(err, "Failed to start MediaRecorder")
-            synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
-            abandonRecordingAudioFocusLocked()
-            safeCleanup { recorder.reset() }
-            safeCleanup { recorder.release() }
-            safeCleanup { inputSurface?.release() }
-            safeCleanup { pfd.close() }
+            cleanupStartFailure(recorder, inputSurface, pfd)
+            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            false
+        } catch (err: IOException) {
+            Timber.w(err, "Failed to start MediaRecorder")
+            cleanupStartFailure(recorder, inputSurface, pfd)
+            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            false
+        } catch (err: SecurityException) {
+            Timber.w(err, "Failed to start MediaRecorder")
+            cleanupStartFailure(recorder, inputSurface, pfd)
+            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            false
+        } catch (err: IllegalArgumentException) {
+            Timber.w(err, "Failed to start MediaRecorder")
+            cleanupStartFailure(recorder, inputSurface, pfd)
             onErrorMsg(err.message ?: "Failed to start video recorder.")
             false
         }
+    }
+
+    private fun cleanupStartFailure(
+        recorder: MediaRecorder,
+        inputSurface: Surface?,
+        pfd: ParcelFileDescriptor
+    ) {
+        synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
+        abandonRecordingAudioFocusLocked()
+        safeCleanup { recorder.reset() }
+        safeCleanup { recorder.release() }
+        safeCleanup { inputSurface?.release() }
+        safeCleanup { pfd.close() }
     }
 
     override fun pauseRecording(): Boolean = synchronized(recorderLock) {
@@ -209,7 +250,7 @@ public class LiveLutVideoRecorder(
         val ok = try {
             recorder.pause()
             true
-        } catch (e: Throwable) {
+        } catch (e: IllegalStateException) {
             Timber.w(e, "Failed to pause MediaRecorder")
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             false
@@ -236,7 +277,7 @@ public class LiveLutVideoRecorder(
         val ok = try {
             recorder.resume()
             true
-        } catch (e: Throwable) {
+        } catch (e: IllegalStateException) {
             Timber.w(e, "Failed to resume MediaRecorder")
             false
         }
@@ -340,12 +381,17 @@ public class LiveLutVideoRecorder(
     override fun release() {
         stopRecording()
         unbindGlSurfaceHooks()
+        abortExecutor.shutdown()
     }
 
     private inline fun safeCleanup(action: () -> Unit) {
         try {
             action()
-        } catch (e: Exception) {
+        } catch (e: IllegalStateException) {
+            Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
+        } catch (e: IOException) {
+            Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
+        } catch (e: SecurityException) {
             Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
         }
     }

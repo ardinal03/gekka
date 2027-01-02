@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.opengl.GLES30
 import androidx.core.graphics.createBitmap
+import timber.log.Timber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -98,6 +99,8 @@ internal class PreviewSnapshotCapturer {
             ).also { bmp ->
                 bmp.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
             }
+        }.onFailure { err ->
+            Timber.w(err, "Failed to allocate preview snapshot bitmap (%dx%d)", w, h)
         }.getOrNull()
     }
 

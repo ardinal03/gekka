@@ -33,7 +33,9 @@ public class ThermalMonitor(context: Context) {
             _thermalLevel.value = mapStatus(pm.currentThermalStatus)
             pm.addThermalStatusListener(listener)
             registered = true
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
+            Timber.d(e, "Thermal status listener restricted by OEM")
+        } catch (e: IllegalArgumentException) {
             Timber.d(e, "Thermal status listener restricted by OEM")
         }
     }
@@ -43,7 +45,9 @@ public class ThermalMonitor(context: Context) {
         if (!registered) return
         try {
             pm.removeThermalStatusListener(listener)
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
+            Timber.d(e, "Best-effort thermal listener unregister")
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort thermal listener unregister")
         }
         registered = false

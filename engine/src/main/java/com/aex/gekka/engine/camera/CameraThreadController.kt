@@ -2,7 +2,12 @@ package com.aex.gekka.engine.camera
 
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.annotation.AnyThread
+import androidx.annotation.GuardedBy
+import timber.log.Timber
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 
 /**
  * Owns the dedicated single-threaded Camera2 [HandlerThread], [Handler], [Executor],
@@ -11,30 +16,55 @@ import java.util.concurrent.Executor
 internal class CameraThreadController {
 
     private val threadLock = Any()
+
+    @GuardedBy("threadLock")
     private var cameraThread: HandlerThread? = null
+
+    @GuardedBy("threadLock")
     private var cameraHandler: Handler? = null
+
+    @GuardedBy("threadLock")
     private var cameraExecutor: Executor? = null
+
+    @GuardedBy("threadLock")
     private var activeSessionOwnerToken: Long = 0L
-    private var threadEpoch: Long = 0L
+
+    @GuardedBy("threadLock")
+    private var pendingReleaseLatch: CountDownLatch? = null
 
     val currentHandler: Handler?
+        @AnyThread
         get() = synchronized(threadLock) { cameraHandler }
 
     val currentExecutor: Executor?
+        @AnyThread
         get() = synchronized(threadLock) { cameraExecutor }
 
+    @AnyThread
     fun acquireSessionToken(): Long = synchronized(threadLock) {
         ++activeSessionOwnerToken
     }
 
+    @AnyThread
     fun isCurrentOwner(token: Long): Boolean = synchronized(threadLock) {
         token == activeSessionOwnerToken
     }
 
+    @AnyThread
     fun postToCamera(block: () -> Unit) {
+        val inflightRelease = synchronized(threadLock) { pendingReleaseLatch }
+        if (inflightRelease != null) {
+            try {
+                if (!inflightRelease.await(RELEASE_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                    Timber.w("Timed out waiting for previous CameraThread release")
+                }
+            } catch (e: InterruptedException) {
+                Timber.d(e, "Interrupted while waiting for previous CameraThread release")
+                Thread.currentThread().interrupt()
+            }
+        }
         val handler = synchronized(threadLock) {
             if (cameraThread == null || cameraHandler == null) {
-                ++threadEpoch
                 val thread = HandlerThread(CAMERA_THREAD_NAME).apply { start() }
                 val h = Handler(thread.looper)
                 cameraThread = thread
@@ -46,32 +76,56 @@ internal class CameraThreadController {
         handler?.post(block)
     }
 
+    @AnyThread
     fun postIfAlive(block: () -> Unit): Boolean {
         val handler = synchronized(threadLock) { cameraHandler } ?: return false
         return handler.post(block)
     }
 
+    @AnyThread
     fun releaseAsync(onCameraThreadRelease: () -> Unit) {
         val oldThread: HandlerThread?
         val oldHandler: Handler?
-        val releaseEpoch: Long
+        val latch: CountDownLatch?
         synchronized(threadLock) {
-            releaseEpoch = ++threadEpoch
             oldThread = cameraThread
             oldHandler = cameraHandler
             cameraThread = null
             cameraHandler = null
             cameraExecutor = null
+            latch = if (oldHandler != null) {
+                CountDownLatch(1).also { pendingReleaseLatch = it }
+            } else {
+                null
+            }
         }
-        oldHandler?.post {
-            val stillCurrentEpoch = synchronized(threadLock) { threadEpoch == releaseEpoch }
-            if (!stillCurrentEpoch) return@post
-            onCameraThreadRelease()
+        if (oldHandler != null && latch != null) {
+            val posted = oldHandler.post {
+                try {
+                    onCameraThreadRelease()
+                } finally {
+                    synchronized(threadLock) {
+                        if (pendingReleaseLatch === latch) {
+                            pendingReleaseLatch = null
+                        }
+                    }
+                    latch.countDown()
+                }
+            }
+            if (!posted) {
+                synchronized(threadLock) {
+                    if (pendingReleaseLatch === latch) {
+                        pendingReleaseLatch = null
+                    }
+                }
+                latch.countDown()
+            }
         }
         oldThread?.quitSafely()
     }
 
     private companion object {
         const val CAMERA_THREAD_NAME = "GekkaCameraThread"
+        const val RELEASE_WAIT_TIMEOUT_MS = 500L
     }
 }

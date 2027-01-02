@@ -10,6 +10,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.engine.shader.OrganicRawGpuProcessor
 import com.aex.gekka.engine.shader.RawFrameBuffer
+import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -78,6 +79,8 @@ internal object OrganicRawCaptureHelper {
             }
             baos.toByteArray()
         }
+    }.onFailure { err ->
+        Timber.w(err, "Failed to encode DNG sidecar")
     }.getOrNull()
 
     fun developOrganicFrames(
@@ -103,12 +106,21 @@ internal object OrganicRawCaptureHelper {
             digitalZoomCropFactor = digitalCrop,
             jpegOrientationDegrees = jpegOrientationDegrees
         )
-        val jpegBytes = runCatching {
+        val jpegBytes = try {
             gpuProcessor.developToJpegBytes(
                 frames = frames.map { it.buffer },
                 metadata = metadata
             )
-        }.getOrNull() ?: return null
+        } catch (oom: OutOfMemoryError) {
+            Timber.e(oom, "Out of memory developing RAW_SENSOR burst on GPU")
+            return null
+        } catch (err: IllegalStateException) {
+            Timber.e(err, "GPU state failure developing RAW_SENSOR burst")
+            return null
+        } catch (err: IllegalArgumentException) {
+            Timber.e(err, "Invalid metadata/frame developing RAW_SENSOR burst")
+            return null
+        }
         return OrganicCaptureResult(
             jpegBytes = jpegBytes,
             dngBytes = ref.dngBytes
