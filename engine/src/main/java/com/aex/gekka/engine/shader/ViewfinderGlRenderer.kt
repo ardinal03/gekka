@@ -13,12 +13,9 @@ import com.aex.gekka.domain.model.ViewfinderPowerPolicy
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.SliderMapper
-import com.aex.gekka.engine.video.EglRecordingSurface
 import timber.log.Timber
-import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
-import kotlin.math.roundToInt
 
 /**
  * OpenGL ES 3.2 [Renderer] for [GekkaViewfinderSurface].
@@ -40,13 +37,9 @@ internal class ViewfinderGlRenderer(
     }
 
     private val glRenderer = PresetGlRenderer()
-    private val freezeBuffer = ViewfinderFreezeBuffer()
-    private val snapshotCapturer = PreviewSnapshotCapturer()
-    private val gradedSnapshotCapturer = PreviewSnapshotCapturer()
+    private val snapshotDelegate = ViewfinderSnapshotDelegate()
+    private val recordingController = ViewfinderRecordingController()
     private val flipAnimator = ViewfinderFlipAnimator()
-    private var recordingSurface: EglRecordingSurface? = null
-    private var lastVideoPtsNs: Long = 0L
-    private var recordingOrientationHint: Int = 0
 
     @Volatile
     var mirrorFrontCamera: Boolean = true
@@ -59,19 +52,6 @@ internal class ViewfinderGlRenderer(
 
     @Volatile
     private var pendingIsFrontFacing: Boolean = false
-
-    @Volatile
-    private var isRecordingPaused: Boolean = false
-
-    @Volatile
-    private var pendingSnapshotEdgePx: Int = 144
-
-    private val pendingSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
-
-    @Volatile
-    private var pendingGradedSnapshotMaxEdgePx: Int = 1920
-
-    private val pendingGradedSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
 
     @Volatile
     private var surfaceTexture: SurfaceTexture? = null
@@ -129,14 +109,9 @@ internal class ViewfinderGlRenderer(
     var powerPolicy: ViewfinderPowerPolicy = ViewfinderPowerPolicy.FULL_POWER
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        cancelPendingSnapshots()
-        recordingSurface?.releaseOnGlThread()
-        recordingSurface = null
+        recordingController.onContextLost()
         host.onRecordingSurfaceActiveChanged(false)
-        isRecordingPaused = false
-        freezeBuffer.onContextLost()
-        snapshotCapturer.onContextLost()
-        gradedSnapshotCapturer.onContextLost()
+        snapshotDelegate.onContextLost()
         surfaceTexture?.setOnFrameAvailableListener(null)
         surfaceTexture?.release()
         surfaceTexture = null
@@ -257,7 +232,7 @@ internal class ViewfinderGlRenderer(
                 host.onWarmupFrameArrived()
             }
             if (host.isResumeWarmupActive() &&
-                freezeBuffer.blitToScreenOnGlThread(baseX, baseY, baseW, baseH)
+                snapshotDelegate.blitFreezeIfAvailable(baseX, baseY, baseW, baseH)
             ) {
                 return
             }
@@ -293,104 +268,35 @@ internal class ViewfinderGlRenderer(
         )
 
         if (hasEverReceivedFrame && !flipAnimator.isActive) {
-            captureOptionalRawSnapshot(edge = pendingSnapshotEdgePx)
-            captureOptionalGradedSnapshot(
+            snapshotDelegate.captureOptionalSnapshots(
                 baseW = baseW,
                 baseH = baseH,
+                recordingW = recordingController.activeWidth,
+                recordingH = recordingController.activeHeight,
                 baseGrade = baseGrade,
-                elapsedSec = elapsedSec
-            )
+                elapsedSec = elapsedSec,
+                glRenderer = glRenderer
+            ) { targetW, targetH ->
+                computeCroppedTexMatrix(targetW = targetW, targetH = targetH)
+                finalTexMatrix
+            }
         }
 
-        val rec = recordingSurface
-        if (rec != null && frameUpdated && !isRecordingPaused) {
-            renderRecordingFrame(rec, baseGrade, elapsedSec)
+        if (frameUpdated) {
+            recordingController.renderFrameIfActive(
+                sourceUprightWidth = sourceUprightWidth,
+                sourceUprightHeight = sourceUprightHeight,
+                stagedIsFrontFacing = stagedIsFrontFacing,
+                mirrorFrontCamera = mirrorFrontCamera,
+                rawTexMatrix = rawTexMatrix,
+                baseGrade = baseGrade,
+                elapsedSec = elapsedSec,
+                glRenderer = glRenderer
+            )
         }
 
         if (flipAnimator.isActive) {
             host.requestRender()
-        }
-    }
-
-    private fun captureOptionalRawSnapshot(edge: Int) {
-        val snapCb = pendingSnapshotCallback.getAndSet(null) ?: return
-        computeCroppedTexMatrix(targetW = edge, targetH = edge)
-        val snapshot = snapshotCapturer.captureOnGlThread(edge) { w, h ->
-            glRenderer.drawNeutralFrame(
-                texMatrix = finalTexMatrix,
-                viewportWidth = w,
-                viewportHeight = h
-            )
-        }
-        snapCb(snapshot)
-    }
-
-    private fun captureOptionalGradedSnapshot(
-        baseW: Int,
-        baseH: Int,
-        baseGrade: ResolvedShaderGrade,
-        elapsedSec: Float
-    ) {
-        val gradedSnapCb = pendingGradedSnapshotCallback.getAndSet(null) ?: return
-        val maxEdge = pendingGradedSnapshotMaxEdgePx
-        val refW = (recordingSurface?.width ?: baseW).coerceAtLeast(1)
-        val refH = (recordingSurface?.height ?: baseH).coerceAtLeast(1)
-        val (snapW, snapH) = if (refH >= refW) {
-            val h = maxEdge.coerceAtMost(1920)
-            val w = ((h.toFloat() * refW.toFloat() / refH.toFloat()).roundToInt())
-                .coerceIn(64, 1920)
-            w to h
-        } else {
-            val w = maxEdge.coerceAtMost(1920)
-            val h = ((w.toFloat() * refH.toFloat() / refW.toFloat()).roundToInt())
-                .coerceIn(64, 1920)
-            w to h
-        }
-        computeCroppedTexMatrix(targetW = snapW, targetH = snapH)
-        val snapshot = gradedSnapshotCapturer.captureRectOnGlThread(snapW, snapH) { w, h, fboId ->
-            glRenderer.drawFrame(
-                texMatrix = finalTexMatrix,
-                grade = baseGrade,
-                viewportWidth = w,
-                viewportHeight = h,
-                timeSec = elapsedSec,
-                restoreFboId = fboId
-            )
-        }
-        gradedSnapCb(snapshot)
-    }
-
-    private fun renderRecordingFrame(
-        rec: EglRecordingSurface,
-        baseGrade: ResolvedShaderGrade,
-        elapsedSec: Float
-    ) {
-        val nowMono = System.nanoTime()
-        val pts = if (lastVideoPtsNs > 0L && nowMono <= lastVideoPtsNs) {
-            lastVideoPtsNs + 1_000L
-        } else {
-            nowMono
-        }
-        lastVideoPtsNs = pts
-
-        val unmirrorFront = stagedIsFrontFacing && !mirrorFrontCamera
-        val normOrient = ((recordingOrientationHint % 360) + 360) % 360
-        val flipU = unmirrorFront && (normOrient == 0 || normOrient == 180)
-        val flipV = unmirrorFront && (normOrient == 90 || normOrient == 270)
-        computeCroppedTexMatrix(
-            targetW = rec.width,
-            targetH = rec.height,
-            flipU = flipU,
-            flipV = flipV
-        )
-        rec.renderFrameOnGlThread(pts) {
-            glRenderer.drawFrame(
-                texMatrix = finalTexMatrix,
-                grade = baseGrade,
-                viewportWidth = rec.width,
-                viewportHeight = rec.height,
-                timeSec = elapsedSec
-            )
         }
     }
 
@@ -424,27 +330,11 @@ internal class ViewfinderGlRenderer(
         width: Int,
         height: Int,
         orientationHint: Int = 0
-    ): Boolean {
-        recordingSurface?.releaseOnGlThread()
-        lastVideoPtsNs = 0L
-        recordingOrientationHint = orientationHint
-        isRecordingPaused = true
-        val next = EglRecordingSurface(surface, width, height)
-        return if (next.initOnGlThread()) {
-            recordingSurface = next
-            true
-        } else {
-            recordingSurface = null
-            false
-        }
-    }
+    ): Boolean = recordingController.attachOnGlThread(surface, width, height, orientationHint)
 
     fun detachRecordingOnGlThread() {
-        recordingSurface?.releaseOnGlThread()
-        recordingSurface = null
-        lastVideoPtsNs = 0L
-        isRecordingPaused = false
-        gradedSnapshotCapturer.releaseOnGlThread()
+        recordingController.detachOnGlThread()
+        snapshotDelegate.releaseGradedCapturerOnGlThread()
     }
 
     fun markSurfaceDetached() {
@@ -472,19 +362,14 @@ internal class ViewfinderGlRenderer(
         val targetH = if (fw > 0 && fh > 0) fh.coerceIn(1, vh) else vh
         val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
         computeCroppedTexMatrix(targetW = targetW, targetH = targetH)
-        freezeBuffer.captureOnGlThread(targetW, targetH) { snapW, snapH, boundFboId ->
-            glRenderer.drawFrame(
-                texMatrix = finalTexMatrix,
-                grade = activeGrade,
-                viewportWidth = snapW,
-                viewportHeight = snapH,
-                timeSec = elapsedSec,
-                viewportX = 0,
-                viewportY = 0,
-                blurAmount = 0f,
-                restoreFboId = boundFboId
-            )
-        }
+        snapshotDelegate.captureFreezeFrameOnGlThread(
+            targetW = targetW,
+            targetH = targetH,
+            activeGrade = activeGrade,
+            elapsedSec = elapsedSec,
+            glRenderer = glRenderer,
+            texMatrix = finalTexMatrix
+        )
     }
 
     fun nudgeFrameDrain() {
@@ -500,22 +385,19 @@ internal class ViewfinderGlRenderer(
     }
 
     fun requestRawSnapshot(edgePx: Int, onCaptured: (Bitmap?) -> Unit) {
-        pendingSnapshotEdgePx = edgePx.coerceIn(64, 256)
-        pendingSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
+        snapshotDelegate.requestRawSnapshot(edgePx, onCaptured)
     }
 
     fun requestGradedSnapshot(maxEdgePx: Int, onCaptured: (Bitmap?) -> Unit) {
-        pendingGradedSnapshotMaxEdgePx = maxEdgePx.coerceIn(480, 1920)
-        pendingGradedSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
+        snapshotDelegate.requestGradedSnapshot(maxEdgePx, onCaptured)
     }
 
     fun setRecordingPaused(paused: Boolean) {
-        isRecordingPaused = paused
+        recordingController.setPaused(paused)
     }
 
     fun cancelPendingSnapshots() {
-        pendingSnapshotCallback.getAndSet(null)?.invoke(null)
-        pendingGradedSnapshotCallback.getAndSet(null)?.invoke(null)
+        snapshotDelegate.cancelPendingSnapshots()
     }
 
     fun applyLutOnGlThread(lutData: CubeLutData?) {
@@ -523,11 +405,8 @@ internal class ViewfinderGlRenderer(
     }
 
     fun releaseOnGlThread() {
-        cancelPendingSnapshots()
         detachRecordingOnGlThread()
-        freezeBuffer.releaseOnGlThread()
-        snapshotCapturer.releaseOnGlThread()
-        gradedSnapshotCapturer.releaseOnGlThread()
+        snapshotDelegate.releaseAllOnGlThread()
         surfaceTexture?.setOnFrameAvailableListener(null)
         surfaceTexture?.release()
         surfaceTexture = null

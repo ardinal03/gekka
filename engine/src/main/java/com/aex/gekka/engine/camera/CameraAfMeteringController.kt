@@ -4,18 +4,13 @@ import android.graphics.Rect
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraExtensionSession
-import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.Face
 import android.hardware.camera2.params.MeteringRectangle
 import android.os.Handler
 import android.view.Surface
 import com.aex.gekka.domain.camera.AspectRatioCropMath
-import com.aex.gekka.domain.camera.FaceMeteringTracker
-import com.aex.gekka.domain.camera.FaceMeteringUpdate
-import com.aex.gekka.domain.camera.SensorRegion
 import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.ProOverrides
 import timber.log.Timber
@@ -48,10 +43,12 @@ internal class CameraAfMeteringController(
         fun updateRepeatingRequestLocked()
     }
 
+    private val faceEvaluator = FaceMeteringEvaluator()
+
     var pendingAfRegion: MeteringRectangle? = null
         private set
-    var activeFaceMeteringRegion: MeteringRectangle? = null
-        private set
+    val activeFaceMeteringRegion: MeteringRectangle?
+        get() = faceEvaluator.activeFaceMeteringRegion
     var isTapAfActive: Boolean = false
         private set
 
@@ -62,16 +59,14 @@ internal class CameraAfMeteringController(
     @Volatile
     var isAeLockSuspendedForEvDrag: Boolean = false
 
-    private val faceMeteringTracker = FaceMeteringTracker()
-    private var lastFacePollMs: Long = 0L
-    var cachedFaces: Array<Face>? = null
-        private set
+    val cachedFaces: Array<Face>?
+        get() = faceEvaluator.cachedFaces
 
     private val afResetRunnable = Runnable {
         if (!isAeAfLocked && (pendingAfRegion != null || isTapAfActive)) {
             pendingAfRegion = null
             isTapAfActive = false
-            faceMeteringTracker.reset()
+            faceEvaluator.clearActiveRegion()
             cancelAfLockLocked()
             host.updateRepeatingRequestLocked()
         }
@@ -85,11 +80,8 @@ internal class CameraAfMeteringController(
     }
 
     fun resetOnCharacteristicsChanged() {
-        lastFacePollMs = 0L
-        cachedFaces = null
+        faceEvaluator.reset()
         pendingAfRegion = null
-        activeFaceMeteringRegion = null
-        faceMeteringTracker.reset()
         isTapAfActive = false
         isAeAfLocked = false
         isAeLockSuspendedForEvDrag = false
@@ -98,15 +90,13 @@ internal class CameraAfMeteringController(
     fun clearOnSurfaceDetached() {
         isTapAfActive = false
         pendingAfRegion = null
-        activeFaceMeteringRegion = null
-        faceMeteringTracker.reset()
+        faceEvaluator.clearActiveRegion()
         cancelPendingAfResetLocked()
     }
 
     fun clearOnLensChange() {
         pendingAfRegion = null
-        activeFaceMeteringRegion = null
-        faceMeteringTracker.reset()
+        faceEvaluator.clearActiveRegion()
         isTapAfActive = false
         isAeAfLocked = false
         isAeLockSuspendedForEvDrag = false
@@ -120,8 +110,7 @@ internal class CameraAfMeteringController(
                     overrides.shutterTimeNanos != null
                 )
         ) {
-            activeFaceMeteringRegion = null
-            faceMeteringTracker.reset()
+            faceEvaluator.clearActiveRegion()
             isAeAfLocked = false
             isAeLockSuspendedForEvDrag = false
             cancelPendingAfResetLocked()
@@ -138,9 +127,7 @@ internal class CameraAfMeteringController(
         isAeAfLocked = false
         isAeLockSuspendedForEvDrag = false
         pendingAfRegion = null
-        activeFaceMeteringRegion = null
-        cachedFaces = null
-        faceMeteringTracker.reset()
+        faceEvaluator.reset()
         cancelPendingAfResetLocked()
     }
 
@@ -176,8 +163,7 @@ internal class CameraAfMeteringController(
                 sensorOrientationDegrees = chars.sensorOrientationDegrees,
                 isFrontFacing = host.activeLens == LensType.FRONT
             )
-            activeFaceMeteringRegion = null
-            faceMeteringTracker.reset()
+            faceEvaluator.clearActiveRegion()
             isAeAfLocked = false
             isAeLockSuspendedForEvDrag = false
             cancelPendingAfResetLocked()
@@ -233,8 +219,7 @@ internal class CameraAfMeteringController(
                 sensorOrientationDegrees = chars.sensorOrientationDegrees,
                 isFrontFacing = host.activeLens == LensType.FRONT
             )
-            activeFaceMeteringRegion = null
-            faceMeteringTracker.reset()
+            faceEvaluator.clearActiveRegion()
             cancelPendingAfResetLocked()
             val canTriggerAf = host.captureSession != null ||
                 (host.extensionSession != null && host.activeExtensionKeys?.contains(CaptureRequest.CONTROL_AF_TRIGGER) == true)
@@ -256,7 +241,7 @@ internal class CameraAfMeteringController(
             isAeLockSuspendedForEvDrag = false
             isTapAfActive = false
             pendingAfRegion = null
-            faceMeteringTracker.reset()
+            faceEvaluator.clearActiveRegion()
             cancelAfLockLocked()
             host.updateRepeatingRequestLocked()
         }
@@ -286,66 +271,27 @@ internal class CameraAfMeteringController(
     fun pollFacesIfDueLocked(
         result: TotalCaptureResult,
         nowMs: Long
-    ): Array<Face>? {
-        if (host.characteristics.faceDetectMode == CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) {
-            cachedFaces = null
-            return null
-        }
-        if (lastFacePollMs != 0L && nowMs >= lastFacePollMs && (nowMs - lastFacePollMs) < FACE_POLL_INTERVAL_MS) {
-            return null
-        }
-        lastFacePollMs = nowMs
-        val reportedMode = result.get(CaptureResult.STATISTICS_FACE_DETECT_MODE)
-            ?: CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF
-        val faces = if (reportedMode != CaptureResult.STATISTICS_FACE_DETECT_MODE_OFF) {
-            result.get(CaptureResult.STATISTICS_FACES)
-        } else {
-            null
-        }
-        cachedFaces = faces
-        return faces ?: emptyArray()
-    }
+    ): Array<Face>? = faceEvaluator.pollFacesIfDueLocked(
+        result = result,
+        faceDetectMode = host.characteristics.faceDetectMode,
+        nowMs = nowMs
+    )
 
     fun evaluateFaceMeteringLocked(
         rawFaces: Array<Face>,
         nowMs: Long
     ) {
-        val overrides = host.proOverrides
-        val manualExposureOrFocus = overrides.enabled && (
-            overrides.iso != null ||
-                overrides.shutterTimeNanos != null ||
-                overrides.manualFocusDiopters != null
-            )
-        val chars = host.characteristics
-        if (isTapAfActive || isAeAfLocked || pendingAfRegion != null || manualExposureOrFocus || chars.maxAeRegions <= 0) {
-            if (activeFaceMeteringRegion != null) {
-                activeFaceMeteringRegion = null
-                faceMeteringTracker.reset()
-            }
-            return
-        }
-        val array = chars.sensorActiveArray ?: return
-        val sensorRegion = SensorRegion(array.left, array.top, array.right, array.bottom)
-        val faces = rawFaces.map { face ->
-            val b = face.bounds
-            SensorRegion(b.left, b.top, b.right, b.bottom)
-        }
-        when (val update = faceMeteringTracker.evaluate(faces, sensorRegion, nowMs)) {
-            FaceMeteringUpdate.NoChange -> Unit
-            is FaceMeteringUpdate.ApplyRegion -> {
-                val r = update.region
-                activeFaceMeteringRegion = MeteringRectangle(
-                    Rect(r.left, r.top, r.right, r.bottom),
-                    FACE_METERING_WEIGHT
-                )
-                host.updateRepeatingRequestLocked()
-            }
-            FaceMeteringUpdate.ClearRegion -> {
-                if (activeFaceMeteringRegion != null) {
-                    activeFaceMeteringRegion = null
-                    host.updateRepeatingRequestLocked()
-                }
-            }
+        val changed = faceEvaluator.evaluateFaceMeteringLocked(
+            rawFaces = rawFaces,
+            nowMs = nowMs,
+            overrides = host.proOverrides,
+            characteristics = host.characteristics,
+            isTapAfActive = isTapAfActive,
+            isAeAfLocked = isAeAfLocked,
+            hasPendingAfRegion = pendingAfRegion != null
+        )
+        if (changed) {
+            host.updateRepeatingRequestLocked()
         }
     }
 
