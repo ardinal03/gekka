@@ -377,7 +377,6 @@ class CameraViewModel @Inject constructor(
     private fun recomputePowerPolicy() {
         val nextPolicy = ThermalPolicyResolver.resolve(
             thermalLevel = currentThermalLevel,
-            isIdle = false,
             isRecordingVideo = _uiState.value.isRecordingVideo
         )
         _uiState.update { state ->

@@ -22,7 +22,6 @@ import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -43,7 +42,6 @@ class UpdateAppSettingsUseCase @Inject constructor(private val repository: Prese
 class EvaluateSmartHintUseCase @Inject constructor(
     private val evaluator: SmartHintEvaluator
 ) {
-    constructor() : this(SmartHintEvaluator())
     operator fun invoke(
         metrics: SceneMetrics,
         activePreset: CameraPreset,
@@ -69,7 +67,7 @@ class EvaluateSmartHintUseCase @Inject constructor(
 
 class ListGalleryPhotosUseCase @Inject constructor(private val mediaRepository: MediaRepository) {
     suspend operator fun invoke(limit: Int = 60): List<GalleryPhotoItem> =
-        mediaRepository.listRecentPhotos(limit)
+        mediaRepository.listRecentPhotos(limit.coerceAtLeast(1))
 }
 
 class DeleteGalleryPhotoUseCase @Inject constructor(private val mediaRepository: MediaRepository) {
@@ -80,7 +78,7 @@ class DeleteGalleryPhotoUseCase @Inject constructor(private val mediaRepository:
 class ExportGradedPhotoUseCase @Inject constructor(
     private val presetRepository: PresetRepository,
     private val mediaRepository: MediaRepository,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) {
     suspend operator fun invoke(
         sourceUri: MediaUri,

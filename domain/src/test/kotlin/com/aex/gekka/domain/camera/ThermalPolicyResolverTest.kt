@@ -10,30 +10,20 @@ import org.junit.Test
 class ThermalPolicyResolverTest {
 
     @Test
-    fun `keeps full viewfinder FPS when active or idle without frame skipping`() {
+    fun `keeps full viewfinder FPS without frame skipping on NORMAL`() {
         val active = ThermalPolicyResolver.resolve(
             thermalLevel = ThermalLevel.NORMAL,
-            isIdle = false,
             isRecordingVideo = false
         )
         assertEquals(1, active.drawEveryNthFrame)
         assertFalse(active.disablePreviewGlow)
         assertFalse(active.pauseHeavyPreviewFx)
-
-        val idle = ThermalPolicyResolver.resolve(
-            thermalLevel = ThermalLevel.NORMAL,
-            isIdle = true,
-            isRecordingVideo = false
-        )
-        assertEquals(1, idle.drawEveryNthFrame)
-        assertFalse(idle.disablePreviewGlow)
     }
 
     @Test
     fun `lightens preview shaders on MODERATE and SEVERE while never throttling viewfinder or video FPS`() {
         val moderate = ThermalPolicyResolver.resolve(
             thermalLevel = ThermalLevel.MODERATE,
-            isIdle = false,
             isRecordingVideo = false
         )
         assertEquals(1, moderate.drawEveryNthFrame)
@@ -42,7 +32,6 @@ class ThermalPolicyResolverTest {
 
         val severe = ThermalPolicyResolver.resolve(
             thermalLevel = ThermalLevel.SEVERE,
-            isIdle = false,
             isRecordingVideo = false
         )
         assertEquals(1, severe.drawEveryNthFrame)
@@ -52,7 +41,6 @@ class ThermalPolicyResolverTest {
 
         val severeVideo = ThermalPolicyResolver.resolve(
             thermalLevel = ThermalLevel.SEVERE,
-            isIdle = true,
             isRecordingVideo = true
         )
         assertEquals(1, severeVideo.drawEveryNthFrame)

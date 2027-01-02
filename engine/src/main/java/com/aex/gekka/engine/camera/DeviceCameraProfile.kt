@@ -10,6 +10,8 @@ import com.aex.gekka.domain.camera.LensSelectionPolicy
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
 import com.aex.gekka.domain.model.ExtensionMode
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.toImmutableSet
 import timber.log.Timber
 
 /**
@@ -143,7 +145,7 @@ internal class CameraCapabilityProber(private val cameraManager: CameraManager) 
         DeviceCameraCapabilities(backCameraId = null, frontCameraId = null)
     }
 
-    private fun probeExtensions(cameraId: String): Set<ExtensionMode> {
+    private fun probeExtensions(cameraId: String): ImmutableSet<ExtensionMode> {
         val supported = mutableSetOf(ExtensionMode.AUTO)
         try {
             val extChars = cameraManager.getCameraExtensionCharacteristics(cameraId)
@@ -156,6 +158,6 @@ internal class CameraCapabilityProber(private val cameraManager: CameraManager) 
         } catch (e: IllegalArgumentException) {
             Timber.d(e, "Camera2 Extensions unavailable for %s, falling back to AUTO", cameraId)
         }
-        return supported
+        return supported.toImmutableSet()
     }
 }

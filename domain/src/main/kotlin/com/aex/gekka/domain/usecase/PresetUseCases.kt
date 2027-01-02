@@ -65,8 +65,8 @@ class SaveCustomPresetUseCase @Inject constructor(private val repository: Preset
             opticalFx.copy(dateStampEnabled = false)
         }
         return repository.saveCustomPresetWithFx(
-            name = name,
-            taglineId = taglineId,
+            name = sanitizeUserText(name, MAX_PRESET_NAME_LENGTH),
+            taglineId = sanitizeUserText(taglineId, MAX_TAGLINE_LENGTH),
             grade = bakedGrade,
             hardware = basePreset.hardware,
             defaultOpticalFx = savedOpticalFx,
@@ -80,12 +80,18 @@ class SaveCustomPresetUseCase @Inject constructor(private val repository: Preset
         grade: ColorGradeParams,
         hardware: HardwareRecipe = HardwareRecipe(),
         lutAssetPath: String? = null
-    ): CameraPreset = repository.saveCustomPreset(name, taglineId, grade, hardware, lutAssetPath)
+    ): CameraPreset = repository.saveCustomPreset(
+        name = sanitizeUserText(name, MAX_PRESET_NAME_LENGTH),
+        taglineId = sanitizeUserText(taglineId, MAX_TAGLINE_LENGTH),
+        grade = grade,
+        hardware = hardware,
+        lutAssetPath = lutAssetPath
+    )
 }
 
 class RenameCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
     operator fun invoke(presetId: String, newName: String): Boolean =
-        repository.renameCustomPreset(presetId, newName)
+        repository.renameCustomPreset(presetId, sanitizeUserText(newName, MAX_PRESET_NAME_LENGTH))
 }
 
 class DeleteCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
@@ -104,3 +110,17 @@ class ResolveShaderGradeUseCase @Inject constructor() {
         opticalFx: OpticalFxState = preset.defaultOpticalFx
     ): ResolvedShaderGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
 }
+
+private const val MAX_PRESET_NAME_LENGTH = 48
+private const val MAX_TAGLINE_LENGTH = 96
+
+private fun sanitizeUserText(raw: String, maxLength: Int): String = buildString(
+    raw.length.coerceAtMost(maxLength)
+) {
+    for (ch in raw) {
+        if (ch !in '\u0000'..'\u001F' && ch != '\u007F') {
+            append(ch)
+            if (length >= maxLength) break
+        }
+    }
+}.trim()

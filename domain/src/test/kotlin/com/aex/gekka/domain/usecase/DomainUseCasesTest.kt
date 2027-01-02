@@ -20,8 +20,10 @@ import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.SliderMapper
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -130,6 +132,24 @@ class DomainUseCasesTest {
             return MediaUri("content://media/external/images/media/999")
         }
 
+        override suspend fun saveCapturedJpegWithAspect(
+            jpegBytes: ByteArray,
+            grade: ResolvedShaderGrade,
+            lutData: CubeLutData?,
+            presetName: String,
+            frameConfig: SignatureFrameConfig,
+            deviceMarketingName: String,
+            aspectRatio: PhotoAspectRatio,
+            fullAspectOverride: Float?,
+            dateStampText: String?,
+            mirrorHorizontal: Boolean,
+            saveOriginalCopy: Boolean
+        ): MediaUri = saveCapturedJpeg(
+            jpegBytes, grade, lutData, presetName, frameConfig, deviceMarketingName, aspectRatio, dateStampText
+        )
+
+        override fun hasEnoughStorageBytes(minBytes: Long): Boolean = true
+
         override fun createPendingVideoUri(presetSlug: String): MediaUri? = null
         override fun commitPendingVideo(uri: MediaUri): Boolean = true
         override fun discardPendingVideo(uri: MediaUri) = Unit
@@ -198,11 +218,12 @@ class DomainUseCasesTest {
         assertEquals(null, saved.lutAssetPath)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `ExportGradedPhotoUseCase resolves shader grade and delegates to MediaRepository`() = runTest {
         val presetRepo = FakePresetRepository()
         val mediaRepo = FakeMediaRepository()
-        val exportUseCase = ExportGradedPhotoUseCase(presetRepo, mediaRepo)
+        val exportUseCase = ExportGradedPhotoUseCase(presetRepo, mediaRepo, UnconfinedTestDispatcher(testScheduler))
 
         val result = exportUseCase(
             sourceUri = MediaUri("content://media/external/images/media/1"),

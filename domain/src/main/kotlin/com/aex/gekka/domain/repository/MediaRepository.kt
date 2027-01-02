@@ -41,18 +41,9 @@ interface MediaRepository {
         dateStampText: String? = null,
         mirrorHorizontal: Boolean = false,
         saveOriginalCopy: Boolean = false
-    ): MediaUri? = saveCapturedJpeg(
-        jpegBytes = jpegBytes,
-        grade = grade,
-        lutData = lutData,
-        presetName = presetName,
-        frameConfig = frameConfig,
-        deviceMarketingName = deviceMarketingName,
-        aspectRatio = aspectRatio,
-        dateStampText = dateStampText
-    )
+    ): MediaUri?
 
-    fun hasEnoughStorageBytes(minBytes: Long): Boolean = true
+    fun hasEnoughStorageBytes(minBytes: Long): Boolean
 
     fun cleanupStalePendingMedia() {}
 

@@ -53,6 +53,7 @@ class FaceMeteringTracker(
     private var lastEmitMs: Long = Long.MIN_VALUE
     private var activeRegion: SensorRegion? = null
 
+    @Synchronized
     fun evaluate(
         detectedFaces: List<SensorRegion>,
         sensorArray: SensorRegion,
@@ -91,7 +92,7 @@ class FaceMeteringTracker(
         val currentActive = activeRegion
         if (currentActive == null) {
             val firstSeen = firstValidSeenMs
-            if (firstSeen == null) {
+            if (firstSeen == null || nowMs < firstSeen) {
                 firstValidSeenMs = nowMs
                 return FaceMeteringUpdate.NoChange
             }
@@ -103,8 +104,14 @@ class FaceMeteringTracker(
             return FaceMeteringUpdate.ApplyRegion(padded)
         }
 
-        if (lastEmitMs != Long.MIN_VALUE && nowMs - lastEmitMs < minUpdateIntervalMs) {
-            return FaceMeteringUpdate.NoChange
+        if (lastEmitMs != Long.MIN_VALUE) {
+            if (nowMs < lastEmitMs) {
+                lastEmitMs = nowMs
+                return FaceMeteringUpdate.NoChange
+            }
+            if (nowMs - lastEmitMs < minUpdateIntervalMs) {
+                return FaceMeteringUpdate.NoChange
+            }
         }
 
         val dxRatio = abs(padded.centerX - currentActive.centerX) / sensorArray.width.toFloat()
@@ -126,6 +133,7 @@ class FaceMeteringTracker(
         }
     }
 
+    @Synchronized
     fun reset(): Boolean {
         val wasActive = activeRegion != null
         firstValidSeenMs = null

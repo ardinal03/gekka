@@ -1,5 +1,11 @@
 package com.aex.gekka.domain.model
 
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableSet
+
 enum class FlashMode {
     OFF,
     AUTO,
@@ -17,10 +23,10 @@ data class DeviceCameraCapabilities(
     val frontCameraId: String?,
     val minZoomRatio: Float = 1.0f,
     val maxZoomRatio: Float = 1.0f,
-    val availableBackLenses: List<LensType> = listOf(LensType.WIDE),
+    val availableBackLenses: ImmutableList<LensType> = persistentListOf(LensType.WIDE),
     val hasFrontCamera: Boolean = false,
     val hasBackFlashUnit: Boolean = true,
-    val supportedExtensions: Set<ExtensionMode> = setOf(ExtensionMode.AUTO),
+    val supportedExtensions: ImmutableSet<ExtensionMode> = persistentSetOf(ExtensionMode.AUTO),
     val supportsOpticalStabilization: Boolean = false,
     val supportsVideoStabilization: Boolean = false,
     val supportsPreviewStabilization: Boolean = false,
@@ -31,11 +37,10 @@ data class DeviceCameraCapabilities(
     val exposureCompRange: IntRange = -2..2,
     val exposureCompStepEv: Float = 0.1f
 ) {
-    val allAvailableLenses: Set<LensType>
-        get() = buildSet {
-            addAll(availableBackLenses)
-            if (hasFrontCamera) add(LensType.FRONT)
-        }
+    val allAvailableLenses: ImmutableSet<LensType> = buildSet {
+        addAll(availableBackLenses)
+        if (hasFrontCamera) add(LensType.FRONT)
+    }.toImmutableSet()
 }
 
 sealed interface CameraSessionState {

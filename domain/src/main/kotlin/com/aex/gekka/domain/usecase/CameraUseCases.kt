@@ -16,7 +16,6 @@ import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.PresetRepository
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -60,16 +59,17 @@ class ApplyPresetToCameraUseCase @Inject constructor(
         if (resolvedLens != currentLens) {
             cameraGateway.setLens(resolvedLens)
         }
+        val activeCaps = if (resolvedLens != currentLens) cameraGateway.capabilities.value else caps
         val effectiveExt = when {
             forceAutoExtension -> com.aex.gekka.domain.model.ExtensionMode.AUTO
-            extensionOverride != null -> LensSelectionPolicy.resolveExtension(extensionOverride, caps)
+            extensionOverride != null -> LensSelectionPolicy.resolveExtension(extensionOverride, activeCaps)
             else -> resolvedExt
         }
         val defaultEvSteps = ExposureBiasPolicy.computeDefaultEvSteps(
             extensionMode = effectiveExt,
             presetEvOffset = preset.hardware.cameraEvOffset,
-            stepEv = caps.exposureCompStepEv,
-            evRange = caps.exposureCompRange
+            stepEv = activeCaps.exposureCompStepEv,
+            evRange = activeCaps.exposureCompRange
         )
         cameraGateway.setExtensionMode(effectiveExt)
         cameraGateway.setExposureOffset(defaultEvSteps)
@@ -87,7 +87,7 @@ class ApplyPresetToCameraUseCase @Inject constructor(
 class DevelopCapturedJpegUseCase @Inject constructor(
     private val presetRepository: PresetRepository,
     private val mediaRepository: MediaRepository,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) {
     suspend operator fun invoke(
         rawJpegBytes: ByteArray,
@@ -102,6 +102,7 @@ class DevelopCapturedJpegUseCase @Inject constructor(
         mirrorHorizontal: Boolean = false,
         saveOriginalCopy: Boolean = false
     ): MediaUri? {
+        if (rawJpegBytes.isEmpty()) return null
         val resolvedGrade = SliderMapper.resolveGrade(preset, tweak, opticalFx)
         val lutData = preset.lutAssetPath?.let { path ->
             withContext(ioDispatcher) { presetRepository.loadLut(path) }
@@ -124,11 +125,8 @@ class DevelopCapturedJpegUseCase @Inject constructor(
 
 class CaptureGradedPhotoUseCase @Inject constructor(
     private val cameraGateway: CameraGateway,
-    private val presetRepository: PresetRepository,
-    private val mediaRepository: MediaRepository
+    private val developCapturedJpeg: DevelopCapturedJpegUseCase
 ) {
-    private val developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepository, mediaRepository)
-
     suspend operator fun invoke(
         preset: CameraPreset,
         tweak: SimpleTweak,

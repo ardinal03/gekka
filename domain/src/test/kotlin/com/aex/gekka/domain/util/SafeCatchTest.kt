@@ -7,32 +7,33 @@ import org.junit.Test
 
 class SafeCatchTest {
 
-    @Test(expected = CancellationException::class)
-    fun `rethrowIfCancellation rethrows CancellationException`() {
-        CancellationException("cancelled").rethrowIfCancellation()
-    }
-
     @Test
-    fun `rethrowIfCancellation ignores non-cancellation throwables`() {
-        IllegalStateException("boom").rethrowIfCancellation()
-    }
-
-    @Test(expected = CancellationException::class)
-    fun `runSuspendCatching rethrows CancellationException`() {
-        runSuspendCatching { throw CancellationException("job cancelled") }
-    }
-
-    @Test
-    fun `runSuspendCatching wraps non-cancellation failure`() {
-        val result = runSuspendCatching<Int> { throw IllegalArgumentException("bad input") }
+    fun `catches normal Exception into Result failure`() {
+        val result = runSuspendCatching<String> {
+            throw IllegalStateException("recoverable")
+        }
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        assertEquals("recoverable", result.exceptionOrNull()?.message)
     }
 
-    @Test
-    fun `runSuspendCatching returns success value`() {
-        val result = runSuspendCatching { 42 }
-        assertTrue(result.isSuccess)
-        assertEquals(42, result.getOrNull())
+    @Test(expected = CancellationException::class)
+    fun `rethrows CancellationException`() {
+        runSuspendCatching<Unit> {
+            throw CancellationException("cancelled")
+        }
+    }
+
+    @Test(expected = OutOfMemoryError::class)
+    fun `rethrows OutOfMemoryError`() {
+        runSuspendCatching<Unit> {
+            throw OutOfMemoryError("oom")
+        }
+    }
+
+    @Test(expected = AssertionError::class)
+    fun `rethrows AssertionError`() {
+        runSuspendCatching<Unit> {
+            throw AssertionError("fatal assertion")
+        }
     }
 }

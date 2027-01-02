@@ -20,6 +20,21 @@ data class SignatureFrameLayout(
     val rightText: String
 ) {
     companion object {
+        const val MAX_PHOTO_DIMENSION_PX: Int = 65_536
+        private const val MAX_LABEL_LENGTH: Int = 48
+
+        private fun sanitizeLabel(raw: String): String {
+            val cleaned = buildString(raw.length.coerceAtMost(MAX_LABEL_LENGTH)) {
+                for (ch in raw) {
+                    if (ch !in '\u0000'..'\u001F' && ch != '\u007F') {
+                        append(ch)
+                        if (length >= MAX_LABEL_LENGTH) break
+                    }
+                }
+            }
+            return cleaned.trim().uppercase(Locale.US)
+        }
+
         fun compute(
             photoWidth: Int,
             photoHeight: Int,
@@ -27,8 +42,8 @@ data class SignatureFrameLayout(
             deviceMarketingName: String,
             presetName: String
         ): SignatureFrameLayout {
-            val safeW = photoWidth.coerceAtLeast(1)
-            val safeH = photoHeight.coerceAtLeast(1)
+            val safeW = photoWidth.coerceIn(1, MAX_PHOTO_DIMENSION_PX)
+            val safeH = photoHeight.coerceIn(1, MAX_PHOTO_DIMENSION_PX)
             if (!config.enabled) {
                 return SignatureFrameLayout(
                     outputWidth = safeW,
@@ -43,7 +58,7 @@ data class SignatureFrameLayout(
 
             val shortEdge = minOf(safeW, safeH)
             val presetUpper = if (config.showPresetName && presetName.isNotBlank()) {
-                presetName.trim().uppercase(Locale.US)
+                sanitizeLabel(presetName)
             } else {
                 ""
             }
@@ -58,7 +73,7 @@ data class SignatureFrameLayout(
                         .roundToInt()
                         .coerceAtLeast(SignatureFrame.MIN_BOTTOM_BAR_PX)
                     val left = if (config.showDeviceName) {
-                        deviceMarketingName.trim().uppercase(Locale.US)
+                        sanitizeLabel(deviceMarketingName)
                     } else {
                         ""
                     }

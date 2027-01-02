@@ -16,14 +16,16 @@ max_lines: 120
 | File | Primary Symbols | 1-Line Responsibility |
 | :--- | :--- | :--- |
 | `di/DispatcherQualifiers.kt` | `@IoDispatcher`, `@DefaultDispatcher`, `@MainDispatcher` | Pure-JVM `javax.inject.Qualifier` annotations for coroutine dispatchers |
-| `util/SafeCatch.kt` | `rethrowIfCancellation`, `runSuspendCatching` | Coroutine-safe exception helpers ensuring `CancellationException` is never swallowed |
+| `util/SafeCatch.kt` | `rethrowIfCancellation`, `runSuspendCatching` | Coroutine-safe exception helpers rethrowing `CancellationException` & fatal `Error`s |
 | `model/GekkaConstants.kt` | `GekkaConstants` (`Brand`, `Storage`, `Device`, `Slider`, `Lut`, `SmartHint`, `SignatureFrame`, `ShaderUniforms`) | Single centralized cross-module constants registry |
 | `model/GekkaPalette.kt` | `GekkaPalette` | Shared ARGB hex color registry for `:app` theme & `:data` frame renderer |
-| `model/PresetModels.kt` | `CameraPreset` (`ORIGINAL`, `isOriginal`), `ColorGradeParams` (`defaultLutIntensity`, `glowStyle`, `highlightRollOff`, `skinProtection`, `chromaticAberration`), `GlowStyle`, `SimpleTweak`, `ResolvedShaderGrade` (`isMonochrome`), `HardwareRecipe`, `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `SignatureFrameConfig`, `SignatureFrameStyle` | Core preset, Editor neutral `Original`, `.cube` intensity, optical roll-off/skin/CA, `GlowStyle`, Optical FX & Frame models |
+| `model/PresetModels.kt` | `PresetCategory`, `PresetTab`, `GrainLevel`, `OpticalFxState`, `CameraPreset`, `HardwareRecipe` | Core preset, Editor neutral `Original`, Optical FX & hardware recipe models |
+| `model/ColorGradeModels.kt` | `GlowStyle`, `ColorGradeParams`, `SimpleTweak`, `ResolvedShaderGrade` | Clamped shader grading parameters, `GlowStyle` & resolved uniform bundle |
+| `model/SignatureFrameModels.kt` | `SignatureFrameStyle`, `SignatureFrameConfig` | 4-style Signature Frame configuration models |
 | `model/PhotoCropTransform.kt` | `PhotoCropTransform`, `EditorCropAspect` | Non-destructive Editor rotation, D4 horizontal flip, zero-black-corner straighten scale math & orientation-aware center crop |
 | `model/CameraModels.kt` | `LensType`, `CaptureMode`, `ExtensionMode`, `PhotoSceneBoost`, `DeviceTier`, `DeviceIdentity`, `SceneMetrics`, `SmartHint`, `SmartHintType`, `SmartHintAction`, `ProOverrides` | Camera session, 3-Tier device, lens, S25U scene boost, Smart Hint & hidden Pro Mode models |
-| `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Runtime camera capability profile & live session state |
-| `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState`, `VideoTrimRequest` | Pure video recording config, live REC state & lossless trim request |
+| `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Immutable (`ImmutableList`/`ImmutableSet`) runtime camera profile & session state |
+| `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState`, `VideoTrimRequest` | Validated pure video recording config, live REC state & lossless trim request |
 | `model/ThermalModels.kt` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy |
 | `model/SettingsModels.kt` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
 | `repository/PresetRepository.kt` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
@@ -46,6 +48,7 @@ max_lines: 120
 | `preset/CubeLutParser.kt` | `CubeLutData`, `CubeLutParseException`, `CubeLutParser` | Pure streaming Adobe 3D `.cube` parser (sizes 2..65) |
 | `preset/SignatureFrameLayout.kt` | `SignatureFrameLayout` | Pure 4-style Signature Frame (`Putih`, `Hitam`, `Polaroid`, `Film 35mm`) geometry & metadata calculator |
 | `hints/SmartHintEvaluator.kt` | `SmartHintEvaluator` | Debounced (`1.5s` dwell, `8s` cooldown) adaptive scene hint engine with per-action dismiss tracking |
+| `hints/SmartHintRules.kt` | `SmartHintRules` | Stateless scene-heuristic detector for viewfinder Smart Hints |
 | `usecase/PresetUseCases.kt` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, exact LUT/FX baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
 | `usecase/CameraUseCases.kt` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset recipes (`baselineEvSteps`) & develops/captures sRGB graded JPEG to `DCIM/Gekka` |
@@ -72,4 +75,6 @@ max_lines: 120
 | `preset/SignatureFrameLayoutTest.kt` | Disabled no-op & 4-style (`Putih`/`Hitam`/`Polaroid`/`Film 35mm`) geometry/metadata formatting |
 | `preset/SliderMapperTest.kt` | Neutral tweak, `defaultLutIntensity`, brightness/warmth/clarity math & Optical FX |
 | `usecase/DomainUseCasesTest.kt` | `SaveCustomPresetUseCase` (`.cube` & neutral intensity), `ExportGradedPhotoUseCase`, `GetDeviceIdentityUseCase` |
-| `usecase/VideoRecordingUseCasesTest.kt` | Preset FPS override, pending MP4 commit (`Boolean`) & automatic discard on start/stop failure |
+| `usecase/VideoRecordingUseCasesTest.kt` | Preset FPS override, pending MP4 commit (`Boolean`) & automatic discard on commit/stop failure |
+| `util/SafeCatchTest.kt` | `runSuspendCatching` `Exception` vs `CancellationException`/`Error` propagation |
+| `model/DomainHardeningModelTests.kt` | `ColorGradeParams`/`ResolvedShaderGrade` clamping, `VideoRecordingConfig` bounds, `FaceMeteringTracker` & `OrganicRawPolicy` guards |

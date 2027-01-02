@@ -1,7 +1,5 @@
 package com.aex.gekka.domain.model
 
-import com.aex.gekka.domain.preset.BuiltInPresets
-
 enum class VideoQualityOption(val width: Int, val height: Int, val fps: Int) {
     UHD_4K_30(3840, 2160, 30),
     UHD_4K_60(3840, 2160, 60),
@@ -21,7 +19,7 @@ enum class PhotoAspectRatio(val portraitWidthRatio: Float, val portraitHeightRat
 }
 
 data class AppSettings(
-    val lastSelectedPresetId: String = BuiltInPresets.DEFAULT.id,
+    val lastSelectedPresetId: String = GekkaConstants.Storage.DEFAULT_PRESET_ID,
     val proModeEnabled: Boolean = false,
     val gridEnabled: Boolean = false,
     val cameraSoundEnabled: Boolean = false,

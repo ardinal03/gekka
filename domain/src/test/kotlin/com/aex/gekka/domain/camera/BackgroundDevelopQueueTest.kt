@@ -1,5 +1,6 @@
 package com.aex.gekka.domain.camera
 
+import app.cash.turbine.test
 import com.aex.gekka.domain.model.MediaUri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,7 +48,6 @@ class BackgroundDevelopQueueTest {
             executionOrder += 2
             MediaUri("content://media/2")
         }
-        // Queue capacity is 2 -> 3rd concurrent job rejected cleanly for OOM backpressure
         val accepted3 = queue.tryEnqueue {
             executionOrder += 3
             MediaUri("content://media/3")
@@ -64,7 +65,7 @@ class BackgroundDevelopQueueTest {
         assertEquals(0, queue.pendingCount.value)
         assertEquals(listOf(1, 2), executionOrder)
         assertEquals(2, collected.size)
-        assertTrue(collected.all { it.succeeded })
+        assertTrue(collected.all { it.succeeded && it.error == null })
     }
 
     @Test
@@ -98,9 +99,7 @@ class BackgroundDevelopQueueTest {
 
         runCurrent()
         job1Started.await()
-        // Cancel host scope while job #2 is queued behind job #1 on serialMutex
         hostScope.cancel()
-        // Further enqueues after cancel must be rejected without leaking pendingCount
         assertFalse(queue.tryEnqueue { MediaUri("content://media/third") })
 
         gate.complete(Unit)
@@ -110,5 +109,41 @@ class BackgroundDevelopQueueTest {
         assertEquals(0, queue.pendingCount.value)
         assertEquals(2, results.size)
         assertTrue(results.all { it.succeeded })
+    }
+
+    @Test
+    fun `propagates exception details via DevelopResult using Turbine and caps maxPendingJobs`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val queue = BackgroundDevelopQueue(
+            scope = this,
+            maxPendingJobs = 100,
+            workerDispatcher = dispatcher
+        )
+
+        queue.results.test {
+            repeat(BackgroundDevelopQueue.MAX_PENDING_JOBS_CAP) { index ->
+                assertTrue(
+                    queue.tryEnqueue {
+                        if (index == 0) throw IllegalStateException("disk full")
+                        MediaUri("content://media/$index")
+                    }
+                )
+            }
+            assertFalse(queue.tryEnqueue { MediaUri("content://media/overflow") })
+
+            advanceUntilIdle()
+
+            val first = awaitItem()
+            assertFalse(first.succeeded)
+            assertNull(first.savedUri)
+            assertEquals("disk full", first.error?.message)
+
+            repeat(BackgroundDevelopQueue.MAX_PENDING_JOBS_CAP - 1) {
+                val item = awaitItem()
+                assertTrue(item.succeeded)
+                assertNull(item.error)
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

@@ -33,7 +33,7 @@ interface PresetRepository {
         hardware: HardwareRecipe = HardwareRecipe(),
         defaultOpticalFx: OpticalFxState = OpticalFxState.OFF,
         lutAssetPath: String? = null
-    ): CameraPreset = saveCustomPreset(name, taglineId, grade, hardware, lutAssetPath)
+    ): CameraPreset
 
     fun renameCustomPreset(presetId: String, newName: String): Boolean
     fun deleteCustomPreset(presetId: String): Boolean

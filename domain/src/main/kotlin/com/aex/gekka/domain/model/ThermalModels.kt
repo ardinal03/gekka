@@ -27,11 +27,8 @@ data class ViewfinderPowerPolicy(
 
 object ThermalPolicyResolver {
 
-    const val IDLE_TIMEOUT_MS: Long = 10_000L
-
     fun resolve(
         thermalLevel: ThermalLevel,
-        @Suppress("UNUSED_PARAMETER") isIdle: Boolean,
         isRecordingVideo: Boolean
     ): ViewfinderPowerPolicy {
         if (isRecordingVideo) {

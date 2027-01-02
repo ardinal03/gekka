@@ -39,13 +39,13 @@ interface CameraGateway {
         viewportWidth: Int,
         viewportHeight: Int
     ) = triggerTapToFocus(normalizedX, normalizedY)
-    fun canLockAeAf(): Boolean = true
+    fun canLockAeAf(): Boolean
     fun lockAeAf(
         normalizedX: Float,
         normalizedY: Float,
         viewportWidth: Int = 0,
         viewportHeight: Int = 0
-    ) = triggerTapToFocus(normalizedX, normalizedY, viewportWidth, viewportHeight)
+    )
     fun unlockAeAf() {}
     fun setAeLockSuspendedForEvDrag(suspended: Boolean) {}
     fun setOrganicRawEnabled(enabled: Boolean) {}
@@ -55,7 +55,7 @@ interface CameraGateway {
         onBurstProgress: (Float) -> Unit = {}
     ): OrganicCaptureResult? = null
     suspend fun captureJpegBytes(): ByteArray?
-    fun acquireSessionToken(): Long = 0L
-    fun releaseSession(token: Long) = release()
+    fun acquireSessionToken(): Long
+    fun releaseSession(token: Long)
     fun release()
 }

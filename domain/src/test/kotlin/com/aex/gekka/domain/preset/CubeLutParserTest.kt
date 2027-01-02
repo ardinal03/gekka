@@ -1,8 +1,10 @@
 package com.aex.gekka.domain.preset
 
+import com.aex.gekka.domain.model.GekkaConstants.Lut
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 class CubeLutParserTest {
 
@@ -35,12 +37,52 @@ class CubeLutParserTest {
         assertEquals(1.0f, parsed.rgbData[23], 0.001f)
     }
 
+    @Test
+    fun `sanitizes control characters and truncates oversized TITLE`() {
+        val longTitle = "A\u0000B\u0007C" + "X".repeat(100)
+        val cubeText = """
+            TITLE "$longTitle"
+            LUT_3D_SIZE 2
+            0 0 0
+            1 0 0
+            0 1 0
+            1 1 0
+            0 0 1
+            1 0 1
+            0 1 1
+            1 1 1
+        """.trimIndent()
+        val parsed = CubeLutParser.parse(cubeText)
+        assertEquals(CubeLutParser.MAX_TITLE_LENGTH, parsed.title?.length)
+        assertEquals(true, parsed.title?.startsWith("ABC"))
+    }
+
     @Test(expected = CubeLutParseException::class)
     fun `rejects duplicate LUT_3D_SIZE header`() {
         val dup = """
             LUT_3D_SIZE 2
             LUT_3D_SIZE 2
             0.0 0.0 0.0
+        """.trimIndent()
+        CubeLutParser.parse(dup)
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects duplicate TITLE header`() {
+        val dup = """
+            TITLE "One"
+            TITLE "Two"
+            LUT_3D_SIZE 2
+        """.trimIndent()
+        CubeLutParser.parse(dup)
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects duplicate DOMAIN_MIN header`() {
+        val dup = """
+            DOMAIN_MIN 0 0 0
+            DOMAIN_MIN 0 0 0
+            LUT_3D_SIZE 2
         """.trimIndent()
         CubeLutParser.parse(dup)
     }
@@ -63,5 +105,28 @@ class CubeLutParserTest {
     @Test(expected = CubeLutParseException::class)
     fun `rejects missing LUT_3D_SIZE header`() {
         CubeLutParser.parse("0.0 0.0 0.0\n1.0 1.0 1.0")
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects extreme float triplet values`() {
+        CubeLutParser.parse("LUT_3D_SIZE 2\n1e30 0 0")
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects String exceeding MAX_FILE_BYTES`() {
+        val huge = " ".repeat(Lut.MAX_FILE_BYTES.toInt() + 1)
+        CubeLutParser.parse(huge)
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects InputStream exceeding MAX_FILE_BYTES`() {
+        val hugeBytes = ByteArray(Lut.MAX_FILE_BYTES.toInt() + 1) { ' '.code.toByte() }
+        CubeLutParser.parse(ByteArrayInputStream(hugeBytes))
+    }
+
+    @Test(expected = CubeLutParseException::class)
+    fun `rejects Sequence exceeding MAX_LINES`() {
+        val infiniteComments = generateSequence { "# comment" }
+        CubeLutParser.parse(infiniteComments)
     }
 }

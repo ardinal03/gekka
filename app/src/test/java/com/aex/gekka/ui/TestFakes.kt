@@ -28,6 +28,7 @@ import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SceneMetrics
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.ThermalLevel
+import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.model.VideoTrimRequest
@@ -38,6 +39,7 @@ import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.ui.editor.ExternalMediaMeta
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,7 +162,12 @@ class FakeCameraGateway(
     initialCapabilities: DeviceCameraCapabilities = DeviceCameraCapabilities(
         backCameraId = "0",
         frontCameraId = "1",
-        availableBackLenses = listOf(LensType.ULTRAWIDE, LensType.WIDE, LensType.TELE_3X, LensType.PERISCOPE_5X),
+        availableBackLenses = persistentListOf(
+            LensType.ULTRAWIDE,
+            LensType.WIDE,
+            LensType.TELE_3X,
+            LensType.PERISCOPE_5X
+        ),
         hasFrontCamera = true,
         minZoomRatio = 0.6f,
         maxZoomRatio = 10.0f
@@ -253,6 +260,8 @@ class FakeCameraGateway(
 class FakeVideoRecorderGateway : VideoRecorderGateway {
     val mutableRecordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
     override val recordingState: StateFlow<VideoRecordingState> = mutableRecordingState.asStateFlow()
+
+    override fun supportedVideoQualities(): List<VideoQualityOption> = VideoQualityOption.entries
 
     var startResult: Boolean = true
     var stopSucceeded: Boolean = true

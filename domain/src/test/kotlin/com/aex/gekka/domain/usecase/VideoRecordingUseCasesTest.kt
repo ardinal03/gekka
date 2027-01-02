@@ -13,6 +13,7 @@ import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
@@ -24,7 +25,10 @@ import org.junit.Test
 
 class VideoRecordingUseCasesTest {
 
-    private class FakeMediaRepo(private val shouldCommitSucceed: Boolean = true) : MediaRepository {
+    private class FakeMediaRepo(
+        private val shouldCommitSucceed: Boolean = true,
+        private val commitException: Throwable? = null
+    ) : MediaRepository {
         var committedUri: MediaUri? = null
         var discardedUri: MediaUri? = null
         var lastSnapshotPreset: String? = null
@@ -42,6 +46,22 @@ class VideoRecordingUseCasesTest {
             aspectRatio: PhotoAspectRatio,
             dateStampText: String?
         ): MediaUri? = null
+
+        override suspend fun saveCapturedJpegWithAspect(
+            jpegBytes: ByteArray,
+            grade: ResolvedShaderGrade,
+            lutData: CubeLutData?,
+            presetName: String,
+            frameConfig: SignatureFrameConfig,
+            deviceMarketingName: String,
+            aspectRatio: PhotoAspectRatio,
+            fullAspectOverride: Float?,
+            dateStampText: String?,
+            mirrorHorizontal: Boolean,
+            saveOriginalCopy: Boolean
+        ): MediaUri? = null
+
+        override fun hasEnoughStorageBytes(minBytes: Long): Boolean = true
 
         override suspend fun exportGradedPhoto(
             sourceUri: MediaUri,
@@ -73,8 +93,8 @@ class VideoRecordingUseCasesTest {
             MediaUri("content://media/external/video/media/42")
 
         override fun commitPendingVideo(uri: MediaUri): Boolean {
+            commitException?.let { throw it }
             if (!shouldCommitSucceed) {
-                discardedUri = uri
                 return false
             }
             committedUri = uri
@@ -94,6 +114,8 @@ class VideoRecordingUseCasesTest {
         override val recordingState: StateFlow<VideoRecordingState> = _state
         var lastConfig: VideoRecordingConfig? = null
         private var currentUri: MediaUri? = null
+
+        override fun supportedVideoQualities(): List<VideoQualityOption> = VideoQualityOption.entries
 
         override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean {
             lastConfig = config
@@ -288,5 +310,52 @@ class VideoRecordingUseCasesTest {
             VideoTrimRequest(src, startMs = 0L, endMs = 700L, totalDurationMs = 700L, keepAudio = false)
         )
         assertEquals(MediaUri("content://media/external/video/media/99"), mutedShort)
+    }
+
+    @Test
+    fun `discards pending video when commitPendingVideo throws RuntimeException`() {
+        val mediaRepo = FakeMediaRepo(commitException = RuntimeException("MediaStore error"))
+        val recorder = FakeVideoRecorder(shouldStart = true, shouldStopCleanly = true)
+        val startUseCase = StartVideoRecordingUseCase(mediaRepo, recorder)
+        val stopUseCase = StopVideoRecordingUseCase(mediaRepo, recorder)
+
+        val started = startUseCase("Gold 200", VideoQualityOption.FHD_1080_30, null, withAudio = false)
+        assertNull(stopUseCase())
+        assertEquals(started, mediaRepo.discardedUri)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun `StartVideoRecordingUseCase rethrows CancellationException`() {
+        val mediaRepo = FakeMediaRepo()
+        val throwingRecorder = object : VideoRecorderGateway {
+            override val recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
+            override fun supportedVideoQualities() = VideoQualityOption.entries
+            override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean =
+                throw CancellationException("cancelled")
+            override fun pauseRecording() = false
+            override fun resumeRecording() = false
+            override fun stopRecording(): Pair<MediaUri?, Boolean> = null to false
+            override fun release() = Unit
+        }
+        StartVideoRecordingUseCase(mediaRepo, throwingRecorder)(
+            "Gold 200",
+            VideoQualityOption.FHD_1080_30,
+            null,
+            withAudio = false
+        )
+    }
+
+    @Test(expected = AssertionError::class)
+    fun `PauseVideoRecordingUseCase rethrows fatal AssertionError`() {
+        val throwingRecorder = object : VideoRecorderGateway {
+            override val recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
+            override fun supportedVideoQualities() = VideoQualityOption.entries
+            override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig) = false
+            override fun pauseRecording(): Boolean = throw AssertionError("fatal")
+            override fun resumeRecording() = false
+            override fun stopRecording(): Pair<MediaUri?, Boolean> = null to false
+            override fun release() = Unit
+        }
+        PauseVideoRecordingUseCase(throwingRecorder)()
     }
 }

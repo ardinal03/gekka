@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.device.DeviceTierClassifier
+import com.aex.gekka.domain.hints.SmartHintEvaluator
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.CaptureMode
@@ -49,6 +50,8 @@ import com.aex.gekka.ui.FakeVideoRecorderGateway
 import com.aex.gekka.ui.MainDispatcherRule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -113,7 +116,7 @@ class CameraViewModelTest {
             toggleFavoritePreset = ToggleFavoritePresetUseCase(presetRepo),
             saveCustomPreset = SaveCustomPresetUseCase(presetRepo),
             resolveShaderGrade = ResolveShaderGradeUseCase(),
-            evaluateSmartHint = EvaluateSmartHintUseCase(),
+            evaluateSmartHint = EvaluateSmartHintUseCase(SmartHintEvaluator()),
             applyPresetToCamera = ApplyPresetToCameraUseCase(cameraGateway),
             developCapturedJpeg = DevelopCapturedJpegUseCase(presetRepo, mediaRepo, dispatcher),
             backgroundDevelopQueue = developQueue,
@@ -398,9 +401,9 @@ class CameraViewModelTest {
         val caps = DeviceCameraCapabilities(
             backCameraId = "0",
             frontCameraId = "1",
-            availableBackLenses = listOf(LensType.WIDE, LensType.TELE_3X),
+            availableBackLenses = persistentListOf(LensType.WIDE, LensType.TELE_3X),
             hasFrontCamera = true,
-            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH)
+            supportedExtensions = persistentSetOf(ExtensionMode.AUTO, ExtensionMode.NIGHT, ExtensionMode.BOKEH)
         )
         val fixture = Fixture(cameraGateway = FakeCameraGateway(initialCapabilities = caps))
         try {
@@ -642,7 +645,11 @@ class CameraViewModelTest {
             val rawCaps = DeviceCameraCapabilities(
                 backCameraId = "0",
                 frontCameraId = "1",
-                availableBackLenses = listOf(LensType.ULTRAWIDE, LensType.WIDE, LensType.PERISCOPE_5X),
+                availableBackLenses = persistentListOf(
+                    LensType.ULTRAWIDE,
+                    LensType.WIDE,
+                    LensType.PERISCOPE_5X
+                ),
                 hasFrontCamera = true,
                 minZoomRatio = 0.6f,
                 maxZoomRatio = 10.0f,

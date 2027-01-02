@@ -5,6 +5,7 @@ import com.aex.gekka.domain.model.DeviceTier
 import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.LensType
+import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,7 +53,7 @@ class LensSelectionPolicyTest {
             maxZoomRatio = 4.0f,
             availableBackLenses = flipLenses,
             hasFrontCamera = true,
-            supportedExtensions = setOf(ExtensionMode.AUTO, ExtensionMode.HDR)
+            supportedExtensions = persistentSetOf(ExtensionMode.AUTO, ExtensionMode.HDR)
         )
 
         val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
@@ -66,5 +67,14 @@ class LensSelectionPolicyTest {
         // Recipe requests 5x + NIGHT -> Flip falls back gracefully to closest lens & AUTO
         assertEquals(flipLenses.last(), resolvedLens)
         assertEquals(ExtensionMode.AUTO, resolvedExt)
+    }
+
+    @Test
+    fun `sanitizes non-finite or non-positive zoom bounds in discoverBackLenses`() {
+        val invalid = LensSelectionPolicy.discoverBackLenses(
+            minZoomRatio = 0f,
+            maxZoomRatio = Float.NaN
+        )
+        assertEquals(listOf(LensType.WIDE), invalid)
     }
 }

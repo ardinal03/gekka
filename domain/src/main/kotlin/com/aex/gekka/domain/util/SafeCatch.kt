@@ -10,11 +10,15 @@ fun Throwable.rethrowIfCancellation() {
 }
 
 /**
- * Executes [block] and wraps the outcome in [Result], always rethrowing [CancellationException].
+ * Executes [block] and wraps the outcome in [Result], catching only [Exception] so fatal JVM
+ * [Error]s (e.g. [OutOfMemoryError], [StackOverflowError], [AssertionError]) propagate cleanly.
+ *
+ * Note: [kotlinx.coroutines.TimeoutCancellationException] is a subclass of [CancellationException]
+ * and is always rethrown rather than returned as [Result.failure].
  */
 inline fun <T> runSuspendCatching(block: () -> T): Result<T> = try {
     Result.success(block())
-} catch (t: Throwable) {
-    t.rethrowIfCancellation()
-    Result.failure(t)
+} catch (e: Exception) {
+    e.rethrowIfCancellation()
+    Result.failure(e)
 }

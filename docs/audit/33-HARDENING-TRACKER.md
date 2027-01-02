@@ -12,7 +12,7 @@
 | **0** | `01` | [01-deps-gradle-toolchain.md](./01-deps-gradle-toolchain.md) | 0 | 2 | 2 | 2 | 6 | Batch 0 — Done (01-03/01-04 deferred) |
 | **0** | `02` | [02-deps-media-imaging.md](./02-deps-media-imaging.md) | 0 | 2 | 2 | 1 | 5 | Batch 0/2/5 — Pending |
 | **0** | `03` | [03-deps-runtime-storage-di.md](./03-deps-runtime-storage-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 0/4 — Pending |
-| **1** | `04`–`12` | `:domain` (`04-domain-model.md` .. `12-domain-usecase.md`) | 0 | 6 | 20 | 13 | 39 | Batch 1 — Pending |
+| **1** | `04`–`12` | `:domain` (`04-domain-model.md` .. `12-domain-usecase.md`) | 0 | 6 | 20 | 13 | 39 | Batch 1 — Done |
 | **2** | `13` | [13-data-di.md](./13-data-di.md) | 0 | 2 | 1 | 1 | 4 | Batch 2 — Pending |
 | **2** | `14` | [14-data-local.md](./14-data-local.md) | 1 | 6 | 5 | 2 | 14 | Batch 2 — Pending |
 | **2** | `15` | [15-data-media.md](./15-data-media.md) | 0 | 2 | 8 | 3 | 13 | Batch 2 — Pending |
@@ -30,7 +30,7 @@
 | **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
 | **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
 | **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **1 / 6 Batch** |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **2 / 6 Batch** |
 
 ---
 
@@ -45,12 +45,12 @@
 - [ ] **03-02** (`High`) — `DispatcherModule.kt`, `DataModule.kt`: ganti `CoroutineExceptionHandler` kosong dengan logging `Timber.e`.
 
 ### Batch 1 — `:domain` Pure JVM (`04`–`12`)
-- [ ] **05-01** (`High`) — `SafeCatch.kt:15-20`: tangkap `Exception` saja (jangan telan `Error` fatal).
-- [ ] **08-01** (`High`) — `BackgroundDevelopQueue.kt:64-68`: gunakan `runSuspendCatching` & propagasi error `DevelopResult`.
-- [ ] **10-01** (`High`) — `CubeLutParser.kt:51-68`: batas `Lut.MAX_FILE_BYTES` & `MAX_LINES` di semua `parse(...)`.
-- [ ] **11-01** (`High`) — `CameraGateway.kt`, `MediaRepository.kt`, `PresetRepository.kt`, `VideoRecorderGateway.kt`: hapus default method optimis/lossy.
-- [ ] **12-01** (`High`) — `VideoRecordingUseCases.kt:33-61`: perbaiki error handling `Start/Pause/ResumeVideoRecordingUseCase`.
-- [ ] **12-02** (`High`) — `VideoRecordingUseCases.kt:67-76`: panggil `discardPendingVideo(uri)` bila `commitPendingVideo(uri)` gagal.
+- [x] **05-01** (`High`) — `SafeCatch.kt:15-20`: tangkap `Exception` saja (jangan telan `Error` fatal).
+- [x] **08-01** (`High`) — `BackgroundDevelopQueue.kt:64-68`: gunakan `runSuspendCatching` & propagasi error `DevelopResult`.
+- [x] **10-01** (`High`) — `CubeLutParser.kt:51-68`: batas `Lut.MAX_FILE_BYTES` & `MAX_LINES` di semua `parse(...)`.
+- [x] **11-01** (`High`) — `CameraGateway.kt`, `MediaRepository.kt`, `PresetRepository.kt`, `VideoRecorderGateway.kt`: hapus default method optimis/lossy.
+- [x] **12-01** (`High`) — `VideoRecordingUseCases.kt:33-61`: perbaiki error handling `Start/Pause/ResumeVideoRecordingUseCase`.
+- [x] **12-02** (`High`) — `VideoRecordingUseCases.kt:67-76`: panggil `discardPendingVideo(uri)` bila `commitPendingVideo(uri)` gagal.
 
 ### Batch 2 — `:data` Storage & Media IO (`13`–`15`)
 - [ ] **14-01** (**`Critical`**) — `PresetCatalogDiskStore.kt:49-61`, `LocalPresetRepository.kt:247-253`: log & karantina `gekka_presets.json` korup/oversize.

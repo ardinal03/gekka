@@ -383,7 +383,7 @@ object BuiltInPresets {
     val DAILY_PICKS: List<CameraPreset> = ALL.filter { it.isDailyPick }
 
     fun findById(id: String): CameraPreset? {
-        val migratedId = LegacyPresetIdMigrator.migrateOrKeep(id)
+        val migratedId = LegacyPresetIdMigrator.migrateOrKeep(id.trim())
         return ALL.firstOrNull { it.id == migratedId }
     }
 }

@@ -19,6 +19,7 @@ object OrganicRawPolicy {
      * Computes the digital zoom multiplier relative to the active physical lens's optical base.
      */
     fun effectiveDigitalZoom(activeLens: LensType, currentZoomRatio: Float): Float {
+        if (!currentZoomRatio.isFinite() || currentZoomRatio <= 0f) return 1.0f
         val baseOpticalZoom = when (activeLens) {
             LensType.ULTRAWIDE -> 0.6f
             LensType.WIDE, LensType.STREET_1_5X -> 1.0f
@@ -45,6 +46,7 @@ object OrganicRawPolicy {
         if (activeLens == LensType.FRONT) return false
         if (flashMode != FlashMode.OFF) return false
         if (thermalLevel == ThermalLevel.SEVERE) return false
+        if (!currentZoomRatio.isFinite() || currentZoomRatio <= 0f) return false
         return effectiveDigitalZoom(activeLens, currentZoomRatio) <= MAX_DIGITAL_ZOOM_FACTOR + 0.01f
     }
 

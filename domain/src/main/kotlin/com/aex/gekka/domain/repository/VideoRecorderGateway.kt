@@ -14,7 +14,7 @@ interface VideoRecorderGateway {
     val recordingState: StateFlow<VideoRecordingState>
 
     /** Returns hardware-supported video quality options in display order (always non-empty). */
-    fun supportedVideoQualities(): List<VideoQualityOption> = VideoQualityOption.entries
+    fun supportedVideoQualities(): List<VideoQualityOption>
 
     fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean
     fun pauseRecording(): Boolean = false

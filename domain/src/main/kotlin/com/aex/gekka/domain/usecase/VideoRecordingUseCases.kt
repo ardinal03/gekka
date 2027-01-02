@@ -6,6 +6,7 @@ import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import com.aex.gekka.domain.util.rethrowIfCancellation
 import javax.inject.Inject
 
 class StartVideoRecordingUseCase @Inject constructor(
@@ -32,11 +33,12 @@ class StartVideoRecordingUseCase @Inject constructor(
         )
         val started = try {
             videoRecorder.startRecording(pendingUri, config)
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
             false
         }
         if (!started) {
-            mediaRepository.discardPendingVideo(pendingUri)
+            safeDiscardPendingVideo(mediaRepository, pendingUri)
             return null
         }
         return pendingUri
@@ -48,7 +50,8 @@ class PauseVideoRecordingUseCase @Inject constructor(
 ) {
     operator fun invoke(): Boolean = try {
         videoRecorder.pauseRecording()
-    } catch (_: Throwable) {
+    } catch (e: Exception) {
+        e.rethrowIfCancellation()
         false
     }
 }
@@ -58,7 +61,8 @@ class ResumeVideoRecordingUseCase @Inject constructor(
 ) {
     operator fun invoke(): Boolean = try {
         videoRecorder.resumeRecording()
-    } catch (_: Throwable) {
+    } catch (e: Exception) {
+        e.rethrowIfCancellation()
         false
     }
 }
@@ -68,14 +72,36 @@ class StopVideoRecordingUseCase @Inject constructor(
     private val videoRecorder: VideoRecorderGateway
 ) {
     operator fun invoke(): MediaUri? {
-        val (uri, succeeded) = videoRecorder.stopRecording()
-        if (uri == null) return null
-        return if (succeeded) {
-            if (mediaRepository.commitPendingVideo(uri)) uri else null
-        } else {
-            mediaRepository.discardPendingVideo(uri)
-            null
+        val (uri, succeeded) = try {
+            videoRecorder.stopRecording()
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            return null
         }
+        if (uri == null) return null
+        if (!succeeded) {
+            safeDiscardPendingVideo(mediaRepository, uri)
+            return null
+        }
+        val committed = try {
+            mediaRepository.commitPendingVideo(uri)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            false
+        }
+        if (!committed) {
+            safeDiscardPendingVideo(mediaRepository, uri)
+            return null
+        }
+        return uri
+    }
+}
+
+private fun safeDiscardPendingVideo(mediaRepository: MediaRepository, uri: MediaUri) {
+    try {
+        mediaRepository.discardPendingVideo(uri)
+    } catch (e: Exception) {
+        e.rethrowIfCancellation()
     }
 }
 

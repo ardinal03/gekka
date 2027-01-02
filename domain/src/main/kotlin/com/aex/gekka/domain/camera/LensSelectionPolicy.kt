@@ -5,6 +5,8 @@ import com.aex.gekka.domain.model.DeviceTier
 import com.aex.gekka.domain.model.ExtensionMode
 import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.LensType
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * Pure adaptive policy translating raw Camera2 zoom/physical capabilities into clean UI lens pills
@@ -17,25 +19,27 @@ object LensSelectionPolicy {
         maxZoomRatio: Float,
         physicalFocalLengthsMm: List<Float> = emptyList(),
         tier: DeviceTier = DeviceTier.STANDARD_ANDROID
-    ): List<LensType> {
+    ): ImmutableList<LensType> {
+        val safeMin = minZoomRatio.takeIf { it.isFinite() && it > 0f } ?: 1.0f
+        val safeMax = maxZoomRatio.takeIf { it.isFinite() && it >= safeMin } ?: safeMin
         val lenses = mutableListOf<LensType>()
-        if (minZoomRatio <= 0.75f) {
+        if (safeMin <= 0.75f) {
             lenses += LensType.ULTRAWIDE
         }
         lenses += LensType.WIDE
-        if (maxZoomRatio >= 1.5f) {
+        if (safeMax >= 1.5f) {
             lenses += LensType.STREET_1_5X
         }
-        if (maxZoomRatio >= 3.0f && (physicalFocalLengthsMm.size >= 3 || tier != DeviceTier.STANDARD_ANDROID || maxZoomRatio >= 5.0f)) {
+        if (safeMax >= 3.0f && (physicalFocalLengthsMm.size >= 3 || tier != DeviceTier.STANDARD_ANDROID || safeMax >= 5.0f)) {
             lenses += LensType.TELE_3X
         }
-        if (maxZoomRatio >= 5.0f && (physicalFocalLengthsMm.size >= 4 || tier == DeviceTier.HERO_S25_ULTRA || maxZoomRatio >= 10.0f)) {
+        if (safeMax >= 5.0f && (physicalFocalLengthsMm.size >= 4 || tier == DeviceTier.HERO_S25_ULTRA || safeMax >= 10.0f)) {
             lenses += LensType.PERISCOPE_5X
         }
-        if (maxZoomRatio >= 10.0f && (tier == DeviceTier.HERO_S25_ULTRA || physicalFocalLengthsMm.size >= 4)) {
+        if (safeMax >= 10.0f && (tier == DeviceTier.HERO_S25_ULTRA || physicalFocalLengthsMm.size >= 4)) {
             lenses += LensType.ZOOM_10X
         }
-        return lenses
+        return lenses.toImmutableList()
     }
 
     fun resolveLens(

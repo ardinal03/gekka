@@ -39,6 +39,7 @@ object GekkaConstants {
         const val LUT_FILE_PREFIX = "lut_"
         const val LUT_FILE_EXT = ".cube"
         const val BUNDLED_LUT_PREFIX = "asset://luts/"
+        const val DEFAULT_PRESET_ID = "docu_neutral"
         const val DEFAULT_CUSTOM_PRESET_NAME = "Preset Saya"
         const val DEFAULT_CUSTOM_LUT_NAME = "Custom LUT"
 
