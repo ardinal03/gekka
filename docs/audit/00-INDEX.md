@@ -133,3 +133,17 @@ Sumber: `gradle/libs.versions.toml` serta `build.gradle.kts` root dan per modul.
 - [x] Done — `docs/audit/27-app-ui-camera-components.md` — `app/src/main/java/com/aex/gekka/ui/camera/components` (20 file)
 - [x] Done — `docs/audit/28-app-ui-editor.md` — `app/src/main/java/com/aex/gekka/ui/editor` (7 file)
 - [x] Done — `docs/audit/29-app-ui-editor-components.md` — `app/src/main/java/com/aex/gekka/ui/editor/components` (14 file)
+
+---
+
+## 5. Dokumen Pendukung Eksekusi Hardening & Ringkasan Temuan
+
+> **Ringkasan Temuan Audit (Phase 0–4, `01`–`29`)**: **224 temuan** (**2 Critical**, **56 High**, **104 Medium**, **62 Low**) + **27 bug terverifikasi** (`DATA-01..07`, `CAM-01..10`, `GLV-01..10`).
+
+| Dokumen | Peran & Isi Utama |
+| :--- | :--- |
+| [30-HARDENING-ROADMAP.md](./30-HARDENING-ROADMAP.md) | Rencana eksekusi 6 batch (`Batch 0`–`Batch 5`), grafik dependensi/blocker lintas modul, dan exit criteria wajib per batch. |
+| [31-LIBRARY-INTEGRATION-SPEC.md](./31-LIBRARY-INTEGRATION-SPEC.md) | Spesifikasi **WAJIB** penambahan/rasionalisasi library (`coil-video`, `media3-effect`, `media3-common`, `lifecycle-process`, `kotlinx-collections-immutable`, `turbine`, `robolectric`, `:baselineprofile`, penghapusan `datastore-preferences` dari `:app`) + guardrail library terlarang. |
+| [32-VERIFICATION-TEST-MATRIX.md](./32-VERIFICATION-TEST-MATRIX.md) | Pemetaan suite uji regresi (`:domain`, `:data`, `:engine`, `:app`), gerbang statis/R8 (`verify.sh --full`), dan checklist smoke test perangkat fisik. |
+| [33-HARDENING-TRACKER.md](./33-HARDENING-TRACKER.md) | Rollup severity per fase/slice (`2C / 56H / 104M / 62L`) dan checklist eksekusi live untuk seluruh temuan Critical/High serta `DATA`/`CAM`/`GLV`. |
+| [data-engine-bugs.md](./data-engine-bugs.md) | Catatan bug terverifikasi mendalam pada `:data` (`DATA-01`..`DATA-07`) dan `:engine` (`CAM-01`..`CAM-10`, `GLV-01`..`GLV-10`). |
