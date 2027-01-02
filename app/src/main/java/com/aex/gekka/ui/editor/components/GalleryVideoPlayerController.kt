@@ -201,6 +201,7 @@ internal class GalleryVideoPlayerController {
     }
 
     @OptIn(UnstableApi::class)
+    @Suppress("UsePropertyAccessSyntax")
     fun setScrubbingMode(scrubbing: Boolean) {
         runSafely {
             exoPlayer?.setSeekParameters(
