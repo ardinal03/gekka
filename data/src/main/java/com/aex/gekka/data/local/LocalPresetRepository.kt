@@ -3,8 +3,8 @@ package com.aex.gekka.data.local
 import com.aex.gekka.domain.model.AppSettings
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.ColorGradeParams
-import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.GekkaConstants.Storage
+import com.aex.gekka.domain.model.HardwareRecipe
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.preset.BuiltInPresets
@@ -13,7 +13,6 @@ import com.aex.gekka.domain.preset.LegacyPresetIdMigrator
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CompletableDeferred
-import timber.log.Timber
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -42,7 +41,9 @@ internal class LocalPresetRepository(
         File(rootDir, Storage.SETTINGS_DATASTORE_FILE)
     ),
     private val ioScope: CoroutineScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> }
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, err ->
+            Timber.e(err, "Uncaught exception in LocalPresetRepository ioScope")
+        }
     ),
     bundledLutOpener: ((String) -> InputStream?)? = null
 ) : PresetRepository {
@@ -53,7 +54,7 @@ internal class LocalPresetRepository(
     }
 
     private val diskStore = PresetCatalogDiskStore(rootDir, bundledLutOpener)
-    private val lutCache = ConcurrentHashMap<String, CubeLutData>()
+    private val lutCache = BoundedLutCache()
     private val catalogLock = Any()
     private val settingsLock = Any()
     private val pendingSettingsWrites = AtomicInteger(0)
@@ -166,16 +167,17 @@ internal class LocalPresetRepository(
             if (index < 0) return@synchronized false
             val removed = customPresets.removeAt(index)
             favoriteIds.remove(presetId)
-            // Only delete internal .cube LUT if it is user-owned and no surviving custom preset references it
+            val persisted = persistAndEmitLocked()
+            // Only delete internal .cube LUT if snapshot persisted and no surviving custom preset references it.
             val lutPath = removed.lutAssetPath
-            if (lutPath != null &&
+            if (persisted &&
+                lutPath != null &&
                 !Storage.isBundledLutPath(lutPath) &&
                 customPresets.none { it.lutAssetPath == lutPath }
             ) {
                 diskStore.deleteOwnedLutIfPresent(lutPath)
                 lutCache.remove(lutPath)
             }
-            persistAndEmitLocked()
             true
         }
         if (deleted) {
@@ -206,16 +208,9 @@ internal class LocalPresetRepository(
     }
 
     override fun loadLut(lutAssetPath: String): CubeLutData? {
-        lutCache[lutAssetPath]?.let { return it }
+        lutCache.get(lutAssetPath)?.let { return it }
         val loaded = diskStore.loadCubeLut(lutAssetPath) ?: return null
-        if (lutCache.size >= MAX_CACHED_LUTS) {
-            val evictKey = lutCache.keys.firstOrNull { !Storage.isBundledLutPath(it) }
-                ?: lutCache.keys.firstOrNull()
-            if (evictKey != null) {
-                lutCache.remove(evictKey)
-            }
-        }
-        lutCache[lutAssetPath] = loaded
+        lutCache.put(lutAssetPath, loaded)
         return loaded
     }
 
@@ -254,22 +249,21 @@ internal class LocalPresetRepository(
         customPresets.addAll(snapshot.customPresets)
     }
 
-    private fun persistAndEmitLocked() {
-        try {
+    private fun persistAndEmitLocked(): Boolean {
+        val persisted = try {
             diskStore.writeSnapshot(favoriteIds.toList(), customPresets.toList())
+            true
         } catch (e: Exception) {
             Timber.w(e, "Failed to persist preset snapshot (keeping in-memory state)")
+            false
         }
         emitPresetsLocked()
+        return persisted
     }
 
     private fun emitPresetsLocked() {
         val builtIns = BuiltInPresets.ALL.map { it.copy(isFavorite = it.id in favoriteIds) }
         val customs = customPresets.map { it.copy(isFavorite = it.id in favoriteIds) }
         _presets.value = customs + builtIns
-    }
-
-    private companion object {
-        private const val MAX_CACHED_LUTS = 24
     }
 }

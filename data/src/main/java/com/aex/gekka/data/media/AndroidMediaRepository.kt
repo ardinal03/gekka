@@ -1,7 +1,5 @@
 package com.aex.gekka.data.media
 
-import android.graphics.Bitmap
-import android.graphics.Matrix
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GekkaConstants.Storage
@@ -15,9 +13,9 @@ import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.util.rethrowIfCancellation
 import kotlinx.coroutines.CoroutineDispatcher
-import timber.log.Timber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /**
  * Concrete Android implementation of `:domain`'s [MediaRepository].
@@ -25,11 +23,13 @@ import kotlinx.coroutines.withContext
 internal class AndroidMediaRepository(
     private val saver: MediaStoreSaver,
     private val reader: GalleryPhotoReader,
-    private val bitmapGrader: BitmapGrader,
+    bitmapGrader: BitmapGrader,
     private val videoFrameExtractor: VideoFrameExtractor? = null,
     private val videoTrimmer: VideoTrimmer? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : MediaRepository {
+
+    private val exportPipeline = PhotoExportPipeline(saver, bitmapGrader)
 
     override suspend fun listRecentPhotos(limit: Int): List<GalleryPhotoItem> =
         withContext(ioDispatcher) {
@@ -90,7 +90,7 @@ internal class AndroidMediaRepository(
             portraitTargetAspect = targetAspect
         ) ?: return@withContext null
         val prepared = if (mirrorHorizontal) {
-            mirrorBitmapHorizontally(decoded)
+            exportPipeline.mirrorBitmapHorizontally(decoded)
         } else {
             decoded
         }
@@ -107,7 +107,7 @@ internal class AndroidMediaRepository(
                 Timber.w(e, "Best-effort original backup failed; continuing primary graded save")
             }
         }
-        gradeFrameAndSave(
+        exportPipeline.gradeFrameAndSave(
             decoded = prepared,
             grade = grade,
             lutData = lutData,
@@ -124,18 +124,6 @@ internal class AndroidMediaRepository(
         presetName: String
     ): MediaUri? = withContext(ioDispatcher) {
         saver.saveDngBytes(dngBytes = dngBytes, presetSlug = presetName)?.let { MediaUri(it.toString()) }
-    }
-
-    private fun mirrorBitmapHorizontally(source: Bitmap): Bitmap {
-        if (source.isRecycled) return source
-        val matrix = Matrix().apply { postScale(-1f, 1f, source.width * 0.5f, source.height * 0.5f) }
-        val mirrored = runCatching {
-            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-        }.getOrNull() ?: return source
-        if (mirrored !== source && !source.isRecycled) {
-            source.recycle()
-        }
-        return mirrored
     }
 
     override fun hasEnoughStorageBytes(minBytes: Long): Boolean =
@@ -168,7 +156,7 @@ internal class AndroidMediaRepository(
         if (cropped !== decoded && !decoded.isRecycled) {
             decoded.recycle()
         }
-        gradeFrameAndSave(
+        exportPipeline.gradeFrameAndSave(
             decoded = cropped,
             grade = grade,
             lutData = lutData,
@@ -217,60 +205,4 @@ internal class AndroidMediaRepository(
 
     override fun discardPendingVideo(uri: MediaUri) =
         saver.discardPendingUri(uri.value.toUri())
-
-    private fun gradeFrameAndSave(
-        decoded: Bitmap,
-        grade: ResolvedShaderGrade,
-        lutData: CubeLutData?,
-        presetName: String,
-        frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String,
-        dateStampText: String?,
-        exifMetadata: SafeExifMetadata? = null
-    ): MediaUri? {
-        var graded: Bitmap? = null
-        var stamped: Bitmap? = null
-        var finalBitmap: Bitmap? = null
-        return try {
-            graded = bitmapGrader.grade(decoded, grade, lutData)
-            if (graded !== decoded && !decoded.isRecycled) {
-                decoded.recycle()
-            }
-            stamped = DateStampRenderer.applyIfEnabled(graded, dateStampText)
-            if (stamped !== graded && !graded.isRecycled) {
-                graded.recycle()
-            }
-            finalBitmap = SignatureFrameRenderer.applyIfEnabled(
-                source = stamped,
-                config = frameConfig,
-                deviceMarketingName = deviceMarketingName,
-                presetName = presetName
-            )
-            if (finalBitmap !== stamped && !stamped.isRecycled) {
-                stamped.recycle()
-            }
-            saver.saveJpeg(
-                bitmap = finalBitmap,
-                presetSlug = presetName,
-                exifMetadata = exifMetadata
-            )?.let { MediaUri(it.toString()) }
-        } catch (e: Throwable) {
-            e.rethrowIfCancellation()
-            Timber.w(e, "Failed to grade and save photo")
-            null
-        } finally {
-            if (finalBitmap != null && finalBitmap !== stamped && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {
-                finalBitmap.recycle()
-            }
-            if (stamped != null && stamped !== graded && stamped !== decoded && !stamped.isRecycled) {
-                stamped.recycle()
-            }
-            if (graded != null && graded !== decoded && !graded.isRecycled) {
-                graded.recycle()
-            }
-            if (!decoded.isRecycled) {
-                decoded.recycle()
-            }
-        }
-    }
 }
