@@ -27,5 +27,9 @@
 - `PhotoCropTransform` (`PhotoCropTransform.kt:33-39,90-125`) menjaga `straightenDegrees.isFinite()`, dimensi `> 0`, wrap `quarterTurns` aman dari `Int.MIN_VALUE`, dan `coerceIn` batas crop.
 - `SimpleTweak.clamped()` (`PresetModels.kt:158-163`) menjaga `isFinite()` dan rentang 4 slider.
 
-## 4. Rencana Verifikasi
+## 4. Rekomendasi Library `:domain` (Acuan Hardening)
+- **Opsional — `kotlinx-collections-immutable` (`0.5.2`)**: dapat ditambahkan ke `:domain` (pure JVM, sudah tersedia di `libs.versions.toml`) untuk menjamin imutabilitas tipe koleksi pada `DeviceCameraCapabilities` (`04-06`), atau pertahankan salinan defensif `toList()`/`toSet()` + `.toImmutableList()` di `:app`.
+- **Guardrail `:domain` (Tidak Ditambahkan)**: Arrow-kt, `kotlinx-datetime` (JVM 17/`minSdk 31` sudah native `java.time`), anotasi Compose Runtime (tetap gunakan `app/compose_compiler_config.conf`), serta Hilt/KSP (pertahankan `javax.inject`).
+
+## 5. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`

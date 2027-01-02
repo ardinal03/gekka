@@ -24,5 +24,8 @@
 - `WhiteBalanceKelvinMapper.kt:20-59`: clamp Kelvin (`2500..8000`), channel `0..255`, floor linearisasi (`0.05`), dan gain akhir (`0.6f..2.8f`) bebas `NaN`.
 - `FaceMeteringTracker.kt:101,143-149`: menjaga overflow pengurangan `Long.MIN_VALUE` dan clamp bounding box terhadap `sensorArray`.
 
-## 4. Rencana Verifikasi
+## 4. Rekomendasi Library Testing `:domain` (Acuan Hardening)
+- **Tambah `app.cash.turbine` (`1.2.1`) di `testImplementation` `:domain`** (`domain/build.gradle.kts`, dev-only / 0 dampak ke APK, sudah tersedia di `libs.versions.toml`) untuk pengujian deterministik `StateFlow`/`SharedFlow` pada `BackgroundDevelopQueue` (`08-01`, `08-02`).
+
+## 5. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`
