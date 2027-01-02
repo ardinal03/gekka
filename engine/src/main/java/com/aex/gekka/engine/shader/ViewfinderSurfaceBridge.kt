@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import com.aex.gekka.engine.camera.CameraEngine
 import com.aex.gekka.engine.video.LiveLutVideoRecorder
+import java.lang.ref.WeakReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -17,19 +18,19 @@ public class ViewfinderSurfaceBridge @Inject constructor(
     private val videoRecorder: LiveLutVideoRecorder
 ) {
     private val surfaceLock = Any()
-    private var activeViewfinder: GekkaViewfinderSurface? = null
+    private var activeViewfinderRef: WeakReference<GekkaViewfinderSurface>? = null
     private var activeSurfaceTexture: SurfaceTexture? = null
 
     public fun createViewfinderSurface(context: Context): GekkaViewfinderSurface =
         GekkaViewfinderSurface(context).apply {
             val surfaceRef = this
             synchronized(surfaceLock) {
-                activeViewfinder = surfaceRef
+                activeViewfinderRef = WeakReference(surfaceRef)
             }
             setSurfaceCallbacks(
                 onReady = { surfaceTexture, width, height ->
                     synchronized(surfaceLock) {
-                        if (activeViewfinder !== surfaceRef) return@setSurfaceCallbacks
+                        if (activeViewfinderRef?.get() !== surfaceRef) return@setSurfaceCallbacks
                         activeSurfaceTexture = surfaceTexture
                     }
                     videoRecorder.bindGlSurfaceHooks(
@@ -50,12 +51,13 @@ public class ViewfinderSurfaceBridge @Inject constructor(
                 onDestroyed = { permanent ->
                     val expectedTexture: SurfaceTexture?
                     val isStillActive = synchronized(surfaceLock) {
-                        val active = activeViewfinder === surfaceRef
-                        expectedTexture = if (active) activeSurfaceTexture else null
+                        val current = activeViewfinderRef?.get()
+                        val active = current === surfaceRef || current == null
+                        expectedTexture = if (current === surfaceRef) activeSurfaceTexture else null
                         if (active) {
                             activeSurfaceTexture = null
                             if (permanent) {
-                                activeViewfinder = null
+                                activeViewfinderRef = null
                             }
                         }
                         active

@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: fix(engine): resolve camera2/shader/video races, leaks, JNI RuntimeException, and add unit tests; detekt + verify --full 0 warnings
 - **2027-01-02**: Audited :data: enabled explicitApi/-Werror/strict lint+detekt, split 5 large files into SRP internal collaborators, fixed FD/cancellation/LUT-delete bugs, added 3 pure-Kotlin/Turbine test suites, and synced data docs.
 - **2027-01-02**: Engine audit & hardening: SRP split 5 >400L files, strict -Werror/explicitApi/lint/detekt, fixed thread/EGL/RAW/video/shutter races, added androidx.annotation & Turbine tests
 - **2027-01-02**: Phase 5 (refactor/testing-static-analysis): migrated runBlocking->runTest+StandardTestDispatcher, added Compose/Hilt androidTest & module tests, configured Detekt+ktlint+.editorconfig+app/lint.xml.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-01**: refactor(di): migrated to Dagger Hilt 2.61 + KSP 2.3.16 per-module DI, injected coroutine dispatchers, converted ViewModels to @HiltViewModel/@AssistedInject, deleted GekkaAppContainer, ADR-037 & 4-phase ROADMAP
 - **2027-01-01**: Shipped **RAW Organik (ADR-036)**: Mode Foto Organik (RAW_SENSOR 1/3/5-frame ISO/thermal burst + GLES 3.2 Malvar-He-Cutler & chroma-only denoise -> ShaderSources.kt JPEG), silent JPEG fallback, shutter ring & Lab DCIM/Gekka/RAW .DNG.
 - **2027-01-01**: Upgraded **Token-Efficient Workflow v2 (`ADR-035`)**: Direct-only `--for`, `max_bytes` caps, `outline.sh` (`>400 L` w/ `"""` skip), `verify.sh` (SARIF 0-warn gate), `--brief` & `--append-progress`.
-- **2026-12-31**: Completed **21-bug E2E regression fix (`ADR-034`)**: `GekkaWindowInsets`, dialog height fix, conflated Editor pump + `isNeutralIdentity` fast-path, `VideoTrimSheet` drag/scrubber fixes, `nudgeFrameDrain` & `CameraEngine` race fixes.

@@ -235,13 +235,22 @@ public class GekkaShutterSound(context: Context) {
             created.play()
             created.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
             val drainDelayMs = GekkaShutterPcmSynthesizer.DURATION_MS.toLong() + 20L
-            if (cleanupScheduler.isShutdown) {
-                releaseStreamTrack(created)
-                return
+            var scheduled = false
+            synchronized(soundLock) {
+                if (!released.get() && !cleanupScheduler.isShutdown) {
+                    try {
+                        cleanupScheduler.schedule({
+                            releaseStreamTrack(created)
+                        }, drainDelayMs, TimeUnit.MILLISECONDS)
+                        scheduled = true
+                    } catch (e: RejectedExecutionException) {
+                        Timber.d(e, "Shutter cleanup scheduler shut down; releasing track directly")
+                    }
+                }
             }
-            cleanupScheduler.schedule({
+            if (!scheduled) {
                 releaseStreamTrack(created)
-            }, drainDelayMs, TimeUnit.MILLISECONDS)
+            }
         } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort shutter sound playback")
             track?.let { releaseStreamTrack(it) }

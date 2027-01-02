@@ -146,6 +146,10 @@ public class OffscreenBitmapProcessor {
             check(fbStatus == GLES30.GL_FRAMEBUFFER_COMPLETE) {
                 "Offscreen FBO incomplete (status=0x${fbStatus.toString(16)})."
             }
+            val uploadErr = GLES30.glGetError()
+            check(uploadErr == GLES30.GL_NO_ERROR) {
+                "Offscreen GL error before LUT upload (err=0x${uploadErr.toString(16)})."
+            }
 
             if (lutData != null) {
                 lutTexId = LutTextureLoader.upload3dLut(lutData)

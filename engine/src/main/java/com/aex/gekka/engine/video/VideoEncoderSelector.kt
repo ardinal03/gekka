@@ -52,15 +52,7 @@ internal object VideoEncoderSelector {
         val reqFps = config.fps.coerceIn(24, 60)
         val orientationHint = normalizeRightAngle(config.rotationDegrees)
 
-        val candidates = buildList {
-            add(Triple(reqW, reqH, reqFps))
-            if (reqFps > 30) add(Triple(reqW, reqH, 30))
-            if (reqW > 1080 || reqH > 1920) {
-                add(Triple(1080, 1920, reqFps))
-                if (reqFps > 30) add(Triple(1080, 1920, 30))
-            }
-            add(Triple(720, 1280, 30))
-        }.distinct()
+        val candidates = buildCandidates(reqW, reqH, reqFps)
 
         val hardwareCaps = loadHardwareAvcCapabilities()
         if (hardwareCaps.isEmpty()) {
@@ -84,12 +76,22 @@ internal object VideoEncoderSelector {
                 runCatching { caps.isSizeSupported(w, h) }.getOrDefault(false)
             }
             if (sizeSupported) {
-                return SelectedVideoProfile(w, h, fps, orientationHint)
+                return SelectedVideoProfile(w, h, minOf(fps, 30), orientationHint)
             }
         }
 
         return SelectedVideoProfile(reqW, reqH, reqFps, orientationHint)
     }
+
+    internal fun buildCandidates(reqW: Int, reqH: Int, reqFps: Int): List<Triple<Int, Int, Int>> = buildList {
+        add(Triple(reqW, reqH, reqFps))
+        if (reqFps > 30) add(Triple(reqW, reqH, 30))
+        if (reqW > 1080 || reqH > 1920) {
+            add(Triple(1080, 1920, reqFps))
+            if (reqFps > 30) add(Triple(1080, 1920, 30))
+        }
+        add(Triple(720, 1280, 30))
+    }.distinct()
 
     private fun loadHardwareAvcCapabilities() = runCatching {
         MediaCodecList(MediaCodecList.REGULAR_CODECS)
@@ -107,7 +109,7 @@ internal object VideoEncoderSelector {
         Timber.w(err, "Failed to query hardware AVC codec capabilities")
     }.getOrDefault(emptyList())
 
-    private fun normalizeRightAngle(degrees: Int): Int {
+    internal fun normalizeRightAngle(degrees: Int): Int {
         val mod = ((degrees % 360) + 360) % 360
         return (((mod + 45) / 90) * 90) % 360
     }

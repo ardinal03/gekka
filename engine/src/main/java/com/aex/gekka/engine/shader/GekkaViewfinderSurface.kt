@@ -39,7 +39,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
                 lifecycleHelper.hasActiveRecordingSurface = active
             }
 
-            override fun isResumeWarmupActive(): Boolean = lifecycleHelper.isResumeWarmupActive
+            override fun isResumeWarmupActive(): Boolean = lifecycleHelper.isWarmupHolding()
 
             override fun onWarmupFrameArrived() = lifecycleHelper.onWarmupFrameArrived()
 
@@ -152,7 +152,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
     }
 
     internal fun setRecordingPaused(paused: Boolean) {
-        renderer.setRecordingPaused(paused)
+        lifecycleHelper.setRecordingPausedBlocking(paused)
     }
 
     public fun updateGrade(grade: ResolvedShaderGrade) {

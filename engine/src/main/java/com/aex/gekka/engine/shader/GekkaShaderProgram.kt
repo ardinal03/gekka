@@ -62,10 +62,15 @@ internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
             release()
         }
         val vertexShader = compileShader(GLES30.GL_VERTEX_SHADER, ShaderSources.VERTEX_SHADER_QUAD)
-        val fragmentShader = compileShader(
-            GLES30.GL_FRAGMENT_SHADER,
-            ShaderSources.buildFragmentShader(isExternalOes)
-        )
+        val fragmentShader = try {
+            compileShader(
+                GLES30.GL_FRAGMENT_SHADER,
+                ShaderSources.buildFragmentShader(isExternalOes)
+            )
+        } catch (err: IllegalStateException) {
+            GLES30.glDeleteShader(vertexShader)
+            throw err
+        }
         programId = GLES30.glCreateProgram()
         if (programId == 0) {
             GLES30.glDeleteShader(vertexShader)

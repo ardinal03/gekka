@@ -16,6 +16,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.preset.SliderMapper
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -50,17 +51,28 @@ internal class ViewfinderGlRenderer(
     @Volatile
     var onFlipSettled: (() -> Unit)? = null
 
+    private data class StagedBufferSize(
+        val width: Int,
+        val height: Int,
+        val isFrontFacing: Boolean
+    )
+
     @Volatile
     private var stagedIsFrontFacing: Boolean = false
 
-    @Volatile
-    private var pendingIsFrontFacing: Boolean = false
+    private val surfaceTextureLock = Any()
 
     @Volatile
     private var surfaceTexture: SurfaceTexture? = null
 
     @Volatile
     private var lastAttachedSurfaceTexture: SurfaceTexture? = null
+
+    @Volatile
+    private var lastAttachedWidth: Int = 0
+
+    @Volatile
+    private var lastAttachedHeight: Int = 0
 
     private var lastConsumedCameraTimestampNs: Long = Long.MIN_VALUE
     private val rawTexMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
@@ -73,14 +85,7 @@ internal class ViewfinderGlRenderer(
     @Volatile
     private var sourceUprightHeight: Int = 1440
 
-    @Volatile
-    private var pendingUprightWidth: Int = 1080
-
-    @Volatile
-    private var pendingUprightHeight: Int = 1440
-
-    @Volatile
-    private var hasPendingBufferSize: Boolean = false
+    private val pendingBufferSize = AtomicReference<StagedBufferSize?>(null)
 
     @Volatile
     private var hasEverReceivedFrame: Boolean = false
@@ -115,10 +120,14 @@ internal class ViewfinderGlRenderer(
         recordingController.onContextLost()
         host.onRecordingSurfaceActiveChanged(false)
         snapshotDelegate.onContextLost()
-        surfaceTexture?.setOnFrameAvailableListener(null)
-        surfaceTexture?.release()
-        surfaceTexture = null
-        lastAttachedSurfaceTexture = null
+        synchronized(surfaceTextureLock) {
+            surfaceTexture?.setOnFrameAvailableListener(null)
+            surfaceTexture?.release()
+            surfaceTexture = null
+            lastAttachedSurfaceTexture = null
+            lastAttachedWidth = 0
+            lastAttachedHeight = 0
+        }
 
         val oesTexId = glRenderer.onGlContextCreated()
         lastConsumedCameraTimestampNs = Long.MIN_VALUE
@@ -128,7 +137,9 @@ internal class ViewfinderGlRenderer(
                 host.requestRender()
             }
         }
-        surfaceTexture = st
+        synchronized(surfaceTextureLock) {
+            surfaceTexture = st
+        }
         host.consumePendingRecordingDetach()
         host.flushPendingLutUpload { /* clear pending flag; re-apply below */ }
         host.getLastUploadedLut()?.let { glRenderer.setActiveLut(it) }
@@ -139,27 +150,34 @@ internal class ViewfinderGlRenderer(
         val h = height.coerceAtLeast(1)
         viewportWidth = w
         viewportHeight = h
-        surfaceTexture?.let { st ->
-            lastAttachedSurfaceTexture = st
-            host.onSurfaceAvailable(st, w, h)
-        }
+        val st = synchronized(surfaceTextureLock) {
+            val current = surfaceTexture ?: return@synchronized null
+            if (lastAttachedSurfaceTexture === current &&
+                lastAttachedWidth == w &&
+                lastAttachedHeight == h
+            ) {
+                return@synchronized null
+            }
+            lastAttachedSurfaceTexture = current
+            lastAttachedWidth = w
+            lastAttachedHeight = h
+            current
+        } ?: return
+        host.onSurfaceAvailable(st, w, h)
     }
 
     fun stageCameraBufferSize(uprightW: Int, uprightH: Int, isFrontFacing: Boolean) {
-        pendingUprightWidth = uprightW
-        pendingUprightHeight = uprightH
-        pendingIsFrontFacing = isFrontFacing
         if (!hasEverReceivedFrame) {
             sourceUprightWidth = uprightW
             sourceUprightHeight = uprightH
             stagedIsFrontFacing = isFrontFacing
-            hasPendingBufferSize = false
+            pendingBufferSize.set(null)
             host.requestRender()
         } else if (uprightW != sourceUprightWidth ||
             uprightH != sourceUprightHeight ||
             isFrontFacing != stagedIsFrontFacing
         ) {
-            hasPendingBufferSize = true
+            pendingBufferSize.set(StagedBufferSize(uprightW, uprightH, isFrontFacing))
         }
     }
 
@@ -170,26 +188,29 @@ internal class ViewfinderGlRenderer(
         host.flushPendingLutUpload { lutData ->
             glRenderer.setActiveLut(lutData)
         }
-        val st = surfaceTexture ?: return
         var frameUpdated = false
-        try {
-            st.updateTexImage()
-            st.getTransformMatrix(rawTexMatrix)
-            val ts = st.timestamp
-            if (ts != 0L && ts != lastConsumedCameraTimestampNs) {
-                lastConsumedCameraTimestampNs = ts
-                frameUpdated = true
-                hasEverReceivedFrame = true
-                if (hasPendingBufferSize) {
-                    sourceUprightWidth = pendingUprightWidth
-                    sourceUprightHeight = pendingUprightHeight
-                    stagedIsFrontFacing = pendingIsFrontFacing
-                    hasPendingBufferSize = false
+        val hasSurface = synchronized(surfaceTextureLock) {
+            val st = surfaceTexture ?: return@synchronized false
+            try {
+                st.updateTexImage()
+                st.getTransformMatrix(rawTexMatrix)
+                val ts = st.timestamp
+                if (ts != 0L && ts != lastConsumedCameraTimestampNs) {
+                    lastConsumedCameraTimestampNs = ts
+                    frameUpdated = true
+                    hasEverReceivedFrame = true
+                    pendingBufferSize.getAndSet(null)?.let { staged ->
+                        sourceUprightWidth = staged.width
+                        sourceUprightHeight = staged.height
+                        stagedIsFrontFacing = staged.isFrontFacing
+                    }
                 }
+            } catch (e: IllegalStateException) {
+                Timber.d(e, "Skipped transient SurfaceTexture frame update during teardown")
             }
-        } catch (e: IllegalStateException) {
-            Timber.d(e, "Skipped transient SurfaceTexture frame update during teardown")
+            true
         }
+        if (!hasSurface) return
 
         val policy = powerPolicy
         val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f
@@ -341,16 +362,26 @@ internal class ViewfinderGlRenderer(
     }
 
     fun markSurfaceDetached() {
-        lastAttachedSurfaceTexture = null
+        synchronized(surfaceTextureLock) {
+            lastAttachedSurfaceTexture = null
+            lastAttachedWidth = 0
+            lastAttachedHeight = 0
+        }
     }
 
     fun reattachIfReady() {
-        val st = surfaceTexture ?: return
-        if (lastAttachedSurfaceTexture === st) return
-        if (viewportWidth > 0 && viewportHeight > 0) {
-            lastAttachedSurfaceTexture = st
-            host.onSurfaceAvailable(st, viewportWidth, viewportHeight)
-        }
+        val vw = viewportWidth
+        val vh = viewportHeight
+        if (vw <= 0 || vh <= 0) return
+        val st = synchronized(surfaceTextureLock) {
+            val current = surfaceTexture ?: return@synchronized null
+            if (lastAttachedSurfaceTexture === current) return@synchronized null
+            lastAttachedSurfaceTexture = current
+            lastAttachedWidth = vw
+            lastAttachedHeight = vh
+            current
+        } ?: return
+        host.onSurfaceAvailable(st, vw, vh)
     }
 
     fun captureFreezeFrameOnGlThread() {
@@ -410,17 +441,27 @@ internal class ViewfinderGlRenderer(
     fun releaseOnGlThread() {
         detachRecordingOnGlThread()
         snapshotDelegate.releaseAllOnGlThread()
-        surfaceTexture?.setOnFrameAvailableListener(null)
-        surfaceTexture?.release()
-        surfaceTexture = null
-        lastAttachedSurfaceTexture = null
+        synchronized(surfaceTextureLock) {
+            surfaceTexture?.setOnFrameAvailableListener(null)
+            surfaceTexture?.release()
+            surfaceTexture = null
+            lastAttachedSurfaceTexture = null
+            lastAttachedWidth = 0
+            lastAttachedHeight = 0
+        }
         glRenderer.release()
     }
 
     fun releaseSurfaceTextureIfPaused() {
-        val st = surfaceTexture
-        surfaceTexture = null
-        st?.setOnFrameAvailableListener(null)
-        st?.release()
+        snapshotDelegate.cancelPendingSnapshots()
+        synchronized(surfaceTextureLock) {
+            val st = surfaceTexture
+            surfaceTexture = null
+            lastAttachedSurfaceTexture = null
+            lastAttachedWidth = 0
+            lastAttachedHeight = 0
+            st?.setOnFrameAvailableListener(null)
+            st?.release()
+        }
     }
 }

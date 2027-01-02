@@ -6,6 +6,7 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.view.Surface
+import timber.log.Timber
 
 /**
  * Manages a secondary EGL14 window surface backed by a [android.media.MediaRecorder] input [Surface].
@@ -31,15 +32,26 @@ internal class EglRecordingSurface(
             chooseRecordableConfig(display, EGLExt.EGL_OPENGL_ES3_BIT_KHR),
             chooseRecordableConfig(display, EGL14.EGL_OPENGL_ES2_BIT)
         )
+        val prevDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
+        val prevRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
         val attribs = intArrayOf(EGL14.EGL_NONE)
         for (config in candidateConfigs) {
             val surface = runCatching {
                 EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
             }.getOrDefault(EGL14.EGL_NO_SURFACE)
             if (surface != EGL14.EGL_NO_SURFACE) {
-                eglDisplay = display
-                eglSurface = surface
-                return true
+                val madeCurrent = try {
+                    EGL14.eglMakeCurrent(display, surface, surface, context)
+                } finally {
+                    EGL14.eglMakeCurrent(display, prevDraw, prevRead, context)
+                }
+                if (madeCurrent) {
+                    eglDisplay = display
+                    eglSurface = surface
+                    return true
+                }
+                Timber.w("EglRecordingSurface eglMakeCurrent failed (err=0x%x)", EGL14.eglGetError())
+                EGL14.eglDestroySurface(display, surface)
             }
         }
         return false

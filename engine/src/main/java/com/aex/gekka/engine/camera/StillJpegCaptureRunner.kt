@@ -29,91 +29,97 @@ internal class StillJpegCaptureRunner(
 ) {
 
     suspend fun capture(): ByteArray? {
-        val ranPrecapture = runAePrecaptureIfNeeded()
+        var ranPrecapture = false
         val deferred = CompletableDeferred<ByteArray?>()
-        onPendingJpegChanged(deferred)
-
-        val posted = host.postIfAlive {
-            val device = host.cameraDevice
-            val reader = host.imageReader
-            val readerSurface = reader?.surface
-            val localHandler = host.cameraHandler
-            val localExecutor = host.cameraExecutor
-            if (device == null || readerSurface == null || !host.isSurfaceAttached || localHandler == null || localExecutor == null) {
-                deferred.complete(null)
-                return@postIfAlive
-            }
-
-            try {
-                while (true) {
-                    val stale = reader.acquireNextImage() ?: break
-                    stale.close()
-                }
-            } catch (e: IllegalStateException) {
-                Timber.d(e, "Best-effort stale frame drain")
-            }
-
-            runCatching {
-                val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
-                    addTarget(readerSurface)
-                    CaptureRequestConfigurator.applyStillCaptureParams(this, host.currentRequestConfig())
-                }
-                val extSession = host.extensionSession
-                val stdSession = host.captureSession
-                when {
-                    extSession != null -> extSession.capture(
-                        builder.build(),
-                        localExecutor,
-                        object : CameraExtensionSession.ExtensionCaptureCallback() {
-                            override fun onCaptureFailed(session: CameraExtensionSession, request: CaptureRequest) {
-                                deferred.complete(null)
-                            }
-
-                            override fun onCaptureSequenceAborted(session: CameraExtensionSession, sequenceId: Int) {
-                                deferred.complete(null)
-                            }
-                        }
-                    )
-                    stdSession != null -> stdSession.capture(
-                        builder.build(),
-                        object : CameraCaptureSession.CaptureCallback() {
-                            override fun onCaptureFailed(
-                                session: CameraCaptureSession,
-                                request: CaptureRequest,
-                                failure: CaptureFailure
-                            ) {
-                                deferred.complete(null)
-                            }
-
-                            override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
-                                deferred.complete(null)
-                            }
-                        },
-                        localHandler
-                    )
-                    else -> deferred.complete(null)
-                }
-            }.onFailure { deferred.complete(null) }
-        }
-        if (!posted) {
-            deferred.complete(null)
-        }
-
-        val timeoutMs = if (host.activeExtension == ExtensionMode.NIGHT) {
-            NIGHT_CAPTURE_TIMEOUT_MS
-        } else {
-            CAPTURE_TIMEOUT_MS
-        }
         return try {
+            ranPrecapture = runAePrecaptureIfNeeded()
+            onPendingJpegChanged(deferred)
+
+            val posted = host.postIfAlive {
+                val device = host.cameraDevice
+                val reader = host.imageReader
+                val readerSurface = reader?.surface
+                val localHandler = host.cameraHandler
+                val localExecutor = host.cameraExecutor
+                if (device == null || readerSurface == null || !host.isSurfaceAttached || localHandler == null || localExecutor == null) {
+                    deferred.complete(null)
+                    return@postIfAlive
+                }
+
+                try {
+                    while (true) {
+                        val stale = reader.acquireNextImage() ?: break
+                        stale.close()
+                    }
+                } catch (e: IllegalStateException) {
+                    Timber.d(e, "Best-effort stale frame drain")
+                }
+
+                runCatching {
+                    val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                        addTarget(readerSurface)
+                        CaptureRequestConfigurator.applyStillCaptureParams(this, host.currentRequestConfig())
+                    }
+                    val extSession = host.extensionSession
+                    val stdSession = host.captureSession
+                    when {
+                        extSession != null -> extSession.capture(
+                            builder.build(),
+                            localExecutor,
+                            object : CameraExtensionSession.ExtensionCaptureCallback() {
+                                override fun onCaptureFailed(session: CameraExtensionSession, request: CaptureRequest) {
+                                    deferred.complete(null)
+                                }
+
+                                override fun onCaptureSequenceAborted(session: CameraExtensionSession, sequenceId: Int) {
+                                    deferred.complete(null)
+                                }
+                            }
+                        )
+                        stdSession != null -> stdSession.capture(
+                            builder.build(),
+                            object : CameraCaptureSession.CaptureCallback() {
+                                override fun onCaptureFailed(
+                                    session: CameraCaptureSession,
+                                    request: CaptureRequest,
+                                    failure: CaptureFailure
+                                ) {
+                                    deferred.complete(null)
+                                }
+
+                                override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
+                                    deferred.complete(null)
+                                }
+                            },
+                            localHandler
+                        )
+                        else -> deferred.complete(null)
+                    }
+                }.onFailure { deferred.complete(null) }
+            }
+            if (!posted) {
+                deferred.complete(null)
+            }
+
+            val timeoutMs = if (host.activeExtension == ExtensionMode.NIGHT) {
+                NIGHT_CAPTURE_TIMEOUT_MS
+            } else {
+                CAPTURE_TIMEOUT_MS
+            }
             withTimeoutOrNull(timeoutMs.milliseconds) { deferred.await() }
         } finally {
             onPendingJpegChanged(null)
-            if (ranPrecapture) {
+            if (ranPrecapture || host.isAeLockSuspendedForEvDrag) {
                 host.postIfAlive {
-                    if (host.isAeAfLocked && host.isAeLockSuspendedForEvDrag) {
+                    if (host.isAeLockSuspendedForEvDrag) {
                         host.isAeLockSuspendedForEvDrag = false
+                        if (host.isAeAfLocked) {
+                            host.updateRepeatingRequestLocked()
+                        }
                     }
-                    cancelAePrecaptureLocked()
+                    if (ranPrecapture) {
+                        cancelAePrecaptureLocked()
+                    }
                 }
             }
         }

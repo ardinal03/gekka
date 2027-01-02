@@ -1,5 +1,6 @@
 package com.aex.gekka.engine.shader
 
+import android.os.SystemClock
 import android.view.Surface
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.preset.CubeLutData
@@ -49,7 +50,23 @@ internal class ViewfinderSurfaceLifecycleHelper(
     @Volatile
     private var isHostPausedState: Boolean = false
 
+    @Volatile
+    private var resumeWarmupStartedMs: Long = 0L
+
     private val freshFramesSinceResume = AtomicInteger(0)
+
+    fun isWarmupHolding(): Boolean {
+        if (!isResumeWarmupActive) return false
+        val started = resumeWarmupStartedMs
+        if (!isHostPausedState &&
+            started > 0L &&
+            SystemClock.elapsedRealtime() - started >= RESUME_WARMUP_MAX_MS
+        ) {
+            isResumeWarmupActive = false
+            return false
+        }
+        return true
+    }
 
     fun onWarmupFrameArrived() {
         if (!isHostPausedState) {
@@ -142,6 +159,12 @@ internal class ViewfinderSurfaceLifecycleHelper(
                 try {
                     if (cancelled.get()) return@Runnable
                     val ok = renderer.attachRecordingOnGlThread(surface, width, height, orientationHint)
+                    if (cancelled.get()) {
+                        if (ok) {
+                            renderer.detachRecordingOnGlThread()
+                        }
+                        return@Runnable
+                    }
                     attached.set(ok)
                     hasActiveRecordingSurface = ok
                 } finally {
@@ -201,6 +224,29 @@ internal class ViewfinderSurfaceLifecycleHelper(
         }
     }
 
+    fun setRecordingPausedBlocking(paused: Boolean) {
+        if (!paused || isGlThreadPaused) {
+            renderer.setRecordingPaused(paused)
+            return
+        }
+        val latch = CountDownLatch(1)
+        queueEvent(
+            Runnable {
+                try {
+                    renderer.setRecordingPaused(true)
+                } finally {
+                    latch.countDown()
+                }
+            }
+        )
+        try {
+            latch.await(PAUSE_FENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Timber.d(e, "Interrupted while waiting for GL recording pause fence")
+            Thread.currentThread().interrupt()
+        }
+    }
+
     fun onHostStart() {
         if (isGlThreadPaused) {
             isGlThreadPaused = false
@@ -212,6 +258,7 @@ internal class ViewfinderSurfaceLifecycleHelper(
     fun onHostResume() {
         setKeepScreenOn(true)
         isHostPausedState = false
+        resumeWarmupStartedMs = SystemClock.elapsedRealtime()
         freshFramesSinceResume.set(0)
         if (isGlThreadPaused) {
             isGlThreadPaused = false
@@ -328,8 +375,10 @@ internal class ViewfinderSurfaceLifecycleHelper(
     private companion object {
         const val ATTACH_TIMEOUT_MS = 600L
         const val DETACH_TIMEOUT_MS = 400L
+        const val PAUSE_FENCE_TIMEOUT_MS = 150L
         const val RELEASE_TIMEOUT_MS = 200L
         const val FREEZE_CAPTURE_TIMEOUT_MS = 80L
         const val RESUME_WARMUP_FRAMES = 3
+        const val RESUME_WARMUP_MAX_MS = 1_500L
     }
 }

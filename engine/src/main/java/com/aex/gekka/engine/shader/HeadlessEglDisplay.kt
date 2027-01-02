@@ -19,7 +19,12 @@ internal object HeadlessEglDisplay {
     fun acquireInitializedDisplay(): EGLDisplay = synchronized(initLock) {
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         check(display != EGL14.EGL_NO_DISPLAY) { "EGL display is unavailable." }
-        if (initializedDisplay !== display) {
+        val versionQueried = if (initializedDisplay === display) {
+            EGL14.eglQueryString(display, EGL14.EGL_VERSION)
+        } else {
+            null
+        }
+        if (initializedDisplay !== display || versionQueried == null) {
             val version = IntArray(2)
             check(EGL14.eglInitialize(display, version, 0, version, 1)) {
                 "Failed to initialize EGL14 display."

@@ -63,6 +63,9 @@ internal class CameraCaptureCoordinator(
     @Volatile
     private var pendingAePrecapture: CompletableDeferred<Unit>? = null
 
+    @Volatile
+    private var pendingRawBurst: CompletableDeferred<List<CapturedRawFrame>?>? = null
+
     private val jpegRunner = StillJpegCaptureRunner(
         host = host,
         aePrecaptureTracker = aePrecaptureTracker,
@@ -78,7 +81,8 @@ internal class CameraCaptureCoordinator(
         cameraManager = cameraManager,
         defaultDispatcher = defaultDispatcher,
         host = host,
-        organicGpuProcessor = organicGpuProcessor
+        organicGpuProcessor = organicGpuProcessor,
+        onActiveBurstChanged = { deferred -> pendingRawBurst = deferred }
     )
 
     fun completePendingJpeg(bytes: ByteArray?) {
@@ -95,6 +99,8 @@ internal class CameraCaptureCoordinator(
         pendingAePrecapture = null
         pendingCapture?.complete(null)
         pendingCapture = null
+        pendingRawBurst?.complete(null)
+        pendingRawBurst = null
     }
 
     fun processAePrecaptureResult(result: CaptureResult, isTotalResult: Boolean) {

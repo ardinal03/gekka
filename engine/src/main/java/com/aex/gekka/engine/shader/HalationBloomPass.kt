@@ -216,7 +216,12 @@ internal class HalationBloomPass(private val isExternalOes: Boolean) {
 
     private fun linkProgram(fragmentSrc: String): Int {
         val vs = compileShader(GLES30.GL_VERTEX_SHADER, ShaderSources.VERTEX_SHADER_QUAD)
-        val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fragmentSrc)
+        val fs = try {
+            compileShader(GLES30.GL_FRAGMENT_SHADER, fragmentSrc)
+        } catch (err: IllegalStateException) {
+            GLES30.glDeleteShader(vs)
+            throw err
+        }
         val program = GLES30.glCreateProgram()
         if (program == 0) {
             GLES30.glDeleteShader(vs)

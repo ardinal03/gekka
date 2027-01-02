@@ -27,6 +27,11 @@ class LiveLutVideoRecorderStateTest {
             assertFalse(stoppedCleanly)
             recorder.release()
             recorder.release()
+            assertFalse(recorder.pauseRecording())
+            assertFalse(recorder.resumeRecording())
+            val [postReleaseUri, postReleaseClean] = recorder.stopRecording()
+            assertNull(postReleaseUri)
+            assertFalse(postReleaseClean)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }

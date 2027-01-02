@@ -74,9 +74,11 @@ max_lines: 100
 | `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic `140ms` optical click bounds, silent pre-roll/tail & RIFF WAV encoding |
 | `camera/GekkaShutterSoundLifecycleTest.kt` | Idempotent `release()` & post-release shutter/video cue safety |
 | `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, Silent/Vibrate/Normal, mandatory region & multi-stream audio fallback |
-| `camera/RawSensorMetadataExtractorTest.kt` | WB gain normalization & Camera2 XYZ D50 -> Linear sRGB matrix inversion |
+| `camera/OrganicRawBurstPairingTest.kt` | `SENSOR_TIMESTAMP` RAW image/result pairing & stale head discard |
+| `camera/RawSensorMetadataExtractorTest.kt` | WB gain normalization, XYZ D50 -> Linear sRGB inversion & `NaN`/Infinity rejection |
 | `camera/ThermalMonitorTest.kt` | Turbine `StateFlow<ThermalLevel>` initial state & safe start/stop lifecycle |
 | `shader/ShaderSourcesTest.kt` | Single-source OES & 2D GLSL ES 3.00 parity & all 20 uniforms |
 | `shader/OrganicRawShadersTest.kt` | GLSL ES 3.00 declaration & uniform contract parity for `RAW Organik` shaders |
 | `shader/ViewfinderFlipAnimatorTest.kt` | Deterministic flip fold, blur-in/out, settle callback & watchdog timeout tests |
 | `video/LiveLutVideoRecorderStateTest.kt` | Turbine `StateFlow<VideoRecordingState>` idle & idempotent `stopRecording`/`release` |
+| `video/VideoEncoderSelectorTest.kt` | Portrait orientation rounding & 4K/1080p/720p30 encoder candidate fallback order |

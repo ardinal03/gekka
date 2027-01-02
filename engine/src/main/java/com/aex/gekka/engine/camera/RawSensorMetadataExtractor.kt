@@ -204,7 +204,7 @@ internal object RawSensorMetadataExtractor {
         val c01 = -(a10 * a22 - a12 * a20)
         val c02 = a10 * a21 - a11 * a20
         val det = a00 * c00 + a01 * c01 + a02 * c02
-        if (kotlin.math.abs(det) < 1e-6f) return null
+        if (!det.isFinite() || kotlin.math.abs(det) < 1e-6f) return null
         val invDet = 1f / det
         return floatArrayOf(
             c00 * invDet, (a02 * a21 - a01 * a22) * invDet, (a01 * a12 - a02 * a11) * invDet,

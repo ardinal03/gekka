@@ -20,6 +20,7 @@ internal data class CameraCharacteristicsSnapshot(
     val supportsPreviewStabilization: Boolean = false,
     val supportsEdgeOff: Boolean = true,
     val supportsContinuousVideoAf: Boolean = false,
+    val supportsContinuousPictureAf: Boolean = true,
     val supportsAutoAf: Boolean = true,
     val supportsAeLock: Boolean = true,
     val evRange: IntRange = -2..2,
@@ -68,6 +69,8 @@ internal object CameraCharacteristicsParser {
                 ) == true,
             supportsEdgeOff = edgeModes?.contains(CameraCharacteristics.EDGE_MODE_OFF) != false,
             supportsContinuousVideoAf = afModes?.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO) == true,
+            supportsContinuousPictureAf = afModes == null ||
+                afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE),
             supportsAutoAf = afModes == null || afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO),
             supportsAeLock = chars?.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) != false,
             evRange = if (evRaw != null) evRaw.lower..evRaw.upper else -2..2,

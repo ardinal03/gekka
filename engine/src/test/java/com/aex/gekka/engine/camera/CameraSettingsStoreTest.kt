@@ -84,6 +84,7 @@ class CameraSettingsStoreTest {
         store.proOverrides = ProOverrides(enabled = true, iso = 800)
         store.targetVideoFps = 60
         store.isVideoMode = true
+        store.organicRawEnabled = true
 
         store.resetOnRelease()
 
@@ -97,6 +98,7 @@ class CameraSettingsStoreTest {
         assertFalse(store.proOverrides.enabled)
         assertNull(store.targetVideoFps)
         assertFalse(store.isVideoMode)
+        assertFalse(store.organicRawEnabled)
         assertTrue(store.reduceEdgeSharpening)
     }
 }

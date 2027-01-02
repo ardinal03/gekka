@@ -2,6 +2,7 @@ package com.aex.gekka.engine.camera
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,5 +40,21 @@ class RawSensorMetadataExtractorTest {
         assertTrue(kotlin.math.abs(row1Sum - 1.0f) < 0.1f)
         assertTrue(kotlin.math.abs(row2Sum - 1.0f) < 0.3f)
         assertNotNull(RawSensorMetadataExtractor.invert3x3(matrix))
+    }
+
+    @Test
+    fun `invert3x3 returns null for NaN or Infinity matrix elements`() {
+        val nanMatrix = floatArrayOf(
+            Float.NaN, 0f, 0f,
+            0f, 1f, 0f,
+            0f, 0f, 1f
+        )
+        val infMatrix = floatArrayOf(
+            Float.POSITIVE_INFINITY, 0f, 0f,
+            0f, 1f, 0f,
+            0f, 0f, 1f
+        )
+        assertNull(RawSensorMetadataExtractor.invert3x3(nanMatrix))
+        assertNull(RawSensorMetadataExtractor.invert3x3(infMatrix))
     }
 }

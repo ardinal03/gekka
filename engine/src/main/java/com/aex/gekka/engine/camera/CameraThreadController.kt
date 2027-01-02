@@ -53,10 +53,12 @@ internal class CameraThreadController {
     @AnyThread
     fun postToCamera(block: () -> Unit) {
         val inflightRelease = synchronized(threadLock) { pendingReleaseLatch }
+        var timedOutLatch: CountDownLatch? = null
         if (inflightRelease != null) {
             try {
                 if (!inflightRelease.await(RELEASE_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                    Timber.w("Timed out waiting for previous CameraThread release")
+                    Timber.w("Timed out waiting for previous CameraThread release; deferring barrier to new thread")
+                    timedOutLatch = inflightRelease
                 }
             } catch (e: InterruptedException) {
                 Timber.d(e, "Interrupted while waiting for previous CameraThread release")
@@ -70,6 +72,17 @@ internal class CameraThreadController {
                 cameraThread = thread
                 cameraHandler = h
                 cameraExecutor = Executor { runnable -> h.post(runnable) }
+                val barrier = timedOutLatch
+                if (barrier != null) {
+                    h.post {
+                        try {
+                            barrier.await(EXTENDED_RELEASE_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                        } catch (e: InterruptedException) {
+                            Timber.d(e, "Interrupted while waiting on release barrier")
+                            Thread.currentThread().interrupt()
+                        }
+                    }
+                }
             }
             cameraHandler
         }
@@ -127,5 +140,6 @@ internal class CameraThreadController {
     private companion object {
         const val CAMERA_THREAD_NAME = "GekkaCameraThread"
         const val RELEASE_WAIT_TIMEOUT_MS = 500L
+        const val EXTENDED_RELEASE_WAIT_TIMEOUT_MS = 3_000L
     }
 }

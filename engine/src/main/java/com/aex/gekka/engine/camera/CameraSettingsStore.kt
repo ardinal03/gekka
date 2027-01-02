@@ -114,6 +114,7 @@ internal class CameraSettingsStore {
             hasFlashUnit = chars.hasFlashUnit,
             supportsEdgeOff = chars.supportsEdgeOff,
             supportsContinuousVideoAf = chars.supportsContinuousVideoAf,
+            supportsContinuousPictureAf = chars.supportsContinuousPictureAf,
             supportsAutoAf = chars.supportsAutoAf,
             tapAfLockActive = isTapAfActive,
             aeLockEnabled = isAeAfLocked && !isAeLockSuspendedForEvDrag && chars.supportsAeLock,
@@ -160,6 +161,7 @@ internal class CameraSettingsStore {
 
     fun resetOnRelease() {
         isVideoMode = false
+        organicRawEnabled = false
         activeLens = LensType.WIDE
         customZoomRatio = null
         requestedExtension = ExtensionMode.AUTO
@@ -169,5 +171,7 @@ internal class CameraSettingsStore {
         flashMode = FlashMode.OFF
         proOverrides = ProOverrides()
         targetVideoFps = null
+        lastMeteredIso = CaptureRequestConfigurator.FALLBACK_MANUAL_ISO
+        lastMeteredExposureNanos = CaptureRequestConfigurator.FALLBACK_MANUAL_SHUTTER_NANOS
     }
 }

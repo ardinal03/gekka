@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 import java.io.IOException
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * Thread-safe Android 12+ (`minSdk 31`) MediaRecorder controller wired to [com.aex.gekka.engine.shader.GekkaViewfinderSurface]'s
@@ -35,9 +37,8 @@ public class LiveLutVideoRecorder(
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val recorderLock = Any()
     private val hookLock = Any()
-    private val abortExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "GekkaVideoAbort").apply { isDaemon = true }
-    }
+    private val executorLock = Any()
+    private var abortExecutor: ExecutorService? = null
 
     @Volatile
     private var surfaceAttachBlockingCallback: ((Surface, Int, Int, Int) -> Boolean)? = null
@@ -52,7 +53,7 @@ public class LiveLutVideoRecorder(
     private var activeInputSurface: Surface? = null
     private var activePfd: ParcelFileDescriptor? = null
     private var activeUri: MediaUri? = null
-    private var abortedUriPendingDiscard: MediaUri? = null
+    private var pendingAsyncStopResult: Pair<MediaUri?, Boolean>? = null
     private var activeAudioFocusRequest: AudioFocusRequest? = null
     private val cachedSupportedQualities: List<VideoQualityOption> by lazy {
         VideoEncoderSelector.supportedQualityOptions()
@@ -62,9 +63,12 @@ public class LiveLutVideoRecorder(
         if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
             focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
         ) {
-            val activeRecorder = synchronized(recorderLock) { mediaRecorder } ?: return@OnAudioFocusChangeListener
-            _recordingState.value = VideoRecordingState.Interrupted("Audio focus interrupted")
-            abortActiveRecorderAsync(activeRecorder)
+            val activeRecorder = mediaRecorder ?: return@OnAudioFocusChangeListener
+            abortActiveRecorderAsync(
+                expectedRecorder = activeRecorder,
+                stateToEmit = VideoRecordingState.Interrupted("Audio focus interrupted"),
+                attemptCleanStop = true
+            )
         }
     }
 
@@ -117,6 +121,8 @@ public class LiveLutVideoRecorder(
             false
         }
 
+    // Android MediaRecorder JNI throws raw RuntimeException (e.g., busy mic); catch & clean up.
+    @Suppress("TooGenericExceptionCaught")
     private fun startRecorderAttemptLocked(
         outputUri: MediaUri,
         config: VideoRecordingConfig,
@@ -156,14 +162,21 @@ public class LiveLutVideoRecorder(
                 requestRecordingAudioFocusLocked()
             }
             recorder.setOnErrorListener { mr, what, extra ->
-                _recordingState.value = VideoRecordingState.Error("Encoder error ($what/$extra)")
-                abortActiveRecorderAsync(mr)
+                abortActiveRecorderAsync(
+                    expectedRecorder = mr,
+                    stateToEmit = VideoRecordingState.Error("Encoder error ($what/$extra)"),
+                    attemptCleanStop = false
+                )
             }
-            recorder.setOnInfoListener { _, what, extra ->
+            recorder.setOnInfoListener { mr, what, extra ->
                 if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED ||
                     what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED
                 ) {
-                    _recordingState.value = VideoRecordingState.Interrupted("Recording limit reached ($what/$extra)")
+                    abortActiveRecorderAsync(
+                        expectedRecorder = mr,
+                        stateToEmit = VideoRecordingState.Interrupted("Recording limit reached ($what/$extra)"),
+                        attemptCleanStop = true
+                    )
                 }
             }
             if (withAudio) {
@@ -196,7 +209,7 @@ public class LiveLutVideoRecorder(
             activeInputSurface = createdSurface
             activePfd = pfd
             activeUri = outputUri
-            abortedUriPendingDiscard = null
+            pendingAsyncStopResult = null
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             _recordingState.value = VideoRecordingState.Recording(
                 outputUri = outputUri,
@@ -205,11 +218,6 @@ public class LiveLutVideoRecorder(
                 hasAudioTrack = withAudio
             )
             true
-        } catch (err: IllegalStateException) {
-            Timber.w(err, "Failed to start MediaRecorder")
-            cleanupStartFailure(recorder, inputSurface, pfd)
-            onErrorMsg(err.message ?: "Failed to start video recorder.")
-            false
         } catch (err: IOException) {
             Timber.w(err, "Failed to start MediaRecorder")
             cleanupStartFailure(recorder, inputSurface, pfd)
@@ -220,7 +228,7 @@ public class LiveLutVideoRecorder(
             cleanupStartFailure(recorder, inputSurface, pfd)
             onErrorMsg(err.message ?: "Failed to start video recorder.")
             false
-        } catch (err: IllegalArgumentException) {
+        } catch (err: RuntimeException) {
             Timber.w(err, "Failed to start MediaRecorder")
             cleanupStartFailure(recorder, inputSurface, pfd)
             onErrorMsg(err.message ?: "Failed to start video recorder.")
@@ -241,6 +249,7 @@ public class LiveLutVideoRecorder(
         safeCleanup { pfd.close() }
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun pauseRecording(): Boolean = synchronized(recorderLock) {
         val recorder = mediaRecorder ?: return false
         val uri = activeUri ?: return false
@@ -250,7 +259,7 @@ public class LiveLutVideoRecorder(
         val ok = try {
             recorder.pause()
             true
-        } catch (e: IllegalStateException) {
+        } catch (e: RuntimeException) {
             Timber.w(e, "Failed to pause MediaRecorder")
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             false
@@ -270,6 +279,7 @@ public class LiveLutVideoRecorder(
         ok
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun resumeRecording(): Boolean = synchronized(recorderLock) {
         val recorder = mediaRecorder ?: return false
         val uri = activeUri ?: return false
@@ -277,7 +287,7 @@ public class LiveLutVideoRecorder(
         val ok = try {
             recorder.resume()
             true
-        } catch (e: IllegalStateException) {
+        } catch (e: RuntimeException) {
             Timber.w(e, "Failed to resume MediaRecorder")
             false
         }
@@ -300,12 +310,12 @@ public class LiveLutVideoRecorder(
     override fun stopRecording(): Pair<MediaUri?, Boolean> = synchronized(recorderLock) {
         val recorder = mediaRecorder
         if (recorder == null) {
-            val failedUri = abortedUriPendingDiscard
-            abortedUriPendingDiscard = null
+            val pending = pendingAsyncStopResult
+            pendingAsyncStopResult = null
             isPaused = false
             synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
             _recordingState.value = VideoRecordingState.Idle
-            return failedUri to false
+            return pending ?: (null to false)
         }
         val uri = activeUri
         val inputSurface = activeInputSurface
@@ -313,7 +323,7 @@ public class LiveLutVideoRecorder(
         isPaused = false
         activeInputSurface = null
         activeUri = null
-        abortedUriPendingDiscard = null
+        pendingAsyncStopResult = null
         // Synchronously detach GL EGLSurface BEFORE unpausing/stopping MediaRecorder so GL thread
         // never swaps a frame into a paused or dead MediaRecorder surface.
         synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
@@ -333,27 +343,62 @@ public class LiveLutVideoRecorder(
         uri to stoppedCleanly
     }
 
-    private fun abortActiveRecorderAsync(expectedRecorder: MediaRecorder) {
-        abortExecutor.execute {
-            synchronized(recorderLock) {
-                if (mediaRecorder !== expectedRecorder) return@synchronized
-                val uri = activeUri
-                val inputSurface = activeInputSurface
-                mediaRecorder = null
-                isPaused = false
-                activeInputSurface = null
-                activeUri = null
-                abortedUriPendingDiscard = uri
-                synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
-                synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-                abandonRecordingAudioFocusLocked()
-                safeCleanup { expectedRecorder.reset() }
-                safeCleanup { expectedRecorder.release() }
-                safeCleanup { inputSurface?.release() }
-                safeCleanup { activePfd?.close() }
-                activePfd = null
+    private fun abortActiveRecorderAsync(
+        expectedRecorder: MediaRecorder,
+        stateToEmit: VideoRecordingState,
+        attemptCleanStop: Boolean
+    ) {
+        val executor = getOrCreateAbortExecutor()
+        try {
+            executor.execute {
+                synchronized(recorderLock) {
+                    if (mediaRecorder !== expectedRecorder) return@synchronized
+                    val uri = activeUri
+                    val inputSurface = activeInputSurface
+                    mediaRecorder = null
+                    isPaused = false
+                    activeInputSurface = null
+                    activeUri = null
+                    synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
+                    synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+                    val stoppedCleanly = if (attemptCleanStop) {
+                        runCatching {
+                            expectedRecorder.stop()
+                            true
+                        }.getOrDefault(false)
+                    } else {
+                        false
+                    }
+                    abandonRecordingAudioFocusLocked()
+                    safeCleanup { expectedRecorder.reset() }
+                    safeCleanup { expectedRecorder.release() }
+                    safeCleanup { inputSurface?.release() }
+                    safeCleanup { activePfd?.close() }
+                    activePfd = null
+                    pendingAsyncStopResult = uri to stoppedCleanly
+                    _recordingState.value = stateToEmit
+                }
             }
+        } catch (e: RejectedExecutionException) {
+            Timber.d(e, "Abort executor rejected task during shutdown")
         }
+    }
+
+    private fun getOrCreateAbortExecutor(): ExecutorService = synchronized(executorLock) {
+        val existing = abortExecutor
+        if (existing != null && !existing.isShutdown) {
+            return existing
+        }
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "GekkaVideoAbort").apply { isDaemon = true }
+        }.also { abortExecutor = it }
+    }
+
+    private fun shutdownAbortExecutor() {
+        val exec = synchronized(executorLock) {
+            abortExecutor.also { abortExecutor = null }
+        }
+        exec?.shutdown()
     }
 
     private fun requestRecordingAudioFocusLocked() {
@@ -368,8 +413,17 @@ public class LiveLutVideoRecorder(
             )
             .setOnAudioFocusChangeListener(audioFocusListener)
             .build()
-        safeCleanup { am.requestAudioFocus(request) }
-        activeAudioFocusRequest = request
+        val focusResult = try {
+            am.requestAudioFocus(request)
+        } catch (e: IllegalStateException) {
+            Timber.d(e, "Best-effort audio focus request")
+            AudioManager.AUDIOFOCUS_REQUEST_FAILED
+        }
+        if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ||
+            focusResult == AudioManager.AUDIOFOCUS_REQUEST_DELAYED
+        ) {
+            activeAudioFocusRequest = request
+        }
     }
 
     private fun abandonRecordingAudioFocusLocked() {
@@ -381,17 +435,18 @@ public class LiveLutVideoRecorder(
     override fun release() {
         stopRecording()
         unbindGlSurfaceHooks()
-        abortExecutor.shutdown()
+        shutdownAbortExecutor()
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private inline fun safeCleanup(action: () -> Unit) {
         try {
             action()
-        } catch (e: IllegalStateException) {
-            Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
         } catch (e: IOException) {
             Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
         } catch (e: SecurityException) {
+            Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
+        } catch (e: RuntimeException) {
             Timber.d(e, "Best-effort MediaRecorder / file descriptor teardown")
         }
     }

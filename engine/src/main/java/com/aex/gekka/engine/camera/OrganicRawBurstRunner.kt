@@ -6,9 +6,11 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.media.Image
 import android.media.ImageReader
+import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.OrganicCaptureResult
 import com.aex.gekka.engine.shader.OrganicRawGpuProcessor
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +18,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -25,8 +29,15 @@ internal class OrganicRawBurstRunner(
     private val cameraManager: CameraManager,
     private val defaultDispatcher: CoroutineDispatcher,
     private val host: CameraCaptureCoordinator.CaptureHost,
-    private val organicGpuProcessor: OrganicRawGpuProcessor
+    private val organicGpuProcessor: OrganicRawGpuProcessor,
+    private val onActiveBurstChanged: (CompletableDeferred<List<CapturedRawFrame>?>?) -> Unit = {}
 ) {
+
+    private data class BurstCaptureContext(
+        val activeLens: LensType,
+        val zoomRatio: Float,
+        val jpegOrientationDegrees: Int
+    )
 
     suspend fun capture(
         frameCount: Int,
@@ -35,24 +46,27 @@ internal class OrganicRawBurstRunner(
     ): OrganicCaptureResult? {
         val count = frameCount.coerceIn(1, MAX_ORGANIC_RAW_FRAMES)
         val rawDeferred = CompletableDeferred<List<CapturedRawFrame>?>()
-        val config = host.currentRequestConfig()
-        val activeZoom = config.zoomRatio
-        val activeLensSnapshot = host.activeLens
-        val jpegOrientation = config.jpegOrientationDegrees
+        onActiveBurstChanged(rawDeferred)
+        val finished = AtomicBoolean(false)
+        val captureCtxRef = AtomicReference<BurstCaptureContext?>()
 
         val pendingLock = Any()
         // Guarded by pendingLock
         val pendingImages = mutableListOf<Image>()
+        val pendingResults = mutableListOf<TotalCaptureResult>()
         var attachedReader: ImageReader? = null
 
-        fun drainPendingImages() {
-            synchronized(pendingLock) {
-                pendingImages.forEach { safeClose { it.close() } }
-                pendingImages.clear()
-            }
+        fun drainPendingLocked() {
+            pendingImages.forEach { safeClose { it.close() } }
+            pendingImages.clear()
+            pendingResults.clear()
         }
 
         val posted = host.postIfAlive {
+            if (finished.get()) {
+                rawDeferred.complete(null)
+                return@postIfAlive
+            }
             val device = host.cameraDevice
             val rawReader = host.rawImageReader
             val rawSurface = rawReader?.surface
@@ -64,6 +78,16 @@ internal class OrganicRawBurstRunner(
             }
             attachedReader = rawReader
 
+            val config = host.currentRequestConfig()
+            val jpegOrientation = config.jpegOrientationDegrees
+            captureCtxRef.set(
+                BurstCaptureContext(
+                    activeLens = host.activeLens,
+                    zoomRatio = config.zoomRatio,
+                    jpegOrientationDegrees = jpegOrientation
+                )
+            )
+
             try {
                 while (true) {
                     val stale = rawReader.acquireNextImage() ?: break
@@ -73,20 +97,21 @@ internal class OrganicRawBurstRunner(
                 Timber.d(e, "Best-effort stale RAW drain")
             }
 
-            val pendingResults = mutableListOf<TotalCaptureResult>()
             val collectedFrames = mutableListOf<CapturedRawFrame>()
             var dngCaptured = false
 
             fun tryFinishOrPair() {
-                while (collectedFrames.size < count) {
-                    val img = synchronized(pendingLock) {
-                        if (pendingImages.isNotEmpty() && pendingResults.isNotEmpty()) {
-                            pendingImages.removeAt(0)
-                        } else {
-                            null
-                        }
+                while (collectedFrames.size < count && !finished.get()) {
+                    val pair = synchronized(pendingLock) {
+                        popMatchedPairLocked(
+                            images = pendingImages,
+                            results = pendingResults,
+                            imageTimestamp = { it.timestamp },
+                            resultTimestamp = { it.get(CaptureResult.SENSOR_TIMESTAMP) },
+                            onDiscardImage = { stale -> safeClose { stale.close() } }
+                        )
                     } ?: break
-                    val res = pendingResults.removeAt(0)
+                    val (img, res) = pair
                     img.use { frameImage ->
                         val dngBytes = if (includeDng && !dngCaptured && collectedFrames.isEmpty()) {
                             dngCaptured = true
@@ -114,6 +139,7 @@ internal class OrganicRawBurstRunner(
                     }
                 }
                 if (collectedFrames.size >= count && !rawDeferred.isCompleted) {
+                    finished.set(true)
                     rawReader.setOnImageAvailableListener(null, null)
                     rawDeferred.complete(collectedFrames.toList())
                 }
@@ -121,11 +147,15 @@ internal class OrganicRawBurstRunner(
 
             rawReader.setOnImageAvailableListener({ reader ->
                 val img = reader.acquireNextImage() ?: return@setOnImageAvailableListener
-                if (rawDeferred.isCompleted) {
+                if (finished.get() || rawDeferred.isCompleted) {
                     img.close()
                     return@setOnImageAvailableListener
                 }
                 synchronized(pendingLock) {
+                    if (finished.get() || rawDeferred.isCompleted) {
+                        img.close()
+                        return@setOnImageAvailableListener
+                    }
                     pendingImages.add(img)
                 }
                 tryFinishOrPair()
@@ -137,8 +167,11 @@ internal class OrganicRawBurstRunner(
                     request: CaptureRequest,
                     result: TotalCaptureResult
                 ) {
-                    if (rawDeferred.isCompleted) return
-                    pendingResults.add(result)
+                    if (finished.get() || rawDeferred.isCompleted) return
+                    synchronized(pendingLock) {
+                        if (finished.get() || rawDeferred.isCompleted) return
+                        pendingResults.add(result)
+                    }
                     tryFinishOrPair()
                 }
 
@@ -148,16 +181,18 @@ internal class OrganicRawBurstRunner(
                     failure: CaptureFailure
                 ) {
                     if (!rawDeferred.isCompleted) {
+                        finished.set(true)
                         rawReader.setOnImageAvailableListener(null, null)
-                        drainPendingImages()
+                        synchronized(pendingLock) { drainPendingLocked() }
                         rawDeferred.complete(if (collectedFrames.isNotEmpty()) collectedFrames.toList() else null)
                     }
                 }
 
                 override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
                     if (!rawDeferred.isCompleted) {
+                        finished.set(true)
                         rawReader.setOnImageAvailableListener(null, null)
-                        drainPendingImages()
+                        synchronized(pendingLock) { drainPendingLocked() }
                         rawDeferred.complete(if (collectedFrames.isNotEmpty()) collectedFrames.toList() else null)
                     }
                 }
@@ -181,8 +216,9 @@ internal class OrganicRawBurstRunner(
                 }
             }.onFailure { err ->
                 Timber.w(err, "Failed to submit RAW_SENSOR burst")
+                finished.set(true)
                 rawReader.setOnImageAvailableListener(null, null)
-                drainPendingImages()
+                synchronized(pendingLock) { drainPendingLocked() }
                 if (!rawDeferred.isCompleted) rawDeferred.complete(null)
             }
         }
@@ -193,18 +229,28 @@ internal class OrganicRawBurstRunner(
         val frames = try {
             withTimeoutOrNull(CAPTURE_TIMEOUT_MS.milliseconds) { rawDeferred.await() }
         } finally {
-            safeClose { attachedReader?.setOnImageAvailableListener(null, null) }
-            drainPendingImages()
+            finished.set(true)
+            onActiveBurstChanged(null)
+            rawDeferred.cancel()
+            val cleanedOnHandler = host.postIfAlive {
+                safeClose { attachedReader?.setOnImageAvailableListener(null, null) }
+                synchronized(pendingLock) { drainPendingLocked() }
+            }
+            if (!cleanedOnHandler) {
+                safeClose { attachedReader?.setOnImageAvailableListener(null, null) }
+                synchronized(pendingLock) { drainPendingLocked() }
+            }
         }
+        val captureCtx = captureCtxRef.get() ?: return null
         if (frames.isNullOrEmpty()) return null
         return withContext(defaultDispatcher) {
             OrganicRawCaptureHelper.developOrganicFrames(
                 cameraManager = cameraManager,
                 logicalChars = host.activeCharacteristics,
                 frames = frames,
-                activeLens = activeLensSnapshot,
-                currentZoomRatio = activeZoom,
-                jpegOrientationDegrees = jpegOrientation,
+                activeLens = captureCtx.activeLens,
+                currentZoomRatio = captureCtx.zoomRatio,
+                jpegOrientationDegrees = captureCtx.jpegOrientationDegrees,
                 gpuProcessor = organicGpuProcessor
             )
         }
@@ -220,8 +266,46 @@ internal class OrganicRawBurstRunner(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val CAPTURE_TIMEOUT_MS = 8_000L
         const val MAX_ORGANIC_RAW_FRAMES = 5
+
+        /**
+         * Pairs head image & result by sensor timestamp, discarding stale unmatched heads.
+         */
+        inline fun <I, R> popMatchedPairLocked(
+            images: MutableList<I>,
+            results: MutableList<R>,
+            imageTimestamp: (I) -> Long,
+            resultTimestamp: (R) -> Long?,
+            onDiscardImage: (I) -> Unit
+        ): Pair<I, R>? {
+            while (images.isNotEmpty() && results.isNotEmpty()) {
+                val img = images.first()
+                val res = results.first()
+                val resTs = resultTimestamp(res)
+                if (resTs == null) {
+                    images.removeAt(0)
+                    results.removeAt(0)
+                    return img to res
+                }
+                val imgTs = imageTimestamp(img)
+                when {
+                    imgTs == resTs -> {
+                        images.removeAt(0)
+                        results.removeAt(0)
+                        return img to res
+                    }
+                    imgTs < resTs -> {
+                        images.removeAt(0)
+                        onDiscardImage(img)
+                    }
+                    else -> {
+                        results.removeAt(0)
+                    }
+                }
+            }
+            return null
+        }
     }
 }

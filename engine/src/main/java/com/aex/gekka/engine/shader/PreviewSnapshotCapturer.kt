@@ -62,34 +62,39 @@ internal class PreviewSnapshotCapturer {
 
         val rowBytes = w * 4
         val totalBytes = rowBytes * h
-        val rawBuffer = ByteBuffer.allocateDirect(totalBytes).order(ByteOrder.nativeOrder())
-        GLES30.glReadPixels(
-            0,
-            0,
-            w,
-            h,
-            GLES30.GL_RGBA,
-            GLES30.GL_UNSIGNED_BYTE,
-            rawBuffer
-        )
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
+        return try {
+            val rawBuffer = ByteBuffer.allocateDirect(totalBytes).order(ByteOrder.nativeOrder())
+            GLES30.glReadPixels(
+                0,
+                0,
+                w,
+                h,
+                GLES30.GL_RGBA,
+                GLES30.GL_UNSIGNED_BYTE,
+                rawBuffer
+            )
+            val glErr = GLES30.glGetError()
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
+            if (glErr != GLES30.GL_NO_ERROR) {
+                Timber.w("PreviewSnapshotCapturer glReadPixels error 0x%x (%dx%d)", glErr, w, h)
+                return null
+            }
 
-        val pixels = ByteArray(totalBytes)
-        rawBuffer.rewind()
-        rawBuffer.get(pixels)
+            val pixels = ByteArray(totalBytes)
+            rawBuffer.rewind()
+            rawBuffer.get(pixels)
 
-        // Flip GL bottom-origin rows into Android top-origin Bitmap rows in-place (1 row scratch).
-        val rowScratch = ByteArray(rowBytes)
-        val halfH = h / 2
-        for (y in 0 until halfH) {
-            val topOffset = y * rowBytes
-            val bottomOffset = (h - 1 - y) * rowBytes
-            System.arraycopy(pixels, topOffset, rowScratch, 0, rowBytes)
-            System.arraycopy(pixels, bottomOffset, pixels, topOffset, rowBytes)
-            System.arraycopy(rowScratch, 0, pixels, bottomOffset, rowBytes)
-        }
+            // Flip GL bottom-origin rows into Android top-origin Bitmap rows in-place (1 row scratch).
+            val rowScratch = ByteArray(rowBytes)
+            val halfH = h / 2
+            for (y in 0 until halfH) {
+                val topOffset = y * rowBytes
+                val bottomOffset = (h - 1 - y) * rowBytes
+                System.arraycopy(pixels, topOffset, rowScratch, 0, rowBytes)
+                System.arraycopy(pixels, bottomOffset, pixels, topOffset, rowBytes)
+                System.arraycopy(rowScratch, 0, pixels, bottomOffset, rowBytes)
+            }
 
-        return runCatching {
             createBitmap(
                 width = w,
                 height = h,
@@ -99,9 +104,19 @@ internal class PreviewSnapshotCapturer {
             ).also { bmp ->
                 bmp.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
             }
-        }.onFailure { err ->
-            Timber.w(err, "Failed to allocate preview snapshot bitmap (%dx%d)", w, h)
-        }.getOrNull()
+        } catch (oom: OutOfMemoryError) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
+            Timber.w(oom, "OOM allocating preview snapshot bitmap (%dx%d)", w, h)
+            null
+        } catch (err: IllegalStateException) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
+            Timber.w(err, "Failed to capture preview snapshot bitmap (%dx%d)", w, h)
+            null
+        } catch (err: IllegalArgumentException) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
+            Timber.w(err, "Failed to capture preview snapshot bitmap (%dx%d)", w, h)
+            null
+        }
     }
 
     fun releaseOnGlThread() {

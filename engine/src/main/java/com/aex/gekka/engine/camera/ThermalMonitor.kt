@@ -26,6 +26,7 @@ public class ThermalMonitor(context: Context) {
         _thermalLevel.value = mapStatus(status)
     }
 
+    @Synchronized
     public fun start() {
         val pm = powerManager ?: return
         if (registered) return
@@ -40,6 +41,7 @@ public class ThermalMonitor(context: Context) {
         }
     }
 
+    @Synchronized
     public fun stop() {
         val pm = powerManager ?: return
         if (!registered) return

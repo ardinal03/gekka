@@ -210,17 +210,19 @@ public class CameraEngine(
     }
 
     override fun setExposureOffset(evSteps: Int) {
-        threadController.postIfAlive {
-            if (settings.exposureOffset == evSteps) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.exposureOffset == evSteps) return@postToCamera
             settings.exposureOffset = evSteps
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
             sessionController.updateRepeatingRequestLocked()
         }
     }
 
     override fun setReduceEdgeSharpening(enabled: Boolean) {
-        threadController.postIfAlive {
-            if (settings.reduceEdgeSharpening == enabled) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.reduceEdgeSharpening == enabled) return@postToCamera
             settings.reduceEdgeSharpening = enabled
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
             sessionController.updateRepeatingRequestLocked()
         }
     }
@@ -254,41 +256,43 @@ public class CameraEngine(
 
     override fun setTargetVideoFps(fps: Int?) {
         val normalized = fps?.takeIf { it > 0 }
-        threadController.postIfAlive {
-            if (settings.targetVideoFps == normalized) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.targetVideoFps == normalized) return@postToCamera
             settings.targetVideoFps = normalized
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
             sessionController.updateRepeatingRequestLocked()
         }
     }
 
     override fun setVideoMode(enabled: Boolean) {
-        threadController.postIfAlive {
-            if (settings.isVideoMode == enabled) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.isVideoMode == enabled) return@postToCamera
             settings.isVideoMode = enabled
-            sessionController.updateRepeatingRequestLocked()
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
+            if (settings.organicRawEnabled && settings.activeLens != LensType.FRONT) {
+                sessionController.reconcileSessionExtensionLocked(forceStreamRebuild = true)
+            } else {
+                sessionController.updateRepeatingRequestLocked()
+            }
         }
     }
 
     override fun setVideoStabilizationEnabled(enabled: Boolean) {
-        threadController.postIfAlive {
-            if (settings.videoStabilizationEnabled == enabled) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.videoStabilizationEnabled == enabled) return@postToCamera
             settings.videoStabilizationEnabled = enabled
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
             sessionController.updateRepeatingRequestLocked()
         }
     }
 
     override fun setOrganicRawEnabled(enabled: Boolean) {
-        threadController.postIfAlive {
-            if (settings.organicRawEnabled == enabled) return@postIfAlive
+        threadController.postToCamera {
+            if (settings.organicRawEnabled == enabled) return@postToCamera
             settings.organicRawEnabled = enabled
-            val device = sessionController.cameraDevice ?: return@postIfAlive
-            if (!settings.isVideoMode &&
-                settings.activeLens != LensType.FRONT &&
-                sessionController.isSurfaceAttached
-            ) {
-                sessionController.closeSessionsOnlyLocked()
-                sessionController.rebuildStreamsForCurrentConfigLocked()
-                sessionController.configureCaptureSessionLocked(device)
+            if (!sessionController.isSurfaceAttached || sessionController.cameraDevice == null) return@postToCamera
+            if (!settings.isVideoMode && settings.activeLens != LensType.FRONT) {
+                sessionController.reconcileSessionExtensionLocked(forceStreamRebuild = true)
             }
         }
     }

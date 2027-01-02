@@ -109,7 +109,14 @@ internal class CameraSessionController(
         val h = height.coerceAtLeast(240)
         val sameTexture = previewSurfaceTexture === surfaceTexture
         val sameSize = previewWidth == w && previewHeight == h
-        val isOpeningOrOpen = cameraDevice != null || getSessionState() == CameraSessionState.Opening
+        val isOpeningOrOpen = (
+            cameraDevice != null && (
+                captureSession != null ||
+                    extensionSession != null ||
+                    configuringExtension != null ||
+                    isClosingExtensionSession
+                )
+            ) || getSessionState() == CameraSessionState.Opening
         if (isSurfaceAttached && sameTexture && sameSize && isOpeningOrOpen) {
             return
         }
@@ -220,8 +227,12 @@ internal class CameraSessionController(
                     }
 
                     override fun onDisconnected(camera: CameraDevice) {
+                        val wasNullDevice = cameraDevice == null
                         if (cameraDevice === camera || generation == openGeneration) {
                             closeSessionAndDeviceLocked()
+                            if (wasNullDevice) {
+                                safeClose { camera.close() }
+                            }
                             onSessionStateChanged(CameraSessionState.Idle)
                         } else {
                             safeClose { camera.close() }
@@ -229,8 +240,12 @@ internal class CameraSessionController(
                     }
 
                     override fun onError(camera: CameraDevice, error: Int) {
+                        val wasNullDevice = cameraDevice == null
                         if (cameraDevice === camera || generation == openGeneration) {
                             closeSessionAndDeviceLocked()
+                            if (wasNullDevice) {
+                                safeClose { camera.close() }
+                            }
                             onSessionStateChanged(CameraSessionState.Error("Camera2 error ($error)"))
                         } else {
                             safeClose { camera.close() }
@@ -240,11 +255,13 @@ internal class CameraSessionController(
                 localHandler
             )
         }.onFailure { err ->
+            closeSessionAndDeviceLocked()
+            activeCameraId = null
             onSessionStateChanged(CameraSessionState.Error(err.message ?: "Camera permission or open error"))
         }
     }
 
-    fun reconcileSessionExtensionLocked(): Boolean {
+    fun reconcileSessionExtensionLocked(forceStreamRebuild: Boolean = false): Boolean {
         val device = cameraDevice ?: return false
         if (!isSurfaceAttached) return false
         val desired = settings.effectiveSessionExtension()
@@ -254,7 +271,8 @@ internal class CameraSessionController(
             pendingReconfigureAfterClose = true
             return true
         }
-        if (desired == effectiveCurrent &&
+        if (!forceStreamRebuild &&
+            desired == effectiveCurrent &&
             (extensionSession != null || captureSession != null || configuringExtension != null)
         ) {
             return false
@@ -262,6 +280,9 @@ internal class CameraSessionController(
         if (extensionSession != null) {
             beginExtensionCloseForTransitionLocked(reopenCamera = false)
         } else if (configuringExtension != null && configuringExtension != ExtensionMode.AUTO) {
+            if (forceStreamRebuild) {
+                pendingReconfigureAfterClose = true
+            }
             return true
         } else {
             closeSessionsOnlyLocked()
@@ -381,9 +402,9 @@ internal class CameraSessionController(
                 runCatching {
                     cameraManager.getCameraExtensionCharacteristics(camera.id)
                         .getAvailableCaptureRequestKeys(extensionConstant)
-                }.getOrNull()
+                }.getOrNull() ?: emptySet()
             } else {
-                null
+                emptySet()
             }
             val outputs = listOf(OutputConfiguration(prevSurface), OutputConfiguration(stillSurface))
             val extConfig = ExtensionSessionConfiguration(
@@ -626,6 +647,7 @@ internal class CameraSessionController(
         val handler = threadController.currentHandler
         handler?.removeCallbacks(deferredExtRepeatingRunnable)
         handler?.removeCallbacks(extCloseWatchdogRunnable)
+        sessionGeneration++
         isClosingExtensionSession = false
         closingExtensionSession = null
         pendingReconfigureAfterClose = false

@@ -22,6 +22,7 @@ internal data class RequestConfigSnapshot(
     val hasFlashUnit: Boolean = false,
     val supportsEdgeOff: Boolean,
     val supportsContinuousVideoAf: Boolean = true,
+    val supportsContinuousPictureAf: Boolean = true,
     val supportsAutoAf: Boolean = true,
     val tapAfLockActive: Boolean = false,
     val aeLockEnabled: Boolean = false,
@@ -68,7 +69,8 @@ internal object CaptureRequestConfigurator {
         val afMode = when {
             config.tapAfLockActive && config.supportsAutoAf -> CaptureRequest.CONTROL_AF_MODE_AUTO
             config.supportsContinuousVideoAf -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-            else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+            config.supportsContinuousPictureAf -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+            else -> CaptureRequest.CONTROL_AF_MODE_OFF
         }
         setIfSupported(CaptureRequest.CONTROL_AF_MODE, afMode)
         setIfSupported(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, config.exposureOffset)

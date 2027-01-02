@@ -43,6 +43,15 @@ internal class OrganicRawGpuProcessor {
         val width = frames.first().width
         val height = frames.first().height
         require(width > 0 && height > 0) { "Invalid RAW frame dimensions: ${width}x${height}." }
+        val minBytes = width * height * 2
+        frames.forEachIndexed { index, frame ->
+            require(frame.width == width && frame.height == height) {
+                "RAW frame[$index] dimensions ${frame.width}x${frame.height} do not match ${width}x${height}."
+            }
+            require(frame.buffer.capacity() >= minBytes) {
+                "RAW frame[$index] buffer capacity ${frame.buffer.capacity()} < expected $minBytes."
+            }
+        }
 
         val display = HeadlessEglDisplay.acquireInitializedDisplay()
 
@@ -107,9 +116,11 @@ internal class OrganicRawGpuProcessor {
 
             // Upload reference frame as GL_R16UI
             uploadRaw16Ui(refRawTex, width, height, frames[0].buffer)
+            checkGlError("uploadRaw16Ui(ref)")
 
             // Prepare float Bayer texture (either merged or direct normalized from frame 0)
             allocateR32fTex(accumTex, width, height)
+            checkGlError("allocateR32fTex(accum)")
             val normalizerScale: Float
             if (frames.size == 1) {
                 // Upload single frame directly as normalized R16F/R32F via float buffer
@@ -157,6 +168,7 @@ internal class OrganicRawGpuProcessor {
 
             // Upload LSC map (or 1x1 white)
             uploadLscTexture(lscTex, metadata)
+            checkGlError("uploadLscTexture")
 
             // Pass 2: Demosaic + Color + Filmic
             allocateRgba8Tex(devTex, width, height)
@@ -185,9 +197,11 @@ internal class OrganicRawGpuProcessor {
             GLES30.glUniform1i(GLES30.glGetUniformLocation(denoiseProg, "uDevelopedTex"), 0)
             GLES30.glUniform2i(GLES30.glGetUniformLocation(denoiseProg, "uTexSize"), width, height)
             drawQuad()
+            checkGlError("denoisePass")
 
             val pixels = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
             GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+            checkGlError("glReadPixels")
             pixels.rewind()
 
             val rawBitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.SRGB))
@@ -225,18 +239,23 @@ internal class OrganicRawGpuProcessor {
     }
 
     private fun uploadRaw16Ui(texId: Int, w: Int, h: Int, buf: ByteBuffer) {
-        buf.rewind()
+        val src = buf.duplicate().apply { rewind() }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R16UI, w, h, 0, GLES30.GL_RED_INTEGER, GLES30.GL_UNSIGNED_SHORT, buf)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 2)
+        try {
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R16UI, w, h, 0, GLES30.GL_RED_INTEGER, GLES30.GL_UNSIGNED_SHORT, src)
+        } finally {
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        }
     }
 
     private fun raw16ToFloatBuffer(buf: ByteBuffer, count: Int, whiteLevel: Float): FloatBuffer {
-        buf.rewind()
-        val shortBuf = buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        val src = buf.duplicate().order(ByteOrder.LITTLE_ENDIAN).apply { rewind() }
+        val shortBuf = src.asShortBuffer()
         val outFloatBuf = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
         val invWhite = 1.0f / whiteLevel.coerceAtLeast(1f)
         for (i in 0 until count) {
@@ -309,9 +328,21 @@ internal class OrganicRawGpuProcessor {
         GLES30.glDisableVertexAttribArray(1)
     }
 
+    private fun checkGlError(stage: String) {
+        val err = GLES30.glGetError()
+        check(err == GLES30.GL_NO_ERROR) {
+            "OrganicRawGpuProcessor GL error 0x${err.toString(16)} at $stage"
+        }
+    }
+
     private fun compileProgram(fsSrc: String): Int {
         val vs = compileShader(GLES30.GL_VERTEX_SHADER, OrganicRawShaders.FULLSCREEN_VERTEX_SHADER)
-        val fs = compileShader(GLES30.GL_FRAGMENT_SHADER, fsSrc)
+        val fs = try {
+            compileShader(GLES30.GL_FRAGMENT_SHADER, fsSrc)
+        } catch (err: IllegalStateException) {
+            GLES30.glDeleteShader(vs)
+            throw err
+        }
         val prog = GLES30.glCreateProgram()
         check(prog != 0) { "glCreateProgram failed." }
         GLES30.glAttachShader(prog, vs)
