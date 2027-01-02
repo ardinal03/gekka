@@ -14,7 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -33,7 +33,7 @@ class LocalPresetStoreTest {
 
     @Test
     fun `persists favorites, kotlinx serialization custom presets, and async Jetpack DataStore settings across reloads`() =
-        runBlocking {
+        runTest {
             val dir = tempFolder.newFolder("gekka_store")
             val dsFile = File(dir, "gekka_settings.preferences_pb")
             val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -230,7 +230,7 @@ class LocalPresetStoreTest {
 
     @Test
     fun `persists rapid back-to-back updateSettings mutations strictly in FIFO order and preserves defaultLutIntensity`() =
-        runBlocking {
+        runTest {
             val dir = tempFolder.newFolder("gekka_fifo")
             val dsFile = File(dir, "fifo_settings.preferences_pb")
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -326,7 +326,7 @@ class LocalPresetStoreTest {
     }
 
     @Test
-    fun `kotlinx serialization decodes partial and unknown-key catalog JSON safely`() = runBlocking {
+    fun `kotlinx serialization decodes partial and unknown-key catalog JSON safely`() = runTest {
         val dir = tempFolder.newFolder("gekka_schema_drift")
         val catalogFile = File(dir, Storage.PRESET_CATALOG_FILE)
         catalogFile.writeText(

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +48,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import coil3.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,11 +59,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CaptureMode
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.GekkaIcons
 
 /**
  * Seamless Zero-Pill Bottom Thumb Hub Row 1 (above Shutter, 0% background):
@@ -272,7 +271,6 @@ fun BottomModeRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BottomThumbBar(
     captureMode: CaptureMode,
@@ -530,8 +528,7 @@ fun BottomThumbBar(
             val flipEnabled = hasFrontCamera &&
                 !isCapturing &&
                 !isCountdownActive &&
-                !isFlippingCameraWhilePaused &&
-                (!isRecordingVideo || isVideoPaused)
+                !isFlippingCameraWhilePaused
             Box(
                 modifier = Modifier
                     .size(54.dp)

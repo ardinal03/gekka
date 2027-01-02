@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +49,6 @@ import com.aex.gekka.ui.editor.components.EditorPhotoCanvas
 import com.aex.gekka.ui.editor.components.EditorPresetPane
 import com.aex.gekka.ui.editor.components.EditorToolTab
 import com.aex.gekka.ui.editor.components.EditorTopBar
-import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.gekkaBottomBarInsets

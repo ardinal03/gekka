@@ -80,7 +80,7 @@ import kotlin.math.abs
 
 /**
  * Ultra-minimal AMOLED `#000000` inline Lossless Video Trim & Mute overlay for Gallery videos.
- * - Loops live preview between `[startMs..endMs]` on its own `TextureView` (background Gallery
+ * - Loops live preview between `startMs..endMs` on its own `TextureView` (background Gallery
  *   Media3 `ExoPlayer` is released while open so zero dual-4K decoders contend).
  * - Displays 8 fast keyframe strip thumbnails, dual Warm Amber handles, resulting duration,
  *   and a single `Suara / Bisu` toggle.

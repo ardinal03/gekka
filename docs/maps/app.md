@@ -98,4 +98,7 @@ max_lines: 140
 | `test/.../ui/editor/EditorHistoryManagerTest.kt` | Unit Tests | Bounded 30-step undo/redo stack & coalesced tweak history window |
 | `test/.../di/GalleryTransitionCacheTest.kt` | Unit Tests | `evictTransientBitmaps()` seed clearing & bounds preservation |
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
+| `test/.../ui/camera/SaveCustomPresetNameTest.kt` | Unit Tests | Mood-based custom preset name suggestions, 40-char cap & `CameraUiState` slice getters |
+| `test/.../ui/editor/GalleryVideoDurationFormatTest.kt` | Unit Tests | `formatVideoDuration` formatting across zero, negative, sub-minute & hour-plus clips |
 | `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy, predictive back & zero Log/GPS leaks |
+| `androidTest/.../HiltTestRunner.kt`, `HiltDiGraphSmokeTest.kt`, `ComposeComponentsUiTest.kt` | Instrumented Tests | Hilt DI graph smoke test & Compose UI tests (`SaveCustomPresetDialog`, `PresetTabRow`, `RecordingTimerPill`, `SmartHintChip`) |

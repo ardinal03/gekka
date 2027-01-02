@@ -14,7 +14,6 @@ import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.util.rethrowIfCancellation
-import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import timber.log.Timber
 import kotlinx.coroutines.Dispatchers

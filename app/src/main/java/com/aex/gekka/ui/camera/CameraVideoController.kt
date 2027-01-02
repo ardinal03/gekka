@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Coordinates video recording start/stop/pause/resume, recording timer ticks,
@@ -121,7 +122,7 @@ internal class CameraVideoController(
         if (!wantPause && state.isFlippingCameraWhilePaused) return
         isTogglingVideoPause = true
         viewModelScope.launch {
-            var ok = false
+            var ok: Boolean
             try {
                 ok = withContext(ioDispatcher) {
                     if (wantPause) pauseVideoRecording() else resumeVideoRecording()
@@ -400,7 +401,7 @@ internal class CameraVideoController(
                     var activeElapsedMs = 0L
                     var lastTickMs = elapsedClock.elapsedRealtimeMs()
                     while (isActive) {
-                        delay(RECORDING_TIMER_TICK_MS)
+                        delay(RECORDING_TIMER_TICK_MS.milliseconds)
                         val now = elapsedClock.elapsedRealtimeMs()
                         val deltaMs = (now - lastTickMs).coerceAtLeast(0L)
                         lastTickMs = now

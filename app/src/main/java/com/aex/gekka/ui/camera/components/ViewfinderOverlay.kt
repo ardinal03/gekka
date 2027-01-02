@@ -19,7 +19,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,12 +47,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,19 +59,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aex.gekka.ui.camera.DeviceTiltTracker
 import com.aex.gekka.R
+import com.aex.gekka.ui.camera.DeviceTiltTracker
 import com.aex.gekka.ui.resources.GekkaStringMapper
+import com.aex.gekka.ui.theme.GekkaColors
+import com.aex.gekka.ui.theme.GekkaHudFontFamily
+import com.aex.gekka.ui.theme.GekkaIcons
+import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.aex.gekka.ui.theme.GekkaColors
-import com.aex.gekka.ui.theme.GekkaHudFontFamily
-import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Smart directional gesture arbitrator for the live viewfinder:
@@ -116,8 +114,8 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
             var movedBeyondSlop = false
             var pointerReleased = false
 
-            val longPressJob: Job = launch {
-                delay(450L)
+            val longPressJob: Job = this@coroutineScope.launch {
+                delay(450L.milliseconds)
                 if (!pointerReleased && !movedBeyondSlop && !isPinching && !isEvDragging && !hasFiredSwipe) {
                     hasFiredLongPress = true
                     onLongPressLock(downPos, size)
@@ -137,7 +135,7 @@ internal suspend fun PointerInputScope.detectViewfinderGestures(
                             onPinchEnd()
                         } else if (isEvDragging) {
                             onEvDragEnd()
-                        } else if (!consumedByChild && !movedBeyondSlop && !hasFiredSwipe && !hasFiredLongPress) {
+                        } else if (!consumedByChild && !movedBeyondSlop && !hasFiredLongPress) {
                             onTapFocus(downPos, size)
                         }
                         break

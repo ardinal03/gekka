@@ -46,7 +46,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aex.gekka.domain.model.CaptureMode
-import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoSceneBoost
@@ -63,6 +62,7 @@ import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Editorial Ultra-Airy Zero-Pill Camera Screen (Hasselblad/Leica × One UI 7 × Pixel 9 Pro):
@@ -198,7 +198,7 @@ fun CameraScreen(
         if (withAudio != null && isHostResumed) {
             pendingVideoWithAudio = null
             if (hasCameraPermission && state.captureMode == CaptureMode.VIDEO) {
-                delay(250L)
+                delay(250L.milliseconds)
                 if (hasCameraPermission && state.captureMode == CaptureMode.VIDEO) {
                     viewModel.toggleVideoRecording(hasAudioPermission = withAudio)
                 }
@@ -208,14 +208,14 @@ fun CameraScreen(
 
     LaunchedEffect(state.feedback, state.feedbackId) {
         if (state.feedback != null) {
-            delay(2_200L)
+            delay(2_200L.milliseconds)
             viewModel.clearFeedback()
         }
     }
 
     LaunchedEffect(state.presetSwipeBannerName, state.presetSwipeBannerId) {
         if (state.presetSwipeBannerName != null) {
-            delay(2_000L)
+            delay(2_000L.milliseconds)
             viewModel.clearPresetSwipeBanner()
         }
     }
@@ -342,7 +342,7 @@ fun CameraScreen(
 
     LaunchedEffect(expandedTopMenu) {
         if (expandedTopMenu != null) {
-            delay(4_500L)
+            delay(4_500L.milliseconds)
             expandedTopMenu = null
         }
     }
@@ -385,7 +385,7 @@ fun CameraScreen(
 
     LaunchedEffect(focusIndicatorOffset, focusActivitySeq, isDraggingEv, state.isAeAfLocked) {
         if (focusIndicatorOffset != null && !isDraggingEv && !state.isAeAfLocked) {
-            delay(3_000L)
+            delay(3_000L.milliseconds)
             focusIndicatorOffset = null
             evDragContinuousValue = null
         }

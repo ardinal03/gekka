@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -29,9 +28,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -73,6 +72,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 100% Background-Free Editorial Right-Center Vertical Zoom Rail:
@@ -81,7 +81,6 @@ import kotlin.math.roundToInt
  *   daylight legibility over bright skies/walls without any translucent box or dark veil.
  * - Spring-animated tick expansion, scale lift, and smooth needle tracking with micro-haptic detents.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AdaptiveLensPills(
     lenses: List<LensType>,
@@ -112,7 +111,7 @@ fun AdaptiveLensPills(
 
     LaunchedEffect(isRulerExpanded, isDraggingRuler, rulerActivitySeq) {
         if (isRulerExpanded && !isDraggingRuler) {
-            delay(1_800L)
+            delay(1_800L.milliseconds)
             isRulerExpanded = false
         }
     }

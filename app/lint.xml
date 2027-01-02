@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Gekka enforces 0 SARIF warnings across :app, :data, and :engine via verify.sh. -->
+    <!-- Elevate critical correctness, security, and lifecycle checks to error. -->
+    <issue id="HardcodedDebugMode" severity="error" />
+    <issue id="MissingPermission" severity="error" />
+    <issue id="Recycle" severity="error" />
+    <issue id="Registered" severity="error" />
+    <issue id="ProtectedPermissions" severity="error" />
+    <issue id="SetJavaScriptEnabled" severity="error" />
+    <issue id="TrustAllX509TrustManager" severity="error" />
+    <issue id="UseCheckPermission" severity="error" />
+    <issue id="WrongThread" severity="error" />
+</lint>

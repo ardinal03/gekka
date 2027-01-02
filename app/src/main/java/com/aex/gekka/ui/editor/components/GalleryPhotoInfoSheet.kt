@@ -32,7 +32,6 @@ import com.aex.gekka.ui.theme.GekkaBottomSheet
 import com.aex.gekka.ui.theme.GekkaColors
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * Flat Leica FOTOS editorial photo metadata sheet (`Detail Foto`):

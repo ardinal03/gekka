@@ -55,6 +55,8 @@ max_lines: 100
 | Test File | Coverage |
 | :--- | :--- |
 | `camera/AePrecaptureTrackerTest.kt` | HAL3 partial `null`-AE ignoring, unique total frame counting & legacy HAL fallback |
+| `camera/CameraCharacteristicsParserTest.kt` | Null `CameraCharacteristics` safe hardware fallback defaults |
+| `camera/CameraSizeSelectorTest.kt` | 4:3 preview 1080p/720p floor & <=4096 still capture dimension selection |
 | `camera/FpsRangeSelectorTest.kt` | Photo preview/still FPS, fixed `[60,60]`/`[30,30]`, variable & 30fps-capped fallbacks |
 | `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic `140ms` optical click bounds, silent pre-roll/tail & RIFF WAV encoding |
 | `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, Silent/Vibrate/Normal, mandatory region & multi-stream audio fallback |

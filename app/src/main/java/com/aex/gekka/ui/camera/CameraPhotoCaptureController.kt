@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Coordinates still-photo shutter execution, timer countdown, selfie screen flash,
@@ -69,11 +70,11 @@ internal class CameraPhotoCaptureController(
         captureJob?.cancel()
         captureJob = viewModelScope.launch {
             uiState.update { it.copy(capture = it.capture.copy(isCapturing = true)) }
-            var finishedCountdown = false
+            var finishedCountdown: Boolean
             try {
                 for (remaining in seconds downTo 1) {
                     uiState.update { it.copy(capture = it.capture.copy(countdownSeconds = remaining)) }
-                    delay(1_000L)
+                    delay(1_000L.milliseconds)
                 }
                 finishedCountdown = !host.pendingPauseStop
             } finally {
@@ -123,7 +124,7 @@ internal class CameraPhotoCaptureController(
             try {
                 for (remaining in state.timerOption.seconds downTo 1) {
                     uiState.update { it.copy(capture = it.capture.copy(countdownSeconds = remaining)) }
-                    delay(1_000L)
+                    delay(1_000L.milliseconds)
                 }
                 uiState.update { it.copy(capture = it.capture.copy(countdownSeconds = 0)) }
 
@@ -142,7 +143,7 @@ internal class CameraPhotoCaptureController(
                 )
                 if (triggerSelfieFlash) {
                     uiState.update { it.copy(capture = it.capture.copy(isSelfieScreenFlashActive = true)) }
-                    delay(SELFIE_FLASH_PRE_CAPTURE_MS)
+                    delay(SELFIE_FLASH_PRE_CAPTURE_MS.milliseconds)
                 }
                 if (current.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
                     audioFeedback.playShutterClick()

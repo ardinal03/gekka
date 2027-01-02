@@ -38,5 +38,6 @@ max_lines: 80
 | Test File | Coverage |
 | :--- | :--- |
 | `local/LocalPresetStoreTest.kt` | Atomic reload, FIFO settings queue, `defaultLutIntensity` round-trip, favorites, custom CRUD, `.cube` ref-counted cleanup |
+| `local/PresetCatalogDiskStoreTest.kt` | Atomic catalog snapshot round-trip (`defaultLutIntensity`, `glowStyle`, `opticalFx`) & corrupt JSON recovery |
 | `media/GalleryPhotoReaderSampleSizeTest.kt` | 12MP/50MP (`8160×6120`)/200MP (`16320×12240`) & 1280px preview `computeSampleSize` 15/16 floor bounds |
 | `media/MediaStoreSaverTest.kt` | Filename slug sanitization for `DCIM/Gekka` |

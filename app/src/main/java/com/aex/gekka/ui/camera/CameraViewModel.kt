@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Pure Clean Architecture ViewModel consuming ONLY `:domain` contracts and Use Cases.
@@ -817,7 +818,7 @@ class CameraViewModel @Inject constructor(
             }
             pausedFlipWatchdogJob?.cancel()
             pausedFlipWatchdogJob = viewModelScope.launch {
-                delay(PAUSED_FLIP_SETTLE_TIMEOUT_MS)
+                delay(PAUSED_FLIP_SETTLE_TIMEOUT_MS.milliseconds)
                 _uiState.update { it.copy(video = it.video.copy(isFlippingCameraWhilePaused = false)) }
             }
         }
@@ -1044,7 +1045,7 @@ class CameraViewModel @Inject constructor(
             state.copy(
                 optics = state.optics.copy(
                     proOverrides = updated,
-                    isAeAfLocked = if (hasManualProOverrides(updated)) false else state.isAeAfLocked
+                    isAeAfLocked = !hasManualProOverrides(updated) && state.isAeAfLocked
                 )
             )
         }
@@ -1282,10 +1283,8 @@ class CameraViewModel @Inject constructor(
                 listGalleryPhotos(limit = 1).firstOrNull()?.uri
             }.getOrNull()
             if (targetUri == null) {
-                if (explicitUri == null) {
-                    _uiState.update {
-                        it.copy(capture = it.capture.copy(lastSavedUri = null, lastPhotoThumbnail = null))
-                    }
+                _uiState.update {
+                    it.copy(capture = it.capture.copy(lastSavedUri = null, lastPhotoThumbnail = null))
                 }
                 return@launch
             }

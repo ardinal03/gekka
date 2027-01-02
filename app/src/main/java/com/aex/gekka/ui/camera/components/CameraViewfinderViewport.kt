@@ -50,6 +50,7 @@ import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHaptics
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun BoxScope.CameraViewfinderViewport(
@@ -191,14 +192,13 @@ internal fun BoxScope.CameraViewfinderViewport(
                                 onSetAeLockSuspendedForEvDrag(true)
                             },
                             onEvDragDeltaPx = { dy ->
-                                val range = currentEvRange
-                                val span = (range.last - range.first).coerceAtLeast(1).toFloat()
+                                val span = (currentEvRange.last - currentEvRange.first).coerceAtLeast(1).toFloat()
                                 val fullDragPx = 210.dp.toPx()
                                 val base = evDragContinuousValue ?: currentEvOffset.toFloat()
                                 val nextContinuous = (base - (dy / fullDragPx) * span)
-                                    .coerceIn(range.first.toFloat(), range.last.toFloat())
+                                    .coerceIn(currentEvRange.first.toFloat(), currentEvRange.last.toFloat())
                                 onEvDragContinuousChanged(nextContinuous)
-                                val nextStep = nextContinuous.roundToInt().coerceIn(range)
+                                val nextStep = nextContinuous.roundToInt().coerceIn(currentEvRange)
                                 if (nextStep != currentEvOffset) {
                                     if (nextStep == currentBaselineEv) {
                                         gekkaHaptics.horizonSnap()
@@ -313,7 +313,7 @@ internal fun BoxScope.CameraViewfinderViewport(
                 !overlay.isSettingsSheetOpen
             LaunchedEffect(showSwipeWhisper) {
                 if (showSwipeWhisper) {
-                    delay(5_500L)
+                    delay(5_500L.milliseconds)
                     onDismissSwipeWhisper()
                 }
             }

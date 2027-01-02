@@ -15,7 +15,7 @@ import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -250,7 +250,7 @@ class VideoRecordingUseCasesTest {
     }
 
     @Test
-    fun `video snapshot and gallery video frame grab validate inputs and return saved uri`() = runBlocking {
+    fun `video snapshot and gallery video frame grab validate inputs and return saved uri`() = runTest {
         val mediaRepo = FakeMediaRepo()
         val saveSnapshot = SaveVideoSnapshotUseCase(mediaRepo)
         val extractFrame = ExtractVideoFrameUseCase(mediaRepo)
@@ -266,7 +266,7 @@ class VideoRecordingUseCasesTest {
     }
 
     @Test
-    fun `trim video validates minimum 1s span while permitting full-clip mute on sub-1s clips`() = runBlocking {
+    fun `trim video validates minimum 1s span while permitting full-clip mute on sub-1s clips`() = runTest {
         val mediaRepo = FakeMediaRepo()
         val trimUseCase = TrimVideoUseCase(mediaRepo)
         val src = MediaUri("content://media/external/video/media/42")

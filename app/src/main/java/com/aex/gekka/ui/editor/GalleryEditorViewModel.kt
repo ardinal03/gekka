@@ -17,12 +17,10 @@ import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.PresetTab
-import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.model.SimpleTweak
 import com.aex.gekka.domain.model.VideoTrimRequest
-import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
