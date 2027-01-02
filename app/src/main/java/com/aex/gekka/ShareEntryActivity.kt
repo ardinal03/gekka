@@ -1,9 +1,11 @@
 package com.aex.gekka
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.BadParcelableException
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -14,13 +16,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.aex.gekka.domain.model.MediaUri
+import timber.log.Timber
 
 /**
  * Lightweight exported entry router for external Share/Edit intents (`ACTION_SEND`, `ACTION_EDIT`
  * for shared photos) and the `Edit Foto` Home Screen Shortcut.
  *
- * Uses zero storage permissions — strictly propagates `FLAG_GRANT_READ_URI_PERMISSION` + `ClipData`
- * directly to Gekka's internal `EditorActivity`.
+ * Uses zero storage permissions — strictly validates incoming `content://` URIs via
+ * [ShareUriValidator] and propagates `FLAG_GRANT_READ_URI_PERMISSION` + `ClipData`
+ * directly to Gekka's internal `EditorActivity` or `GalleryActivity`.
  */
 class ShareEntryActivity : ComponentActivity() {
 
@@ -28,7 +32,10 @@ class ShareEntryActivity : ComponentActivity() {
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            launchEditor(uri)
+            when (val result = ShareUriValidator.validate(this, uri)) {
+                is ShareUriValidator.ValidationResult.Valid -> launchEditor(result.uri)
+                ShareUriValidator.ValidationResult.Invalid -> showOpenFailedToast()
+            }
         }
         finish()
     }
@@ -46,14 +53,17 @@ class ShareEntryActivity : ComponentActivity() {
 
         if (intent?.action == ACTION_SHORTCUT_PICK_EDIT) {
             if (savedInstanceState == null) {
-                val launched = runCatching {
+                try {
                     pickSingleForEditor.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                    true
-                }.getOrDefault(false)
-                if (!launched) {
-                    Toast.makeText(this, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
+                } catch (e: ActivityNotFoundException) {
+                    Timber.w(e, "Photo picker unavailable for shortcut edit")
+                    showOpenFailedToast()
+                    finish()
+                } catch (e: SecurityException) {
+                    Timber.w(e, "Photo picker blocked for shortcut edit")
+                    showOpenFailedToast()
                     finish()
                 }
             }
@@ -61,22 +71,17 @@ class ShareEntryActivity : ComponentActivity() {
         }
 
         val incomingUri = extractIncomingUri(intent)
-        if (incomingUri != null) {
-            if (isVideoUri(incomingUri, intent?.type)) {
-                launchVideoGallery(incomingUri)
+        val validation = incomingUri?.let { ShareUriValidator.validate(this, it) }
+        if (validation is ShareUriValidator.ValidationResult.Valid) {
+            if (validation.isVideo) {
+                launchVideoGallery(validation.uri)
             } else {
-                launchEditor(incomingUri)
+                launchEditor(validation.uri)
             }
         } else {
-            Toast.makeText(this, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
+            showOpenFailedToast()
         }
         finish()
-    }
-
-    private fun isVideoUri(uri: Uri, intentMime: String?): Boolean {
-        val resolved = runCatching { contentResolver.getType(uri) }.getOrNull() ?: intentMime.orEmpty()
-        return resolved.startsWith("video/", ignoreCase = true) ||
-            uri.toString().contains("/video/", ignoreCase = true)
     }
 
     private fun launchVideoGallery(uri: Uri) {
@@ -88,7 +93,7 @@ class ShareEntryActivity : ComponentActivity() {
             clipData = ClipData.newRawUri("gekka_shared_video", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(target)
+        startTargetSafely(target)
     }
 
     private fun launchEditor(uri: Uri) {
@@ -100,7 +105,23 @@ class ShareEntryActivity : ComponentActivity() {
             clipData = ClipData.newRawUri("gekka_shared", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(target)
+        startTargetSafely(target)
+    }
+
+    private fun startTargetSafely(target: Intent) {
+        try {
+            startActivity(target)
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied launching target activity from share entry")
+            showOpenFailedToast()
+        } catch (e: ActivityNotFoundException) {
+            Timber.w(e, "Target activity not found from share entry")
+            showOpenFailedToast()
+        }
+    }
+
+    private fun showOpenFailedToast() {
+        Toast.makeText(this, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
     }
 
     private fun extractIncomingUri(src: Intent?): Uri? {
@@ -109,18 +130,29 @@ class ShareEntryActivity : ComponentActivity() {
             Intent.ACTION_EDIT -> src.data ?: getParcelableUri(src, Intent.EXTRA_STREAM)
             Intent.ACTION_SEND -> getParcelableUri(src, Intent.EXTRA_STREAM) ?: src.data
             else -> null
-        } ?: src.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-        // Strictly allow content:// URIs only (rejects file:// path traversal against private files)
+        } ?: try {
+            src.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        } catch (e: RuntimeException) {
+            Timber.w(e, "Failed reading incoming ClipData URI")
+            null
+        }
         return candidate?.takeIf { it.scheme.equals("content", ignoreCase = true) }
     }
 
-    private fun getParcelableUri(src: Intent, key: String): Uri? =
+    private fun getParcelableUri(src: Intent, key: String): Uri? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             src.getParcelableExtra(key, Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
             src.getParcelableExtra(key)
         }
+    } catch (e: BadParcelableException) {
+        Timber.w(e, "Malformed parcelable extra in incoming share intent")
+        null
+    } catch (e: RuntimeException) {
+        Timber.w(e, "Failed reading parcelable extra from incoming share intent")
+        null
+    }
 
     companion object {
         const val ACTION_SHORTCUT_PICK_EDIT = "com.aex.gekka.action.SHORTCUT_PICK_EDIT"

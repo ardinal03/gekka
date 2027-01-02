@@ -54,6 +54,7 @@
 
         <activity
             android:name=".ShareEntryActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:theme="@style/Theme.Gekka.GalleryOverlay"
             android:windowSoftInputMode="adjustNothing">

@@ -1,5 +1,6 @@
 package com.aex.gekka
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -123,8 +124,11 @@ class GalleryActivity : ComponentActivity() {
         }
         try {
             startActivity(Intent.createChooser(shareIntent, null))
-        } catch (e: Exception) {
+        } catch (e: ActivityNotFoundException) {
             Timber.w(e, "Failed to launch share chooser for video")
+            Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied launching share chooser for video")
             Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
         }
     }

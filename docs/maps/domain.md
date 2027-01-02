@@ -27,7 +27,7 @@ max_lines: 120
 | `model/CameraProfileModels.kt` | `FlashMode`, `TimerOption`, `DeviceCameraCapabilities`, `CameraSessionState` | Immutable (`ImmutableList`/`ImmutableSet`) runtime camera profile & session state |
 | `model/VideoRecordingModels.kt` | `VideoRecordingConfig`, `VideoRecordingState`, `VideoTrimRequest` | Validated pure video recording config, live REC state & lossless trim request |
 | `model/ThermalModels.kt` | `ThermalLevel`, `ViewfinderPowerPolicy`, `ThermalPolicyResolver` | Zero-frame-skip (`drawEveryNthFrame = 1` always) thermal preview shader relief policy |
-| `model/SettingsModels.kt` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem` | Pure domain settings & framework-free media value objects |
+| `model/SettingsModels.kt`, `model/ExternalMediaMeta.kt` | `AppSettings`, `PhotoAspectRatio`, `VideoQualityOption`, `MediaUri`, `GalleryPhotoItem`, `ExternalMediaMeta` | Pure domain settings, framework-free media value objects & external media metadata |
 | `repository/PresetRepository.kt` | `PresetRepository` | Domain port for presets, favorites, custom CRUD, `.cube` LUTs & settings |
 | `repository/MediaRepository.kt` | `MediaRepository` | Domain port for captured JPEG develop/save, gallery reads, export & `Boolean` `commitPendingVideo` |
 | `repository/CameraGateway.kt` | `CameraGateway` | Domain port for Camera2 probing, session ownership tokens, lens/zoom/ext/EV/flash/AF/Pro/FPS & capture |

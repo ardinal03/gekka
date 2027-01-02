@@ -42,7 +42,7 @@ fun DeviceTierStatusCard(deviceIdentity: DeviceIdentity) {
         Text(
             text = GekkaStringMapper.deviceTierBadge(deviceIdentity),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-            color = GekkaColors.TextSecondary.copy(alpha = 0.56f),
+            color = GekkaColors.TextSecondary.copy(alpha = 0.72f),
             textAlign = TextAlign.Center
         )
     }

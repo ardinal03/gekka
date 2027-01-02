@@ -131,7 +131,7 @@ fun GekkaExpressiveSlider(
 
                             while (true) {
                                 val event = awaitPointerEvent()
-                                val active = event.changes.firstOrNull { it.pressed }
+                                val active = event.changes.firstOrNull { it.id == down.id && it.pressed }
                                 if (active == null) break
                                 active.consume()
                                 val (next, nextFrac) = xToMappedValue(active.position.x)

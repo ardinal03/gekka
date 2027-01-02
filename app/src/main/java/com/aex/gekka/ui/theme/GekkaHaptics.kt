@@ -9,7 +9,9 @@ import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import timber.log.Timber
@@ -18,34 +20,21 @@ import timber.log.Timber
  * Tactile Leica / mechanical camera haptic controller:
  * - Tier 1 (S25 Ultra / X-axis linear motor flagships): Android 12+ composition primitives
  *   (`PRIMITIVE_LOW_TICK` / `PRIMITIVE_TICK` / `PRIMITIVE_CLICK`).
- * - Tier 2 (Galaxy A-series / ERM motor devices where `supportedPrimitives` is empty or `[NOOP]`
- *   and One UI ignores `HapticFeedbackConstants.CONFIRM`/`CLOCK_TICK`): crisp calibrated
- *   `VibrationEffect.createOneShot` / `createWaveform` pulses routed via `VibrationAttributes.USAGE_TOUCH`.
- * - Strictly obeys Android system haptic settings via `USAGE_TOUCH` and `view.isHapticFeedbackEnabled`.
+ * - Tier 2 (Galaxy A-series / ERM motor devices): calibrated `VibrationEffect.createOneShot` /
+ *   `createWaveform` pulses routed via `VibrationAttributes.USAGE_TOUCH`.
+ * - Caches hardware capability queries once per process to avoid repeated Binder IPCs.
  */
+@Stable
 class GekkaHaptics(
     context: Context,
     private val view: View
 ) {
-    private val vibrator: Vibrator? = try {
-        val manager = context.applicationContext
-            .getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-        manager?.defaultVibrator?.takeIf { it.hasVibrator() }
-    } catch (e: Throwable) {
-        Timber.d(e, "VibratorManager unavailable")
-        null
-    }
-
-    private val hasAmplitudeControl: Boolean = try {
-        vibrator?.hasAmplitudeControl() == true
-    } catch (e: Throwable) {
-        Timber.d(e, "Unable to query vibrator amplitude control")
-        false
-    }
-
-    private val supportsLowTick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)
-    private val supportsTick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK)
-    private val supportsClick: Boolean = supportsPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK)
+    private val caps: CachedCapabilities = getOrResolveCapabilities(context.applicationContext)
+    private val vibrator: Vibrator? get() = caps.vibrator
+    private val hasAmplitudeControl: Boolean get() = caps.hasAmplitudeControl
+    private val supportsLowTick: Boolean get() = caps.supportsLowTick
+    private val supportsTick: Boolean get() = caps.supportsTick
+    private val supportsClick: Boolean get() = caps.supportsClick
 
     fun dialTick() {
         if (!view.isHapticFeedbackEnabled) return
@@ -190,17 +179,59 @@ class GekkaHaptics(
         }
     }
 
-    private fun supportsPrimitive(primitiveId: Int): Boolean {
-        val vib = vibrator ?: return false
-        return try {
-            vib.areAllPrimitivesSupported(primitiveId)
-        } catch (e: Throwable) {
-            Timber.d(e, "Primitive support query failed")
-            false
-        }
-    }
+    private class CachedCapabilities(
+        val vibrator: Vibrator?,
+        val hasAmplitudeControl: Boolean,
+        val supportsLowTick: Boolean,
+        val supportsTick: Boolean,
+        val supportsClick: Boolean
+    )
 
     companion object {
+        @Volatile
+        private var cachedCapabilities: CachedCapabilities? = null
+
+        private fun getOrResolveCapabilities(appContext: Context): CachedCapabilities {
+            cachedCapabilities?.let { return it }
+            return synchronized(this) {
+                cachedCapabilities ?: resolveCapabilities(appContext).also { cachedCapabilities = it }
+            }
+        }
+
+        private fun resolveCapabilities(appContext: Context): CachedCapabilities {
+            val vib = try {
+                val manager = appContext
+                    .getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                manager?.defaultVibrator?.takeIf { it.hasVibrator() }
+            } catch (e: Throwable) {
+                Timber.d(e, "VibratorManager unavailable")
+                null
+            }
+            val amp = try {
+                vib?.hasAmplitudeControl() == true
+            } catch (e: Throwable) {
+                Timber.d(e, "Unable to query vibrator amplitude control")
+                false
+            }
+            return CachedCapabilities(
+                vibrator = vib,
+                hasAmplitudeControl = amp,
+                supportsLowTick = supportsPrimitive(vib, VibrationEffect.Composition.PRIMITIVE_LOW_TICK),
+                supportsTick = supportsPrimitive(vib, VibrationEffect.Composition.PRIMITIVE_TICK),
+                supportsClick = supportsPrimitive(vib, VibrationEffect.Composition.PRIMITIVE_CLICK)
+            )
+        }
+
+        private fun supportsPrimitive(vib: Vibrator?, primitiveId: Int): Boolean {
+            if (vib == null) return false
+            return try {
+                vib.areAllPrimitivesSupported(primitiveId)
+            } catch (e: Throwable) {
+                Timber.d(e, "Primitive support query failed")
+                false
+            }
+        }
+
         private val TOUCH_USAGE: Int
             get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 VibrationAttributes.USAGE_TOUCH
@@ -217,8 +248,11 @@ class GekkaHaptics(
     }
 }
 
+val LocalGekkaHaptics = staticCompositionLocalOf<GekkaHaptics?> { null }
+
 @Composable
 fun rememberGekkaHaptics(): GekkaHaptics {
+    LocalGekkaHaptics.current?.let { return it }
     val context = LocalContext.current
     val view = LocalView.current
     return remember(context, view) { GekkaHaptics(context, view) }

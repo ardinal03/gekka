@@ -13,7 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Allow Camera Access</string>
     <string name="permission_camera_body" formatted="false">Allow camera access so Gekka can preview color looks live. 100% offline, with no broad gallery access.</string>
-    <string name="permission_camera_permanently_denied_body" formatted="false">Camera access is disabled in Android Settings. Open Settings to allow Camera so Gekka can preview looks live.</string>
+    <string name="permission_camera_permanently_denied_body">Camera access is disabled in Android Settings. Open Settings to allow Camera so Gekka can preview looks live.</string>
     <string name="permission_camera_button">Enable Camera</string>
     <string name="permission_camera_settings_button">Open Settings</string>
 
@@ -146,8 +146,10 @@
     <string name="settings_delete_confirm_body">Preset \"%1$s\" will be permanently deleted.</string>
     <string name="settings_delete_confirm_body_lut">Preset \"%1$s\" and its linked .cube LUT file will be permanently deleted.</string>
     <string name="action_delete">Delete</string>
-    <string name="cd_rename_preset">Rename preset</string>
-    <string name="cd_delete_preset">Delete preset</string>
+    <string name="cd_rename_preset">Rename preset %1$s</string>
+    <string name="cd_delete_preset">Delete preset %1$s</string>
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
     <plurals name="cd_custom_preset_count">
         <item quantity="one">%1$d custom preset</item>
         <item quantity="other">%1$d custom presets</item>

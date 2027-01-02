@@ -11,9 +11,11 @@ import androidx.compose.ui.unit.dp
  * `material-icons-extended` artifact (~30MB+ of unused vector classes).
  */
 object GekkaIcons {
-    val ArrowBack: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    private val ICON_FILL = SolidColor(Color.Black)
+
+    val ArrowBack: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "ArrowBack", autoMirror = true) {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 11.0f)
                 horizontalLineTo(7.83f)
                 lineToRelative(5.59f, -5.59f)
@@ -29,9 +31,9 @@ object GekkaIcons {
         }
     }
 
-    val Redo: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Redo: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Redo", autoMirror = true) {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(18.4f, 10.6f)
                 curveTo(16.55f, 8.99f, 14.15f, 8.0f, 11.5f, 8.0f)
                 curveToRelative(-4.65f, 0.0f, -8.58f, 3.03f, -9.96f, 7.22f)
@@ -47,9 +49,9 @@ object GekkaIcons {
         }
     }
 
-    val Undo: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Undo: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Undo", autoMirror = true) {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(12.5f, 8.0f)
                 curveToRelative(-2.65f, 0.0f, -5.05f, 0.99f, -6.9f, 2.6f)
                 lineTo(2.0f, 7.0f)
@@ -65,9 +67,9 @@ object GekkaIcons {
         }
     }
 
-    val VolumeOff: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val VolumeOff: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "VolumeOff", autoMirror = true) {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(3.63f, 3.63f)
                 curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0.0f, 1.41f)
                 lineTo(7.29f, 8.7f)
@@ -117,9 +119,9 @@ object GekkaIcons {
         }
     }
 
-    val VolumeUp: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val VolumeUp: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "VolumeUp", autoMirror = true) {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(3.0f, 10.0f)
                 verticalLineToRelative(4.0f)
                 curveToRelative(0.0f, 0.55f, 0.45f, 1.0f, 1.0f, 1.0f)
@@ -153,9 +155,9 @@ object GekkaIcons {
         }
     }
 
-    val Apps: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Apps: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Apps") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(4.0f, 8.0f)
                 horizontalLineToRelative(4.0f)
                 lineTo(8.0f, 4.0f)
@@ -214,9 +216,9 @@ object GekkaIcons {
         }
     }
 
-    val AutoAwesome: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val AutoAwesome: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "AutoAwesome") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.0f, 9.0f)
                 lineToRelative(1.25f, -2.75f)
                 lineToRelative(2.75f, -1.25f)
@@ -227,7 +229,7 @@ object GekkaIcons {
                 lineToRelative(2.75f, 1.25f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.0f, 15.0f)
                 lineToRelative(-1.25f, 2.75f)
                 lineToRelative(-2.75f, 1.25f)
@@ -238,7 +240,7 @@ object GekkaIcons {
                 lineToRelative(-2.75f, -1.25f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(11.5f, 9.5f)
                 lineTo(9.0f, 4.0f)
                 lineTo(6.5f, 9.5f)
@@ -263,9 +265,9 @@ object GekkaIcons {
         }
     }
 
-    val AutoFixHigh: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val AutoFixHigh: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "AutoFixHigh") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 7.0f)
                 lineToRelative(0.94f, -2.06f)
                 lineToRelative(2.06f, -0.94f)
@@ -276,7 +278,7 @@ object GekkaIcons {
                 lineToRelative(2.06f, 0.94f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(8.5f, 7.0f)
                 lineToRelative(0.94f, -2.06f)
                 lineToRelative(2.06f, -0.94f)
@@ -287,7 +289,7 @@ object GekkaIcons {
                 lineToRelative(2.06f, 0.94f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 12.5f)
                 lineToRelative(-0.94f, 2.06f)
                 lineToRelative(-2.06f, 0.94f)
@@ -298,7 +300,7 @@ object GekkaIcons {
                 lineToRelative(-2.06f, -0.94f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.71f, 9.12f)
                 lineToRelative(-2.83f, -2.83f)
                 curveTo(14.68f, 6.1f, 14.43f, 6.0f, 14.17f, 6.0f)
@@ -327,9 +329,9 @@ object GekkaIcons {
         }
     }
 
-    val BlurOn: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val BlurOn: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "BlurOn") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(6.0f, 13.0f)
                 curveToRelative(-0.55f, 0.0f, -1.0f, 0.45f, -1.0f, 1.0f)
                 reflectiveCurveToRelative(0.45f, 1.0f, 1.0f, 1.0f)
@@ -478,9 +480,9 @@ object GekkaIcons {
         }
     }
 
-    val BookmarkAdd: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val BookmarkAdd: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "BookmarkAdd") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.0f, 11.0f)
                 verticalLineToRelative(6.97f)
                 lineToRelative(-5.0f, -2.14f)
@@ -514,9 +516,9 @@ object GekkaIcons {
         }
     }
 
-    val Cached: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Cached: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Cached") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.0f, 8.0f)
                 lineToRelative(-4.0f, 4.0f)
                 horizontalLineToRelative(3.0f)
@@ -543,9 +545,9 @@ object GekkaIcons {
         }
     }
 
-    val CalendarToday: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val CalendarToday: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "CalendarToday") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 3.0f)
                 horizontalLineToRelative(-1.0f)
                 lineTo(19.0f, 1.0f)
@@ -580,9 +582,9 @@ object GekkaIcons {
         }
     }
 
-    val Check: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Check: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Check") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(9.0f, 16.17f)
                 lineTo(4.83f, 12.0f)
                 lineToRelative(-1.42f, 1.41f)
@@ -595,9 +597,9 @@ object GekkaIcons {
         }
     }
 
-    val ChevronRight: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val ChevronRight: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "ChevronRight") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(10.0f, 6.0f)
                 lineTo(8.59f, 7.41f)
                 lineTo(13.17f, 12.0f)
@@ -610,9 +612,9 @@ object GekkaIcons {
         }
     }
 
-    val Close: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Close: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Close") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.0f, 6.41f)
                 lineTo(17.59f, 5.0f)
                 lineTo(12.0f, 10.59f)
@@ -631,9 +633,9 @@ object GekkaIcons {
         }
     }
 
-    val ContentCut: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val ContentCut: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "ContentCut") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(9.64f, 7.64f)
                 curveToRelative(0.23f, -0.5f, 0.36f, -1.05f, 0.36f, -1.64f)
                 curveToRelative(0.0f, -2.21f, -1.79f, -4.0f, -4.0f, -4.0f)
@@ -682,9 +684,9 @@ object GekkaIcons {
         }
     }
 
-    val Crop: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Crop: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Crop") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.0f, 15.0f)
                 horizontalLineToRelative(2.0f)
                 verticalLineTo(7.0f)
@@ -715,9 +717,9 @@ object GekkaIcons {
         }
     }
 
-    val CropFree: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val CropFree: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "CropFree") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(3.0f, 5.0f)
                 verticalLineToRelative(4.0f)
                 horizontalLineToRelative(2.0f)
@@ -758,9 +760,9 @@ object GekkaIcons {
         }
     }
 
-    val DeleteOutline: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val DeleteOutline: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "DeleteOutline") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(6.0f, 19.0f)
                 curveToRelative(0.0f, 1.1f, 0.9f, 2.0f, 2.0f, 2.0f)
                 horizontalLineToRelative(8.0f)
@@ -789,9 +791,9 @@ object GekkaIcons {
         }
     }
 
-    val Edit: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Edit: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Edit") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(14.06f, 9.02f)
                 lineToRelative(0.92f, 0.92f)
                 lineTo(5.92f, 19.0f)
@@ -818,9 +820,9 @@ object GekkaIcons {
         }
     }
 
-    val ExpandLess: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val ExpandLess: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "ExpandLess") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(12.0f, 8.0f)
                 lineToRelative(-6.0f, 6.0f)
                 lineToRelative(1.41f, 1.41f)
@@ -833,9 +835,9 @@ object GekkaIcons {
         }
     }
 
-    val ExpandMore: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val ExpandMore: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "ExpandMore") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(16.59f, 8.59f)
                 lineTo(12.0f, 13.17f)
                 lineTo(7.41f, 8.59f)
@@ -848,9 +850,9 @@ object GekkaIcons {
         }
     }
 
-    val Flare: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Flare: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Flare") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(7.0f, 11.0f)
                 lineTo(1.0f, 11.0f)
                 verticalLineToRelative(2.0f)
@@ -909,9 +911,9 @@ object GekkaIcons {
         }
     }
 
-    val FlashAuto: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val FlashAuto: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "FlashAuto") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(3.0f, 2.0f)
                 verticalLineToRelative(12.0f)
                 horizontalLineToRelative(3.0f)
@@ -940,9 +942,9 @@ object GekkaIcons {
         }
     }
 
-    val FlashOff: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val FlashOff: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "FlashOff") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.0f, 10.0f)
                 horizontalLineToRelative(-3.61f)
                 lineToRelative(2.28f, 2.28f)
@@ -966,9 +968,9 @@ object GekkaIcons {
         }
     }
 
-    val FlashOn: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val FlashOn: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "FlashOn") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(7.0f, 2.0f)
                 verticalLineToRelative(11.0f)
                 horizontalLineToRelative(3.0f)
@@ -981,9 +983,9 @@ object GekkaIcons {
         }
     }
 
-    val Flip: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Flip: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Flip") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(15.0f, 21.0f)
                 horizontalLineToRelative(2.0f)
                 verticalLineToRelative(-2.0f)
@@ -1046,9 +1048,9 @@ object GekkaIcons {
         }
     }
 
-    val Grain: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Grain: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Grain") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(10.0f, 12.0f)
                 curveToRelative(-1.1f, 0.0f, -2.0f, 0.9f, -2.0f, 2.0f)
                 reflectiveCurveToRelative(0.9f, 2.0f, 2.0f, 2.0f)
@@ -1101,9 +1103,9 @@ object GekkaIcons {
         }
     }
 
-    val GridOn: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val GridOn: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "GridOn") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 2.0f)
                 lineTo(4.0f, 2.0f)
                 curveToRelative(-1.1f, 0.0f, -2.0f, 0.9f, -2.0f, 2.0f)
@@ -1172,9 +1174,9 @@ object GekkaIcons {
         }
     }
 
-    val Info: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Info: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Info") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(11.0f, 7.0f)
                 horizontalLineToRelative(2.0f)
                 verticalLineToRelative(2.0f)
@@ -1201,9 +1203,9 @@ object GekkaIcons {
         }
     }
 
-    val KeyboardArrowDown: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val KeyboardArrowDown: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "KeyboardArrowDown") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(7.41f, 8.59f)
                 lineTo(12.0f, 13.17f)
                 lineToRelative(4.59f, -4.58f)
@@ -1216,9 +1218,9 @@ object GekkaIcons {
         }
     }
 
-    val Mic: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Mic: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Mic") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(12.0f, 14.0f)
                 curveToRelative(1.66f, 0.0f, 3.0f, -1.34f, 3.0f, -3.0f)
                 verticalLineTo(5.0f)
@@ -1228,7 +1230,7 @@ object GekkaIcons {
                 curveTo(9.0f, 12.66f, 10.34f, 14.0f, 12.0f, 14.0f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.0f, 11.0f)
                 curveToRelative(0.0f, 2.76f, -2.24f, 5.0f, -5.0f, 5.0f)
                 reflectiveCurveToRelative(-5.0f, -2.24f, -5.0f, -5.0f)
@@ -1244,9 +1246,9 @@ object GekkaIcons {
         }
     }
 
-    val MicOff: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val MicOff: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "MicOff") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(10.8f, 4.9f)
                 curveToRelative(0.0f, -0.66f, 0.54f, -1.2f, 1.2f, -1.2f)
                 reflectiveCurveToRelative(1.2f, 0.54f, 1.2f, 1.2f)
@@ -1287,9 +1289,9 @@ object GekkaIcons {
         }
     }
 
-    val NightsStay: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val NightsStay: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "NightsStay") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.78f, 17.51f)
                 curveToRelative(-2.47f, 0.0f, -6.57f, -1.33f, -8.68f, -5.43f)
                 curveTo(8.77f, 7.57f, 10.6f, 3.6f, 11.63f, 2.01f)
@@ -1308,7 +1310,7 @@ object GekkaIcons {
                 curveTo(20.18f, 17.5f, 19.98f, 17.51f, 19.78f, 17.51f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(7.0f, 16.0f)
                 lineToRelative(-0.18f, 0.0f)
                 curveTo(6.4f, 14.84f, 5.3f, 14.0f, 4.0f, 14.0f)
@@ -1322,9 +1324,9 @@ object GekkaIcons {
         }
     }
 
-    val PhotoCamera: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val PhotoCamera: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "PhotoCamera") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(14.12f, 4.0f)
                 lineToRelative(1.83f, 2.0f)
                 lineTo(20.0f, 6.0f)
@@ -1363,9 +1365,9 @@ object GekkaIcons {
         }
     }
 
-    val PhotoLibrary: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val PhotoLibrary: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "PhotoLibrary") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(20.0f, 4.0f)
                 verticalLineToRelative(12.0f)
                 lineTo(8.0f, 16.0f)
@@ -1400,9 +1402,9 @@ object GekkaIcons {
         }
     }
 
-    val Portrait: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Portrait: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Portrait") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(12.0f, 12.0f)
                 curveToRelative(1.65f, 0.0f, 3.0f, -1.35f, 3.0f, -3.0f)
                 reflectiveCurveToRelative(-1.35f, -3.0f, -3.0f, -3.0f)
@@ -1447,9 +1449,9 @@ object GekkaIcons {
         }
     }
 
-    val Refresh: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Refresh: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Refresh") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(17.65f, 6.35f)
                 curveTo(16.2f, 4.9f, 14.21f, 4.0f, 12.0f, 4.0f)
                 curveToRelative(-4.42f, 0.0f, -7.99f, 3.58f, -7.99f, 8.0f)
@@ -1469,9 +1471,9 @@ object GekkaIcons {
         }
     }
 
-    val RestartAlt: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val RestartAlt: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "RestartAlt") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(6.0f, 13.0f)
                 curveToRelative(0.0f, -1.65f, 0.67f, -3.15f, 1.76f, -4.24f)
                 lineTo(6.34f, 7.34f)
@@ -1499,9 +1501,9 @@ object GekkaIcons {
         }
     }
 
-    val Rotate90DegreesCw: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Rotate90DegreesCw: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Rotate90DegreesCw") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(2.0f, 13.0f)
                 curveToRelative(0.0f, 4.97f, 4.03f, 9.0f, 9.0f, 9.0f)
                 curveToRelative(1.76f, 0.0f, 3.4f, -0.51f, 4.79f, -1.38f)
@@ -1535,9 +1537,9 @@ object GekkaIcons {
         }
     }
 
-    val Settings: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Settings: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Settings") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(19.43f, 12.98f)
                 curveToRelative(0.04f, -0.32f, 0.07f, -0.64f, 0.07f, -0.98f)
                 curveToRelative(0.0f, -0.34f, -0.03f, -0.66f, -0.07f, -0.98f)
@@ -1650,9 +1652,9 @@ object GekkaIcons {
         }
     }
 
-    val Share: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Share: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Share") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(18.0f, 16.08f)
                 curveToRelative(-0.76f, 0.0f, -1.44f, 0.3f, -1.96f, 0.77f)
                 lineTo(8.91f, 12.7f)
@@ -1697,9 +1699,9 @@ object GekkaIcons {
         }
     }
 
-    val Thermostat: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Thermostat: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Thermostat") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(15.0f, 13.0f)
                 lineTo(15.0f, 5.0f)
                 curveToRelative(0.0f, -1.66f, -1.34f, -3.0f, -3.0f, -3.0f)
@@ -1728,9 +1730,9 @@ object GekkaIcons {
         }
     }
 
-    val Timer: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Timer: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Timer") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(15.0f, 1.0f)
                 horizontalLineTo(9.0f)
                 verticalLineToRelative(2.0f)
@@ -1763,16 +1765,16 @@ object GekkaIcons {
         }
     }
 
-    val TimerOff: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val TimerOff: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "TimerOff") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(9.0f, 1.0f)
                 horizontalLineToRelative(6.0f)
                 verticalLineToRelative(2.0f)
                 horizontalLineToRelative(-6.0f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(12.0f, 6.0f)
                 curveToRelative(3.87f, 0.0f, 7.0f, 3.13f, 7.0f, 7.0f)
                 curveToRelative(0.0f, 0.94f, -0.19f, 1.83f, -0.52f, 2.65f)
@@ -1788,14 +1790,14 @@ object GekkaIcons {
                 curveTo(10.17f, 6.19f, 11.06f, 6.0f, 12.0f, 6.0f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(11.0f, 8.17f)
                 lineToRelative(2.0f, 2.0f)
                 lineToRelative(0.0f, -2.17f)
                 lineToRelative(-2.0f, 0.0f)
                 close()
             }
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(2.81f, 2.81f)
                 lineTo(1.39f, 4.22f)
                 lineToRelative(3.4f, 3.4f)
@@ -1816,9 +1818,9 @@ object GekkaIcons {
         }
     }
 
-    val Tune: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Tune: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Tune") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(3.0f, 17.0f)
                 verticalLineToRelative(2.0f)
                 horizontalLineToRelative(6.0f)
@@ -1871,9 +1873,9 @@ object GekkaIcons {
         }
     }
 
-    val WbSunny: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val WbSunny: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "WbSunny") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(6.76f, 4.84f)
                 lineToRelative(-1.8f, -1.79f)
                 lineToRelative(-1.41f, 1.41f)
@@ -1930,9 +1932,9 @@ object GekkaIcons {
         }
     }
 
-    val Pause: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val Pause: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "Pause") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(8.0f, 19.0f)
                 curveToRelative(1.1f, 0.0f, 2.0f, -0.9f, 2.0f, -2.0f)
                 lineTo(10.0f, 7.0f)
@@ -1953,9 +1955,9 @@ object GekkaIcons {
         }
     }
 
-    val PlayArrow: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    val PlayArrow: ImageVector by lazy(LazyThreadSafetyMode.PUBLICATION) {
         gekkaIcon(name = "PlayArrow") {
-            path(fill = SolidColor(Color.Black)) {
+            path(fill = ICON_FILL) {
                 moveTo(8.0f, 6.82f)
                 verticalLineToRelative(10.36f)
                 curveToRelative(0.0f, 0.79f, 0.87f, 1.27f, 1.54f, 0.84f)

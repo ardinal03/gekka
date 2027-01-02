@@ -17,14 +17,13 @@ max_lines: 140
 | :--- | :--- | :--- |
 | `di/DispatcherModule.kt`, `di/AppModule.kt` | `DispatcherModule`, `AppModule`, `AppBindingsModule`, `@ApplicationScope` | Hilt `@Singleton` DI modules for dispatchers, `@ApplicationScope`, `BitmapGrader`, `BackgroundDevelopQueue` & ports |
 | `di/AppPorts.kt`, `di/AppPortImplementations.kt` | `CameraAudioFeedback`, `ThermalStateSource`, `ContentUriResolver`, `GalleryPreviewFacade`, `ElapsedClock` | Narrow injectable ports & Hilt-bound implementations replacing raw ViewModel constructor lambdas |
-| `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt` | `GalleryTransitionCache`, `GekkaAppInitializer` | Ephemeral Activity bitmap/bounds handoff cache (`evictTransientBitmaps()`) & startup MediaStore/font initializer |
-| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp`, offline Coil 3 `SingletonImageLoader.Factory`, `onTrimMemory()` cache eviction & debug `Timber`/`StrictMode` |
+| `di/GalleryTransitionCache.kt`, `di/GekkaAppInitializer.kt`, `di/ProcessHardwareLifecycleObserver.kt` | `GalleryTransitionCache`, `GekkaAppInitializer`, `ProcessHardwareLifecycleObserver` | Synchronized bitmap handoff cache, once-guarded startup & `ProcessLifecycleOwner` hardware teardown |
+| `GekkaApplication.kt` | `GekkaApplication` | `@HiltAndroidApp`, offline Coil 3 + `coil-video` `SingletonImageLoader.Factory`, `onTrimMemory()` & `ProcessLifecycleOwner` |
 | `MainActivity.kt` | `MainActivity` | Camera entry Activity hosting `CameraScreen`, Volume Shutter, Video Shortcut & `GalleryActivity` launch |
-| `ShareEntryActivity.kt` | `ShareEntryActivity` | Exported photo/video Share & Edit (`SEND` `image/*` & `video/*`, `EDIT`) + `Edit Foto` Shortcut router with `ClipData` read grants |
+| `ShareEntryActivity.kt`, `ShareUriValidator.kt` | `ShareEntryActivity`, `ShareUriValidator` | Exported Share/Edit router with MIME allowlist, magic-byte sniffing, size/duration caps & `ClipData` grants |
 | `GalleryActivity.kt` | `GalleryActivity` | Translucent Gallery Preview Activity hosting `GalleryCircleRevealHost` & launching `EditorActivity` |
 | `EditorActivity.kt` | `EditorActivity` | Opaque AMOLED `#000000` `singleTop` Re-Preset Studio (`RESULT_OK` or external Share/Done overlay) |
-| `ui/theme/GekkaTheme.kt`, `GekkaIcons.kt` | `GekkaTheme`, `GekkaColors`, `GekkaIcons` | Dark AMOLED palette, spacing, offline TTF typography & 49 self-contained Material 24dp vector icons |
-| `ui/theme/GekkaSlider.kt` | `GekkaSlider` | Sleek 3dp Warm-Amber Leica/Halide slider |
+| `ui/theme/GekkaTheme.kt`, `GekkaIcons.kt` | `GekkaTheme`, `GekkaColors`, `GekkaIcons` | Dark AMOLED palette, `LocalContentColor`-safe typography & 49 `PUBLICATION`-lazy Material 24dp vector icons |
 | `ui/theme/GekkaExpressiveSlider.kt` | `GekkaExpressiveSlider` | Ultra-minimal `2.5dp` Leica hairline slider (unipolar/bipolar, circular Amber thumb, disabled state) |
 | `ui/theme/GekkaBottomSheet.kt` | `GekkaBottomSheet` | In-hierarchy editorial bottom sheet (`scrimAlpha`, `BackHandler`, drag dismiss) |
 | `ui/theme/GekkaDialog.kt` / `ExternalSaveCompleteOverlay.kt` | `GekkaEditorialDialog`, `ExternalSaveCompleteOverlay` | Bespoke obsidian modal & external-share post-save `Bagikan`/`Selesai` overlay |
@@ -90,7 +89,7 @@ max_lines: 140
 | `SettingsUiState.kt` / `SettingsViewModel.kt` / `SettingsSheet.kt` | `SettingsUiState`, `SettingsViewModel`, `SettingsSheet` | Flat grouped editorial Settings sheet & Use Case ViewModel |
 | `components/AdvancedLabSection.kt` | `AdvancedLabSection` | Collapsible `Lanjutan & Lab` (`Mode Pro` + `.cube` import) |
 | `components/DeviceTierStatusCard.kt` | `DeviceTierStatusCard` | Flat hardware calibration footer (`GEKKA — BY AEX`) |
-| `components/SettingsToggleRows.kt` | `SettingsSectionHeader`, `SettingsSlidingSegmentedBar`, `GekkaPrecisionSwitch`, ... | Flat editorial dividers, sliding segmented bars & ripple-free precision switches |
+| `components/SettingsToggleRows.kt` | `SettingsSectionHeader`, `GekkaPrecisionSwitch`, `SettingsSwitchRow` | Flat editorial dividers, RTL-aware precision switches & semantic headings |
 | `components/CustomPresetManagerSection.kt` | `CustomPresetManagerSection`, `RenamePresetDialog` | Conditional `Preset Saya` accordion (auto-hidden when empty) with derived swatches & obsidian rename/delete modals |
 | `test/.../ui/TestFakes.kt` | `MainDispatcherRule`, `FakePresetRepository`, `FakeCameraGateway`, `FakeVideoRecorderGateway`, `FakeMediaRepository` | Shared JVM test doubles for `:app` ViewModel tests |
 | `test/.../ui/camera/CameraViewModelTest.kt` | Unit Tests | Sound/region, storage, Camera2/Video Pause/Resume/Snapshot/Mic/Quality, atomic LUT commit, `SavedStateHandle`, Turbine |
@@ -100,5 +99,6 @@ max_lines: 140
 | `test/.../ui/settings/SettingsViewModelTest.kt` | Unit Tests | All Settings toggles + rename/delete failure feedback |
 | `test/.../ui/camera/SaveCustomPresetNameTest.kt` | Unit Tests | Mood-based custom preset name suggestions, 40-char cap & `CameraUiState` slice getters |
 | `test/.../ui/editor/GalleryVideoDurationFormatTest.kt` | Unit Tests | `formatVideoDuration` formatting across zero, negative, sub-minute & hour-plus clips |
-| `test/.../WholeAppIntegrityTest.kt` | Unit Tests | 100% EN/ID string/plural parity, offline TTFs, `locales_config`, Manifest privacy, predictive back & zero Log/GPS leaks |
+| `test/.../WholeAppIntegrityTest.kt`, `ShareEntryActivityTest.kt`, `PermissionAndBackupTest.kt` | Unit & Robolectric Tests | EN/ID parity, Manifest privacy, zero Log/GPS leaks, `ShareUriValidator`, `PermissionStateHelper` & backup rules |
+| `test/.../di/ProcessLifecycleTeardownTest.kt`, `ui/settings/SettingsAndThemeUiTest.kt` | Unit & Robolectric Tests | `ProcessHardwareLifecycleObserver`, `ApplicationScope` exception handler, `GekkaTypography` contrast & LUT path |
 | `androidTest/.../HiltTestRunner.kt`, `HiltDiGraphSmokeTest.kt`, `ComposeComponentsUiTest.kt` | Instrumented Tests | Hilt DI graph smoke test & Compose UI tests (`SaveCustomPresetDialog`, `PresetTabRow`, `RecordingTimerPill`, `SmartHintChip`) |

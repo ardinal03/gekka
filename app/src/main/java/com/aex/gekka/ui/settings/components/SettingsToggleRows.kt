@@ -11,11 +11,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,35 +20,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.aex.gekka.R
 import com.aex.gekka.ui.theme.GekkaColors
+import com.aex.gekka.ui.theme.GekkaIcons
 
-private val SEGMENTED_TRACK_SHAPE = RoundedCornerShape(10.dp)
-private val SEGMENTED_PILL_SHAPE = RoundedCornerShape(7.dp)
 private val SWITCH_TRACK_WIDTH = 44.dp
 private val SWITCH_TRACK_HEIGHT = 24.dp
 private val SWITCH_THUMB_SIZE = 18.dp
@@ -68,7 +61,9 @@ fun SettingsSectionHeader(title: String) {
                 letterSpacing = 1.25.sp
             ),
             color = GekkaColors.TextSecondary.copy(alpha = 0.72f),
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .semantics { heading() }
         )
         Box(
             modifier = Modifier
@@ -87,53 +82,6 @@ fun SettingsHairlineDivider() {
             .height(0.5.dp)
             .background(Color.White.copy(alpha = 0.07f))
     )
-}
-
-@Composable
-fun SettingsSlidingSegmentedBar(
-    count: Int,
-    selectedIndex: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit
-) {
-    val safeCount = count.coerceAtLeast(1)
-    val clampedIndex = selectedIndex.coerceIn(0, safeCount - 1)
-    var innerWidthPx by remember { mutableIntStateOf(0) }
-    val animatedIndex by animateFloatAsState(
-        targetValue = clampedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
-        label = "settings_segmented_pill_slide"
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(SEGMENTED_TRACK_SHAPE)
-            .background(Color.White.copy(alpha = 0.055f))
-            .padding(4.dp)
-            .onSizeChanged { innerWidthPx = it.width }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(1f / safeCount)
-                .graphicsLayer {
-                    translationX = if (innerWidthPx > 0) {
-                        animatedIndex * (innerWidthPx.toFloat() / safeCount)
-                    } else {
-                        0f
-                    }
-                }
-                .clip(SEGMENTED_PILL_SHAPE)
-                .background(Color.White.copy(alpha = 0.14f))
-        )
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            content = content
-        )
-    }
 }
 
 @Composable
@@ -162,13 +110,13 @@ fun ImportLutActionRow(onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.settings_import_lut_title),
+                text = androidx.compose.ui.res.stringResource(com.aex.gekka.R.string.settings_import_lut_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = GekkaColors.TextPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.settings_import_lut_subtitle),
+                text = androidx.compose.ui.res.stringResource(com.aex.gekka.R.string.settings_import_lut_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = GekkaColors.TextSecondary
             )
@@ -237,6 +185,7 @@ fun GekkaPrecisionSwitch(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val maxTravelPx = with(density) {
         (SWITCH_TRACK_WIDTH - SWITCH_THUMB_SIZE - SWITCH_TRACK_PADDING * 2).toPx()
     }
@@ -267,7 +216,10 @@ fun GekkaPrecisionSwitch(
         Box(
             modifier = Modifier
                 .size(SWITCH_THUMB_SIZE)
-                .graphicsLayer { translationX = progress * maxTravelPx }
+                .graphicsLayer {
+                    val travel = progress * maxTravelPx
+                    translationX = if (isRtl) -travel else travel
+                }
                 .clip(CircleShape)
                 .background(thumbColor)
         )

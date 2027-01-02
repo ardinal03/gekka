@@ -99,8 +99,20 @@ class GekkaShutterSound @Inject constructor(
 
     fun playVideoStop(): Unit = playVideoCueIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
 
-    fun release() {
-        if (!released.compareAndSet(false, true)) return
+    fun warmUp() {
+        if (released.get() || audioExecutor.isShutdown) return
+        try {
+            audioExecutor.execute { preloadCrispShutterLocked() }
+        } catch (e: RejectedExecutionException) {
+            Timber.d(e, "Audio executor already shut down during warmUp")
+        }
+    }
+
+    /**
+     * Releases transient audio handles (e.g. on process background `ON_STOP`) without marking this
+     * singleton permanently released so returning to foreground can re-warm audio cleanly.
+     */
+    fun releaseAudioResources() {
         val handlesToRelease: List<TrackHandle>
         synchronized(soundLock) {
             try {
@@ -121,6 +133,11 @@ class GekkaShutterSound @Inject constructor(
             activeStreamTracks.clear()
         }
         handlesToRelease.forEach { safeReleaseHandle(it) }
+    }
+
+    fun release() {
+        if (!released.compareAndSet(false, true)) return
+        releaseAudioResources()
         audioExecutor.shutdown()
         cleanupScheduler.shutdownNow()
     }

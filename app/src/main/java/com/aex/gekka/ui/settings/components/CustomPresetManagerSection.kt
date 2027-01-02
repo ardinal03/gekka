@@ -24,12 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,31 +46,35 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aex.gekka.R
-import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDialogTextField
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
+import com.aex.gekka.ui.theme.GekkaIcons
+import kotlinx.collections.immutable.ImmutableList
 
 private const val MAX_PRESET_NAME_LENGTH = 40
 private val MINI_SWATCH_SHAPE = RoundedCornerShape(4.dp)
 
 @Composable
 fun CustomPresetManagerSection(
-    customPresets: List<CameraPreset>,
+    customPresets: ImmutableList<CameraPreset>,
     onRenameClick: (CameraPreset) -> Unit,
-    onDeleteClick: (String) -> Unit
+    onDeleteClick: (CameraPreset) -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var pendingDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
-    val pendingDelete = customPresets.firstOrNull { it.id == pendingDeleteId }
     val hasPresets = customPresets.isNotEmpty()
     val effectiveExpanded = expanded && hasPresets
+    val expandStateDesc = stringResource(
+        if (effectiveExpanded) R.string.state_expanded else R.string.state_collapsed
+    )
 
     val chevronAngle by animateFloatAsState(
         targetValue = if (effectiveExpanded) 180f else 0f,
@@ -93,12 +97,14 @@ fun CustomPresetManagerSection(
                 .graphicsLayer { alpha = headerAlpha }
                 .then(
                     if (hasPresets) {
-                        Modifier.clickable(
-                            interactionSource = headerInteraction,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { expanded = !expanded }
-                        )
+                        Modifier
+                            .semantics { stateDescription = expandStateDesc }
+                            .clickable(
+                                interactionSource = headerInteraction,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { expanded = !expanded }
+                            )
                     } else {
                         Modifier
                     }
@@ -152,7 +158,7 @@ fun CustomPresetManagerSection(
                 Text(
                     text = stringResource(R.string.settings_custom_presets_none),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                    color = GekkaColors.TextSecondary.copy(alpha = 0.56f)
+                    color = GekkaColors.TextSecondary.copy(alpha = 0.72f)
                 )
             }
         }
@@ -168,41 +174,16 @@ fun CustomPresetManagerSection(
                     .padding(start = 12.dp)
             ) {
                 customPresets.forEach { preset ->
-                    SettingsHairlineDivider()
-                    CustomPresetItemRow(
-                        preset = preset,
-                        onRenameClick = { onRenameClick(preset) },
-                        onDeleteClick = { pendingDeleteId = preset.id }
-                    )
+                    key(preset.id) {
+                        SettingsHairlineDivider()
+                        CustomPresetItemRow(
+                            preset = preset,
+                            onRenameClick = { onRenameClick(preset) },
+                            onDeleteClick = { onDeleteClick(preset) }
+                        )
+                    }
                 }
             }
-        }
-    }
-
-    pendingDelete?.let { target ->
-        GekkaEditorialDialog(
-            title = stringResource(R.string.settings_delete_confirm_title),
-            confirmLabel = stringResource(R.string.action_delete),
-            destructive = true,
-            onConfirm = {
-                pendingDeleteId = null
-                onDeleteClick(target.id)
-            },
-            onDismiss = { pendingDeleteId = null }
-        ) {
-            val hasUserLut = target.lutAssetPath?.startsWith("luts/") == true
-            Text(
-                text = stringResource(
-                    if (hasUserLut) {
-                        R.string.settings_delete_confirm_body_lut
-                    } else {
-                        R.string.settings_delete_confirm_body
-                    },
-                    target.name
-                ),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = GekkaColors.TextSecondary
-            )
         }
     }
 }
@@ -242,13 +223,13 @@ private fun CustomPresetItemRow(
         )
         FlatPresetIconAction(
             icon = GekkaIcons.Edit,
-            contentDescription = stringResource(R.string.cd_rename_preset),
+            contentDescription = stringResource(R.string.cd_rename_preset, preset.name),
             tint = GekkaColors.TextSecondary,
             onClick = onRenameClick
         )
         FlatPresetIconAction(
             icon = GekkaIcons.DeleteOutline,
-            contentDescription = stringResource(R.string.cd_delete_preset),
+            contentDescription = stringResource(R.string.cd_delete_preset, preset.name),
             tint = GekkaColors.TextSecondary.copy(alpha = 0.78f),
             onClick = onDeleteClick
         )

@@ -1,5 +1,6 @@
 package com.aex.gekka.ui.settings
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -12,14 +13,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aex.gekka.R
+import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.ui.camera.components.FeedbackBanner
 import com.aex.gekka.ui.settings.components.AdvancedLabSection
 import com.aex.gekka.ui.settings.components.CustomPresetManagerSection
@@ -29,8 +38,13 @@ import com.aex.gekka.ui.settings.components.SettingsHairlineDivider
 import com.aex.gekka.ui.settings.components.SettingsSectionHeader
 import com.aex.gekka.ui.settings.components.SettingsSwitchRow
 import com.aex.gekka.ui.theme.GekkaBottomSheet
+import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaDimens
+import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import kotlinx.coroutines.delay
+import timber.log.Timber
+
+private val CUBE_PICKER_MIME_TYPES = arrayOf("*/*")
 
 /**
  * Ultra-Lean Editorial Settings Sheet (zero duplicate controls):
@@ -46,6 +60,7 @@ fun SettingsSheet(
     onDismiss: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var lastFeedback by remember { mutableStateOf<SettingsFeedback?>(null) }
 
     val cubePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -59,8 +74,12 @@ fun SettingsSheet(
         }
     }
 
-    LaunchedEffect(state.feedback, state.feedbackId) {
-        if (state.feedback != null) {
+    LaunchedEffect(state.feedback) {
+        state.feedback?.let { lastFeedback = it }
+    }
+
+    LaunchedEffect(visible, state.feedback, state.feedbackId) {
+        if (visible && state.feedback != null) {
             delay(2_200L)
             viewModel.clearFeedback()
         }
@@ -81,7 +100,7 @@ fun SettingsSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
         ) {
-            state.feedback?.let { fb ->
+            lastFeedback?.let { fb ->
                 val text = when (fb) {
                     is SettingsFeedback.LutImported -> stringResource(R.string.feedback_lut_imported, fb.name)
                     SettingsFeedback.LutImportFailed -> stringResource(R.string.feedback_lut_failed)
@@ -146,7 +165,7 @@ fun SettingsSheet(
                 CustomPresetManagerSection(
                     customPresets = state.customPresets,
                     onRenameClick = viewModel::startRenamePreset,
-                    onDeleteClick = viewModel::deletePreset
+                    onDeleteClick = viewModel::requestDeletePreset
                 )
                 SettingsHairlineDivider()
             }
@@ -156,7 +175,17 @@ fun SettingsSheet(
                 saveOrganicDng = state.settings.saveOrganicDng,
                 supportsRawSensor = state.supportsRawSensor,
                 onSaveOrganicDngChange = viewModel::setSaveOrganicDng,
-                onImportLutClick = { cubePickerLauncher.launch(arrayOf("*/*")) }
+                onImportLutClick = {
+                    try {
+                        cubePickerLauncher.launch(CUBE_PICKER_MIME_TYPES)
+                    } catch (e: ActivityNotFoundException) {
+                        Timber.w(e, "Document picker unavailable for .cube import")
+                        viewModel.onLutPickerUnavailable()
+                    } catch (e: SecurityException) {
+                        Timber.w(e, "Document picker blocked for .cube import")
+                        viewModel.onLutPickerUnavailable()
+                    }
+                }
             )
 
             Spacer(modifier = Modifier.height(22.dp))
@@ -169,11 +198,41 @@ fun SettingsSheet(
 
     if (visible) {
         state.renamingPreset?.let { preset ->
-            RenamePresetDialog(
-                initialName = preset.name,
-                onConfirm = viewModel::confirmRenamePreset,
-                onDismiss = viewModel::dismissRenameDialog
-            )
+            key(preset.id) {
+                RenamePresetDialog(
+                    initialName = preset.name,
+                    onConfirm = viewModel::confirmRenamePreset,
+                    onDismiss = viewModel::dismissRenameDialog
+                )
+            }
+        }
+        state.pendingDeletePreset?.let { target ->
+            key(target.id) {
+                val hasUserLut = isUserImportedLutPath(target.lutAssetPath)
+                GekkaEditorialDialog(
+                    title = stringResource(R.string.settings_delete_confirm_title),
+                    confirmLabel = stringResource(R.string.action_delete),
+                    destructive = true,
+                    onConfirm = viewModel::confirmDeletePreset,
+                    onDismiss = viewModel::dismissDeleteDialog
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (hasUserLut) {
+                                R.string.settings_delete_confirm_body_lut
+                            } else {
+                                R.string.settings_delete_confirm_body
+                            },
+                            target.name
+                        ),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                        color = GekkaColors.TextSecondary
+                    )
+                }
+            }
         }
     }
 }
+
+internal fun isUserImportedLutPath(lutAssetPath: String?): Boolean =
+    !lutAssetPath.isNullOrBlank() && !Storage.isBundledLutPath(lutAssetPath)

@@ -2,6 +2,7 @@ package com.aex.gekka.di
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
@@ -10,6 +11,7 @@ import com.aex.gekka.data.media.GalleryPreviewLoader
 import com.aex.gekka.data.media.PresetThumbnailRenderer
 import com.aex.gekka.data.media.VideoTrimmer
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.ExternalMediaMeta
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
@@ -19,9 +21,10 @@ import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.engine.camera.GekkaShutterSound
 import com.aex.gekka.engine.camera.ThermalMonitor
-import com.aex.gekka.ui.editor.ExternalMediaMeta
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.StateFlow
+import timber.log.Timber
+import java.io.IOException
 import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,7 +37,7 @@ class AndroidCameraAudioFeedback @Inject constructor(
     override fun playVideoStart() = shutterSound.playVideoStart()
     override fun playVideoStop() = shutterSound.playVideoStop()
     override fun isMandatoryByRegion(): Boolean = shutterSound.isMandatoryByRegion()
-    override fun release() = Unit
+    override fun release() = shutterSound.releaseAudioResources()
 }
 
 @Singleton
@@ -52,50 +55,114 @@ class AndroidContentUriResolver @Inject constructor(
     private val galleryPhotoReader: GalleryPhotoReader
 ) : ContentUriResolver {
 
-    override fun openInputStream(uriString: String): InputStream? =
-        runCatching { appContext.contentResolver.openInputStream(uriString.toUri()) }.getOrNull()
-
-    override fun resolveDisplayName(uriString: String): String? = runCatching {
-        appContext.contentResolver.query(
-            uriString.toUri(),
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
+    override fun openInputStream(uriString: String): InputStream? {
+        val uri = parseContentUri(uriString) ?: return null
+        return try {
+            appContext.contentResolver.openInputStream(uri)
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied opening content URI stream")
             null
-        )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (idx < 0) return@use null
-            cursor.getString(idx)
-                ?.replace(CUBE_EXT_REGEX, "")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-        }
-    }.getOrNull()
-
-    override fun resolveFileSizeBytes(uriString: String): Long? = runCatching {
-        appContext.contentResolver.query(
-            uriString.toUri(),
-            arrayOf(OpenableColumns.SIZE),
-            null,
-            null,
+        } catch (e: IOException) {
+            Timber.w(e, "I/O error opening content URI stream")
             null
-        )?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (idx < 0) return@use null
-            cursor.getLong(idx).takeIf { it > 0L }
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid content URI for stream")
+            null
         }
-    }.getOrNull()
+    }
 
-    override fun resolveExternalMediaInfo(uriString: String): ExternalMediaMeta {
-        val info = galleryPhotoReader.readExternalMediaInfo(uriString.toUri())
-        return ExternalMediaMeta(
-            isVideo = info.isVideo,
-            width = info.width,
-            height = info.height,
-            durationMs = info.durationMs
-        )
+    override fun resolveDisplayName(uriString: String): String? {
+        val uri = parseContentUri(uriString) ?: return null
+        return try {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx < 0) return@use null
+                cursor.getString(idx)
+                    ?.replace(CUBE_EXT_REGEX, "")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied resolving display name")
+            null
+        } catch (e: IOException) {
+            Timber.w(e, "I/O error resolving display name")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid content URI resolving display name")
+            null
+        }
+    }
+
+    override fun resolveFileSizeBytes(uriString: String): Long? {
+        val uri = parseContentUri(uriString) ?: return null
+        return try {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (idx < 0) return@use null
+                cursor.getLong(idx).takeIf { it > 0L }
+            }
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied resolving file size")
+            null
+        } catch (e: IOException) {
+            Timber.w(e, "I/O error resolving file size")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid content URI resolving file size")
+            null
+        }
+    }
+
+    override fun resolveExternalMediaInfo(uriString: String): ExternalMediaMeta? {
+        val uri = parseContentUri(uriString) ?: return null
+        return try {
+            val info = galleryPhotoReader.readExternalMediaInfo(uri)
+            ExternalMediaMeta(
+                isVideo = info.isVideo,
+                width = info.width,
+                height = info.height,
+                durationMs = info.durationMs
+            )
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied reading external media metadata")
+            null
+        } catch (e: IOException) {
+            Timber.w(e, "I/O error reading external media metadata")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid content URI reading external media metadata")
+            null
+        }
+    }
+
+    private fun parseContentUri(uriString: String): Uri? {
+        if (uriString.isBlank()) return null
+        val parsed = try {
+            uriString.toUri()
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Malformed URI string")
+            return null
+        }
+        if (!parsed.scheme.equals("content", ignoreCase = true)) {
+            Timber.w("Rejected non-content URI scheme")
+            return null
+        }
+        return parsed
     }
 
     companion object {

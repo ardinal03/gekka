@@ -25,6 +25,7 @@ data class SettingsUiState(
     val supportsRawSensor: Boolean = false,
     val customPresets: ImmutableList<CameraPreset> = persistentListOf(),
     val renamingPreset: CameraPreset? = null,
+    val pendingDeletePreset: CameraPreset? = null,
     val feedback: SettingsFeedback? = null,
     val feedbackId: Long = 0L
 )

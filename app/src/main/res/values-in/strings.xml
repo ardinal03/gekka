@@ -13,7 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Izinkan Akses Kamera</string>
     <string name="permission_camera_body" formatted="false">Izinkan kamera agar Gekka bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
-    <string name="permission_camera_permanently_denied_body" formatted="false">Izin kamera diblokir di Pengaturan Android. Buka Pengaturan lalu aktifkan Kamera agar Gekka dapat digunakan.</string>
+    <string name="permission_camera_permanently_denied_body">Izin kamera diblokir di Pengaturan Android. Buka Pengaturan lalu aktifkan Kamera agar Gekka dapat digunakan.</string>
     <string name="permission_camera_button">Aktifkan Kamera</string>
     <string name="permission_camera_settings_button">Buka Pengaturan</string>
 
@@ -146,8 +146,10 @@
     <string name="settings_delete_confirm_body">Preset \"%1$s\" akan dihapus permanen.</string>
     <string name="settings_delete_confirm_body_lut">Preset \"%1$s\" dan file LUT .cube terkait akan dihapus permanen.</string>
     <string name="action_delete">Hapus</string>
-    <string name="cd_rename_preset">Ubah nama preset</string>
-    <string name="cd_delete_preset">Hapus preset</string>
+    <string name="cd_rename_preset">Ubah nama preset %1$s</string>
+    <string name="cd_delete_preset">Hapus preset %1$s</string>
+    <string name="state_expanded">Terbuka</string>
+    <string name="state_collapsed">Tertutup</string>
     <plurals name="cd_custom_preset_count">
         <item quantity="other">%1$d preset pribadi</item>
     </plurals>
@@ -320,7 +322,7 @@
     <string name="external_action_done">Selesai</string>
     <string name="shortcut_edit_short">Edit Foto</string>
     <string name="shortcut_edit_long">Edit Foto di Gekka</string>
-    <string name="shortcut_video_short">Rekam Video</string>
+    <string name="shortcut_video_short">Video</string>
     <string name="shortcut_video_long">Rekam Video Live-LUT</string>
 
     <!-- v3.7 Video Focus: Pause/Resume, Snapshot, Mic Mute & Gallery Frame Grab -->

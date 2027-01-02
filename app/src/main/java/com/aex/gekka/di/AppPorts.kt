@@ -2,13 +2,13 @@ package com.aex.gekka.di
 
 import android.graphics.Bitmap
 import com.aex.gekka.domain.model.CameraPreset
+import com.aex.gekka.domain.model.ExternalMediaMeta
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.ThermalLevel
 import com.aex.gekka.domain.preset.CubeLutData
-import com.aex.gekka.ui.editor.ExternalMediaMeta
 import kotlinx.coroutines.flow.StateFlow
 import java.io.InputStream
 

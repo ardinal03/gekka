@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
 import com.aex.gekka.ui.theme.GekkaColors
@@ -53,6 +55,9 @@ fun AdvancedLabSection(
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val expandStateDesc = stringResource(
+        if (expanded) R.string.state_expanded else R.string.state_collapsed
+    )
     val chevronAngle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = tween(200),
@@ -73,6 +78,7 @@ fun AdvancedLabSection(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 60.dp)
                 .graphicsLayer { alpha = headerAlpha }
+                .semantics { stateDescription = expandStateDesc }
                 .clickable(
                     interactionSource = headerInteraction,
                     indication = null,

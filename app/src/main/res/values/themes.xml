@@ -2,6 +2,7 @@
 <resources>
     <style name="Theme.Gekka" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/gekka_bg_pure</item>
+        <item name="android:colorAccent">#E5A93B</item>
         <item name="android:windowLayoutInDisplayCutoutMode">always</item>
         <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:enforceStatusBarContrast">false</item>

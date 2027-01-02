@@ -36,8 +36,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +52,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,14 +84,20 @@ fun GekkaBottomSheet(
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 110.dp.toPx() }
     val dragOffsetY = remember { Animatable(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var liveDragOffsetY by remember { mutableFloatStateOf(0f) }
+    val latestOnDismiss by rememberUpdatedState(onDismiss)
+    val latestVisible by rememberUpdatedState(visible)
 
     LaunchedEffect(visible) {
         if (visible) {
+            isDragging = false
+            liveDragOffsetY = 0f
             dragOffsetY.snapTo(0f)
         }
     }
 
-    BackHandler(enabled = visible, onBack = onDismiss)
+    BackHandler(enabled = visible, onBack = latestOnDismiss)
 
     AnimatedVisibility(
         visible = visible,
@@ -96,9 +109,19 @@ fun GekkaBottomSheet(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = scrimAlpha.coerceIn(0f, 1f)))
+                .semantics {
+                    if (dismissOnScrimTap) {
+                        dismiss {
+                            if (latestVisible) latestOnDismiss()
+                            true
+                        }
+                    }
+                }
                 .pointerInput(dismissOnScrimTap) {
                     detectTapGestures {
-                        if (dismissOnScrimTap) onDismiss()
+                        if (latestVisible && dismissOnScrimTap) {
+                            latestOnDismiss()
+                        }
                     }
                 },
             contentAlignment = Alignment.BottomCenter
@@ -116,27 +139,33 @@ fun GekkaBottomSheet(
                     .fillMaxWidth()
                     .gekkaSheetTopClearance()
                     .heightIn(max = 720.dp)
-                    .graphicsLayer { translationY = dragOffsetY.value.coerceAtLeast(0f) }
+                    .graphicsLayer {
+                        val activeY = if (isDragging) liveDragOffsetY else dragOffsetY.value
+                        translationY = activeY.coerceAtLeast(0f)
+                    }
                     .clip(RoundedCornerShape(topStart = GekkaDimens.SheetCorner, topEnd = GekkaDimens.SheetCorner))
                     .background(GekkaColors.SurfaceElevated)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .gekkaBottomBarInsets()
             ) {
-                // Dedicated top handle + header zone (only this zone accepts deliberate swipe-down)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pointerInput(Unit) {
-                            var currentDragY = 0f
                             detectVerticalDragGestures(
                                 onDragStart = {
-                                    currentDragY = dragOffsetY.value.coerceAtLeast(0f)
+                                    if (!latestVisible) return@detectVerticalDragGestures
+                                    liveDragOffsetY = dragOffsetY.value.coerceAtLeast(0f)
+                                    isDragging = true
                                 },
                                 onDragEnd = {
-                                    val finalY = currentDragY
+                                    if (!isDragging) return@detectVerticalDragGestures
+                                    val finalY = liveDragOffsetY
+                                    isDragging = false
                                     scope.launch {
-                                        if (finalY >= dismissThresholdPx) {
-                                            onDismiss()
+                                        dragOffsetY.snapTo(finalY)
+                                        if (latestVisible && finalY >= dismissThresholdPx) {
+                                            latestOnDismiss()
                                         } else {
                                             dragOffsetY.animateTo(
                                                 0f,
@@ -146,7 +175,11 @@ fun GekkaBottomSheet(
                                     }
                                 },
                                 onDragCancel = {
+                                    if (!isDragging) return@detectVerticalDragGestures
+                                    val finalY = liveDragOffsetY
+                                    isDragging = false
                                     scope.launch {
+                                        dragOffsetY.snapTo(finalY)
                                         dragOffsetY.animateTo(
                                             0f,
                                             animationSpec = spring(dampingRatio = 0.80f, stiffness = 500f)
@@ -154,11 +187,8 @@ fun GekkaBottomSheet(
                                     }
                                 },
                                 onVerticalDrag = { _, dragAmount ->
-                                    currentDragY = (currentDragY + dragAmount).coerceAtLeast(0f)
-                                    val snapY = currentDragY
-                                    scope.launch {
-                                        dragOffsetY.snapTo(snapY)
-                                    }
+                                    if (!latestVisible || !isDragging) return@detectVerticalDragGestures
+                                    liveDragOffsetY = (liveDragOffsetY + dragAmount).coerceAtLeast(0f)
                                 }
                             )
                         }
@@ -205,7 +235,7 @@ fun GekkaBottomSheet(
                                             color = GekkaColors.AccentAmber.copy(alpha = 0.28f)
                                         ),
                                         role = Role.Button,
-                                        onClick = onDismiss
+                                        onClick = { if (latestVisible) latestOnDismiss() }
                                     )
                                     .padding(horizontal = 10.dp),
                                 contentAlignment = Alignment.CenterEnd

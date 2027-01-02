@@ -54,6 +54,7 @@ fun ExternalSaveCompleteOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .gekkaFullScreenInsets()
             .background(Color.Black.copy(alpha = 0.82f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -65,8 +66,8 @@ fun ExternalSaveCompleteOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 360.dp)
                 .padding(horizontal = 32.dp)
+                .widthIn(max = 360.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(GekkaColors.SurfaceElevated)
                 .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))

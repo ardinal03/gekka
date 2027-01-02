@@ -3,13 +3,16 @@ package com.aex.gekka
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.os.StrictMode
+import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
+import coil3.video.VideoFrameDecoder
 import com.aex.gekka.di.GalleryTransitionCache
 import com.aex.gekka.di.GekkaAppInitializer
+import com.aex.gekka.di.ProcessHardwareLifecycleObserver
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import javax.inject.Inject
@@ -22,6 +25,12 @@ class GekkaApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var transitionCache: GalleryTransitionCache
+
+    @Inject
+    lateinit var hardwareLifecycleObserver: ProcessHardwareLifecycleObserver
+
+    @Volatile
+    private var imageLoaderCreated: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -45,6 +54,7 @@ class GekkaApplication : Application(), SingletonImageLoader.Factory {
                     .build()
             )
         }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(hardwareLifecycleObserver)
         appInitializer.initialize()
     }
 
@@ -54,18 +64,26 @@ class GekkaApplication : Application(), SingletonImageLoader.Factory {
             if (::transitionCache.isInitialized) {
                 transitionCache.evictTransientBitmaps()
             }
-            SingletonImageLoader.get(this).memoryCache?.clear()
+            if (imageLoaderCreated) {
+                SingletonImageLoader.get(this).memoryCache?.clear()
+            }
             Timber.d("Evicted transient transition & Coil memory caches (trim level=%d)", level)
         }
     }
 
-    override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        imageLoaderCreated = true
+        return ImageLoader.Builder(context)
+            .components {
+                add(VideoFrameDecoder.Factory())
+            }
             .memoryCache {
                 MemoryCache.Builder()
                     .maxSizePercent(context, 0.20)
                     .build()
             }
+            .diskCache(null)
             .crossfade(false)
             .build()
+    }
 }

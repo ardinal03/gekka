@@ -47,6 +47,7 @@ import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import com.aex.gekka.domain.model.ExternalMediaMeta
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,13 +58,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
-
-data class ExternalMediaMeta(
-    val isVideo: Boolean = false,
-    val width: Int = 0,
-    val height: Int = 0,
-    val durationMs: Long = 0L
-)
 
 /**
  * ViewModel for the Gekka Gallery Viewer Carousel & Re-Preset Editor.

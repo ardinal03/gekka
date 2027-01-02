@@ -13,10 +13,9 @@ import javax.inject.Singleton
 @Singleton
 class GalleryTransitionCache @Inject constructor() {
 
-    @Volatile
-    private var pendingGallerySeed: Pair<MediaUri, Bitmap>? = null
+    private val cacheLock = Any()
 
-    @Volatile
+    private var pendingGallerySeed: Pair<MediaUri, Bitmap>? = null
     private var pendingEditorSeed: Triple<MediaUri, Bitmap, Boolean>? = null
 
     @Volatile
@@ -31,13 +30,19 @@ class GalleryTransitionCache @Inject constructor() {
     fun readGalleryThumbBounds(): RectF? = galleryThumbBoundsPx?.let { RectF(it) }
 
     fun seedGalleryThumbnail(uri: MediaUri, bitmap: Bitmap?) {
-        pendingGallerySeed = if (bitmap != null && !bitmap.isRecycled) uri to bitmap else null
+        synchronized(cacheLock) {
+            pendingGallerySeed = if (bitmap != null && !bitmap.isRecycled) uri to bitmap else null
+        }
     }
 
-    fun consumeGallerySeed(uri: MediaUri): Bitmap? {
-        val current = pendingGallerySeed
-        pendingGallerySeed = null
-        return if (current != null && current.first == uri && !current.second.isRecycled) {
+    fun consumeGallerySeed(uri: MediaUri): Bitmap? = synchronized(cacheLock) {
+        val current = pendingGallerySeed ?: return null
+        if (current.second.isRecycled) {
+            pendingGallerySeed = null
+            return null
+        }
+        if (current.first == uri) {
+            pendingGallerySeed = null
             current.second
         } else {
             null
@@ -45,17 +50,23 @@ class GalleryTransitionCache @Inject constructor() {
     }
 
     fun seedEditorPreviewSeed(uri: MediaUri, bitmap: Bitmap?, isFullPreview: Boolean) {
-        pendingEditorSeed = if (bitmap != null && !bitmap.isRecycled) {
-            Triple(uri, bitmap, isFullPreview)
-        } else {
-            null
+        synchronized(cacheLock) {
+            pendingEditorSeed = if (bitmap != null && !bitmap.isRecycled) {
+                Triple(uri, bitmap, isFullPreview)
+            } else {
+                null
+            }
         }
     }
 
-    fun consumeEditorPreviewSeed(uri: MediaUri): Pair<Bitmap, Boolean>? {
-        val current = pendingEditorSeed
-        pendingEditorSeed = null
-        return if (current != null && current.first == uri && !current.second.isRecycled) {
+    fun consumeEditorPreviewSeed(uri: MediaUri): Pair<Bitmap, Boolean>? = synchronized(cacheLock) {
+        val current = pendingEditorSeed ?: return null
+        if (current.second.isRecycled) {
+            pendingEditorSeed = null
+            return null
+        }
+        if (current.first == uri) {
+            pendingEditorSeed = null
             current.second to current.third
         } else {
             null
@@ -63,7 +74,9 @@ class GalleryTransitionCache @Inject constructor() {
     }
 
     fun evictTransientBitmaps() {
-        pendingGallerySeed = null
-        pendingEditorSeed = null
+        synchronized(cacheLock) {
+            pendingGallerySeed = null
+            pendingEditorSeed = null
+        }
     }
 }

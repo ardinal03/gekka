@@ -1,6 +1,7 @@
 package com.aex.gekka
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -53,7 +54,9 @@ class EditorActivity : ComponentActivity() {
 
     private val editorViewModel: GalleryEditorViewModel by viewModels(
         extrasProducer = {
-            val sourceUri = MediaUri(intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty())
+            val rawUri = intent.getStringExtra(EXTRA_SOURCE_URI).orEmpty()
+            val validUriStr = rawUri.takeIf { isContentUriString(it) }.orEmpty()
+            val sourceUri = MediaUri(validUriStr)
             val seeded = transitionCache.consumeEditorPreviewSeed(sourceUri)
             defaultViewModelCreationExtras.withCreationCallback<GalleryEditorViewModel.Factory> { factory ->
                 factory.create(
@@ -77,7 +80,10 @@ class EditorActivity : ComponentActivity() {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         }
 
-        val initialFromExternal = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+        val initialFromExternal = savedInstanceState?.getBoolean(
+            STATE_FROM_EXTERNAL_SHARE,
+            intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
+        ) ?: intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
         fromExternalShareState = mutableStateOf(initialFromExternal)
         externalSavedUriState = mutableStateOf(
             savedInstanceState?.getString(STATE_EXTERNAL_SAVED_URI)?.takeIf { it.isNotBlank() }?.let(::MediaUri)
@@ -138,6 +144,9 @@ class EditorActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (::fromExternalShareState.isInitialized) {
+            outState.putBoolean(STATE_FROM_EXTERNAL_SHARE, fromExternalShareState.value)
+        }
         if (::externalSavedUriState.isInitialized) {
             externalSavedUriState.value?.let { outState.putString(STATE_EXTERNAL_SAVED_URI, it.value) }
         }
@@ -147,7 +156,7 @@ class EditorActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val newUriStr = intent.getStringExtra(EXTRA_SOURCE_URI)
-        if (!newUriStr.isNullOrBlank()) {
+        if (!newUriStr.isNullOrBlank() && isContentUriString(newUriStr)) {
             val incomingUri = MediaUri(newUriStr)
             val incomingExternal = intent.getBooleanExtra(EXTRA_FROM_EXTERNAL_SHARE, false)
             if (editorViewModel.uiState.value.hasAppliedEdit &&
@@ -180,8 +189,11 @@ class EditorActivity : ComponentActivity() {
         }
         try {
             startActivity(Intent.createChooser(shareIntent, null))
-        } catch (e: Exception) {
+        } catch (e: ActivityNotFoundException) {
             Timber.w(e, "Failed to launch share chooser for image")
+            Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied launching share chooser for image")
             Toast.makeText(this, R.string.editor_share_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -189,8 +201,14 @@ class EditorActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_SOURCE_URI = "com.aex.gekka.EXTRA_EDITOR_SOURCE_URI"
         private const val EXTRA_FROM_EXTERNAL_SHARE = "com.aex.gekka.EXTRA_EDITOR_FROM_EXTERNAL"
+        private const val STATE_FROM_EXTERNAL_SHARE = "com.aex.gekka.STATE_EDITOR_FROM_EXTERNAL"
         private const val STATE_EXTERNAL_SAVED_URI = "com.aex.gekka.STATE_EDITOR_EXTERNAL_SAVED_URI"
         const val EXTRA_EXPORTED_URI = "com.aex.gekka.EXTRA_EDITOR_EXPORTED_URI"
+
+        private fun isContentUriString(value: String): Boolean {
+            val parsed = runCatching { value.toUri() }.getOrNull() ?: return false
+            return parsed.scheme.equals("content", ignoreCase = true)
+        }
 
         fun createIntent(
             context: Context,

@@ -36,7 +36,7 @@ import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.domain.repository.MediaRepository
-import com.aex.gekka.ui.editor.ExternalMediaMeta
+import com.aex.gekka.domain.model.ExternalMediaMeta
 import com.aex.gekka.domain.repository.PresetRepository
 import com.aex.gekka.domain.repository.VideoRecorderGateway
 import kotlinx.collections.immutable.persistentListOf

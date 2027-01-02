@@ -1,6 +1,7 @@
 package com.aex.gekka
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -75,8 +76,13 @@ class MainActivity : ComponentActivity() {
                                     GalleryActivity.createIntent(this, mediaUri)
                                         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                                 )
-                            } catch (e: Exception) {
+                            } catch (e: ActivityNotFoundException) {
                                 Timber.w(e, "Failed to launch GalleryActivity")
+                                transitionCache.evictTransientBitmaps()
+                                isLaunchingGallery = false
+                            } catch (e: SecurityException) {
+                                Timber.w(e, "Blocked from launching GalleryActivity")
+                                transitionCache.evictTransientBitmaps()
                                 isLaunchingGallery = false
                             }
                         }

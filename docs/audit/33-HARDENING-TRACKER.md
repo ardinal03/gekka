@@ -20,17 +20,17 @@
 | **3** | `17` | [17-engine-camera.md](./17-engine-camera.md) | 0 | 5 | 10 | 3 | 18 | Batch 3 — Done |
 | **3** | `18` | [18-engine-shader.md](./18-engine-shader.md) | 0 | 3 | 8 | 5 | 16 | Batch 3 — Done |
 | **3** | `19` | [19-engine-video.md](./19-engine-video.md) | 0 | 3 | 6 | 5 | 14 | Batch 3 — Done |
-| **4** | `20` | [20-app-entry.md](./20-app-entry.md) | 0 | 2 | 4 | 1 | 7 | Batch 4 — Pending |
-| **4** | `21` | [21-app-di.md](./21-app-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 4 — Pending |
-| **4** | `22` | [22-app-ui-resources.md](./22-app-ui-resources.md) | 0 | 1 | 1 | 4 | 6 | Batch 4 — Pending |
-| **4** | `23` | [23-app-ui-theme.md](./23-app-ui-theme.md) | 0 | 1 | 3 | 3 | 7 | Batch 4 — Pending |
-| **4** | `24` | [24-app-ui-settings.md](./24-app-ui-settings.md) | 0 | 1 | 2 | 3 | 6 | Batch 4 — Pending |
-| **4** | `25` | [25-app-ui-settings-components.md](./25-app-ui-settings-components.md) | 0 | 1 | 3 | 2 | 6 | Batch 4 — Pending |
+| **4** | `20` | [20-app-entry.md](./20-app-entry.md) | 0 | 2 | 4 | 1 | 7 | Batch 4 — Done |
+| **4** | `21` | [21-app-di.md](./21-app-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 4 — Done |
+| **4** | `22` | [22-app-ui-resources.md](./22-app-ui-resources.md) | 0 | 1 | 1 | 4 | 6 | Batch 4 — Done |
+| **4** | `23` | [23-app-ui-theme.md](./23-app-ui-theme.md) | 0 | 1 | 3 | 3 | 7 | Batch 4 — Done |
+| **4** | `24` | [24-app-ui-settings.md](./24-app-ui-settings.md) | 0 | 1 | 2 | 3 | 6 | Batch 4 — Done |
+| **4** | `25` | [25-app-ui-settings-components.md](./25-app-ui-settings-components.md) | 0 | 1 | 3 | 2 | 6 | Batch 4 — Done |
 | **4** | `26` | [26-app-ui-camera.md](./26-app-ui-camera.md) | 0 | 4 | 4 | 3 | 11 | Batch 5 — Pending |
 | **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
 | **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
 | **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **4 / 6 Batch** |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **5 / 6 Batch** |
 
 ---
 
@@ -41,7 +41,7 @@
 - [x] **01-02** (`High`) — `app/proguard-rules.pro`: tambahkan `-assumenosideeffects` untuk menghapus `Timber.v/d/i` di release.
 - [ ] **02-01** (`High`) — `GalleryVideoPlayerController.kt`, `VideoTrimmer.kt`: perbaiki audio focus Media3 (`handleAudioFocus = true`) & kebersihan log `Uri`.
 - [x] **02-02** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
-- [ ] **03-01** (`High`) — `PermissionStateHelper.kt`: tambah `ReplaceFileCorruptionHandler` dan migrasikan store ke `:data`.
+- [x] **03-01** (`High`) — `PermissionStateHelper.kt`: tambah `ReplaceFileCorruptionHandler` dan migrasikan store ke `:data`.
 - [x] **03-02** (`High`) — `DispatcherModule.kt`, `DataModule.kt`: ganti `CoroutineExceptionHandler` kosong dengan logging `Timber.e`.
 
 ### Batch 1 — `:domain` Pure JVM (`04`–`12`)
@@ -80,18 +80,18 @@
 - [x] **19-03** (`High`) — `LiveLutVideoRecorder.kt`, `ViewfinderSurfaceLifecycleHelper.kt`: tutup TOCTOU `startRecording` vs `onHostPause`/`unbindGlSurfaceHooks`.
 
 ### Batch 4 — `:app` Entrypoints, DI, Lifecycle, Resources, Theme & Settings (`20`–`25`)
-- [ ] **20-01** (`High`) — `ShareEntryActivity.kt`: MIME allowlist + magic-byte sniffing untuk `exported="true"`.
-- [ ] **20-02** (`High`) — `ShareEntryActivity.kt`: `try/catch` `BadParcelableException`/`SecurityException`/`ActivityNotFoundException` pada `getParcelableUri`.
-- [ ] **21-01** (`High`) — `DispatcherModule.kt:40-45`: catat uncaught exception di `@ApplicationScope` via `Timber.e`.
-- [ ] **21-02** (`High`) — `AppPorts.kt`, `AppPortImplementations.kt`: `ProcessLifecycleOwner` (`ON_STOP`/`ON_START`) untuk teardown `GekkaShutterSound` & `LiveLutVideoRecorder`.
-- [ ] **22-01** (`High`) — `data_extraction_rules.xml:10`: kecualikan `gekka_permissions.preferences_pb` dari `<device-transfer>`.
-- [ ] **23-01** (`High`) — `GekkaTheme.kt:79-187`: hapus hardcoded `color` di `GekkaTypography` untuk menjaga kontras tombol Amber.
-- [ ] **24-01** (`High`) — `SettingsSheet.kt:160`: tambah guard `ActivityNotFoundException` pada `OpenDocument`.
-- [ ] **25-01** (`High`) — `CustomPresetManagerSection.kt:190`: perbaiki cek `hasUserLut` (bukan `startsWith("luts/")`).
+- [x] **20-01** (`High`) — `ShareEntryActivity.kt`: MIME allowlist + magic-byte sniffing untuk `exported="true"`.
+- [x] **20-02** (`High`) — `ShareEntryActivity.kt`: `try/catch` `BadParcelableException`/`SecurityException`/`ActivityNotFoundException` pada `getParcelableUri`.
+- [x] **21-01** (`High`) — `DispatcherModule.kt:40-45`: catat uncaught exception di `@ApplicationScope` via `Timber.e`.
+- [x] **21-02** (`High`) — `AppPorts.kt`, `AppPortImplementations.kt`: `ProcessLifecycleOwner` (`ON_STOP`/`ON_START`) untuk teardown `GekkaShutterSound` & `LiveLutVideoRecorder`.
+- [x] **22-01** (`High`) — `data_extraction_rules.xml:10`: kecualikan `gekka_permissions.preferences_pb` dari `<device-transfer>`.
+- [x] **23-01** (`High`) — `GekkaTheme.kt:79-187`: hapus hardcoded `color` di `GekkaTypography` untuk menjaga kontras tombol Amber.
+- [x] **24-01** (`High`) — `SettingsSheet.kt:160`: tambah guard `ActivityNotFoundException` pada `OpenDocument`.
+- [x] **25-01** (`High`) — `CustomPresetManagerSection.kt:190`: perbaiki cek `hasUserLut` (bukan `startsWith("luts/")`).
 
 ### Batch 5 — `:app` Camera & Editor UI, Coil 3 Video & Parity (`26`–`29`)
 - [ ] **29-01** (**`Critical`**) — `GekkaApplication`, `BottomThumbBar`, `GalleryPreviewCarousel`, `GalleryPreviewChrome`, `VideoTrimSheet`: pasang `coil-video:3.7.0` (`VideoFrameDecoder`) & migrasikan dari map `Bitmap` manual ke `Uri` `AsyncImage`.
-- [ ] **26-01** (`High`) — `PermissionStateHelper.kt`: selesaikan migrasi ke `:data` + hapus `datastore-preferences` dari `:app`.
+- [x] **26-01** (`High`) — `PermissionStateHelper.kt`: selesaikan migrasi ke `:data` + hapus `datastore-preferences` dari `:app`.
 - [ ] **26-02** (`High`) — `CameraVideoController.kt`: tangani exception pada `releaseOnCleared()`.
 - [ ] **26-03** (`High`) — `CameraVideoController.kt`, `CameraViewModel`: kunci race `startActiveRecordingAsync` vs stop.
 - [ ] **26-04** (`High`) — `CameraScreen.kt`: guard `ActivityNotFoundException` pada `photoPickerLauncher` & permission launcher.
@@ -111,15 +111,15 @@
 ## 3. Checklist Bug Terverifikasi `:data` & `:engine` (`data-engine-bugs.md`)
 
 - **`:data` (`DATA-01`..`DATA-07`)**:
-  - [ ] `DATA-01` *(High -> Batch 2)* | [ ] `DATA-02` *(Med -> Batch 2)* | [ ] `DATA-03` *(Med -> Batch 2)* | [ ] `DATA-04` *(Med -> Batch 2)*
-  - [ ] `DATA-05` *(Med -> Batch 2)* | [ ] `DATA-06` *(Low -> Batch 2)* | [ ] `DATA-07` *(Low -> Batch 2)*
+  - [x] `DATA-01` *(High -> Batch 2)* | [x] `DATA-02` *(Med -> Batch 2)* | [x] `DATA-03` *(Med -> Batch 2)* | [x] `DATA-04` *(Med -> Batch 2)*
+  - [x] `DATA-05` *(Med -> Batch 2)* | [x] `DATA-06` *(Low -> Batch 2)* | [x] `DATA-07` *(Low -> Batch 2)*
 - **`:engine` Camera2 (`CAM-01`..`CAM-10`)**:
-  - [ ] `CAM-01` *(High -> Batch 3)* | [ ] `CAM-02` *(High -> Batch 3)* | [ ] `CAM-03` *(High -> Batch 3)* | [ ] `CAM-04` *(High -> Batch 3)*
-  - [ ] `CAM-05` *(Med -> Batch 3)* | [ ] `CAM-06` *(Med -> Batch 3)* | [ ] `CAM-07` *(Med -> Batch 3)* | [ ] `CAM-08` *(Med -> Batch 3)*
-  - [ ] `CAM-09` *(Med -> Batch 3)* | [ ] `CAM-10` *(Med -> Batch 3)*
+  - [x] `CAM-01` *(High -> Batch 3)* | [x] `CAM-02` *(High -> Batch 3)* | [x] `CAM-03` *(High -> Batch 3)* | [x] `CAM-04` *(High -> Batch 3)*
+  - [x] `CAM-05` *(Med -> Batch 3)* | [x] `CAM-06` *(Med -> Batch 3)* | [x] `CAM-07` *(Med -> Batch 3)* | [x] `CAM-08` *(Med -> Batch 3)*
+  - [x] `CAM-09` *(Med -> Batch 3)* | [x] `CAM-10` *(Med -> Batch 3)*
 - **`:engine` Shader/GLES & Video (`GLV-01`..`GLV-10`)**:
-  - [ ] `GLV-01` *(High -> Batch 3)* | [ ] `GLV-02` *(Med -> Batch 3)* | [ ] `GLV-03` *(Med -> Batch 3)* | [ ] `GLV-04` *(Med -> Batch 3)*
-  - [ ] `GLV-05` *(Med -> Batch 3)* | [ ] `GLV-06` *(Med -> Batch 3)* | [ ] `GLV-07` *(Low -> Batch 3)* | [ ] `GLV-08` *(Low -> Batch 3)*
-  - [ ] `GLV-09` *(Low -> Batch 3)* | [ ] `GLV-10` *(Low -> Batch 3)*
+  - [x] `GLV-01` *(High -> Batch 3)* | [x] `GLV-02` *(Med -> Batch 3)* | [x] `GLV-03` *(Med -> Batch 3)* | [x] `GLV-04` *(Med -> Batch 3)*
+  - [x] `GLV-05` *(Med -> Batch 3)* | [x] `GLV-06` *(Med -> Batch 3)* | [x] `GLV-07` *(Low -> Batch 3)* | [x] `GLV-08` *(Low -> Batch 3)*
+  - [x] `GLV-09` *(Low -> Batch 3)* | [x] `GLV-10` *(Low -> Batch 3)*
 
 > **Catatan Medium (104) & Low (62)**: Rincian per baris untuk temuan Medium & Low tetap berada di masing-masing laporan slice `01`–`29` dan diselesaikan bersamaan pada Batch terkait.

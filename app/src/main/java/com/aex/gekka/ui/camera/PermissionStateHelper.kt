@@ -1,6 +1,7 @@
 package com.aex.gekka.ui.camera
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -9,84 +10,44 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.SharedPreferencesMigration
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.preferencesDataStoreFile
-import com.aex.gekka.domain.util.rethrowIfCancellation
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import com.aex.gekka.domain.repository.PermissionStateStore
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Persisted runtime-permission tracker backed by Jetpack DataStore with an in-memory cache so
- * synchronous Compose checks remain zero-I/O on the main thread while surviving cold kills.
+ * Runtime-permission tracker delegating persistence to `:domain`'s [PermissionStateStore]
+ * (backed by `:data`'s DataStore with corruption recovery) while keeping an in-memory fallback
+ * for unit tests that run before [bindStore].
  */
 internal object PermissionStateHelper {
 
-    private const val PREFS_NAME = "gekka_permissions"
-    private const val PREFIX_REQUESTED = "requested_"
-
-    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val requestedCache = ConcurrentHashMap<String, Boolean>()
-
     @Volatile
-    private var dataStoreInstance: DataStore<Preferences>? = null
+    private var store: PermissionStateStore? = null
 
-    private fun getOrCreateStore(context: Context): DataStore<Preferences> {
-        dataStoreInstance?.let { return it }
-        return synchronized(this) {
-            dataStoreInstance ?: PreferenceDataStoreFactory.create(
-                migrations = listOf(SharedPreferencesMigration(context.applicationContext, PREFS_NAME)),
-                scope = ioScope
-            ) {
-                context.applicationContext.preferencesDataStoreFile(PREFS_NAME)
-            }.also { dataStoreInstance = it }
-        }
+    private val fallbackCache = ConcurrentHashMap<String, Boolean>()
+
+    fun bindStore(permissionStateStore: PermissionStateStore) {
+        store = permissionStateStore
     }
 
     suspend fun preload(context: Context) {
-        try {
-            val prefs = getOrCreateStore(context).data.first()
-            prefs.asMap().forEach { (key, value) ->
-                if (key.name.startsWith(PREFIX_REQUESTED) && value is Boolean) {
-                    requestedCache[key.name.removePrefix(PREFIX_REQUESTED)] = value
-                }
-            }
-        } catch (e: Exception) {
-            e.rethrowIfCancellation()
-            Timber.w(e, "Failed to preload permission request state")
+        val activeStore = store
+        if (activeStore != null) {
+            activeStore.preload()
+        } else {
+            Timber.d("PermissionStateHelper.preload skipped before store binding (%s)", context.packageName)
         }
     }
 
     fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    fun wasRequested(context: Context, permission: String): Boolean {
-        getOrCreateStore(context)
-        return requestedCache[permission] == true
-    }
+    fun wasRequested(context: Context, permission: String): Boolean =
+        store?.wasRequested(permission) ?: (fallbackCache[permission] == true)
 
     fun markRequested(context: Context, permission: String) {
-        requestedCache[permission] = true
-        val store = getOrCreateStore(context)
-        ioScope.launch {
-            try {
-                store.edit { prefs ->
-                    prefs[booleanPreferencesKey(PREFIX_REQUESTED + permission)] = true
-                }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                Timber.w(e, "Failed to persist requested permission state for %s", permission)
-            }
-        }
+        fallbackCache[permission] = true
+        store?.markRequested(permission)
     }
 
     fun isPermanentlyDenied(context: Context, permission: String): Boolean {
@@ -103,8 +64,10 @@ internal object PermissionStateHelper {
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
             context.startActivity(intent)
-        } catch (e: Exception) {
+        } catch (e: ActivityNotFoundException) {
             Timber.w(e, "No App Settings handler available")
+        } catch (e: SecurityException) {
+            Timber.w(e, "Blocked from launching App Settings")
         }
     }
 
