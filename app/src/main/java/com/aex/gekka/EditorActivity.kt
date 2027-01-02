@@ -1,6 +1,5 @@
 package com.aex.gekka
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -33,8 +32,8 @@ import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.GekkaTheme
 import dagger.hilt.android.AndroidEntryPoint
-import timber.log.Timber
 import dagger.hilt.android.lifecycle.withCreationCallback
+import timber.log.Timber
 import javax.inject.Inject
 
 /**

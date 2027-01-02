@@ -310,7 +310,7 @@ class FakeVideoRecorderGateway : VideoRecorderGateway {
     override fun release() = Unit
 }
 
-@Suppress("unused", "SameReturnValue")
+@Suppress("SameReturnValue")
 class FakeMediaRepository(
     var galleryPhotos: MutableList<GalleryPhotoItem> = mutableListOf()
 ) : MediaRepository {
@@ -481,7 +481,7 @@ class FakeContentUriResolver(
     override fun resolveExternalMediaInfo(uriString: String): ExternalMediaMeta? = externalMediaInfo(uriString)
 }
 
-@Suppress("unused", "SameReturnValue")
+@Suppress("SameReturnValue")
 class FakeGalleryPreviewFacade(
     var lutLoader: (String) -> CubeLutData? = { null },
     var originalPreviewLoader: suspend (MediaUri) -> Bitmap? = { null },

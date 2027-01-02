@@ -31,7 +31,7 @@ data class CubeLutData(
     }
 
     override fun hashCode(): Int {
-        var result = title?.hashCode() ?: 0
+        var result = title.hashCode()
         result = 31 * result + size
         result = 31 * result + domainMin.contentHashCode()
         result = 31 * result + domainMax.contentHashCode()

@@ -1,7 +1,6 @@
 package com.aex.gekka
 
 import android.app.Application
-import android.content.ComponentCallbacks2
 import android.os.StrictMode
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader

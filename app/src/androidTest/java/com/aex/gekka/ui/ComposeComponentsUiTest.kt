@@ -16,6 +16,7 @@ import com.aex.gekka.ui.camera.components.RecordingTimerPill
 import com.aex.gekka.ui.camera.components.SaveCustomPresetDialog
 import com.aex.gekka.ui.camera.components.SmartHintChip
 import com.aex.gekka.ui.theme.GekkaTheme
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,7 +57,7 @@ class ComposeComponentsUiTest {
         composeRule.setContent {
             GekkaTheme {
                 PresetTabRow(
-                    tabs = tabs,
+                    tabs = tabs.toImmutableList(),
                     activeTab = PresetTab.DAILY_PICKS,
                     onSelectTab = { selectedTab = it }
                 )

@@ -25,7 +25,7 @@ import org.junit.Test
 
 class VideoRecordingUseCasesTest {
 
-    @Suppress("unused", "SameReturnValue")
+    @Suppress("SameReturnValue")
     private class FakeMediaRepo(
         private val shouldCommitSucceed: Boolean = true,
         private val commitException: Throwable? = null
@@ -331,7 +331,7 @@ class VideoRecordingUseCasesTest {
     @Test(expected = CancellationException::class)
     fun `StartVideoRecordingUseCase rethrows CancellationException`() {
         val mediaRepo = FakeMediaRepo()
-        @Suppress("unused", "SameReturnValue")
+        @Suppress("SameReturnValue")
         val throwingRecorder = object : VideoRecorderGateway {
             override val recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
             override fun supportedVideoQualities() = VideoQualityOption.entries
@@ -352,7 +352,7 @@ class VideoRecordingUseCasesTest {
 
     @Test(expected = AssertionError::class)
     fun `PauseVideoRecordingUseCase rethrows fatal AssertionError`() {
-        @Suppress("unused", "SameReturnValue")
+        @Suppress("SameReturnValue")
         val throwingRecorder = object : VideoRecorderGateway {
             override val recordingState = MutableStateFlow<VideoRecordingState>(VideoRecordingState.Idle)
             override fun supportedVideoQualities() = VideoQualityOption.entries

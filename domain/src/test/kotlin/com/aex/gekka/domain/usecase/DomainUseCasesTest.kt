@@ -96,7 +96,7 @@ class DomainUseCasesTest {
         }
     }
 
-    @Suppress("unused", "SameReturnValue")
+    @Suppress("SameReturnValue")
     private class FakeMediaRepository : MediaRepository {
         var lastExportedGrade: ResolvedShaderGrade? = null
         var lastPresetName: String? = null

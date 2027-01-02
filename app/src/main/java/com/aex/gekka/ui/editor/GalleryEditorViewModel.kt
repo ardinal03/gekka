@@ -33,7 +33,6 @@ import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
-import com.aex.gekka.domain.util.rethrowIfCancellation
 import com.aex.gekka.domain.util.runSuspendCatching
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
