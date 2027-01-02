@@ -18,5 +18,11 @@
 | 02-04 | Medium | `data/src/main/java/com/aex/gekka/data/media/MediaStoreSaver.kt:288-299`, `MediaStoreExifWriter.kt:27`, `GalleryExifMetadataReader.kt:58-79,139`, `VideoTrimmer.kt:158` | Privacy / IO | `GPS_EXIF_TAGS` hanya menghapus 10 tag GPS dan melewatkan tag lokasi lain di `ExifInterface` (seperti `TAG_GPS_SPEED`, `TAG_GPS_IMG_DIRECTION`, `TAG_GPS_DEST_*`, `TAG_GPS_SATELLITES`, `TAG_GPS_H_POSITIONING_ERROR`). `GalleryExifMetadataReader.readUprightDimensions` membuka `contentResolver.openInputStream(uri)` dua kali berurutan (double IPC/IO untuk URI Photo Picker). `MediaMetadataRetriever` di 3 file masih memakai `try/finally` manual alih-alih `AutoCloseable.use` (tersedia sejak API 29, `minSdk 31`). | Perluas daftar sanitasi GPS agar mencakup seluruh konstanta `TAG_GPS_*`, gabungkan pembacaan bounds + EXIF atau gunakan `use` pada `MediaMetadataRetriever` (`minSdk 31`). |
 | 02-05 | Low | `app/build.gradle.kts:144` | Build | `:app` mengimpor `androidx.media3.common.*` secara langsung di `GalleryVideoPlayerController.kt:14-20` melalui dependensi transitif `media3-exoplayer`. | Deklarasikan `implementation(libs.androidx.media3.common)` secara eksplisit di `app/build.gradle.kts`. |
 
-## 3. Rencana Verifikasi
+## 3. Rekomendasi Penambahan & Rasionalisasi Library (Acuan Hardening)
+- **Tambah `io.coil-kt.coil3:coil-video` (`3.7.0`)**: direkomendasikan untuk migrasi thumbnail foto/video galeri & filmstrip ke `AsyncImage(model = uri)` (`VideoFrameDecoder`, subsampling, auto-cancel saat scroll cepat, dan memory cache terpadu Coil 3, terkait `02-03`).
+- **Tambah `androidx.media3:media3-effect` (`1.11.2`)**: opsional apabila fitur Video Preset Grading diaktifkan di Editor; membungkus shader GLES 3.2 (`ShaderSources.kt`) menjadi `GlEffect` / `BaseGlShaderProgram` langsung pada Media3 `Transformer`.
+- **Deklarasi eksplisit `androidx.media3:media3-common`** di `app/build.gradle.kts` (terkait `02-05`).
+- **Guardrail 100% Offline (Tidak Ditambahkan)**: `coil-network-*`, Retrofit/OkHttp, Room, dan WorkManager dilarang karena bertentangan dengan arsitektur offline Gekka.
+
+## 4. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`
