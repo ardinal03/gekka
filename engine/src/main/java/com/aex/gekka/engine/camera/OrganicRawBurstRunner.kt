@@ -2,6 +2,7 @@ package com.aex.gekka.engine.camera
 
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
@@ -36,7 +37,8 @@ internal class OrganicRawBurstRunner(
     private data class BurstCaptureContext(
         val activeLens: LensType,
         val zoomRatio: Float,
-        val jpegOrientationDegrees: Int
+        val jpegOrientationDegrees: Int,
+        val characteristics: CameraCharacteristics?
     )
 
     suspend fun capture(
@@ -54,7 +56,7 @@ internal class OrganicRawBurstRunner(
         // Guarded by pendingLock
         val pendingImages = mutableListOf<Image>()
         val pendingResults = mutableListOf<TotalCaptureResult>()
-        var attachedReader: ImageReader? = null
+        val attachedReaderRef = AtomicReference<ImageReader?>(null)
 
         fun drainPendingLocked() {
             pendingImages.forEach { safeClose { it.close() } }
@@ -76,7 +78,7 @@ internal class OrganicRawBurstRunner(
                 rawDeferred.complete(null)
                 return@postIfAlive
             }
-            attachedReader = rawReader
+            attachedReaderRef.set(rawReader)
 
             val config = host.currentRequestConfig()
             val jpegOrientation = config.jpegOrientationDegrees
@@ -84,7 +86,8 @@ internal class OrganicRawBurstRunner(
                 BurstCaptureContext(
                     activeLens = host.activeLens,
                     zoomRatio = config.zoomRatio,
-                    jpegOrientationDegrees = jpegOrientation
+                    jpegOrientationDegrees = jpegOrientation,
+                    characteristics = host.activeCharacteristics
                 )
             )
 
@@ -113,11 +116,12 @@ internal class OrganicRawBurstRunner(
                     } ?: break
                     val [img, res] = pair
                     img.use { frameImage ->
+                        val ctxChars = captureCtxRef.get()?.characteristics
                         val dngBytes = if (includeDng && !dngCaptured && collectedFrames.isEmpty()) {
                             dngCaptured = true
                             val physChars = RawSensorMetadataExtractor.resolveActivePhysicalCharacteristics(
                                 cameraManager,
-                                host.activeCharacteristics,
+                                ctxChars,
                                 res
                             )
                             if (physChars != null) {
@@ -133,7 +137,25 @@ internal class OrganicRawBurstRunner(
                         } else {
                             null
                         }
-                        val buffer = OrganicRawCaptureHelper.copyRawImageToBuffer(frameImage)
+                        val buffer = try {
+                            OrganicRawCaptureHelper.copyRawImageToBuffer(frameImage)
+                        } catch (oom: OutOfMemoryError) {
+                            Timber.e(oom, "OOM copying RAW_SENSOR frame")
+                            null
+                        } catch (e: IllegalStateException) {
+                            Timber.w(e, "Failed to copy RAW_SENSOR frame")
+                            null
+                        } catch (e: java.nio.BufferUnderflowException) {
+                            Timber.w(e, "Failed to copy RAW_SENSOR frame")
+                            null
+                        }
+                        if (buffer == null) {
+                            finished.set(true)
+                            rawReader.setOnImageAvailableListener(null, null)
+                            synchronized(pendingLock) { drainPendingLocked() }
+                            rawDeferred.complete(if (collectedFrames.isNotEmpty()) collectedFrames.toList() else null)
+                            return
+                        }
                         collectedFrames.add(CapturedRawFrame(buffer = buffer, result = res, dngBytes = dngBytes))
                         onBurstProgress(collectedFrames.size.toFloat() / count.toFloat())
                     }
@@ -146,7 +168,12 @@ internal class OrganicRawBurstRunner(
             }
 
             rawReader.setOnImageAvailableListener({ reader ->
-                val img = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                val img = try {
+                    reader.acquireNextImage()
+                } catch (e: IllegalStateException) {
+                    Timber.w(e, "Failed to acquire RAW_SENSOR image")
+                    null
+                } ?: return@setOnImageAvailableListener
                 if (finished.get() || rawDeferred.isCompleted) {
                     img.close()
                     return@setOnImageAvailableListener
@@ -233,11 +260,11 @@ internal class OrganicRawBurstRunner(
             onActiveBurstChanged(null)
             rawDeferred.cancel()
             val cleanedOnHandler = host.postIfAlive {
-                safeClose { attachedReader?.setOnImageAvailableListener(null, null) }
+                safeClose { attachedReaderRef.get()?.setOnImageAvailableListener(null, null) }
                 synchronized(pendingLock) { drainPendingLocked() }
             }
             if (!cleanedOnHandler) {
-                safeClose { attachedReader?.setOnImageAvailableListener(null, null) }
+                safeClose { attachedReaderRef.get()?.setOnImageAvailableListener(null, null) }
                 synchronized(pendingLock) { drainPendingLocked() }
             }
         }
@@ -246,7 +273,7 @@ internal class OrganicRawBurstRunner(
         return withContext(defaultDispatcher) {
             OrganicRawCaptureHelper.developOrganicFrames(
                 cameraManager = cameraManager,
-                logicalChars = host.activeCharacteristics,
+                logicalChars = captureCtx.characteristics,
                 frames = frames,
                 activeLens = captureCtx.activeLens,
                 currentZoomRatio = captureCtx.zoomRatio,

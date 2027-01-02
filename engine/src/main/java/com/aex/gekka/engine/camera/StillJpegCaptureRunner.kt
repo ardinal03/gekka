@@ -22,18 +22,24 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class StillJpegCaptureRunner(
     private val host: CameraCaptureCoordinator.CaptureHost,
     private val aePrecaptureTracker: AePrecaptureTracker,
-    private val onPendingJpegChanged: (CompletableDeferred<ByteArray?>?) -> Unit,
+    private val nextCaptureId: () -> Long,
+    private val onPendingJpegChanged: (CameraCaptureCoordinator.PendingJpegCapture?) -> Unit,
+    private val clearPendingJpegIfSame: (CameraCaptureCoordinator.PendingJpegCapture) -> Unit,
     private val onPendingAePrecaptureChanged: (CompletableDeferred<Unit>?) -> Unit,
     private val getPendingAePrecapture: () -> CompletableDeferred<Unit>?,
     private val processAePrecaptureResult: (CaptureResult, Boolean) -> Unit
 ) {
 
     suspend fun capture(): ByteArray? {
-        var ranPrecapture = false
+        val precaptureCancelled = AtomicBoolean(false)
+        val precaptureTriggered = AtomicBoolean(false)
         val deferred = CompletableDeferred<ByteArray?>()
+        val pending = CameraCaptureCoordinator.PendingJpegCapture(
+            id = nextCaptureId(),
+            deferred = deferred
+        )
         return try {
-            ranPrecapture = runAePrecaptureIfNeeded()
-            onPendingJpegChanged(deferred)
+            runAePrecaptureIfNeeded(precaptureCancelled, precaptureTriggered)
 
             val posted = host.postIfAlive {
                 val device = host.cameraDevice
@@ -55,6 +61,8 @@ internal class StillJpegCaptureRunner(
                     Timber.d(e, "Best-effort stale frame drain")
                 }
 
+                onPendingJpegChanged(pending)
+
                 runCatching {
                     val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(readerSurface)
@@ -67,6 +75,16 @@ internal class StillJpegCaptureRunner(
                             builder.build(),
                             localExecutor,
                             object : CameraExtensionSession.ExtensionCaptureCallback() {
+                                override fun onCaptureStarted(
+                                    session: CameraExtensionSession,
+                                    request: CaptureRequest,
+                                    timestamp: Long
+                                ) {
+                                    if (timestamp > 0L) {
+                                        pending.expectedTimestampNs = timestamp
+                                    }
+                                }
+
                                 override fun onCaptureFailed(session: CameraExtensionSession, request: CaptureRequest) {
                                     deferred.complete(null)
                                 }
@@ -79,6 +97,17 @@ internal class StillJpegCaptureRunner(
                         stdSession != null -> stdSession.capture(
                             builder.build(),
                             object : CameraCaptureSession.CaptureCallback() {
+                                override fun onCaptureStarted(
+                                    session: CameraCaptureSession,
+                                    request: CaptureRequest,
+                                    timestamp: Long,
+                                    frameNumber: Long
+                                ) {
+                                    if (timestamp > 0L) {
+                                        pending.expectedTimestampNs = timestamp
+                                    }
+                                }
+
                                 override fun onCaptureFailed(
                                     session: CameraCaptureSession,
                                     request: CaptureRequest,
@@ -108,8 +137,10 @@ internal class StillJpegCaptureRunner(
             }
             withTimeoutOrNull(timeoutMs.milliseconds) { deferred.await() }
         } finally {
-            onPendingJpegChanged(null)
-            if (ranPrecapture || host.isAeLockSuspendedForEvDrag) {
+            precaptureCancelled.set(true)
+            clearPendingJpegIfSame(pending)
+            val didTrigger = precaptureTriggered.get()
+            if (didTrigger || host.isAeLockSuspendedForEvDrag) {
                 host.postIfAlive {
                     if (host.isAeLockSuspendedForEvDrag) {
                         host.isAeLockSuspendedForEvDrag = false
@@ -117,7 +148,7 @@ internal class StillJpegCaptureRunner(
                             host.updateRepeatingRequestLocked()
                         }
                     }
-                    if (ranPrecapture) {
+                    if (precaptureTriggered.get()) {
                         cancelAePrecaptureLocked()
                     }
                 }
@@ -125,10 +156,16 @@ internal class StillJpegCaptureRunner(
         }
     }
 
-    private suspend fun runAePrecaptureIfNeeded(): Boolean {
+    private suspend fun runAePrecaptureIfNeeded(
+        cancelled: AtomicBoolean,
+        triggered: AtomicBoolean
+    ) {
         val precapture = CompletableDeferred<Unit>()
-        val triggered = AtomicBoolean(false)
         val posted = host.postIfAlive {
+            if (cancelled.get()) {
+                precapture.complete(Unit)
+                return@postIfAlive
+            }
             val device = host.cameraDevice
             val prevSurface = host.previewSurface
             val stdSession = host.captureSession
@@ -228,7 +265,7 @@ internal class StillJpegCaptureRunner(
                 precapture.complete(Unit)
             }
         }
-        if (!posted) return false
+        if (!posted) return
         try {
             withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS.milliseconds) { precapture.await() }
         } finally {
@@ -239,7 +276,6 @@ internal class StillJpegCaptureRunner(
                 aePrecaptureTracker.reset()
             }
         }
-        return triggered.get()
     }
 
     private fun cancelAePrecaptureLocked() {

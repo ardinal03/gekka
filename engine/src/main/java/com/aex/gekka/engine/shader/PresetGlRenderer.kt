@@ -15,6 +15,7 @@ import com.aex.gekka.domain.preset.SliderMapper
 internal class PresetGlRenderer {
     private val oesProgram = GekkaShaderProgram(isExternalOes = true)
     private val halationPass = HalationBloomPass(isExternalOes = true)
+    private val recordingHalationPass = HalationBloomPass(isExternalOes = true)
     private var oesTextureId: Int = 0
     private var lutTextureId: Int = 0
     private var lutSize: Int = 0
@@ -25,11 +26,13 @@ internal class PresetGlRenderer {
         // Previous EGL context (if any) is already destroyed; zero stale handles without glDelete*
         oesProgram.onContextLost()
         halationPass.onContextLost()
+        recordingHalationPass.onContextLost()
         oesTextureId = 0
         lutTextureId = 0
         lutSize = 0
         oesProgram.compile()
         halationPass.compile()
+        recordingHalationPass.compile()
         val textures = IntArray(1)
         GLES30.glGenTextures(1, textures, 0)
         oesTextureId = textures[0]
@@ -66,11 +69,13 @@ internal class PresetGlRenderer {
         viewportX: Int = 0,
         viewportY: Int = 0,
         blurAmount: Float = 0f,
-        restoreFboId: Int = 0
+        restoreFboId: Int = 0,
+        useRecordingHalationPass: Boolean = false
     ) {
         if (oesTextureId == 0) return
+        val activeHalationPass = if (useRecordingHalationPass) recordingHalationPass else halationPass
         val halationTexId = if (grade.halation > 0.001f && blurAmount <= 0.001f) {
-            halationPass.render(
+            activeHalationPass.render(
                 inputTextureId = oesTextureId,
                 texMatrix = texMatrix,
                 viewportWidth = viewportWidth,
@@ -135,6 +140,7 @@ internal class PresetGlRenderer {
             oesTextureId = 0
         }
         halationPass.release()
+        recordingHalationPass.release()
         oesProgram.release()
     }
 

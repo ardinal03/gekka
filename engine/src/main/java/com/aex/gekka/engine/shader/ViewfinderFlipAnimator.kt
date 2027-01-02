@@ -23,31 +23,30 @@ internal class ViewfinderFlipAnimator {
         val exposureDelta: Float
     )
 
-    @Volatile
-    private var flipAnimStartMs: Long = 0L
+    private data class FlipState(
+        val flipAnimStartMs: Long = 0L,
+        val flipSessionActivated: Boolean = false,
+        val flipNewFrameArrived: Boolean = false,
+        val blurRevealStartMs: Long = 0L
+    )
 
-    @Volatile
-    private var flipSessionActivated: Boolean = false
-
-    @Volatile
-    private var flipNewFrameArrived: Boolean = false
-
-    @Volatile
-    private var blurRevealStartMs: Long = 0L
+    private val stateLock = Any()
+    private var state = FlipState()
 
     val isActive: Boolean
-        get() = flipAnimStartMs > 0L
+        get() = synchronized(stateLock) { state.flipAnimStartMs > 0L }
 
     fun trigger(nowMs: Long) {
-        flipAnimStartMs = nowMs.coerceAtLeast(1L)
-        flipSessionActivated = false
-        flipNewFrameArrived = false
-        blurRevealStartMs = 0L
+        synchronized(stateLock) {
+            state = FlipState(flipAnimStartMs = nowMs.coerceAtLeast(1L))
+        }
     }
 
     fun onSessionActivated() {
-        if (flipAnimStartMs > 0L) {
-            flipSessionActivated = true
+        synchronized(stateLock) {
+            if (state.flipAnimStartMs > 0L) {
+                state = state.copy(flipSessionActivated = true)
+            }
         }
     }
 
@@ -55,12 +54,13 @@ internal class ViewfinderFlipAnimator {
      * Marks that a new camera frame has arrived; returns `true` once per flip when the new
      * session has been activated and its first frame arrives so callers can notify listeners.
      */
-    fun onNewFrameArrived(): Boolean {
-        if (flipAnimStartMs > 0L && flipSessionActivated && !flipNewFrameArrived) {
-            flipNewFrameArrived = true
-            return true
+    fun onNewFrameArrived(): Boolean = synchronized(stateLock) {
+        if (state.flipAnimStartMs > 0L && state.flipSessionActivated && !state.flipNewFrameArrived) {
+            state = state.copy(flipNewFrameArrived = true)
+            true
+        } else {
+            false
         }
-        return false
     }
 
     fun computeFrame(
@@ -70,7 +70,8 @@ internal class ViewfinderFlipAnimator {
         baseW: Int,
         baseH: Int
     ): FrameTransform {
-        val flipStart = flipAnimStartMs
+        val snapshot = synchronized(stateLock) { state }
+        val flipStart = snapshot.flipAnimStartMs
         if (flipStart <= 0L) {
             return FrameTransform(
                 viewportX = baseX,
@@ -108,16 +109,21 @@ internal class ViewfinderFlipAnimator {
             exposureDelta = -foldDepth * 0.72f
         }
 
-        if (blurRevealStartMs == 0L) {
-            val readyToReveal = (flipNewFrameArrived && elapsedFlip >= FLIP_ANIM_DURATION_MS / 2L) ||
+        var revealStart = snapshot.blurRevealStartMs
+        if (revealStart == 0L) {
+            val readyToReveal = (snapshot.flipNewFrameArrived && elapsedFlip >= FLIP_ANIM_DURATION_MS / 2L) ||
                 elapsedFlip >= FLIP_MAX_BLUR_HOLD_MS
             if (readyToReveal) {
-                blurRevealStartMs = nowMs
+                revealStart = nowMs
+                synchronized(stateLock) {
+                    if (state.flipAnimStartMs == flipStart && state.blurRevealStartMs == 0L) {
+                        state = state.copy(blurRevealStartMs = nowMs)
+                    }
+                }
             }
         }
 
         val blurAmount: Float
-        val revealStart = blurRevealStartMs
         if (revealStart == 0L) {
             val rampT = (elapsedFlip.toFloat() / FLIP_BLUR_IN_MS.toFloat()).coerceIn(0f, 1f)
             val inv = 1f - rampT
@@ -131,7 +137,11 @@ internal class ViewfinderFlipAnimator {
             } else {
                 blurAmount = 0f
                 if (elapsedFlip >= FLIP_ANIM_DURATION_MS) {
-                    reset()
+                    synchronized(stateLock) {
+                        if (state.flipAnimStartMs == flipStart) {
+                            state = FlipState()
+                        }
+                    }
                 }
             }
         }
@@ -147,10 +157,9 @@ internal class ViewfinderFlipAnimator {
     }
 
     fun reset() {
-        flipAnimStartMs = 0L
-        flipSessionActivated = false
-        flipNewFrameArrived = false
-        blurRevealStartMs = 0L
+        synchronized(stateLock) {
+            state = FlipState()
+        }
     }
 
     companion object {

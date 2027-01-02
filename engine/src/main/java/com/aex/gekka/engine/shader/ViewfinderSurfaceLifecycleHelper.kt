@@ -98,8 +98,8 @@ internal class ViewfinderSurfaceLifecycleHelper(
             lastUploadedLut = lutData
             hasUploadedInitialLut = true
         }
+        renderer.activeGrade = grade
         if (isGlThreadPaused) {
-            renderer.activeGrade = grade
             if (lutChanged) {
                 pendingLutUpload = true
             }
@@ -109,18 +109,14 @@ internal class ViewfinderSurfaceLifecycleHelper(
             pendingLutUpload = false
             queueEvent(
                 Runnable {
-                    renderer.activeGrade = grade
                     renderer.applyLutOnGlThread(lutData)
                     if (!isResumeWarmupActive) {
                         requestRender()
                     }
                 }
             )
-        } else {
-            renderer.activeGrade = grade
-            if (!isResumeWarmupActive) {
-                requestRender()
-            }
+        } else if (!isResumeWarmupActive) {
+            requestRender()
         }
     }
 
@@ -179,12 +175,12 @@ internal class ViewfinderSurfaceLifecycleHelper(
         return attached.get()
     }
 
-    fun detachRecordingSurfaceBlocking() {
-        if (!hasActiveRecordingSurface && !pendingRecordingDetach) return
+    fun detachRecordingSurfaceBlocking(): Boolean {
+        if (!hasActiveRecordingSurface && !pendingRecordingDetach) return true
         hasActiveRecordingSurface = false
         if (isGlThreadPaused) {
             pendingRecordingDetach = true
-            return
+            return false
         }
         pendingRecordingDetach = false
         val latch = CountDownLatch(1)
@@ -197,18 +193,24 @@ internal class ViewfinderSurfaceLifecycleHelper(
                 }
             }
         )
-        try {
+        val completed = try {
             latch.await(DETACH_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             Timber.d(e, "Interrupted while detaching recording surface")
             Thread.currentThread().interrupt()
+            false
         }
+        if (!completed) {
+            pendingRecordingDetach = true
+            Timber.w("Timed out waiting for GL recording surface detach; marked pendingRecordingDetach")
+        }
+        return completed
     }
 
-    fun setRecordingPausedBlocking(paused: Boolean) {
+    fun setRecordingPausedBlocking(paused: Boolean): Boolean {
         if (!paused || isGlThreadPaused) {
             renderer.setRecordingPaused(paused)
-            return
+            return true
         }
         val latch = CountDownLatch(1)
         queueEvent(
@@ -220,12 +222,17 @@ internal class ViewfinderSurfaceLifecycleHelper(
                 }
             }
         )
-        try {
+        val completed = try {
             latch.await(PAUSE_FENCE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             Timber.d(e, "Interrupted while waiting for GL recording pause fence")
             Thread.currentThread().interrupt()
+            false
         }
+        if (!completed) {
+            Timber.w("Timed out waiting for GL recording pause fence")
+        }
+        return completed
     }
 
     fun onHostStart() {
@@ -287,10 +294,12 @@ internal class ViewfinderSurfaceLifecycleHelper(
         detachRecordingSurfaceBlocking()
         onNotifySurfaceDestroyed(true)
         if (!isGlThreadPaused) {
+            val glReleased = AtomicBoolean(false)
             val latch = CountDownLatch(1)
             queueEvent(
                 Runnable {
                     try {
+                        glReleased.set(true)
                         renderer.releaseOnGlThread()
                     } finally {
                         latch.countDown()
@@ -304,7 +313,7 @@ internal class ViewfinderSurfaceLifecycleHelper(
                 Thread.currentThread().interrupt()
                 false
             }
-            if (!released) {
+            if (!released && !glReleased.get()) {
                 renderer.releaseSurfaceTextureIfPaused()
             }
         } else {

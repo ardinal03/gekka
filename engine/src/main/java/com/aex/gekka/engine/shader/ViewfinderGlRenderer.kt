@@ -96,17 +96,21 @@ internal class ViewfinderGlRenderer(
     @Volatile
     private var viewportHeight = 0
 
-    @Volatile
-    var frameLeftPx = 0
+    private data class FramingRect(
+        val leftPx: Int,
+        val topPx: Int,
+        val widthPx: Int,
+        val heightPx: Int
+    )
 
-    @Volatile
-    var frameTopPx = 0
+    private val framingRectRef = AtomicReference<FramingRect?>(null)
 
-    @Volatile
-    var frameWidthPx = 0
-
-    @Volatile
-    var frameHeightPx = 0
+    fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int): Boolean {
+        val next = FramingRect(leftPx, topPx, widthPx, heightPx)
+        if (framingRectRef.get() == next) return false
+        framingRectRef.set(next)
+        return true
+    }
 
     private val startMs = SystemClock.elapsedRealtime()
 
@@ -178,6 +182,8 @@ internal class ViewfinderGlRenderer(
             isFrontFacing != stagedIsFrontFacing
         ) {
             pendingBufferSize.set(StagedBufferSize(uprightW, uprightH, isFrontFacing))
+        } else {
+            pendingBufferSize.set(null)
         }
     }
 
@@ -232,17 +238,18 @@ internal class ViewfinderGlRenderer(
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
 
-        val fw = frameWidthPx
-        val fh = frameHeightPx
+        val framing = framingRectRef.get()
+        val fw = framing?.widthPx ?: 0
+        val fh = framing?.heightPx ?: 0
         val baseW: Int
         val baseH: Int
         val baseX: Int
         val baseY: Int
-        if (fw > 0 && fh > 0) {
+        if (framing != null && fw > 0 && fh > 0) {
             baseW = fw.coerceIn(1, vw)
             baseH = fh.coerceIn(1, vh)
-            baseX = frameLeftPx.coerceIn(0, (vw - baseW).coerceAtLeast(0))
-            val clampedTop = frameTopPx.coerceIn(0, (vh - baseH).coerceAtLeast(0))
+            baseX = framing.leftPx.coerceIn(0, (vw - baseW).coerceAtLeast(0))
+            val clampedTop = framing.topPx.coerceIn(0, (vh - baseH).coerceAtLeast(0))
             baseY = (vh - (clampedTop + baseH)).coerceAtLeast(0)
         } else {
             baseW = vw
@@ -390,8 +397,9 @@ internal class ViewfinderGlRenderer(
         }
         val vw = viewportWidth.coerceAtLeast(1)
         val vh = viewportHeight.coerceAtLeast(1)
-        val fw = frameWidthPx
-        val fh = frameHeightPx
+        val framing = framingRectRef.get()
+        val fw = framing?.widthPx ?: 0
+        val fh = framing?.heightPx ?: 0
         val targetW = if (fw > 0 && fh > 0) fw.coerceIn(1, vw) else vw
         val targetH = if (fw > 0 && fh > 0) fh.coerceIn(1, vh) else vh
         val elapsedSec = (SystemClock.elapsedRealtime() - startMs) / 1000f

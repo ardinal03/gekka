@@ -1,18 +1,24 @@
 package com.aex.gekka.engine.video
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.ParcelFileDescriptor
+import android.system.ErrnoException
+import android.system.Os
 import android.view.Surface
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingConfig
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +27,9 @@ import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Thread-safe Android 12+ (`minSdk 31`) MediaRecorder controller wired to [com.aex.gekka.engine.shader.GekkaViewfinderSurface]'s
@@ -29,8 +38,9 @@ import java.util.concurrent.RejectedExecutionException
  * - Falls back to truncated silent recording if microphone is busy.
  * - Synchronously detaches the GL recording surface before stopping MediaRecorder.
  */
-class LiveLutVideoRecorder(
-    context: Context
+@Singleton
+class LiveLutVideoRecorder @Inject constructor(
+    @ApplicationContext context: Context
 ) : VideoRecorderGateway {
 
     private val appContext = context.applicationContext
@@ -43,9 +53,9 @@ class LiveLutVideoRecorder(
     @Volatile
     private var surfaceAttachBlockingCallback: ((Surface, Int, Int, Int) -> Boolean)? = null
     @Volatile
-    private var surfaceDetachBlockingCallback: (() -> Unit)? = null
+    private var surfaceDetachBlockingCallback: (() -> Boolean)? = null
     @Volatile
-    private var surfacePauseCallback: ((Boolean) -> Unit)? = null
+    private var surfacePauseCallback: ((Boolean) -> Boolean)? = null
 
     @Volatile
     private var mediaRecorder: MediaRecorder? = null
@@ -79,8 +89,8 @@ class LiveLutVideoRecorder(
 
     internal fun bindGlSurfaceHooks(
         onAttachBlocking: (Surface, Int, Int, Int) -> Boolean,
-        onDetachBlocking: () -> Unit,
-        onPauseChanged: (Boolean) -> Unit = {}
+        onDetachBlocking: () -> Boolean,
+        onPauseChanged: (Boolean) -> Boolean = { true }
     ) {
         synchronized(hookLock) {
             surfaceAttachBlockingCallback = onAttachBlocking
@@ -99,19 +109,23 @@ class LiveLutVideoRecorder(
 
     override fun startRecording(outputUri: MediaUri, config: VideoRecordingConfig): Boolean =
         synchronized(recorderLock) {
-            if (mediaRecorder != null) return false
-            val attach = synchronized(hookLock) { surfaceAttachBlockingCallback } ?: return false
+            if (mediaRecorder != null || pendingAsyncStopResult != null) return false
+            if (synchronized(hookLock) { surfaceAttachBlockingCallback } == null) return false
+
+            val canRecordAudio = config.withAudio &&
+                ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
 
             var lastError: String? = null
-            if (startRecorderAttemptLocked(outputUri, config, withAudio = config.withAudio, attach = attach) {
+            if (startRecorderAttemptLocked(outputUri, config, withAudio = canRecordAudio) {
                     lastError = it
                 }
             ) {
                 return true
             }
             // If microphone is held by another app (e.g., call/VOIP), gracefully retry silent video.
-            if (config.withAudio &&
-                startRecorderAttemptLocked(outputUri, config, withAudio = false, attach = attach) {
+            if (canRecordAudio &&
+                startRecorderAttemptLocked(outputUri, config, withAudio = false) {
                     lastError = it
                 }
             ) {
@@ -127,35 +141,52 @@ class LiveLutVideoRecorder(
         outputUri: MediaUri,
         config: VideoRecordingConfig,
         withAudio: Boolean,
-        attach: (Surface, Int, Int, Int) -> Boolean,
         onErrorMsg: (String) -> Unit
     ): Boolean {
+        val profile = VideoEncoderSelector.selectProfile(config)
+        val videoW = profile.width
+        val videoH = profile.height
+        val bitrate = profile.bitrate
+        val recorder = MediaRecorder(appContext)
+
         val pfd = try {
             appContext.contentResolver.openFileDescriptor(outputUri.value.toUri(), "rwt")
                 ?: run {
+                    safeCleanup { recorder.release() }
                     onErrorMsg("Failed to open video output file descriptor.")
                     return false
                 }
         } catch (err: IOException) {
             Timber.w(err, "Failed to open video output file descriptor")
-            onErrorMsg(err.message ?: "Failed to open video output file descriptor.")
+            safeCleanup { recorder.release() }
+            onErrorMsg("Failed to open video output file descriptor.")
             return false
         } catch (err: SecurityException) {
             Timber.w(err, "Permission denied opening video output file descriptor")
-            onErrorMsg(err.message ?: "Permission denied opening video output file descriptor.")
+            safeCleanup { recorder.release() }
+            onErrorMsg("Permission denied opening video output file descriptor.")
             return false
-        } catch (err: IllegalArgumentException) {
+        } catch (err: RuntimeException) {
             Timber.w(err, "Invalid video output URI")
-            onErrorMsg(err.message ?: "Invalid video output URI.")
+            safeCleanup { recorder.release() }
+            onErrorMsg("Invalid video output URI.")
             return false
         }
 
-        val profile = VideoEncoderSelector.selectProfile(config)
-        val videoW = profile.width
-        val videoH = profile.height
-        val bitrate = computeBitrate(videoW, videoH, profile.fps)
+        val availBytes = try {
+            val stat = Os.fstatvfs(pfd.fileDescriptor)
+            stat.f_bavail * stat.f_frsize
+        } catch (err: ErrnoException) {
+            Timber.d(err, "fstatvfs unavailable for output fd")
+            Long.MAX_VALUE
+        }
+        if (availBytes < MIN_FREE_STORAGE_BYTES) {
+            safeCleanup { recorder.release() }
+            safeCleanup { pfd.close() }
+            onErrorMsg("Insufficient storage space to start recording.")
+            return false
+        }
 
-        val recorder = MediaRecorder(appContext)
         var inputSurface: Surface? = null
         return try {
             if (withAudio) {
@@ -185,6 +216,9 @@ class LiveLutVideoRecorder(
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setOutputFile(pfd.fileDescriptor)
+            if (availBytes != Long.MAX_VALUE) {
+                recorder.setMaxFileSize((availBytes - SAFETY_RESERVE_BYTES).coerceAtLeast(1L))
+            }
             recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
             recorder.setVideoSize(videoW, videoH)
             recorder.setVideoFrameRate(profile.fps)
@@ -192,6 +226,7 @@ class LiveLutVideoRecorder(
             recorder.setOrientationHint(profile.orientationHint)
             if (withAudio) {
                 recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                recorder.setAudioChannels(AUDIO_CHANNELS)
                 recorder.setAudioSamplingRate(AUDIO_SAMPLE_RATE)
                 recorder.setAudioEncodingBitRate(AUDIO_BITRATE)
             }
@@ -199,7 +234,9 @@ class LiveLutVideoRecorder(
 
             val createdSurface = recorder.surface
             inputSurface = createdSurface
-            if (!attach(createdSurface, videoW, videoH, profile.orientationHint)) {
+            val currentAttach = synchronized(hookLock) { surfaceAttachBlockingCallback }
+                ?: error("GL viewfinder surface detached before recording start.")
+            if (!currentAttach(createdSurface, videoW, videoH, profile.orientationHint)) {
                 error("Failed to attach EGL recording surface on GL thread.")
             }
             recorder.start()
@@ -210,7 +247,7 @@ class LiveLutVideoRecorder(
             activePfd = pfd
             activeUri = outputUri
             pendingAsyncStopResult = null
-            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            clearGlRecordingPause()
             _recordingState.value = VideoRecordingState.Recording(
                 outputUri = outputUri,
                 elapsedSeconds = 0,
@@ -221,17 +258,17 @@ class LiveLutVideoRecorder(
         } catch (err: IOException) {
             Timber.w(err, "Failed to start MediaRecorder")
             cleanupStartFailure(recorder, inputSurface, pfd)
-            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            onErrorMsg("Failed to start video recorder.")
             false
         } catch (err: SecurityException) {
             Timber.w(err, "Failed to start MediaRecorder")
             cleanupStartFailure(recorder, inputSurface, pfd)
-            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            onErrorMsg("Permission denied starting video recorder.")
             false
         } catch (err: RuntimeException) {
             Timber.w(err, "Failed to start MediaRecorder")
             cleanupStartFailure(recorder, inputSurface, pfd)
-            onErrorMsg(err.message ?: "Failed to start video recorder.")
+            onErrorMsg("Failed to start video recorder.")
             false
         }
     }
@@ -241,7 +278,10 @@ class LiveLutVideoRecorder(
         inputSurface: Surface?,
         pfd: ParcelFileDescriptor
     ) {
-        synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
+        val detached = synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke() ?: true
+        if (!detached) {
+            Timber.w("GL recording surface detach timed out during start failure cleanup")
+        }
         abandonRecordingAudioFocusLocked()
         safeCleanup { recorder.reset() }
         safeCleanup { recorder.release() }
@@ -255,13 +295,17 @@ class LiveLutVideoRecorder(
         val uri = activeUri ?: return false
         if (isPaused) return true
         // Gate GL frame submission BEFORE MediaRecorder.pause() so paused frames are never queued
-        synchronized(hookLock) { surfacePauseCallback }?.invoke(true)
+        val pausedOnGl = synchronized(hookLock) { surfacePauseCallback }?.invoke(true) ?: true
+        if (!pausedOnGl) {
+            Timber.w("Failed to fence GL recording pause; aborting MediaRecorder.pause()")
+            return false
+        }
         val ok = try {
             recorder.pause()
             true
         } catch (e: RuntimeException) {
             Timber.w(e, "Failed to pause MediaRecorder")
-            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            clearGlRecordingPause()
             false
         }
         if (ok) {
@@ -293,7 +337,7 @@ class LiveLutVideoRecorder(
         }
         if (ok) {
             isPaused = false
-            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            clearGlRecordingPause()
             val currentState = _recordingState.value as? VideoRecordingState.Recording
             val currentElapsed = currentState?.elapsedSeconds ?: 0
             val currentHasAudio = currentState?.hasAudioTrack ?: true
@@ -307,13 +351,14 @@ class LiveLutVideoRecorder(
         ok
     }
 
+    @Suppress("TooGenericExceptionCaught")
     override fun stopRecording(): Pair<MediaUri?, Boolean> = synchronized(recorderLock) {
         val recorder = mediaRecorder
         if (recorder == null) {
             val pending = pendingAsyncStopResult
             pendingAsyncStopResult = null
             isPaused = false
-            synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
+            clearGlRecordingPause()
             _recordingState.value = VideoRecordingState.Idle
             return pending ?: (null to false)
         }
@@ -326,12 +371,18 @@ class LiveLutVideoRecorder(
         pendingAsyncStopResult = null
         // Synchronously detach GL EGLSurface BEFORE unpausing/stopping MediaRecorder so GL thread
         // never swaps a frame into a paused or dead MediaRecorder surface.
-        synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
-        synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-        val stoppedCleanly = runCatching {
+        val detached = synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke() ?: true
+        if (!detached) {
+            Timber.w("GL recording surface detach timed out during stopRecording")
+        }
+        clearGlRecordingPause()
+        val stoppedCleanly = try {
             recorder.stop()
             true
-        }.getOrDefault(false)
+        } catch (e: RuntimeException) {
+            Timber.w(e, "MediaRecorder.stop() failed during stopRecording")
+            false
+        }
 
         abandonRecordingAudioFocusLocked()
         safeCleanup { recorder.reset() }
@@ -343,6 +394,7 @@ class LiveLutVideoRecorder(
         uri to stoppedCleanly
     }
 
+    @Suppress("TooGenericExceptionCaught")
     private fun abortActiveRecorderAsync(
         expectedRecorder: MediaRecorder,
         stateToEmit: VideoRecordingState,
@@ -359,12 +411,18 @@ class LiveLutVideoRecorder(
                     isPaused = false
                     activeInputSurface = null
                     activeUri = null
-                    synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
-                    synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-                    val stoppedCleanly = attemptCleanStop && runCatching {
+                    val detached = synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke() ?: true
+                    if (!detached) {
+                        Timber.w("GL recording surface detach timed out during async abort")
+                    }
+                    clearGlRecordingPause()
+                    val stoppedCleanly = attemptCleanStop && try {
                         expectedRecorder.stop()
                         true
-                    }.getOrDefault(false)
+                    } catch (e: RuntimeException) {
+                        Timber.w(e, "MediaRecorder.stop() failed during async abort")
+                        false
+                    }
                     abandonRecordingAudioFocusLocked()
                     safeCleanup { expectedRecorder.reset() }
                     safeCleanup { expectedRecorder.release() }
@@ -380,21 +438,38 @@ class LiveLutVideoRecorder(
         }
     }
 
+    private fun clearGlRecordingPause() {
+        val ok = synchronized(hookLock) { surfacePauseCallback }?.invoke(false) ?: true
+        if (!ok) {
+            Timber.d("GL recording unpause signal skipped or timed out")
+        }
+    }
+
     private fun getOrCreateAbortExecutor(): ExecutorService = synchronized(executorLock) {
         val existing = abortExecutor
         if (existing != null && !existing.isShutdown) {
             return existing
         }
         Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "GekkaVideoAbort").apply { isDaemon = true }
+            Thread(runnable, ABORT_THREAD_NAME).apply { isDaemon = true }
         }.also { abortExecutor = it }
     }
 
     private fun shutdownAbortExecutor() {
         val exec = synchronized(executorLock) {
             abortExecutor.also { abortExecutor = null }
+        } ?: return
+        exec.shutdown()
+        if (Thread.currentThread().name != ABORT_THREAD_NAME) {
+            try {
+                if (!exec.awaitTermination(ABORT_SHUTDOWN_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                    exec.shutdownNow()
+                }
+            } catch (e: InterruptedException) {
+                Timber.d(e, "Interrupted waiting for abort executor termination")
+                Thread.currentThread().interrupt()
+            }
         }
-        exec?.shutdown()
     }
 
     private fun requestRecordingAudioFocusLocked() {
@@ -447,18 +522,13 @@ class LiveLutVideoRecorder(
         }
     }
 
-    private fun computeBitrate(width: Int, height: Int, fps: Int): Int {
-        val is4k = maxOf(width, height) >= 2160
-        return when {
-            is4k && fps >= 60 -> 45_000_000
-            is4k -> 32_000_000
-            fps >= 60 -> 18_000_000
-            else -> 12_000_000
-        }
-    }
-
     private companion object {
         private const val AUDIO_SAMPLE_RATE = 48_000
         private const val AUDIO_BITRATE = 192_000
+        private const val AUDIO_CHANNELS = 2
+        private const val MIN_FREE_STORAGE_BYTES = 16L * 1024L * 1024L
+        private const val SAFETY_RESERVE_BYTES = 16L * 1024L * 1024L
+        private const val ABORT_THREAD_NAME = "GekkaVideoAbort"
+        private const val ABORT_SHUTDOWN_WAIT_MS = 500L
     }
 }

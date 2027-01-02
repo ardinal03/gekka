@@ -200,7 +200,7 @@ internal object CaptureRequestConfigurator {
                 setIfSupported(CaptureRequest.SENSOR_SENSITIVITY, safeIso)
                 setIfSupported(CaptureRequest.SENSOR_EXPOSURE_TIME, safeShutter)
             }
-            config.proOverrides.manualFocusDiopters?.let { focus ->
+            config.proOverrides.manualFocusDiopters?.takeIf { it.isFinite() }?.let { focus ->
                 val safeFocus = focus.coerceIn(0f, config.maxFocusDiopters)
                 setIfSupported(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                 setIfSupported(CaptureRequest.LENS_FOCUS_DISTANCE, safeFocus)
@@ -238,6 +238,9 @@ internal object CaptureRequestConfigurator {
         sensorOrientationDegrees: Int,
         isFrontFacing: Boolean
     ): MeteringRectangle {
+        if (sensorActiveArray.width() < 2 || sensorActiveArray.height() < 2) {
+            return MeteringRectangle(0, 0, 0, 0, 0)
+        }
         val sx = normalizedX.coerceIn(0f, 1f).let { if (isFrontFacing) 1f - it else it }
         val sy = normalizedY.coerceIn(0f, 1f)
         val [sensorNormX, sensorNormY] = when (((sensorOrientationDegrees % 360) + 360) % 360) {

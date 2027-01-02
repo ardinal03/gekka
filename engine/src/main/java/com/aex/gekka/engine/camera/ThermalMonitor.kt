@@ -3,16 +3,22 @@ package com.aex.gekka.engine.camera
 import android.content.Context
 import android.os.PowerManager
 import com.aex.gekka.domain.model.ThermalLevel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Lightweight Android 12+ [PowerManager.OnThermalStatusChangedListener] wrapper exposing
  * coarse device thermal state as a `:domain` [ThermalLevel] StateFlow.
  */
-class ThermalMonitor(context: Context) {
+@Singleton
+class ThermalMonitor @Inject constructor(
+    @ApplicationContext context: Context
+) {
 
     private val powerManager: PowerManager? =
         context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager

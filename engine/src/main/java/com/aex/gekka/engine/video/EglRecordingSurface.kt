@@ -39,20 +39,27 @@ internal class EglRecordingSurface(
             val surface = runCatching {
                 EGL14.eglCreateWindowSurface(display, config, inputSurface, attribs, 0)
             }.getOrDefault(EGL14.EGL_NO_SURFACE)
-            if (surface != EGL14.EGL_NO_SURFACE) {
-                val madeCurrent = try {
-                    EGL14.eglMakeCurrent(display, surface, surface, context)
-                } finally {
-                    EGL14.eglMakeCurrent(display, prevDraw, prevRead, context)
-                }
-                if (madeCurrent) {
-                    eglDisplay = display
-                    eglSurface = surface
-                    return true
-                }
-                Timber.w("EglRecordingSurface eglMakeCurrent failed (err=0x%x)", EGL14.eglGetError())
-                EGL14.eglDestroySurface(display, surface)
+            if (surface == EGL14.EGL_NO_SURFACE) {
+                Timber.w("EglRecordingSurface eglCreateWindowSurface failed (err=0x%x)", EGL14.eglGetError())
+                continue
             }
+            var makeCurrentErr = EGL14.EGL_SUCCESS
+            val madeCurrent = try {
+                val ok = EGL14.eglMakeCurrent(display, surface, surface, context)
+                if (!ok) {
+                    makeCurrentErr = EGL14.eglGetError()
+                }
+                ok
+            } finally {
+                EGL14.eglMakeCurrent(display, prevDraw, prevRead, context)
+            }
+            if (madeCurrent) {
+                eglDisplay = display
+                eglSurface = surface
+                return true
+            }
+            Timber.w("EglRecordingSurface eglMakeCurrent failed (err=0x%x)", makeCurrentErr)
+            EGL14.eglDestroySurface(display, surface)
         }
         return false
     }
@@ -63,11 +70,16 @@ internal class EglRecordingSurface(
         val prevDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
         val prevRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
 
-        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, prevContext)) return
+        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, prevContext)) {
+            Timber.w("EglRecordingSurface render eglMakeCurrent failed (err=0x%x)", EGL14.eglGetError())
+            return
+        }
         try {
             drawBlock()
             EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, presentationTimeNs)
-            EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+            if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) {
+                Timber.w("EglRecordingSurface eglSwapBuffers failed (err=0x%x)", EGL14.eglGetError())
+            }
         } finally {
             EGL14.eglMakeCurrent(eglDisplay, prevDraw, prevRead, prevContext)
         }

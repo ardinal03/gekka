@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Serializes still JPEG and RAW Organik burst captures under a single [captureMutex].
@@ -29,6 +30,12 @@ internal class CameraCaptureCoordinator(
     defaultDispatcher: CoroutineDispatcher,
     private val host: CaptureHost
 ) {
+
+    internal class PendingJpegCapture(
+        val id: Long,
+        val deferred: CompletableDeferred<ByteArray?>,
+        @Volatile var expectedTimestampNs: Long? = null
+    )
 
     internal interface CaptureHost {
         val cameraDevice: CameraDevice?
@@ -56,9 +63,10 @@ internal class CameraCaptureCoordinator(
     private val captureMutex = Mutex()
     private val aePrecaptureTracker = AePrecaptureTracker()
     private val organicGpuProcessor = OrganicRawGpuProcessor()
+    private val nextCaptureId = AtomicLong(0L)
 
     @Volatile
-    private var pendingCapture: CompletableDeferred<ByteArray?>? = null
+    private var pendingCapture: PendingJpegCapture? = null
 
     @Volatile
     private var pendingAePrecapture: CompletableDeferred<Unit>? = null
@@ -69,8 +77,12 @@ internal class CameraCaptureCoordinator(
     private val jpegRunner = StillJpegCaptureRunner(
         host = host,
         aePrecaptureTracker = aePrecaptureTracker,
-        onPendingJpegChanged = { deferred ->
-            pendingCapture = deferred
+        nextCaptureId = { nextCaptureId.incrementAndGet() },
+        onPendingJpegChanged = { pending -> pendingCapture = pending },
+        clearPendingJpegIfSame = { pending ->
+            if (pendingCapture?.id == pending.id) {
+                pendingCapture = null
+            }
         },
         onPendingAePrecaptureChanged = { precapture -> pendingAePrecapture = precapture },
         getPendingAePrecapture = { pendingAePrecapture },
@@ -85,8 +97,13 @@ internal class CameraCaptureCoordinator(
         onActiveBurstChanged = { deferred -> pendingRawBurst = deferred }
     )
 
-    fun completePendingJpeg(bytes: ByteArray?) {
-        pendingCapture?.complete(bytes)
+    fun completePendingJpeg(bytes: ByteArray?, imageTimestampNs: Long? = null) {
+        val current = pendingCapture ?: return
+        val expectedTs = current.expectedTimestampNs
+        if (bytes != null && imageTimestampNs != null && expectedTs != null && imageTimestampNs != expectedTs) {
+            return
+        }
+        current.deferred.complete(bytes)
     }
 
     fun resetOnRelease() {
@@ -97,7 +114,7 @@ internal class CameraCaptureCoordinator(
     fun cancelPendingCaptures() {
         pendingAePrecapture?.complete(Unit)
         pendingAePrecapture = null
-        pendingCapture?.complete(null)
+        pendingCapture?.deferred?.complete(null)
         pendingCapture = null
         pendingRawBurst?.complete(null)
         pendingRawBurst = null

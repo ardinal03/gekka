@@ -15,13 +15,13 @@ internal class ViewfinderSnapshotDelegate {
     private val snapshotCapturer = PreviewSnapshotCapturer()
     private val gradedSnapshotCapturer = PreviewSnapshotCapturer()
 
-    @Volatile
-    private var pendingSnapshotEdgePx: Int = 144
-    private val pendingSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
+    private data class SnapshotRequest(
+        val edgePx: Int,
+        val onCaptured: (Bitmap?) -> Unit
+    )
 
-    @Volatile
-    private var pendingGradedSnapshotMaxEdgePx: Int = 1920
-    private val pendingGradedSnapshotCallback = AtomicReference<((Bitmap?) -> Unit)?>(null)
+    private val pendingRawRequest = AtomicReference<SnapshotRequest?>(null)
+    private val pendingGradedRequest = AtomicReference<SnapshotRequest?>(null)
 
     fun onContextLost() {
         cancelPendingSnapshots()
@@ -31,18 +31,18 @@ internal class ViewfinderSnapshotDelegate {
     }
 
     fun requestRawSnapshot(edgePx: Int, onCaptured: (Bitmap?) -> Unit) {
-        pendingSnapshotEdgePx = edgePx.coerceIn(64, 256)
-        pendingSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
+        val next = SnapshotRequest(edgePx.coerceIn(64, 256), onCaptured)
+        pendingRawRequest.getAndSet(next)?.onCaptured?.invoke(null)
     }
 
     fun requestGradedSnapshot(maxEdgePx: Int, onCaptured: (Bitmap?) -> Unit) {
-        pendingGradedSnapshotMaxEdgePx = maxEdgePx.coerceIn(480, 1920)
-        pendingGradedSnapshotCallback.getAndSet(onCaptured)?.invoke(null)
+        val next = SnapshotRequest(maxEdgePx.coerceIn(480, 1920), onCaptured)
+        pendingGradedRequest.getAndSet(next)?.onCaptured?.invoke(null)
     }
 
     fun cancelPendingSnapshots() {
-        pendingSnapshotCallback.getAndSet(null)?.invoke(null)
-        pendingGradedSnapshotCallback.getAndSet(null)?.invoke(null)
+        pendingRawRequest.getAndSet(null)?.onCaptured?.invoke(null)
+        pendingGradedRequest.getAndSet(null)?.onCaptured?.invoke(null)
     }
 
     fun blitFreezeIfAvailable(x: Int, y: Int, w: Int, h: Int): Boolean =
@@ -58,8 +58,8 @@ internal class ViewfinderSnapshotDelegate {
         glRenderer: PresetGlRenderer,
         computeMatrix: (targetW: Int, targetH: Int) -> FloatArray
     ) {
-        pendingSnapshotCallback.getAndSet(null)?.let { snapCb ->
-            val edge = pendingSnapshotEdgePx
+        pendingRawRequest.getAndSet(null)?.let { req ->
+            val edge = req.edgePx
             val texMatrix = computeMatrix(edge, edge)
             val snapshot = snapshotCapturer.captureOnGlThread(edge) { w, h ->
                 glRenderer.drawNeutralFrame(
@@ -68,11 +68,11 @@ internal class ViewfinderSnapshotDelegate {
                     viewportHeight = h
                 )
             }
-            snapCb(snapshot)
+            req.onCaptured(snapshot)
         }
 
-        pendingGradedSnapshotCallback.getAndSet(null)?.let { gradedSnapCb ->
-            val maxEdge = pendingGradedSnapshotMaxEdgePx
+        pendingGradedRequest.getAndSet(null)?.let { req ->
+            val maxEdge = req.edgePx
             val refW = (recordingW ?: baseW).coerceAtLeast(1)
             val refH = (recordingH ?: baseH).coerceAtLeast(1)
             val [snapW, snapH] = if (refH >= refW) {
@@ -97,7 +97,7 @@ internal class ViewfinderSnapshotDelegate {
                     restoreFboId = fboId
                 )
             }
-            gradedSnapCb(snapshot)
+            req.onCaptured(snapshot)
         }
     }
 

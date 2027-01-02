@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: Batch 3 (:engine) hardened: DI/R8, Camera2 HAL (CAM-01..10), GLES 3.2 + GekkaMedia3GlEffect, LiveLutVideoRecorder (GLV-01..10), 6 test suites, verify --full PASS.
 - **2027-01-02**: Hardening Batch 2 (:data 13-15 & DATA-01..07): suspend+Mutex PresetRepository, corrupt JSON quarantine, 20MB BoundedLutCache, PermissionStateDataStore, main-looper VideoTrimmer cancel & IS_PENDING cleanup.
 - **2027-01-02**: Hardening Batch 1 (:domain 04-12): SafeCatch Error safety, BackgroundDevelopQueue+Turbine, CubeLutParser DoS caps, ImmutableList/Set, repo contracts, VideoRecordingUseCases cleanup; verify.sh --full GREEN
 - **2027-01-02**: Hardening Batch 0: added wajib libs, scaffolded :baselineprofile, enabled app/domain warningsAsErrors + app lint + R8 Timber strip + wrapper sha256; verify --full PASS.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-02**: fix(engine): resolve camera2/shader/video races, leaks, JNI RuntimeException, and add unit tests; detekt + verify --full 0 warnings
 - **2027-01-02**: Audited :data: enabled explicitApi/-Werror/strict lint+detekt, split 5 large files into SRP internal collaborators, fixed FD/cancellation/LUT-delete bugs, added 3 pure-Kotlin/Turbine test suites, and synced data docs.
 - **2027-01-02**: Engine audit & hardening: SRP split 5 >400L files, strict -Werror/explicitApi/lint/detekt, fixed thread/EGL/RAW/video/shutter races, added androidx.annotation & Turbine tests
-- **2027-01-02**: Phase 5 (refactor/testing-static-analysis): migrated runBlocking->runTest+StandardTestDispatcher, added Compose/Hilt androidTest & module tests, configured Detekt+ktlint+.editorconfig+app/lint.xml.

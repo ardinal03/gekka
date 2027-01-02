@@ -52,27 +52,19 @@ internal class CameraThreadController {
 
     @AnyThread
     fun postToCamera(block: () -> Unit) {
-        val inflightRelease = synchronized(threadLock) { pendingReleaseLatch }
-        var timedOutLatch: CountDownLatch? = null
-        if (inflightRelease != null) {
-            try {
-                if (!inflightRelease.await(RELEASE_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                    Timber.w("Timed out waiting for previous CameraThread release; deferring barrier to new thread")
-                    timedOutLatch = inflightRelease
-                }
-            } catch (e: InterruptedException) {
-                Timber.d(e, "Interrupted while waiting for previous CameraThread release")
-                Thread.currentThread().interrupt()
-            }
-        }
         val handler = synchronized(threadLock) {
-            if (cameraThread == null || cameraHandler == null) {
-                val thread = HandlerThread(CAMERA_THREAD_NAME).apply { start() }
+            if (cameraThread?.isAlive != true || cameraHandler == null) {
+                val thread = HandlerThread(CAMERA_THREAD_NAME).apply {
+                    setUncaughtExceptionHandler { _, throwable ->
+                        Timber.e(throwable, "Uncaught exception on GekkaCameraThread")
+                    }
+                    start()
+                }
                 val h = Handler(thread.looper)
                 cameraThread = thread
                 cameraHandler = h
                 cameraExecutor = Executor { runnable -> h.post(runnable) }
-                val barrier = timedOutLatch
+                val barrier = pendingReleaseLatch
                 if (barrier != null) {
                     h.post {
                         try {
@@ -91,7 +83,9 @@ internal class CameraThreadController {
 
     @AnyThread
     fun postIfAlive(block: () -> Unit): Boolean {
-        val handler = synchronized(threadLock) { cameraHandler } ?: return false
+        val handler = synchronized(threadLock) {
+            if (cameraThread?.isAlive == true) cameraHandler else null
+        } ?: return false
         return handler.post(block)
     }
 
@@ -138,8 +132,7 @@ internal class CameraThreadController {
     }
 
     private companion object {
-        const val CAMERA_THREAD_NAME = "GekkaCameraThread"
-        const val RELEASE_WAIT_TIMEOUT_MS = 500L
+    private const val CAMERA_THREAD_NAME = "GekkaCameraThread"
         const val EXTENDED_RELEASE_WAIT_TIMEOUT_MS = 3_000L
     }
 }

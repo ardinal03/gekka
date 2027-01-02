@@ -42,7 +42,9 @@ internal class OrganicRawGpuProcessor {
         require(frames.isNotEmpty()) { "At least one RAW frame is required." }
         val width = frames.first().width
         val height = frames.first().height
-        require(width > 0 && height > 0) { "Invalid RAW frame dimensions: ${width}x${height}." }
+        require(width >= 6 && height >= 6) { "RAW frame dimensions too small for 5x5 demosaic: ${width}x${height}." }
+        val totalBytesLong = width.toLong() * height.toLong() * 4L
+        require(totalBytesLong <= Int.MAX_VALUE) { "RAW frame buffer size overflow: ${width}x${height}." }
         val minBytes = width * height * 2
         frames.forEachIndexed { index, frame ->
             require(frame.width == width && frame.height == height) {
@@ -54,6 +56,10 @@ internal class OrganicRawGpuProcessor {
         }
 
         val display = HeadlessEglDisplay.acquireInitializedDisplay()
+        val prevDisplay = EGL14.eglGetCurrentDisplay()
+        val prevDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
+        val prevRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
+        val prevContext = EGL14.eglGetCurrentContext()
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -118,11 +124,16 @@ internal class OrganicRawGpuProcessor {
             uploadRaw16Ui(refRawTex, width, height, frames[0].buffer)
             checkGlError("uploadRaw16Ui(ref)")
 
+            val floatFormat = resolveFloatInternalFormat()
             // Prepare float Bayer texture (either merged or direct normalized from frame 0)
-            allocateR32fTex(accumTex, width, height)
-            checkGlError("allocateR32fTex(accum)")
+            allocateFloatTex(accumTex, width, height, floatFormat)
+            checkGlError("allocateFloatTex(accum)")
             val normalizerScale: Float
-            if (frames.size == 1) {
+            val canMerge = frames.size > 1 && canRenderToFloatFbo(fboIds[0], accumTex, width, height)
+            if (!canMerge) {
+                if (frames.size > 1) {
+                    Timber.w("Float FBO incomplete on device; falling back to single-frame RAW develop")
+                }
                 // Upload single frame directly as normalized R16F/R32F via float buffer
                 val floatBuf = raw16ToFloatBuffer(frames[0].buffer, width * height, metadata.whiteLevel)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, accumTex)
@@ -135,7 +146,7 @@ internal class OrganicRawGpuProcessor {
                 GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES30.GL_RED, GLES30.GL_FLOAT, initBuf)
 
                 val pingTex = candRawTex // reuse for cand upload; ping-pong via devTex
-                allocateR32fTex(devTex, width, height)
+                allocateFloatTex(devTex, width, height, floatFormat)
                 var srcAccum = accumTex
                 var dstAccum = devTex
                 for (i in 1 until frames.size) {
@@ -157,11 +168,12 @@ internal class OrganicRawGpuProcessor {
                     dstAccum = tmp
                 }
                 if (srcAccum != accumTex) {
-                    // Copy back or just use srcAccum as input; easier: ensure accumTex holds result
                     GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, fboIds[0])
                     GLES30.glFramebufferTexture2D(GLES30.GL_READ_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, srcAccum, 0)
                     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, accumTex)
                     GLES30.glCopyTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
+                    GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 0)
+                    GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
                 }
                 normalizerScale = metadata.whiteLevel / frames.size.toFloat()
             }
@@ -225,7 +237,11 @@ internal class OrganicRawGpuProcessor {
                 if (denoiseProg != 0) GLES30.glDeleteProgram(denoiseProg)
                 GLES30.glDeleteTextures(texIds.size, texIds, 0)
                 GLES30.glDeleteFramebuffers(fboIds.size, fboIds, 0)
-                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                if (prevContext != EGL14.EGL_NO_CONTEXT && prevDisplay != EGL14.EGL_NO_DISPLAY) {
+                    EGL14.eglMakeCurrent(prevDisplay, prevDraw, prevRead, prevContext)
+                } else {
+                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                }
             }
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
@@ -281,13 +297,26 @@ internal class OrganicRawGpuProcessor {
         }
     }
 
-    private fun allocateR32fTex(texId: Int, w: Int, h: Int) {
+    private fun resolveFloatInternalFormat(): Int {
+        val exts = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+        return if ("GL_EXT_color_buffer_float" in exts) GLES30.GL_R32F else GLES30.GL_R16F
+    }
+
+    private fun canRenderToFloatFbo(fboId: Int, texId: Int, w: Int, h: Int): Boolean {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texId, 0)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        return status == GLES30.GL_FRAMEBUFFER_COMPLETE && w > 0 && h > 0
+    }
+
+    private fun allocateFloatTex(texId: Int, w: Int, h: Int, internalFormat: Int) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, w, h, 0, GLES30.GL_RED, GLES30.GL_FLOAT, null)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, internalFormat, w, h, 0, GLES30.GL_RED, GLES30.GL_FLOAT, null)
     }
 
     private fun allocateRgba8Tex(texId: Int, w: Int, h: Int) {
@@ -344,7 +373,11 @@ internal class OrganicRawGpuProcessor {
             throw err
         }
         val prog = GLES30.glCreateProgram()
-        check(prog != 0) { "glCreateProgram failed." }
+        if (prog == 0) {
+            GLES30.glDeleteShader(vs)
+            GLES30.glDeleteShader(fs)
+            error("glCreateProgram failed.")
+        }
         GLES30.glAttachShader(prog, vs)
         GLES30.glAttachShader(prog, fs)
         GLES30.glLinkProgram(prog)

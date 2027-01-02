@@ -15,15 +15,19 @@ import androidx.annotation.GuardedBy
 import androidx.core.graphics.createBitmap
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.preset.CubeLutData
+import timber.log.Timber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Headless EGL14 offscreen OpenGL ES 3.2 processor for still photos and Gallery Re-Preset Editor.
  * Uses a tiny `1x1` pbuffer + full-resolution FBO (`GL_FRAMEBUFFER`) color attachment so high-MP
  * S25 Ultra photos work up to `GL_MAX_TEXTURE_SIZE` without hitting driver `EGL_MAX_PBUFFER` limits.
  */
-class OffscreenBitmapProcessor {
+@Singleton
+class OffscreenBitmapProcessor @Inject constructor() {
 
     @GuardedBy("renderLock")
     private val renderLock = Any()
@@ -45,8 +49,15 @@ class OffscreenBitmapProcessor {
         val uploadBitmap = tempSoftwareCopy ?: source
         val width = uploadBitmap.width.coerceAtLeast(1)
         val height = uploadBitmap.height.coerceAtLeast(1)
+        require(width.toLong() * height.toLong() * 4L <= Int.MAX_VALUE) {
+            "Bitmap dimensions ${width}x${height} overflow 32-bit pixel buffer."
+        }
 
         val display = HeadlessEglDisplay.acquireInitializedDisplay()
+        val prevDisplay = EGL14.eglGetCurrentDisplay()
+        val prevDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
+        val prevRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
+        val prevContext = EGL14.eglGetCurrentContext()
 
         var context: EGLContext = EGL14.EGL_NO_CONTEXT
         var surface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -153,6 +164,9 @@ class OffscreenBitmapProcessor {
 
             if (lutData != null) {
                 lutTexId = LutTextureLoader.upload3dLut(lutData)
+                if (lutTexId == 0) {
+                    Timber.w("OffscreenBitmapProcessor failed to upload 3D LUT texture")
+                }
             }
 
             val identity = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
@@ -208,7 +222,11 @@ class OffscreenBitmapProcessor {
                 if (fboTexId != 0) GLES30.glDeleteTextures(1, intArrayOf(fboTexId), 0)
                 halationPass.release()
                 program.release()
-                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                if (prevContext != EGL14.EGL_NO_CONTEXT && prevDisplay != EGL14.EGL_NO_DISPLAY) {
+                    EGL14.eglMakeCurrent(prevDisplay, prevDraw, prevRead, prevContext)
+                } else {
+                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                }
             }
             if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)

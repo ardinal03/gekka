@@ -9,6 +9,7 @@ import android.media.MediaActionSound
 import android.media.SoundPool
 import android.os.Build
 import androidx.annotation.GuardedBy
+import dagger.hilt.android.qualifiers.ApplicationContext
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -18,6 +19,8 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Reliable, ringer-aware & region-compliant shutter / video audio cue controller (`v3.6-A`).
@@ -33,7 +36,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Regions with mandatory shutter audio (`MediaActionSound.mustPlayShutterSound()` on API 33+)
  *   always use the legally required [MediaActionSound.SHUTTER_CLICK].
  */
-class GekkaShutterSound(context: Context) {
+@Singleton
+class GekkaShutterSound @Inject constructor(
+    @ApplicationContext context: Context
+) {
 
     private val appContext = context.applicationContext
     private val audioManager =
@@ -47,6 +53,12 @@ class GekkaShutterSound(context: Context) {
             Thread(runnable, "gekka-shutter-cleanup").apply { isDaemon = true }
         }
 
+    private class TrackHandle(
+        val track: AudioTrack,
+        val lock: Any = Any(),
+        @Volatile var released: Boolean = false
+    )
+
     @GuardedBy("soundLock")
     private var actionSound: MediaActionSound? = null
     @GuardedBy("soundLock")
@@ -54,7 +66,7 @@ class GekkaShutterSound(context: Context) {
     @GuardedBy("soundLock")
     private var loadedSoundId: Int = 0
     @GuardedBy("soundLock")
-    private val activeStreamTracks = mutableSetOf<AudioTrack>()
+    private val activeStreamTracks = mutableSetOf<TrackHandle>()
     @Volatile
     private var isSoundPoolReady: Boolean = false
     private val released = AtomicBoolean(false)
@@ -89,6 +101,7 @@ class GekkaShutterSound(context: Context) {
 
     fun release() {
         if (!released.compareAndSet(false, true)) return
+        val handlesToRelease: List<TrackHandle>
         synchronized(soundLock) {
             try {
                 actionSound?.release()
@@ -104,34 +117,31 @@ class GekkaShutterSound(context: Context) {
             soundPool = null
             loadedSoundId = 0
             isSoundPoolReady = false
-            activeStreamTracks.forEach { track ->
-                try {
-                    track.stop()
-                } catch (e: IllegalStateException) {
-                    Timber.d(e, "Best-effort AudioTrack stop on release")
-                }
-                try {
-                    track.release()
-                } catch (e: IllegalStateException) {
-                    Timber.d(e, "Best-effort AudioTrack release on release")
-                }
-            }
+            handlesToRelease = activeStreamTracks.toList()
             activeStreamTracks.clear()
         }
+        handlesToRelease.forEach { safeReleaseHandle(it) }
         audioExecutor.shutdown()
-        cleanupScheduler.shutdown()
+        cleanupScheduler.shutdownNow()
     }
 
     private fun preloadCrispShutterLocked() {
         if (released.get()) return
+        val wavFile = try {
+            val file = File(appContext.cacheDir, SHUTTER_WAV_CACHE_FILE)
+            val wavBytes = GekkaShutterPcmSynthesizer.encodeWavBytes(cachedPcm)
+            if (!file.exists() || file.length() != wavBytes.size.toLong()) {
+                file.writeBytes(wavBytes)
+            }
+            file
+        } catch (e: IOException) {
+            Timber.d(e, "SoundPool WAV cache write failed; fallback streams PCM directly")
+            return
+        }
+        if (released.get()) return
         synchronized(soundLock) {
             if (released.get() || soundPool != null) return
             try {
-                val wavFile = File(appContext.cacheDir, SHUTTER_WAV_CACHE_FILE)
-                val wavBytes = GekkaShutterPcmSynthesizer.encodeWavBytes(cachedPcm)
-                if (!wavFile.exists() || wavFile.length() != wavBytes.size.toLong()) {
-                    wavFile.writeBytes(wavBytes)
-                }
                 val attrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -149,8 +159,6 @@ class GekkaShutterSound(context: Context) {
                 }
                 soundPool = pool
                 loadedSoundId = pool.load(wavFile.absolutePath, 1)
-            } catch (e: IOException) {
-                Timber.d(e, "SoundPool WAV cache write failed; fallback streams PCM directly")
             } catch (e: IllegalStateException) {
                 Timber.d(e, "SoundPool preload failed; fallback streams PCM directly")
             } catch (e: IllegalArgumentException) {
@@ -191,7 +199,7 @@ class GekkaShutterSound(context: Context) {
 
     private fun playStreamedPcm(usage: Int) {
         if (released.get()) return
-        var track: AudioTrack? = null
+        var handle: TrackHandle? = null
         try {
             val pcm = cachedPcm
             val pcmBytes = pcm.size * Short.SIZE_BYTES
@@ -213,34 +221,37 @@ class GekkaShutterSound(context: Context) {
             val created = AudioTrack.Builder()
                 .setAudioAttributes(attrs)
                 .setAudioFormat(format)
-                .setTransferMode(AudioTrack.MODE_STREAM)
+                .setTransferMode(AudioTrack.MODE_STATIC)
                 .setBufferSizeInBytes(bufferBytes)
                 .build()
-            track = created
             if (created.state != AudioTrack.STATE_INITIALIZED || released.get()) {
-                try {
-                    created.release()
-                } catch (e: IllegalStateException) {
-                    Timber.d(e, "Best-effort uninitialized AudioTrack release")
-                }
+                safeReleaseTrack(created)
                 return
             }
+            val createdHandle = TrackHandle(created)
+            handle = createdHandle
             synchronized(soundLock) {
                 if (released.get()) {
-                    created.release()
+                    safeReleaseTrack(created)
                     return
                 }
-                activeStreamTracks.add(created)
+                activeStreamTracks.add(createdHandle)
             }
-            created.play()
-            created.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+            synchronized(createdHandle.lock) {
+                if (createdHandle.released || released.get()) {
+                    releaseStreamTrack(createdHandle)
+                    return
+                }
+                created.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
+                created.play()
+            }
             val drainDelayMs = GekkaShutterPcmSynthesizer.DURATION_MS.toLong() + 20L
             var scheduled = false
             synchronized(soundLock) {
                 if (!released.get() && !cleanupScheduler.isShutdown) {
                     try {
                         cleanupScheduler.schedule({
-                            releaseStreamTrack(created)
+                            releaseStreamTrack(createdHandle)
                         }, drainDelayMs, TimeUnit.MILLISECONDS)
                         scheduled = true
                     } catch (e: RejectedExecutionException) {
@@ -249,22 +260,37 @@ class GekkaShutterSound(context: Context) {
                 }
             }
             if (!scheduled) {
-                releaseStreamTrack(created)
+                releaseStreamTrack(createdHandle)
             }
         } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort shutter sound playback")
-            track?.let { releaseStreamTrack(it) }
+            handle?.let { releaseStreamTrack(it) }
         } catch (e: IllegalArgumentException) {
             Timber.d(e, "Best-effort shutter sound playback")
-            track?.let { releaseStreamTrack(it) }
+            handle?.let { releaseStreamTrack(it) }
+        } catch (e: UnsupportedOperationException) {
+            Timber.d(e, "AudioTrack unsupported for shutter sound playback")
+            handle?.let { releaseStreamTrack(it) }
         }
     }
 
-    private fun releaseStreamTrack(track: AudioTrack) {
+    private fun releaseStreamTrack(handle: TrackHandle) {
         val removed = synchronized(soundLock) {
-            activeStreamTracks.remove(track)
+            activeStreamTracks.remove(handle)
         }
         if (!removed) return
+        safeReleaseHandle(handle)
+    }
+
+    private fun safeReleaseHandle(handle: TrackHandle) {
+        synchronized(handle.lock) {
+            if (handle.released) return
+            handle.released = true
+            safeReleaseTrack(handle.track)
+        }
+    }
+
+    private fun safeReleaseTrack(track: AudioTrack) {
         try {
             track.stop()
         } catch (e: IllegalStateException) {

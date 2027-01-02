@@ -111,17 +111,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
 
     fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
         if (widthPx <= 0 || heightPx <= 0) return
-        if (renderer.frameLeftPx == leftPx &&
-            renderer.frameTopPx == topPx &&
-            renderer.frameWidthPx == widthPx &&
-            renderer.frameHeightPx == heightPx
-        ) {
-            return
-        }
-        renderer.frameLeftPx = leftPx
-        renderer.frameTopPx = topPx
-        renderer.frameWidthPx = widthPx
-        renderer.frameHeightPx = heightPx
+        if (!renderer.updateFramingRect(leftPx, topPx, widthPx, heightPx)) return
         if (!lifecycleHelper.isResumeWarmupActive) {
             requestRender()
         }
@@ -151,9 +141,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         requestRender()
     }
 
-    internal fun setRecordingPaused(paused: Boolean) {
+    internal fun setRecordingPaused(paused: Boolean): Boolean =
         lifecycleHelper.setRecordingPausedBlocking(paused)
-    }
 
     fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
         lifecycleHelper.updateGradeAndLut(grade, lutData)
@@ -174,9 +163,8 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         orientationHint: Int = 0
     ): Boolean = lifecycleHelper.attachRecordingSurfaceBlocking(surface, width, height, orientationHint)
 
-    internal fun detachRecordingSurfaceBlocking() {
+    internal fun detachRecordingSurfaceBlocking(): Boolean =
         lifecycleHelper.detachRecordingSurfaceBlocking()
-    }
 
     fun onHostStart() {
         lifecycleHelper.onHostStart()

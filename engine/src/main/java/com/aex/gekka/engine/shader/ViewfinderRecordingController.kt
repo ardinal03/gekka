@@ -114,7 +114,8 @@ internal class ViewfinderRecordingController {
                 grade = baseGrade,
                 viewportWidth = rec.width,
                 viewportHeight = rec.height,
-                timeSec = elapsedSec
+                timeSec = elapsedSec,
+                useRecordingHalationPass = true
             )
         }
     }

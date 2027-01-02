@@ -76,6 +76,7 @@ internal class CameraSessionController(
         private set
     var activeCameraId: String? = null
         private set
+    @Volatile
     var activeCharacteristics: CameraCharacteristics? = null
         private set
 
@@ -91,6 +92,9 @@ internal class CameraSessionController(
     private var sessionGeneration: Long = 0L
     private var configuringExtension: ExtensionMode? = null
     private var streamsBuiltForExtension: ExtensionMode = ExtensionMode.AUTO
+    private var streamsBuiltForRaw: Boolean = false
+    private var previewSurfaceBoundTexture: SurfaceTexture? = null
+    private var transientRetryCount: Int = 0
     private var pendingReconfigureAfterClose: Boolean = false
     private var pendingCameraReopenAfterClose: Boolean = false
     private var lastAppliedRequestConfig: RequestConfigSnapshot? = null
@@ -120,14 +124,11 @@ internal class CameraSessionController(
         if (isSurfaceAttached && sameTexture && sameSize && isOpeningOrOpen) {
             return
         }
-        if (!sameTexture) {
-            previewSurface?.release()
-            previewSurface = null
-        }
         previewSurfaceTexture = surfaceTexture
         previewWidth = w
         previewHeight = h
         isSurfaceAttached = true
+        transientRetryCount = 0
         openOrReconfigureLocked(forceSurfaceRebuild = !sameTexture || !sameSize)
     }
 
@@ -142,6 +143,7 @@ internal class CameraSessionController(
         closeSessionAndDeviceLocked()
         previewSurface?.release()
         previewSurface = null
+        previewSurfaceBoundTexture = null
         previewSurfaceTexture = null
         onSessionStateChanged(CameraSessionState.Idle)
     }
@@ -150,12 +152,15 @@ internal class CameraSessionController(
         isSurfaceAttached = false
         openGeneration++
         sessionGeneration++
+        transientRetryCount = 0
         afMeteringController.resetOnRelease()
         closeSessionAndDeviceLocked()
         previewSurface?.release()
         previewSurface = null
+        previewSurfaceBoundTexture = null
         previewSurfaceTexture = null
         streamsBuiltForExtension = ExtensionMode.AUTO
+        streamsBuiltForRaw = false
         settings.resetOnRelease()
         captureCoordinator.resetOnRelease()
         onSessionStateChanged(CameraSessionState.Idle)
@@ -181,6 +186,10 @@ internal class CameraSessionController(
         val existingDevice = cameraDevice
         if (existingDevice != null && activeCameraId == targetCameraId) {
             if (forceSurfaceRebuild) {
+                if (extensionSession != null || isClosingExtensionSession) {
+                    beginExtensionCloseForTransitionLocked(reopenCamera = false)
+                    return
+                }
                 closeSessionsOnlyLocked()
                 rebuildStreamsForCurrentConfigLocked()
             }
@@ -210,6 +219,7 @@ internal class CameraSessionController(
                             safeClose { camera.close() }
                             return
                         }
+                        transientRetryCount = 0
                         cameraDevice = camera
                         val desiredExt = settings.effectiveSessionExtension()
                         val extConst = mapExtensionConstant(desiredExt)
@@ -220,7 +230,8 @@ internal class CameraSessionController(
                         } else {
                             ExtensionMode.AUTO
                         }
-                        if (streamsBuiltForExtension != expectedStreamExt) {
+                        val expectedRaw = shouldAttachRawFor(expectedStreamExt)
+                        if (streamsBuiltForExtension != expectedStreamExt || streamsBuiltForRaw != expectedRaw) {
                             rebuildStreamsForCurrentConfigLocked()
                         }
                         configureCaptureSessionLocked(camera)
@@ -246,7 +257,22 @@ internal class CameraSessionController(
                             if (wasNullDevice) {
                                 safeClose { camera.close() }
                             }
-                            onSessionStateChanged(CameraSessionState.Error("Camera2 error ($error)"))
+                            val isTransient = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE ||
+                                error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE
+                            if (isTransient && isSurfaceAttached && transientRetryCount < MAX_TRANSIENT_RETRIES) {
+                                transientRetryCount++
+                                onSessionStateChanged(CameraSessionState.Opening)
+                                localHandler.postDelayed(
+                                    {
+                                        if (isSurfaceAttached && cameraDevice == null) {
+                                            openOrReconfigureLocked(forceSurfaceRebuild = false)
+                                        }
+                                    },
+                                    TRANSIENT_RETRY_DELAY_MS
+                                )
+                            } else {
+                                onSessionStateChanged(CameraSessionState.Error("Camera2 error ($error)"))
+                            }
                         } else {
                             safeClose { camera.close() }
                         }
@@ -255,9 +281,10 @@ internal class CameraSessionController(
                 localHandler
             )
         }.onFailure { err ->
+            Timber.w(err, "Failed to open camera device")
             closeSessionAndDeviceLocked()
             activeCameraId = null
-            onSessionStateChanged(CameraSessionState.Error(err.message ?: "Camera permission or open error"))
+            onSessionStateChanged(CameraSessionState.Error("Camera unavailable or permission denied."))
         }
     }
 
@@ -319,17 +346,31 @@ internal class CameraSessionController(
         }
 
         val previewSize = CameraSizeSelector.choosePreviewSize(chars, previewWidth, previewHeight, extPreviewSizes)
-        st.setDefaultBufferSize(previewSize.width, previewSize.height)
-        val swapped = characteristicsSnapshot.sensorOrientationDegrees == 90 ||
-            characteristicsSnapshot.sensorOrientationDegrees == 270
-        val uprightW = if (swapped) previewSize.height else previewSize.width
-        val uprightH = if (swapped) previewSize.width else previewSize.height
-        uprightPreviewWidth = uprightW.coerceAtLeast(1)
-        uprightPreviewHeight = uprightH.coerceAtLeast(1)
-        onPreviewBufferConfigured(uprightW, uprightH, settings.activeLens == LensType.FRONT)
-        if (previewSurface == null || previewSurface?.isValid != true) {
-            previewSurface?.release()
-            previewSurface = Surface(st)
+        try {
+            st.setDefaultBufferSize(previewSize.width, previewSize.height)
+            val swapped = characteristicsSnapshot.sensorOrientationDegrees == 90 ||
+                characteristicsSnapshot.sensorOrientationDegrees == 270
+            val uprightW = if (swapped) previewSize.height else previewSize.width
+            val uprightH = if (swapped) previewSize.width else previewSize.height
+            uprightPreviewWidth = uprightW.coerceAtLeast(1)
+            uprightPreviewHeight = uprightH.coerceAtLeast(1)
+            onPreviewBufferConfigured(uprightW, uprightH, settings.activeLens == LensType.FRONT)
+            if (previewSurface == null ||
+                previewSurface?.isValid != true ||
+                previewSurfaceBoundTexture !== st
+            ) {
+                previewSurface?.release()
+                previewSurface = Surface(st)
+                previewSurfaceBoundTexture = st
+            }
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Preview SurfaceTexture released during stream rebuild")
+            onSessionStateChanged(CameraSessionState.Error("Preview surface unavailable."))
+            return
+        } catch (e: Surface.OutOfResourcesException) {
+            Timber.w(e, "Out of resources creating preview Surface")
+            onSessionStateChanged(CameraSessionState.Error("Preview surface unavailable."))
+            return
         }
 
         val captureSize = CameraSizeSelector.chooseStillCaptureSize(chars, extStillSizes)
@@ -343,17 +384,27 @@ internal class CameraSessionController(
             MAX_STILL_IMAGES
         ).apply {
             setOnImageAvailableListener({ reader ->
-                val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+                val image = try {
+                    reader.acquireLatestImage()
+                } catch (e: IllegalStateException) {
+                    Timber.w(e, "Failed to acquire JPEG image from ImageReader")
+                    captureCoordinator.completePendingJpeg(null)
+                    null
+                } ?: return@setOnImageAvailableListener
                 try {
+                    val timestampNs = image.timestamp
                     val buffer = image.planes[0].buffer
                     val bytes = ByteArray(buffer.remaining())
                     buffer.get(bytes)
-                    captureCoordinator.completePendingJpeg(bytes)
+                    captureCoordinator.completePendingJpeg(bytes, timestampNs)
                 } catch (e: IllegalStateException) {
                     Timber.w(e, "Failed to read captured JPEG image bytes")
                     captureCoordinator.completePendingJpeg(null)
                 } catch (e: java.nio.BufferUnderflowException) {
                     Timber.w(e, "Failed to read captured JPEG image bytes")
+                    captureCoordinator.completePendingJpeg(null)
+                } catch (oom: OutOfMemoryError) {
+                    Timber.e(oom, "OOM allocating captured JPEG byte array")
                     captureCoordinator.completePendingJpeg(null)
                 } finally {
                     image.close()
@@ -364,11 +415,8 @@ internal class CameraSessionController(
         safeClose { rawImageReader?.setOnImageAvailableListener(null, null) }
         safeClose { rawImageReader?.close() }
         rawImageReader = null
-        val shouldAttachRaw = settings.organicRawEnabled &&
-            getCapabilities().supportsRawSensor &&
-            !settings.isVideoMode &&
-            settings.activeLens != LensType.FRONT &&
-            desiredExt == ExtensionMode.AUTO
+        val shouldAttachRaw = shouldAttachRawFor(desiredExt)
+        streamsBuiltForRaw = shouldAttachRaw
         if (shouldAttachRaw) {
             val rawSize = CameraSizeSelector.chooseRawCaptureSize(chars)
             if (rawSize != null) {
@@ -590,7 +638,7 @@ internal class CameraSessionController(
             )
         } catch (err: CameraAccessException) {
             Timber.w(err, "CameraAccessException starting repeating request")
-            onSessionStateChanged(CameraSessionState.Error(err.message ?: "Camera access error."))
+            onSessionStateChanged(CameraSessionState.Error("Camera access error."))
         } catch (e: IllegalStateException) {
             Timber.d(e, "Session closed mid-reconfigure; next openOrReconfigureLocked recovers")
         } catch (e: IllegalArgumentException) {
@@ -599,6 +647,7 @@ internal class CameraSessionController(
     }
 
     fun beginExtensionCloseForTransitionLocked(reopenCamera: Boolean) {
+        captureCoordinator.cancelPendingCaptures()
         val oldExt = extensionSession
         val handler = threadController.currentHandler
         handler?.removeCallbacks(deferredExtRepeatingRunnable)
@@ -644,6 +693,7 @@ internal class CameraSessionController(
     }
 
     fun closeSessionsOnlyLocked() {
+        captureCoordinator.cancelPendingCaptures()
         val handler = threadController.currentHandler
         handler?.removeCallbacks(deferredExtRepeatingRunnable)
         handler?.removeCallbacks(extCloseWatchdogRunnable)
@@ -701,9 +751,18 @@ internal class CameraSessionController(
             extension in cameraManager.getCameraExtensionCharacteristics(cameraId).supportedExtensions
         }.getOrDefault(false)
 
+    private fun shouldAttachRawFor(desiredExt: ExtensionMode): Boolean =
+        settings.organicRawEnabled &&
+            getCapabilities().supportsRawSensor &&
+            !settings.isVideoMode &&
+            settings.activeLens != LensType.FRONT &&
+            desiredExt == ExtensionMode.AUTO
+
     private companion object {
         const val EXT_CLOSE_WATCHDOG_MS = 650L
         const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
+        const val TRANSIENT_RETRY_DELAY_MS = 350L
+        const val MAX_TRANSIENT_RETRIES = 1
         const val MAX_STILL_IMAGES = 2
         const val MAX_RAW_IMAGES = 6
     }

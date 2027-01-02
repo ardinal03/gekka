@@ -63,6 +63,7 @@ internal class PreviewSnapshotCapturer {
         val rowBytes = w * 4
         val totalBytes = rowBytes * h
         return try {
+            GLES30.glGetError()
             val rawBuffer = ByteBuffer.allocateDirect(totalBytes).order(ByteOrder.nativeOrder())
             GLES30.glReadPixels(
                 0,
@@ -74,7 +75,6 @@ internal class PreviewSnapshotCapturer {
                 rawBuffer
             )
             val glErr = GLES30.glGetError()
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
             if (glErr != GLES30.GL_NO_ERROR) {
                 Timber.w("PreviewSnapshotCapturer glReadPixels error 0x%x (%dx%d)", glErr, w, h)
                 return null
@@ -105,17 +105,16 @@ internal class PreviewSnapshotCapturer {
                 bmp.copyPixelsFromBuffer(ByteBuffer.wrap(pixels))
             }
         } catch (oom: OutOfMemoryError) {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
             Timber.w(oom, "OOM allocating preview snapshot bitmap (%dx%d)", w, h)
             null
         } catch (err: IllegalStateException) {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
             Timber.w(err, "Failed to capture preview snapshot bitmap (%dx%d)", w, h)
             null
         } catch (err: IllegalArgumentException) {
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
             Timber.w(err, "Failed to capture preview snapshot bitmap (%dx%d)", w, h)
             null
+        } finally {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prevFbo[0])
         }
     }
 
@@ -150,7 +149,7 @@ internal class PreviewSnapshotCapturer {
         GLES30.glTexImage2D(
             GLES30.GL_TEXTURE_2D,
             0,
-            GLES30.GL_RGBA,
+            GLES30.GL_RGBA8,
             w,
             h,
             0,

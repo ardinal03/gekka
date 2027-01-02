@@ -53,7 +53,8 @@ internal object OrganicRawShaders {
             }
             float meanDiff = sad / 9.0;
             float threshold = 0.035 + 0.12 * refCenter;
-            float ghostWeight = exp(-pow(meanDiff / max(threshold, 0.01), 2.0));
+            float diffRatio = meanDiff / max(threshold, 0.01);
+            float ghostWeight = exp(-(diffRatio * diffRatio));
 
             float prevAccum = texelFetch(uAccumTex, px, 0).r;
             float nextSum = prevAccum + mix(refCenter, candCenter, ghostWeight);
@@ -86,7 +87,7 @@ internal object OrganicRawShaders {
             } else if (uCfaPattern == 1) { // GRBG
                 return my == 0 ? (mx == 0 ? 1 : 0) : (mx == 0 ? 3 : 2);
             } else if (uCfaPattern == 2) { // GBRG
-                return my == 0 ? (mx == 0 ? 2 : 3) : (mx == 0 ? 1 : 0);
+                return my == 0 ? (mx == 0 ? 2 : 3) : (mx == 0 ? 0 : 1);
             } else { // BGGR
                 return my == 0 ? (mx == 0 ? 3 : 2) : (mx == 0 ? 1 : 0);
             }
@@ -95,9 +96,11 @@ internal object OrganicRawShaders {
         float fetchRaw(ivec2 p, vec4 lsc) {
             ivec2 clamped = clamp(p, ivec2(0), uTexSize - ivec2(1));
             float rawVal = texelFetch(uBayerTex, clamped, 0).r * uNormalizerScale;
+            int blIdx = (clamped.x & 1) + 2 * (clamped.y & 1);
+            float black = (blIdx == 0) ? uBlackLevel.r : ((blIdx == 1) ? uBlackLevel.g : ((blIdx == 2) ? uBlackLevel.b : uBlackLevel.a));
             int c = cfaColorAt(clamped);
-            float black = (c == 0) ? uBlackLevel.r : ((c == 1) ? uBlackLevel.g : ((c == 2) ? uBlackLevel.b : uBlackLevel.a));
-            float gain = (c == 0) ? lsc.r : ((c == 1) ? lsc.g : ((c == 2) ? lsc.b : lsc.a));
+            float greenLsc = ((clamped.y & 1) == 0) ? lsc.g : lsc.b;
+            float gain = (c == 0) ? lsc.r : ((c == 3) ? lsc.a : greenLsc);
             float norm = max(rawVal - black, 0.0) / max(uWhiteLevel - black, 1.0);
             return clamp(norm * gain, 0.0, 1.0);
         }

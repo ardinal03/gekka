@@ -4,6 +4,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import com.aex.gekka.domain.model.GekkaConstants.ShaderUniforms
 import com.aex.gekka.domain.model.ResolvedShaderGrade
+import timber.log.Timber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -157,7 +158,7 @@ internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
     ) {
         if (programId == 0) return
 
-        GLES30.glViewport(viewportX, viewportY, viewportWidth, viewportHeight)
+        GLES30.glViewport(viewportX, viewportY, viewportWidth.coerceAtLeast(1), viewportHeight.coerceAtLeast(1))
         GLES30.glUseProgram(programId)
 
         GLES30.glUniformMatrix4fv(uTexMatrixLoc, 1, false, texMatrix, 0)
@@ -263,6 +264,7 @@ internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(texTarget, 0)
+        GLES30.glUseProgram(0)
     }
 
     fun release() {
@@ -284,7 +286,10 @@ internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         val texId = ids[0]
-        if (texId == 0) return 0
+        if (texId == 0) {
+            Timber.w("GekkaShaderProgram failed to allocate dummy 2D texture")
+            return 0
+        }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
@@ -313,7 +318,10 @@ internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         val texId = ids[0]
-        if (texId == 0) return 0
+        if (texId == 0) {
+            Timber.w("GekkaShaderProgram failed to allocate dummy 3D texture")
+            return 0
+        }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, texId)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)

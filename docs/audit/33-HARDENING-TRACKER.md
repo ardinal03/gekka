@@ -16,10 +16,10 @@
 | **2** | `13` | [13-data-di.md](./13-data-di.md) | 0 | 2 | 1 | 1 | 4 | Batch 2 — Done |
 | **2** | `14` | [14-data-local.md](./14-data-local.md) | 1 | 6 | 5 | 2 | 14 | Batch 2 — Done |
 | **2** | `15` | [15-data-media.md](./15-data-media.md) | 0 | 2 | 8 | 3 | 13 | Batch 2 — Done |
-| **3** | `16` | [16-engine-di.md](./16-engine-di.md) | 0 | 1 | 2 | 1 | 4 | Batch 3 — Pending |
-| **3** | `17` | [17-engine-camera.md](./17-engine-camera.md) | 0 | 5 | 10 | 3 | 18 | Batch 3 — Pending |
-| **3** | `18` | [18-engine-shader.md](./18-engine-shader.md) | 0 | 3 | 8 | 5 | 16 | Batch 3 — Pending |
-| **3** | `19` | [19-engine-video.md](./19-engine-video.md) | 0 | 3 | 6 | 5 | 14 | Batch 3 — Pending |
+| **3** | `16` | [16-engine-di.md](./16-engine-di.md) | 0 | 1 | 2 | 1 | 4 | Batch 3 — Done |
+| **3** | `17` | [17-engine-camera.md](./17-engine-camera.md) | 0 | 5 | 10 | 3 | 18 | Batch 3 — Done |
+| **3** | `18` | [18-engine-shader.md](./18-engine-shader.md) | 0 | 3 | 8 | 5 | 16 | Batch 3 — Done |
+| **3** | `19` | [19-engine-video.md](./19-engine-video.md) | 0 | 3 | 6 | 5 | 14 | Batch 3 — Done |
 | **4** | `20` | [20-app-entry.md](./20-app-entry.md) | 0 | 2 | 4 | 1 | 7 | Batch 4 — Pending |
 | **4** | `21` | [21-app-di.md](./21-app-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 4 — Pending |
 | **4** | `22` | [22-app-ui-resources.md](./22-app-ui-resources.md) | 0 | 1 | 1 | 4 | 6 | Batch 4 — Pending |
@@ -30,7 +30,7 @@
 | **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
 | **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
 | **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **3 / 6 Batch** |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **4 / 6 Batch** |
 
 ---
 
@@ -66,18 +66,18 @@
 - [x] **15-02** (`High`) — `VideoTrimmer.kt`, `GalleryExifMetadataReader.kt`, `MediaStoreExifWriter.kt`, `MediaStoreSaver.kt`: hapus raw `Uri` dari log `Timber`.
 
 ### Batch 3 — `:engine` Camera2, GLES 3.2 & Video (`16`–`19`)
-- [ ] **16-01** (`High`) — `engine/consumer-rules.pro:1-9`: hapus 3 wildcard `-keep` berlebihan.
-- [ ] **17-01** (`High`) — `CameraSessionController.kt`: tutup session sebelum `previewSurface.release()` (`CAM-01`).
-- [ ] **17-02** (`High`) — `StillJpegCaptureRunner.kt`, `CameraSessionController.kt`: set `onPendingJpegChanged` di `cameraHandler` + token ID (`CAM-02`).
-- [ ] **17-03** (`High`) — `StillJpegCaptureRunner.kt`: perbaiki cancellation race AE precapture (`CAM-03`).
-- [ ] **17-04** (`High`) — `GekkaShutterSound.kt`: tangkap `UnsupportedOperationException` & amankan `release()` vs `WRITE_BLOCKING` (`CAM-04`).
-- [ ] **17-05** (`High`) — `CameraThreadController.kt:54-135`: amankan `postToCamera()` dari callback Main/UI.
-- [ ] **18-01** (`High`) — `ViewfinderSurfaceLifecycleHelper.kt`: cek hasil boolean `latch.await` & set `pendingRecordingDetach = true` saat timeout (`GLV-01`).
-- [ ] **18-02** (`High`) — `OrganicRawGpuProcessor.kt`: validasi dukungan/fallback FBO `GL_R32F`.
-- [ ] **18-03** (`High`) — `ViewfinderSurfaceBridge.kt:31-70`: amankan pembacaan `activeViewfinderRef` lintas GL/UI thread.
-- [ ] **19-01** (`High`) — `LiveLutVideoRecorder.kt`: sinkronkan detach/pause blocking terhadap timeout (`GLV-01`).
-- [ ] **19-02** (`High`) — `LiveLutVideoRecorder.kt:132-160`: buka `pfd` setelah validasi & konfigurasi siap.
-- [ ] **19-03** (`High`) — `LiveLutVideoRecorder.kt`, `ViewfinderSurfaceLifecycleHelper.kt`: tutup TOCTOU `startRecording` vs `onHostPause`/`unbindGlSurfaceHooks`.
+- [x] **16-01** (`High`) — `engine/consumer-rules.pro:1-9`: hapus 3 wildcard `-keep` berlebihan.
+- [x] **17-01** (`High`) — `CameraSessionController.kt`: tutup session sebelum `previewSurface.release()` (`CAM-01`).
+- [x] **17-02** (`High`) — `StillJpegCaptureRunner.kt`, `CameraSessionController.kt`: set `onPendingJpegChanged` di `cameraHandler` + token ID (`CAM-02`).
+- [x] **17-03** (`High`) — `StillJpegCaptureRunner.kt`: perbaiki cancellation race AE precapture (`CAM-03`).
+- [x] **17-04** (`High`) — `GekkaShutterSound.kt`: tangkap `UnsupportedOperationException` & amankan `release()` vs `WRITE_BLOCKING` (`CAM-04`).
+- [x] **17-05** (`High`) — `CameraThreadController.kt:54-135`: amankan `postToCamera()` dari callback Main/UI.
+- [x] **18-01** (`High`) — `ViewfinderSurfaceLifecycleHelper.kt`: cek hasil boolean `latch.await` & set `pendingRecordingDetach = true` saat timeout (`GLV-01`).
+- [x] **18-02** (`High`) — `OrganicRawGpuProcessor.kt`: validasi dukungan/fallback FBO `GL_R32F`.
+- [x] **18-03** (`High`) — `ViewfinderSurfaceBridge.kt:31-70`: amankan pembacaan `activeViewfinderRef` lintas GL/UI thread.
+- [x] **19-01** (`High`) — `LiveLutVideoRecorder.kt`: sinkronkan detach/pause blocking terhadap timeout (`GLV-01`).
+- [x] **19-02** (`High`) — `LiveLutVideoRecorder.kt:132-160`: buka `pfd` setelah validasi & konfigurasi siap.
+- [x] **19-03** (`High`) — `LiveLutVideoRecorder.kt`, `ViewfinderSurfaceLifecycleHelper.kt`: tutup TOCTOU `startRecording` vs `onHostPause`/`unbindGlSurfaceHooks`.
 
 ### Batch 4 — `:app` Entrypoints, DI, Lifecycle, Resources, Theme & Settings (`20`–`25`)
 - [ ] **20-01** (`High`) — `ShareEntryActivity.kt`: MIME allowlist + magic-byte sniffing untuk `exported="true"`.

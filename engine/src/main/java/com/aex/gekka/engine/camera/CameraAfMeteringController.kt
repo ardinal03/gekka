@@ -90,6 +90,8 @@ internal class CameraAfMeteringController(
     fun clearOnSurfaceDetached() {
         isTapAfActive = false
         pendingAfRegion = null
+        isAeLockSuspendedForEvDrag = false
+        host.cameraHandler?.removeCallbacks(aeRelockRunnable)
         faceEvaluator.clearActiveRegion()
         cancelPendingAfResetLocked()
     }
@@ -111,13 +113,10 @@ internal class CameraAfMeteringController(
                 )
         ) {
             faceEvaluator.clearActiveRegion()
-            isAeAfLocked = false
-            isAeLockSuspendedForEvDrag = false
-            cancelPendingAfResetLocked()
-        }
-        if (overrides.enabled && overrides.manualFocusDiopters != null) {
             isTapAfActive = false
             pendingAfRegion = null
+            isAeAfLocked = false
+            isAeLockSuspendedForEvDrag = false
             cancelPendingAfResetLocked()
         }
     }

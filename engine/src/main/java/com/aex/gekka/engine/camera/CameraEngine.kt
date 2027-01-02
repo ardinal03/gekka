@@ -11,6 +11,7 @@ import android.media.ImageReader
 import android.os.Handler
 import android.view.Surface
 import com.aex.gekka.domain.camera.LensSelectionPolicy
+import com.aex.gekka.domain.di.DefaultDispatcher
 import com.aex.gekka.domain.model.CameraSessionState
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.DeviceIdentity
@@ -27,15 +28,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executor
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Hardened Android Camera2 + Camera2 Extensions implementation of [CameraGateway].
  * Coordinates [CameraThreadController], [CameraSessionController], [CameraAfMeteringController],
  * and [CameraCaptureCoordinator] under single-thread Camera2 ownership.
  */
-class CameraEngine(
+@Singleton
+class CameraEngine @Inject constructor(
     cameraManager: CameraManager,
-    defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+    @DefaultDispatcher defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : CameraGateway {
 
     private val prober = CameraCapabilityProber(cameraManager)

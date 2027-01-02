@@ -19,6 +19,7 @@ max_lines: 100
 | `shader/ShaderSources.kt` | `ShaderSources` | Single-source GLSL ES 3.00 OES/2D grading (AgX highlight roll-off, skin protection, corner CA, `cos⁴` vignette, Halation, grain, 3D LUT) |
 | `shader/HalationBloomPass.kt` | `HalationBloomPass` | Shared `1/8-res` 3-pass separable Gaussian Halation/Pro-Mist FBO pipeline for live OES & offscreen 2D |
 | `shader/LutTextureLoader.kt` | `LutTextureLoader` | Uploads `CubeLutData` to OpenGL ES 3.2 `GL_TEXTURE_3D` (`GL_LINEAR`, `GL_CLAMP_TO_EDGE`) |
+| `shader/GekkaMedia3GlEffect.kt` | `GekkaMedia3GlEffect` | Media3 `GlEffect`/`BaseGlShaderProgram` wrapping `ShaderSources` & `HalationBloomPass` (`restoreFboId`) |
 | `shader/GekkaShaderProgram.kt` | `GekkaShaderProgram` | Compiled GLSL program, 28 uniform bindings, dummy `1x1x1` 3D LUT & `1x1` 2D halation fallbacks |
 | `shader/PresetGlRenderer.kt` | `PresetGlRenderer` | Live OpenGL ES 3.2 OES viewfinder, secondary `EglRecordingSurface` & ungraded neutral snapshot renderer |
 | `shader/PreviewSnapshotCapturer.kt` | `PreviewSnapshotCapturer` | Lightweight `144×144` offscreen FBO capturing 1-shot raw ungraded OES frames for `LookDrawer` preset thumbnails |
@@ -65,7 +66,9 @@ max_lines: 100
 | Test File | Coverage |
 | :--- | :--- |
 | `camera/AePrecaptureTrackerTest.kt` | HAL3 partial `null`-AE ignoring, unique total frame counting & legacy HAL fallback |
+| `camera/CameraAfAndRawTest.kt` | Pro override AF reset, surface detach EV-drag reset & `<2px` metering rect guard |
 | `camera/CameraCharacteristicsParserTest.kt` | Null `CameraCharacteristics` safe hardware fallback defaults |
+| `camera/CameraSessionControllerTest.kt` | Non-blocking `CameraThreadController`, timestamp JPEG matching & pending capture cancel |
 | `camera/CameraSettingsStoreTest.kt` | Extension bypass rules, zoom/EV clamping & `resetOnRelease` invariants |
 | `camera/CameraSizeSelectorTest.kt` | 4:3 preview 1080p/720p floor & <=4096 still capture dimension selection |
 | `camera/CameraThreadControllerTest.kt` | Session ownership token monotonicity & idempotent `releaseAsync` |
@@ -74,11 +77,15 @@ max_lines: 100
 | `camera/GekkaShutterPcmSynthesizerTest.kt` | Deterministic `140ms` optical click bounds, silent pre-roll/tail & RIFF WAV encoding |
 | `camera/GekkaShutterSoundLifecycleTest.kt` | Idempotent `release()` & post-release shutter/video cue safety |
 | `camera/GekkaShutterSoundPolicyTest.kt` | User toggle OFF/ON, Silent/Vibrate/Normal, mandatory region & multi-stream audio fallback |
+| `camera/GekkaShutterSoundTest.kt` | Robolectric `AudioManager` shutter click, video cue & concurrent `release()` safety |
 | `camera/OrganicRawBurstPairingTest.kt` | `SENSOR_TIMESTAMP` RAW image/result pairing & stale head discard |
 | `camera/RawSensorMetadataExtractorTest.kt` | WB gain normalization, XYZ D50 -> Linear sRGB inversion & `NaN`/Infinity rejection |
+| `camera/StillJpegCaptureRunnerTest.kt` | AE precapture cancellation race & token-bound `onPendingJpegChanged` cleanup |
 | `camera/ThermalMonitorTest.kt` | Turbine `StateFlow<ThermalLevel>` initial state & safe start/stop lifecycle |
+| `shader/OrganicRawShaderContractTest.kt` | `RAW_MERGE` `x * x` ghost weight, spatial `uBlackLevel` 2x2 index & `GBRG` row parity |
 | `shader/ShaderSourcesTest.kt` | Single-source OES & 2D GLSL ES 3.00 parity & all 20 uniforms |
 | `shader/OrganicRawShadersTest.kt` | GLSL ES 3.00 declaration & uniform contract parity for `RAW Organik` shaders |
 | `shader/ViewfinderFlipAnimatorTest.kt` | Deterministic flip fold, blur-in/out, settle callback & watchdog timeout tests |
+| `shader/ViewfinderSurfaceAndRecorderTest.kt` | GL detach timeout fence, grade update order, buffer-size revert & 720p30/pause fallback |
 | `video/LiveLutVideoRecorderStateTest.kt` | Turbine `StateFlow<VideoRecordingState>` idle & idempotent `stopRecording`/`release` |
 | `video/VideoEncoderSelectorTest.kt` | Portrait orientation rounding & 4K/1080p/720p30 encoder candidate fallback order |
