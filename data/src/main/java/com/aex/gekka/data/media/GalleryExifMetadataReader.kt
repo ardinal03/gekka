@@ -8,9 +8,14 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
+
+internal fun Uri.isAllowedMediaScheme(): Boolean =
+    scheme.equals("content", ignoreCase = true) ||
+        scheme.equals("android.resource", ignoreCase = true)
 
 /**
  * Privacy-safe camera EXIF subset (explicitly excludes all GPS/location tags).
@@ -35,6 +40,9 @@ internal data class SafeExifMetadata(
 internal class GalleryExifMetadataReader(private val contentResolver: ContentResolver) {
 
     fun readExternalMediaInfo(uri: Uri): GalleryPhotoReader.ExternalMediaInfo {
+        if (!uri.isAllowedMediaScheme()) {
+            return GalleryPhotoReader.ExternalMediaInfo(isVideo = false, width = 0, height = 0, durationMs = 0L)
+        }
         if (isVideoUri(uri)) {
             val probed = probeVideoMetadata(uri)
             return GalleryPhotoReader.ExternalMediaInfo(
@@ -54,33 +62,60 @@ internal class GalleryExifMetadataReader(private val contentResolver: ContentRes
     }
 
     fun readUprightDimensions(uri: Uri): Pair<Int, Int>? {
+        if (!uri.isAllowedMediaScheme()) return null
         if (isVideoUri(uri)) {
             val probed = probeVideoMetadata(uri) ?: return null
             return if (probed.first > 0 && probed.second > 0) probed.first to probed.second else null
         }
-        return runCatching {
+        return try {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, opts)
+            var orient = ExifInterface.ORIENTATION_NORMAL
+            val pfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            if (pfd != null) {
+                pfd.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).use { fis ->
+                        BitmapFactory.decodeStream(fis, null, opts)
+                        if (opts.outWidth > 0 && opts.outHeight > 0) {
+                            fis.channel.position(0L)
+                            orient = ExifInterface(fis).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        }
+                    }
+                }
+            } else {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+                if (opts.outWidth > 0 && opts.outHeight > 0) {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        orient = ExifInterface(stream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    }
+                }
             }
             val rawW = opts.outWidth
             val rawH = opts.outHeight
-            if (rawW <= 0 || rawH <= 0) return@runCatching null
-            val orient = contentResolver.openInputStream(uri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )
-            } ?: ExifInterface.ORIENTATION_NORMAL
+            if (rawW <= 0 || rawH <= 0) return null
             val swapsAxes = orient == ExifInterface.ORIENTATION_ROTATE_90 ||
                 orient == ExifInterface.ORIENTATION_ROTATE_270 ||
                 orient == ExifInterface.ORIENTATION_TRANSPOSE ||
                 orient == ExifInterface.ORIENTATION_TRANSVERSE
             if (swapsAxes) rawH to rawW else rawW to rawH
-        }.getOrNull()
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure reading upright dimensions")
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure reading upright dimensions")
+            null
+        }
     }
 
     fun readPhotoDateTakenMs(uri: Uri): Long? {
+        if (!uri.isAllowedMediaScheme()) return null
         val exifDate = runCatching {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val exif = ExifInterface(stream)
@@ -91,8 +126,6 @@ internal class GalleryExifMetadataReader(private val contentResolver: ContentRes
         }.getOrNull()
         if (exifDate != null && exifDate > 0L) return exifDate
 
-        // Query DATE_TAKEN alone first so Android Photo Picker URIs (`content://media/picker/...`,
-        // which only expose PickerMediaColumns and reject DATE_ADDED) succeed cleanly.
         val dateTaken = runCatching {
             contentResolver.query(
                 uri,
@@ -135,22 +168,25 @@ internal class GalleryExifMetadataReader(private val contentResolver: ContentRes
         extractSafeExif(ExifInterface(ByteArrayInputStream(jpegBytes)))
     }.getOrNull()
 
-    fun readSafeExifFromUri(uri: Uri): SafeExifMetadata? = runCatching {
-        contentResolver.openInputStream(uri)?.use { stream ->
-            extractSafeExif(ExifInterface(stream))
-        }
-    }.getOrNull()
+    fun readSafeExifFromUri(uri: Uri): SafeExifMetadata? {
+        if (!uri.isAllowedMediaScheme()) return null
+        return runCatching {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                extractSafeExif(ExifInterface(stream))
+            }
+        }.getOrNull()
+    }
 
     fun isVideoUri(uri: Uri): Boolean {
         val mime = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
-        return mime.startsWith("video/", ignoreCase = true) ||
-            uri.toString().contains("/video/", ignoreCase = true)
+        if (mime.startsWith("video/", ignoreCase = true)) return true
+        if (mime.startsWith("image/", ignoreCase = true)) return false
+        return mime.isBlank() && uri.toString().contains("/video/", ignoreCase = true)
     }
 
-    private fun probeVideoMetadata(uri: Uri): Triple<Int, Int, Long>? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+    private fun probeVideoMetadata(uri: Uri): Triple<Int, Int, Long>? = try {
+        contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            MediaMetadataRetriever().use { retriever ->
                 retriever.setDataSource(pfd.fileDescriptor)
                 val rawW = retriever.extractMetadata(
                     MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH
@@ -169,27 +205,19 @@ internal class GalleryExifMetadataReader(private val contentResolver: ContentRes
                 val uprightH = if (normRot == 90 || normRot == 270) rawW else rawH
                 Triple(uprightW, uprightH, dur)
             }
-        } catch (e: IOException) {
-            Timber.w(e, "IO failure probing video metadata for %s", uri)
-            null
-        } catch (e: SecurityException) {
-            Timber.w(e, "Security failure probing video metadata for %s", uri)
-            null
-        } catch (e: IllegalArgumentException) {
-            Timber.w(e, "Invalid argument probing video metadata for %s", uri)
-            null
-        } catch (e: IllegalStateException) {
-            Timber.w(e, "Illegal state probing video metadata for %s", uri)
-            null
-        } finally {
-            try {
-                retriever.release()
-            } catch (e: IOException) {
-                Timber.d(e, "Best-effort MediaMetadataRetriever release")
-            } catch (e: IllegalStateException) {
-                Timber.d(e, "Best-effort MediaMetadataRetriever release")
-            }
         }
+    } catch (e: IOException) {
+        Timber.w(e, "IO failure probing video metadata")
+        null
+    } catch (e: SecurityException) {
+        Timber.w(e, "Security failure probing video metadata")
+        null
+    } catch (e: IllegalArgumentException) {
+        Timber.w(e, "Invalid argument probing video metadata")
+        null
+    } catch (e: IllegalStateException) {
+        Timber.w(e, "Illegal state probing video metadata")
+        null
     }
 
     private fun parseExifTimestampMs(text: String): Long? {

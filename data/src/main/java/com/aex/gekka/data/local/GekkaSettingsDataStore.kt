@@ -20,11 +20,10 @@ import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.preset.BuiltInPresets
 import com.aex.gekka.domain.preset.LegacyPresetIdMigrator
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import timber.log.Timber
 import java.io.File
 import java.io.IOException
 
@@ -52,23 +51,9 @@ internal class GekkaSettingsDataStore(
     }
 
     private fun decode(prefs: Preferences): AppSettings {
-        val frameStyle = runCatching {
-            SignatureFrameStyle.valueOf(
-                prefs[KEY_FRAME_STYLE] ?: SignatureFrameStyle.CLEAN_WHITE.name
-            )
-        }.getOrDefault(SignatureFrameStyle.CLEAN_WHITE)
-
-        val videoQuality = runCatching {
-            VideoQualityOption.valueOf(
-                prefs[KEY_VIDEO_QUALITY] ?: VideoQualityOption.UHD_4K_30.name
-            )
-        }.getOrDefault(VideoQualityOption.UHD_4K_30)
-
-        val photoAspectRatio = runCatching {
-            PhotoAspectRatio.valueOf(
-                prefs[KEY_PHOTO_ASPECT_RATIO] ?: PhotoAspectRatio.RATIO_3_4.name
-            )
-        }.getOrDefault(PhotoAspectRatio.RATIO_3_4)
+        val frameStyle = parseEnumOrDefault(prefs[KEY_FRAME_STYLE], SignatureFrameStyle.CLEAN_WHITE)
+        val videoQuality = parseEnumOrDefault(prefs[KEY_VIDEO_QUALITY], VideoQualityOption.UHD_4K_30)
+        val photoAspectRatio = parseEnumOrDefault(prefs[KEY_PHOTO_ASPECT_RATIO], PhotoAspectRatio.RATIO_3_4)
 
         val rawPresetId = prefs[KEY_LAST_PRESET_ID] ?: BuiltInPresets.DEFAULT.id
         val legacySoundEnabled = (prefs[KEY_PHOTO_SHUTTER_SOUND_ENABLED] == true) ||
@@ -119,6 +104,15 @@ internal class GekkaSettingsDataStore(
         prefs[KEY_SAVE_ORGANIC_DNG] = settings.saveOrganicDng
     }
 
+    private inline fun <reified E : Enum<E>> parseEnumOrDefault(raw: String?, default: E): E {
+        if (raw == null) return default
+        return try {
+            enumValueOf<E>(raw)
+        } catch (_: IllegalArgumentException) {
+            default
+        }
+    }
+
     companion object {
         private val KEY_LAST_PRESET_ID = stringPreferencesKey("last_selected_preset_id")
         private val KEY_PRO_MODE_ENABLED = booleanPreferencesKey("pro_mode_enabled")
@@ -142,12 +136,12 @@ internal class GekkaSettingsDataStore(
         private val KEY_KEEP_ORIGINAL_PHOTO = booleanPreferencesKey("keep_original_photo")
         private val KEY_SAVE_ORGANIC_DNG = booleanPreferencesKey("save_organic_dng")
 
-        private val corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+        private val corruptionHandler = ReplaceFileCorruptionHandler { err ->
+            Timber.w(err, "Settings DataStore corrupted; resetting to defaults")
+            emptyPreferences()
+        }
 
-        fun create(
-            context: Context,
-            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        ): GekkaSettingsDataStore {
+        fun create(context: Context, scope: CoroutineScope): GekkaSettingsDataStore {
             val appContext = context.applicationContext
             val ds = PreferenceDataStoreFactory.create(
                 corruptionHandler = corruptionHandler,
@@ -157,10 +151,7 @@ internal class GekkaSettingsDataStore(
             return GekkaSettingsDataStore(ds)
         }
 
-        fun createForFile(
-            file: File,
-            scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        ): GekkaSettingsDataStore {
+        fun createForFile(file: File, scope: CoroutineScope): GekkaSettingsDataStore {
             val ds = PreferenceDataStoreFactory.create(
                 corruptionHandler = corruptionHandler,
                 scope = scope,

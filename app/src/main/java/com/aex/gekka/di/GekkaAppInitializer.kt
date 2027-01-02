@@ -5,6 +5,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.aex.gekka.R
 import com.aex.gekka.data.media.DateStampRenderer
 import com.aex.gekka.data.media.SignatureFrameRenderer
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.util.runSuspendCatching
 import com.aex.gekka.ui.camera.PermissionStateHelper

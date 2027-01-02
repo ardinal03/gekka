@@ -66,5 +66,34 @@ class BoundedLutCacheTest {
         assertNotNull(cache.remove("custom.cube"))
         assertNull(cache.get("custom.cube"))
         assertEquals(0, cache.size())
+        assertEquals(0L, cache.currentBytes())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects non-positive maxEntries`() {
+        BoundedLutCache(maxEntries = 0)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects non-positive maxTotalBytes`() {
+        BoundedLutCache(maxEntries = 4, maxTotalBytes = 0L)
+    }
+
+    @Test
+    fun `enforces byte budget by evicting oldest user LUTs before exceeding limit`() {
+        val singleEntryBytes = 2L * 2L * 2L * 3L * Float.SIZE_BYTES.toLong() // 96 bytes
+        val cache = BoundedLutCache(maxEntries = 10, maxTotalBytes = singleEntryBytes * 2L)
+
+        cache.put("user_1.cube", dummyLut("U1"))
+        cache.put("${Storage.BUNDLED_LUT_PREFIX}b1.cube", dummyLut("B1"))
+        assertEquals(singleEntryBytes * 2L, cache.currentBytes())
+
+        // Adding a 3rd entry must stay <= maxTotalBytes and evict user_1 before bundled b1
+        cache.put("user_2.cube", dummyLut("U2"))
+        assertEquals(2, cache.size())
+        assertEquals(singleEntryBytes * 2L, cache.currentBytes())
+        assertNull(cache.get("user_1.cube"))
+        assertNotNull(cache.get("${Storage.BUNDLED_LUT_PREFIX}b1.cube"))
+        assertNotNull(cache.get("user_2.cube"))
     }
 }

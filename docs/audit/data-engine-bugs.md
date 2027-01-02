@@ -20,35 +20,35 @@
 ## 1. Modul `:data` (`DATA-01`..`DATA-07`)
 
 ### High
-- [ ] **DATA-01** — `Transformer.cancel()` dipanggil dari thread canceller yang salah
+- [x] **DATA-01** — `Transformer.cancel()` dipanggil dari thread canceller yang salah
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/media/VideoTrimmer.kt:68-96`
   - **Masalah**: `Transformer` dibuat dan dijalankan di `Dispatchers.Main.immediate`, tetapi `cont.invokeOnCancellation { transformer.cancel() }` berjalan sinkron di thread pemanggil cancel (mis. `IO`/`Default`). Media3 `Transformer.cancel()` memanggil `verifyApplicationThread()` dan melempar `IllegalStateException("Transformer is accessed on the wrong thread.")`.
   - **Arah Perbaikan**: Dispatch `transformer.cancel()` ke `Main` looper (mis. `Handler(Looper.getMainLooper()).post { transformer.cancel() }`) jika belum berada di main thread.
 
 ### Medium
-- [ ] **DATA-02** — Row MediaStore `IS_PENDING = 1` bocor saat `OutOfMemoryError` atau `RuntimeException` lain (Image)
+- [x] **DATA-02** — Row MediaStore `IS_PENDING = 1` bocor saat `OutOfMemoryError` atau `RuntimeException` lain (Image)
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/media/MediaStoreSaver.kt:173-205`
   - **Masalah**: `savePendingImage()` hanya menangkap `IOException`, `SecurityException`, `IllegalArgumentException`, dan `IllegalStateException` untuk memanggil `discardPendingUri(uri)`. Jika `writeBlock` (mis. `bitmapToSave.compress`) melempar `OutOfMemoryError` atau `RuntimeException` lain, baris `IS_PENDING = 1` tertinggal di MediaStore (termasuk saat `AndroidMediaRepository.saveCapturedJpegWithAspect` menangkap OOM di level atas).
   - **Arah Perbaikan**: Gunakan flag `committed` dan bersihkan `uri` yang belum ter-commit di blok `finally`.
-- [ ] **DATA-03** — Row MediaStore `IS_PENDING = 1` bocor saat `OutOfMemoryError` atau `RuntimeException` lain (Video Trim)
+- [x] **DATA-03** — Row MediaStore `IS_PENDING = 1` bocor saat `OutOfMemoryError` atau `RuntimeException` lain (Video Trim)
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/media/VideoTrimmer.kt:48-135`
   - **Masalah**: Sama seperti `DATA-02`: `trimToGallery()` hanya memanggil `discardPendingUri(pendingUri)` di blok `catch` terbatas, sehingga `OutOfMemoryError` atau `RuntimeException` lain meninggalkan baris video `IS_PENDING = 1` yatim.
   - **Arah Perbaikan**: Lakukan `discardPendingUri(pendingUri)` di `finally` jika belum berhasil commit.
-- [ ] **DATA-04** — URI gambar yang mengandung `"/video/"` salah diklasifikasi sebagai video
+- [x] **DATA-04** — URI gambar yang mengandung `"/video/"` salah diklasifikasi sebagai video
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/media/GalleryExifMetadataReader.kt:144-148`
   - **Masalah**: `isVideoUri(uri)` mengevaluasi `mime.startsWith("video/", ignoreCase = true) || uri.toString().contains("/video/", ignoreCase = true)` secara unconditionally, bahkan ketika `contentResolver.getType(uri)` secara eksplisit mengembalikan `image/*`. Path seperti `.../video/thumb.jpg` akan dialihkan ke `MediaMetadataRetriever` alih-alih `BitmapFactory`.
   - **Arah Perbaikan**: Jika `mime` tidak kosong dan berawalan `image/`, kembalikan `false`; gunakan fallback cek path `"/video/"` hanya saat `mime` kosong/tidak diketahui.
-- [ ] **DATA-05** — Race `loadLut()` vs `deleteCustomPreset()` membangkitkan kembali LUT terhapus di cache
+- [x] **DATA-05** — Race `loadLut()` vs `deleteCustomPreset()` membangkitkan kembali LUT terhapus di cache
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/local/LocalPresetRepository.kt:170-220`
   - **Masalah**: `deleteCustomPreset()` menghapus file dan memanggil `lutCache.remove(lutPath)` di dalam `catalogLock`, sedangkan `loadLut()` tidak memakai lock. `loadLut()` yang membaca disk sesaat sebelum penghapusan bisa mengeksekusi `lutCache.put()` setelahnya dan menghidupkan kembali entry LUT yang sudah dihapus.
   - **Arah Perbaikan**: Sinkronkan `loadLut()` (atau cek kepemilikan + cache population) terhadap `catalogLock` / per-path lock.
 
 ### Low
-- [ ] **DATA-06** — Gagal tulis DataStore membuat `_settings` permanen out-of-sync
+- [x] **DATA-06** — Gagal tulis DataStore membuat `_settings` permanen out-of-sync
   - **Lokasi**: `data/src/main/java/com/aex/gekka/data/local/LocalPresetRepository.kt:90-101, 222-228`
   - **Masalah**: `updateSettings` memperbarui `_settings.value` secara optimistik sebelum antrean DataStore selesai. Jika write gagal (`persisted == null`), `settingsFlow` tidak re-emit sehingga `_settings` tetap menyimpan nilai yang gagal ditulis.
   - **Arah Perbaikan**: Re-sync `_settings.value` dari nilai terpersisted terakhir saat write gagal dan `pendingSettingsWrites` kembali ke 0.
-- [ ] **DATA-07** — `decoded` Bitmap bocor pada `IllegalStateException` di `exportGradedPhoto` / `Long` overflow pada konversi `ms -> us`
+- [x] **DATA-07** — `decoded` Bitmap bocor pada `IllegalStateException` di `exportGradedPhoto` / `Long` overflow pada konversi `ms -> us`
   - **Lokasi**:
     - `data/src/main/java/com/aex/gekka/data/media/AndroidMediaRepository.kt:144-160` (`decoded` tidak di-recycle jika `PhotoCropRenderer.applyIfNeeded` melempar `IllegalStateException` atau exception lain sebelum rethrow)
     - `data/src/main/java/com/aex/gekka/data/media/VideoFrameExtractor.kt:25-27` (`positionMs.coerceAtLeast(0L) * 1_000L` tanpa upper-bound clamp)

@@ -4,9 +4,9 @@ import android.graphics.Bitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aex.gekka.di.ApplicationScope
 import com.aex.gekka.di.ContentUriResolver
 import com.aex.gekka.di.GalleryPreviewFacade
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.DeviceIdentity

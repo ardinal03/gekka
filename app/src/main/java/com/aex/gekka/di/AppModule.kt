@@ -2,6 +2,7 @@ package com.aex.gekka.di
 
 import com.aex.gekka.data.media.BitmapGrader
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.DefaultDispatcher
 import com.aex.gekka.domain.model.DeviceCameraCapabilities
 import com.aex.gekka.domain.model.VideoQualityOption

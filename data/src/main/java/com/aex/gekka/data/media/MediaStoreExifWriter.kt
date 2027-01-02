@@ -22,8 +22,8 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
         exifMetadata: SafeExifMetadata?,
         timestampMs: Long,
         stripGpsTags: (ExifInterface) -> Unit
-    ) {
-        try {
+    ): Boolean {
+        return try {
             contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
                 val exif = ExifInterface(pfd.fileDescriptor)
                 val fallbackDate = SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date(timestampMs))
@@ -47,19 +47,22 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
                 exifMetadata?.focalLength35mm?.let { exif.setAttribute(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, it) }
                 exifMetadata?.whiteBalance?.let { exif.setAttribute(ExifInterface.TAG_WHITE_BALANCE, it) }
                 exifMetadata?.flash?.let { exif.setAttribute(ExifInterface.TAG_FLASH, it) }
-                // Guarantee zero GPS location metadata on every saved file (privacy invariant).
                 stripGpsTags(exif)
                 exif.saveAttributes()
-            }
+                true
+            } ?: false
         } catch (e: IOException) {
-            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+            Timber.d(e, "Best-effort EXIF preservation skipped")
+            false
         } catch (e: SecurityException) {
-            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+            Timber.d(e, "Best-effort EXIF preservation skipped")
+            false
         } catch (e: IllegalArgumentException) {
-            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+            Timber.d(e, "Best-effort EXIF preservation skipped")
+            false
         } catch (e: UnsupportedOperationException) {
-            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+            Timber.d(e, "Best-effort EXIF preservation skipped")
+            false
         }
     }
-
 }

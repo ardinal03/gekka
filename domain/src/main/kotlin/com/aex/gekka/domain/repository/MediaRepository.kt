@@ -45,7 +45,7 @@ interface MediaRepository {
 
     fun hasEnoughStorageBytes(minBytes: Long): Boolean
 
-    fun cleanupStalePendingMedia() {}
+    suspend fun cleanupStalePendingMedia() {}
 
     suspend fun exportGradedPhoto(
         sourceUri: MediaUri,

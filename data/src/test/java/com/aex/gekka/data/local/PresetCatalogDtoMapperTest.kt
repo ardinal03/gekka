@@ -19,13 +19,19 @@ import org.junit.Test
 class PresetCatalogDtoMapperTest {
 
     @Test
-    fun `sanitizePreset rejects blank, built-in, and duplicate IDs`() {
+    fun `sanitizePreset rejects blank, built-in, original, and duplicate IDs`() {
         val seen = mutableSetOf<String>()
         assertNull(PresetCatalogDtoMapper.sanitizePreset(null, seen) { it })
         assertNull(PresetCatalogDtoMapper.sanitizePreset(CameraPresetDto(id = "   "), seen) { it })
         assertNull(
             PresetCatalogDtoMapper.sanitizePreset(
                 CameraPresetDto(id = BuiltInPresets.DEFAULT.id, name = "Hijack"),
+                seen
+            ) { it }
+        )
+        assertNull(
+            PresetCatalogDtoMapper.sanitizePreset(
+                CameraPresetDto(id = CameraPreset.ORIGINAL_ID, name = "Original Hijack"),
                 seen
             ) { it }
         )
@@ -40,6 +46,31 @@ class PresetCatalogDtoMapperTest {
         ) { it }
         assertNotNull(first)
         assertNull(duplicate)
+    }
+
+    @Test
+    fun `sanitizePreset clamps out-of-range ColorGradeParams and cameraEvOffset`() {
+        val dto = CameraPresetDto(
+            id = "custom_clamp",
+            name = "Clamped",
+            grade = ColorGradeParamsDto(
+                exposureBias = 99f,
+                contrast = 10f,
+                saturation = -5f,
+                grainAmount = 9f,
+                halationAmount = 9f,
+                vignetteAmount = 9f
+            ),
+            hardware = HardwareRecipeDto(cameraEvOffset = 999)
+        )
+        val preset = PresetCatalogDtoMapper.sanitizePreset(dto, mutableSetOf()) { it }!!
+        assertEquals(1.5f, preset.grade.exposureBias, 1e-6f)
+        assertEquals(1.5f, preset.grade.contrast, 1e-6f)
+        assertEquals(0f, preset.grade.saturation, 1e-6f)
+        assertEquals(0.4f, preset.grade.grainAmount, 1e-6f)
+        assertEquals(0.45f, preset.grade.halationAmount, 1e-6f)
+        assertEquals(0.6f, preset.grade.vignetteAmount, 1e-6f)
+        assertEquals(12, preset.hardware.cameraEvOffset)
     }
 
     @Test

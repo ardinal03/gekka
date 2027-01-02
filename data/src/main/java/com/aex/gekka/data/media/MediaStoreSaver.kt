@@ -153,7 +153,8 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
             mimeType = Storage.MIME_JPEG,
             relativePath = relativePath,
             timestampMs = timestampMs,
-            exifMetadata = exifMetadata
+            exifMetadata = exifMetadata,
+            requireExifStrip = true
         ) { stream ->
             stream.write(jpegBytes)
             stream.flush()
@@ -166,6 +167,7 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
         relativePath: String,
         timestampMs: Long,
         exifMetadata: SafeExifMetadata?,
+        requireExifStrip: Boolean = false,
         writeBlock: (OutputStream) -> Unit
     ): Uri? {
         val values = ContentValues().apply {
@@ -179,12 +181,13 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
             contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         }.getOrNull() ?: return null
 
+        var committed = false
         return try {
             contentResolver.openOutputStream(uri)?.use(writeBlock)
                 ?: error("MediaStore OutputStream unavailable.")
 
             if (mimeType == Storage.MIME_JPEG) {
-                exifWriter.writeSafeNonGpsExif(
+                val exifWritten = exifWriter.writeSafeNonGpsExif(
                     uri = uri,
                     exifMetadata = exifMetadata,
                     timestampMs = timestampMs,
@@ -192,28 +195,32 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
                         GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }
                     }
                 )
+                if (requireExifStrip && !exifWritten) {
+                    throw IOException("Failed to strip GPS EXIF metadata before committing image.")
+                }
             }
 
-            val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            val updatedRows = contentResolver.update(uri, committed, null, null)
+            val pendingClear = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            val updatedRows = contentResolver.update(uri, pendingClear, null, null)
             if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore image.")
+            committed = true
             uri
         } catch (e: IOException) {
             Timber.w(e, "IO failure saving pending image (%s) to MediaStore", fileName)
-            discardPendingUri(uri)
             null
         } catch (e: SecurityException) {
             Timber.w(e, "Security failure saving pending image (%s) to MediaStore", fileName)
-            discardPendingUri(uri)
             null
         } catch (e: IllegalArgumentException) {
             Timber.w(e, "Invalid argument saving pending image (%s) to MediaStore", fileName)
-            discardPendingUri(uri)
             null
         } catch (e: IllegalStateException) {
             Timber.w(e, "Illegal state saving pending image (%s) to MediaStore", fileName)
-            discardPendingUri(uri)
             null
+        } finally {
+            if (!committed) {
+                discardPendingUri(uri)
+            }
         }
     }
 
@@ -250,15 +257,15 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 false
             }
         } catch (e: SecurityException) {
-            Timber.w(e, "Security failure committing pending video %s", uri)
+            Timber.w(e, "Security failure committing pending video")
             discardPendingUri(uri)
             false
         } catch (e: IllegalArgumentException) {
-            Timber.w(e, "Invalid argument committing pending video %s", uri)
+            Timber.w(e, "Invalid argument committing pending video")
             discardPendingUri(uri)
             false
         } catch (e: IllegalStateException) {
-            Timber.w(e, "Illegal state committing pending video %s", uri)
+            Timber.w(e, "Illegal state committing pending video")
             discardPendingUri(uri)
             false
         }
@@ -268,11 +275,11 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
         try {
             contentResolver.delete(uri, null, null)
         } catch (e: SecurityException) {
-            Timber.d(e, "Best-effort pending URI delete for %s", uri)
+            Timber.d(e, "Best-effort pending URI delete")
         } catch (e: IllegalArgumentException) {
-            Timber.d(e, "Best-effort pending URI delete for %s", uri)
+            Timber.d(e, "Best-effort pending URI delete")
         } catch (e: IllegalStateException) {
-            Timber.d(e, "Best-effort pending URI delete for %s", uri)
+            Timber.d(e, "Best-effort pending URI delete")
         }
     }
 
@@ -286,16 +293,38 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
         private const val MAX_SLUG_LENGTH = 48
         private const val DEFAULT_STALE_PENDING_AGE_MS = 10L * 60L * 1_000L
         private val GPS_EXIF_TAGS = arrayOf(
-            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_VERSION_ID,
             ExifInterface.TAG_GPS_LATITUDE_REF,
-            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LATITUDE,
             ExifInterface.TAG_GPS_LONGITUDE_REF,
-            ExifInterface.TAG_GPS_ALTITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE,
             ExifInterface.TAG_GPS_ALTITUDE_REF,
+            ExifInterface.TAG_GPS_ALTITUDE,
             ExifInterface.TAG_GPS_TIMESTAMP,
-            ExifInterface.TAG_GPS_DATESTAMP,
+            ExifInterface.TAG_GPS_SATELLITES,
+            ExifInterface.TAG_GPS_STATUS,
+            ExifInterface.TAG_GPS_MEASURE_MODE,
+            ExifInterface.TAG_GPS_DOP,
+            ExifInterface.TAG_GPS_SPEED_REF,
+            ExifInterface.TAG_GPS_SPEED,
+            ExifInterface.TAG_GPS_TRACK_REF,
+            ExifInterface.TAG_GPS_TRACK,
+            ExifInterface.TAG_GPS_IMG_DIRECTION_REF,
+            ExifInterface.TAG_GPS_IMG_DIRECTION,
+            ExifInterface.TAG_GPS_MAP_DATUM,
+            ExifInterface.TAG_GPS_DEST_LATITUDE_REF,
+            ExifInterface.TAG_GPS_DEST_LATITUDE,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE_REF,
+            ExifInterface.TAG_GPS_DEST_LONGITUDE,
+            ExifInterface.TAG_GPS_DEST_BEARING_REF,
+            ExifInterface.TAG_GPS_DEST_BEARING,
+            ExifInterface.TAG_GPS_DEST_DISTANCE_REF,
+            ExifInterface.TAG_GPS_DEST_DISTANCE,
             ExifInterface.TAG_GPS_PROCESSING_METHOD,
-            ExifInterface.TAG_GPS_AREA_INFORMATION
+            ExifInterface.TAG_GPS_AREA_INFORMATION,
+            ExifInterface.TAG_GPS_DATESTAMP,
+            ExifInterface.TAG_GPS_DIFFERENTIAL,
+            ExifInterface.TAG_GPS_H_POSITIONING_ERROR
         )
 
         fun buildFileName(prefix: String, slug: String, ext: String, timestampMs: Long): String {

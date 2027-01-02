@@ -17,11 +17,11 @@ class ObservePresetsUseCase @Inject constructor(private val repository: PresetRe
 }
 
 class ToggleFavoritePresetUseCase @Inject constructor(private val repository: PresetRepository) {
-    operator fun invoke(presetId: String) = repository.toggleFavorite(presetId)
+    suspend operator fun invoke(presetId: String) = repository.toggleFavorite(presetId)
 }
 
 class SaveCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
-    operator fun invoke(
+    suspend operator fun invoke(
         name: String,
         taglineId: String = "",
         basePreset: CameraPreset,
@@ -74,7 +74,7 @@ class SaveCustomPresetUseCase @Inject constructor(private val repository: Preset
         )
     }
 
-    fun saveDirect(
+    suspend fun saveDirect(
         name: String,
         taglineId: String,
         grade: ColorGradeParams,
@@ -90,16 +90,16 @@ class SaveCustomPresetUseCase @Inject constructor(private val repository: Preset
 }
 
 class RenameCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
-    operator fun invoke(presetId: String, newName: String): Boolean =
+    suspend operator fun invoke(presetId: String, newName: String): Boolean =
         repository.renameCustomPreset(presetId, sanitizeUserText(newName, MAX_PRESET_NAME_LENGTH))
 }
 
 class DeleteCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {
-    operator fun invoke(presetId: String): Boolean = repository.deleteCustomPreset(presetId)
+    suspend operator fun invoke(presetId: String): Boolean = repository.deleteCustomPreset(presetId)
 }
 
 class ImportCubeLutUseCase @Inject constructor(private val repository: PresetRepository) {
-    operator fun invoke(presetName: String?, inputStream: InputStream): CameraPreset =
+    suspend operator fun invoke(presetName: String?, inputStream: InputStream): CameraPreset =
         repository.importCubeLutAsPreset(presetName, inputStream)
 }
 

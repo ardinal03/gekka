@@ -17,8 +17,8 @@ interface PresetRepository {
     val presets: StateFlow<List<CameraPreset>>
     val settings: StateFlow<AppSettings>
 
-    fun toggleFavorite(presetId: String)
-    fun saveCustomPreset(
+    suspend fun toggleFavorite(presetId: String)
+    suspend fun saveCustomPreset(
         name: String,
         taglineId: String,
         grade: ColorGradeParams,
@@ -26,7 +26,7 @@ interface PresetRepository {
         lutAssetPath: String? = null
     ): CameraPreset
 
-    fun saveCustomPresetWithFx(
+    suspend fun saveCustomPresetWithFx(
         name: String,
         taglineId: String,
         grade: ColorGradeParams,
@@ -35,9 +35,9 @@ interface PresetRepository {
         lutAssetPath: String? = null
     ): CameraPreset
 
-    fun renameCustomPreset(presetId: String, newName: String): Boolean
-    fun deleteCustomPreset(presetId: String): Boolean
-    fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset
-    fun loadLut(lutAssetPath: String): CubeLutData?
+    suspend fun renameCustomPreset(presetId: String, newName: String): Boolean
+    suspend fun deleteCustomPreset(presetId: String): Boolean
+    suspend fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset
+    suspend fun loadLut(lutAssetPath: String): CubeLutData?
     fun updateSettings(transform: (AppSettings) -> AppSettings)
 }

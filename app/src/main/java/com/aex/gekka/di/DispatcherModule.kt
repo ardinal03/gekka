@@ -1,5 +1,6 @@
 package com.aex.gekka.di
 
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.DefaultDispatcher
 import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.di.MainDispatcher
@@ -12,12 +13,8 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import javax.inject.Qualifier
+import timber.log.Timber
 import javax.inject.Singleton
-
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class ApplicationScope
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -41,6 +38,8 @@ object DispatcherModule {
     fun provideApplicationScope(
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): CoroutineScope = CoroutineScope(
-        SupervisorJob() + ioDispatcher + CoroutineExceptionHandler { _, _ -> }
+        SupervisorJob() + ioDispatcher + CoroutineExceptionHandler { _, err ->
+            Timber.e(err, "Uncaught exception in ApplicationScope")
+        }
     )
 }

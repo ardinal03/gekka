@@ -16,6 +16,7 @@ import com.aex.gekka.domain.camera.AspectRatioCropMath
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 import java.io.IOException
 import kotlin.math.roundToInt
 
@@ -31,67 +32,122 @@ internal class GalleryBitmapDecoder(
     fun decodeOrientedBitmap(
         uri: Uri,
         maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX
-    ): Bitmap? = runCatching {
+    ): Bitmap? {
+        if (!uri.isAllowedMediaScheme()) return null
         val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
         if (metadataReader.isVideoUri(uri)) {
-            return@runCatching decodeVideoPosterBitmap(uri, safeMaxEdge)
+            return decodeVideoPosterBitmap(uri, safeMaxEdge)
         }
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        return try {
+            val pfd = runCatching { contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            if (pfd != null) {
+                pfd.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).use { fis ->
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeStream(fis, null, bounds)
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-            inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
-        }
-        val raw = contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, decodeOpts)
-        } ?: return null
+                        fis.channel.position(0L)
+                        val decodeOpts = BitmapFactory.Options().apply {
+                            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                            inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+                        }
+                        val raw = BitmapFactory.decodeStream(fis, null, decodeOpts) ?: return null
 
-        val orientation = runCatching {
-            contentResolver.openInputStream(uri)?.use {
-                ExifInterface(it).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )
+                        fis.channel.position(0L)
+                        val orientation = runCatching {
+                            ExifInterface(fis).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )
+                        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+                        applyOrientationAndScale(raw, orientation, safeMaxEdge)
+                    }
+                }
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+                }
+                val raw = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, decodeOpts)
+                } ?: return null
+
+                val orientation = runCatching {
+                    contentResolver.openInputStream(uri)?.use {
+                        ExifInterface(it).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )
+                    }
+                }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+                applyOrientationAndScale(raw, orientation, safeMaxEdge)
             }
-        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-
-        applyOrientationAndScale(raw, orientation, safeMaxEdge)
-    }.getOrNull()
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure decoding bitmap")
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure decoding bitmap")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument decoding bitmap")
+            null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory decoding bitmap")
+            null
+        }
+    }
 
     fun decodeOrientedBytes(
         jpegBytes: ByteArray,
         maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX,
         portraitTargetAspect: Float? = null
-    ): Bitmap? = runCatching {
+    ): Bitmap? = try {
         val safeMaxEdge = maxEdgePx.coerceAtLeast(64)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            null
+        } else {
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+            }
+            val raw = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts)
+            if (raw == null) {
+                null
+            } else {
+                val orientation = runCatching {
+                    ExifInterface(ByteArrayInputStream(jpegBytes)).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
 
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, safeMaxEdge)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-            inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+                applyOrientationCropAndScale(raw, orientation, safeMaxEdge, portraitTargetAspect)
+            }
         }
-        val raw = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size, decodeOpts) ?: return null
-        val orientation = runCatching {
-            ExifInterface(ByteArrayInputStream(jpegBytes)).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
-        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-
-        applyOrientationCropAndScale(raw, orientation, safeMaxEdge, portraitTargetAspect)
-    }.getOrNull()
+    } catch (e: IllegalArgumentException) {
+        Timber.w(e, "Invalid argument decoding JPEG bytes")
+        null
+    } catch (e: OutOfMemoryError) {
+        Timber.w(e, "Out of memory decoding JPEG bytes")
+        null
+    }
 
     private fun decodeVideoPosterBitmap(uri: Uri, maxEdgePx: Int): Bitmap? {
-        val retrieved = runCatching {
-            val retriever = MediaMetadataRetriever()
-            try {
-                contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+        val retrieved = try {
+            contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                MediaMetadataRetriever().use { retriever ->
                     retriever.setDataSource(pfd.fileDescriptor)
                     retriever.getScaledFrameAtTime(
                         0L,
@@ -100,16 +156,23 @@ internal class GalleryBitmapDecoder(
                         maxEdgePx
                     )
                 }
-            } finally {
-                try {
-                    retriever.release()
-                } catch (e: IOException) {
-                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
-                } catch (e: IllegalStateException) {
-                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
-                }
             }
-        }.getOrNull()
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure decoding video poster")
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure decoding video poster")
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument decoding video poster")
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state decoding video poster")
+            null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory decoding video poster")
+            null
+        }
         if (retrieved != null) return retrieved
         return runCatching {
             contentResolver.loadThumbnail(uri, Size(maxEdgePx, maxEdgePx), null)
@@ -226,8 +289,10 @@ internal class GalleryBitmapDecoder(
             // ~190-240MB ARGB_8888 raw decode spikes while keeping 12MP (4080x3060) at sampleSize=1.
             var sampleSize = 1
             val longest = maxOf(width, height)
-            val targetFloor = ((maxEdgePx.coerceAtLeast(1) * 15) / 16).coerceAtLeast(1)
-            while ((longest / (sampleSize * 2)) >= targetFloor) {
+            val safeMaxEdge = maxEdgePx.coerceAtLeast(1)
+            val targetFloor = ((safeMaxEdge * 15) / 16).coerceAtLeast(1)
+            val maxIntermediate = ((safeMaxEdge * 7) / 4).coerceAtLeast(1)
+            while (longest > 0 && ((longest / sampleSize) > maxIntermediate || (longest / (sampleSize * 2)) >= targetFloor)) {
                 sampleSize *= 2
             }
             return sampleSize

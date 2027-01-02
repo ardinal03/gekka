@@ -13,9 +13,9 @@
 | **0** | `02` | [02-deps-media-imaging.md](./02-deps-media-imaging.md) | 0 | 2 | 2 | 1 | 5 | Batch 0/2/5 — Pending |
 | **0** | `03` | [03-deps-runtime-storage-di.md](./03-deps-runtime-storage-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 0/4 — Pending |
 | **1** | `04`–`12` | `:domain` (`04-domain-model.md` .. `12-domain-usecase.md`) | 0 | 6 | 20 | 13 | 39 | Batch 1 — Done |
-| **2** | `13` | [13-data-di.md](./13-data-di.md) | 0 | 2 | 1 | 1 | 4 | Batch 2 — Pending |
-| **2** | `14` | [14-data-local.md](./14-data-local.md) | 1 | 6 | 5 | 2 | 14 | Batch 2 — Pending |
-| **2** | `15` | [15-data-media.md](./15-data-media.md) | 0 | 2 | 8 | 3 | 13 | Batch 2 — Pending |
+| **2** | `13` | [13-data-di.md](./13-data-di.md) | 0 | 2 | 1 | 1 | 4 | Batch 2 — Done |
+| **2** | `14` | [14-data-local.md](./14-data-local.md) | 1 | 6 | 5 | 2 | 14 | Batch 2 — Done |
+| **2** | `15` | [15-data-media.md](./15-data-media.md) | 0 | 2 | 8 | 3 | 13 | Batch 2 — Done |
 | **3** | `16` | [16-engine-di.md](./16-engine-di.md) | 0 | 1 | 2 | 1 | 4 | Batch 3 — Pending |
 | **3** | `17` | [17-engine-camera.md](./17-engine-camera.md) | 0 | 5 | 10 | 3 | 18 | Batch 3 — Pending |
 | **3** | `18` | [18-engine-shader.md](./18-engine-shader.md) | 0 | 3 | 8 | 5 | 16 | Batch 3 — Pending |
@@ -30,7 +30,7 @@
 | **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
 | **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
 | **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **2 / 6 Batch** |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **3 / 6 Batch** |
 
 ---
 
@@ -40,9 +40,9 @@
 - [x] **01-01** (`High`) — `app/build.gradle.kts`, `domain/build.gradle.kts`: aktifkan `allWarningsAsErrors.set(true)` & blok `lint` `:app`.
 - [x] **01-02** (`High`) — `app/proguard-rules.pro`: tambahkan `-assumenosideeffects` untuk menghapus `Timber.v/d/i` di release.
 - [ ] **02-01** (`High`) — `GalleryVideoPlayerController.kt`, `VideoTrimmer.kt`: perbaiki audio focus Media3 (`handleAudioFocus = true`) & kebersihan log `Uri`.
-- [ ] **02-02** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
+- [x] **02-02** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
 - [ ] **03-01** (`High`) — `PermissionStateHelper.kt`: tambah `ReplaceFileCorruptionHandler` dan migrasikan store ke `:data`.
-- [ ] **03-02** (`High`) — `DispatcherModule.kt`, `DataModule.kt`: ganti `CoroutineExceptionHandler` kosong dengan logging `Timber.e`.
+- [x] **03-02** (`High`) — `DispatcherModule.kt`, `DataModule.kt`: ganti `CoroutineExceptionHandler` kosong dengan logging `Timber.e`.
 
 ### Batch 1 — `:domain` Pure JVM (`04`–`12`)
 - [x] **05-01** (`High`) — `SafeCatch.kt:15-20`: tangkap `Exception` saja (jangan telan `Error` fatal).
@@ -53,17 +53,17 @@
 - [x] **12-02** (`High`) — `VideoRecordingUseCases.kt:67-76`: panggil `discardPendingVideo(uri)` bila `commitPendingVideo(uri)` gagal.
 
 ### Batch 2 — `:data` Storage & Media IO (`13`–`15`)
-- [ ] **14-01** (**`Critical`**) — `PresetCatalogDiskStore.kt:49-61`, `LocalPresetRepository.kt:247-253`: log & karantina `gekka_presets.json` korup/oversize.
-- [ ] **13-01** (`High`) — `DataModule.kt:47-58`: satu `@ApplicationScope` `@Singleton` terpusat.
-- [ ] **13-02** (`High`) — `DataModule.kt:43-62`: hidrasi `LocalPresetRepository` asinkron di `@IoDispatcher`.
-- [ ] **14-02** (`High`) — `LocalPresetRepository.kt`: migrasikan operasi tulis/import/load `PresetRepository` menjadi `suspend` + `Mutex`.
-- [ ] **14-03** (`High`) — `LocalPresetRepository.kt`: sinkronkan `loadLut()` vs `deleteCustomPreset()` (`DATA-05`).
-- [ ] **14-04** (`High`) — `LocalPresetRepository.kt:89-99`: resync `_settings.value` saat write DataStore gagal (`DATA-06`).
-- [ ] **14-05** (`High`) — `LocalPresetRepository.kt`: rollback state in-memory atau propagasikan error di `persistAndEmitLocked()`.
-- [ ] **14-06** (`High`) — `PresetCatalogDiskStore.kt`: streaming `InputStream` berbatas byte ke `CubeLutParser`.
-- [ ] **14-07** (`High`) — `BoundedLutCache.kt:10-41`: validasi `maxEntries > 0` & batas anggaran byte (`16–24 MB`).
-- [ ] **15-01** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
-- [ ] **15-02** (`High`) — `VideoTrimmer.kt`, `GalleryExifMetadataReader.kt`, `MediaStoreExifWriter.kt`, `MediaStoreSaver.kt`: hapus raw `Uri` dari log `Timber`.
+- [x] **14-01** (**`Critical`**) — `PresetCatalogDiskStore.kt:49-61`, `LocalPresetRepository.kt:247-253`: log & karantina `gekka_presets.json` korup/oversize.
+- [x] **13-01** (`High`) — `DataModule.kt:47-58`: satu `@ApplicationScope` `@Singleton` terpusat.
+- [x] **13-02** (`High`) — `DataModule.kt:43-62`: hidrasi `LocalPresetRepository` asinkron di `@IoDispatcher`.
+- [x] **14-02** (`High`) — `LocalPresetRepository.kt`: migrasikan operasi tulis/import/load `PresetRepository` menjadi `suspend` + `Mutex`.
+- [x] **14-03** (`High`) — `LocalPresetRepository.kt`: sinkronkan `loadLut()` vs `deleteCustomPreset()` (`DATA-05`).
+- [x] **14-04** (`High`) — `LocalPresetRepository.kt:89-99`: resync `_settings.value` saat write DataStore gagal (`DATA-06`).
+- [x] **14-05** (`High`) — `LocalPresetRepository.kt`: rollback state in-memory atau propagasikan error di `persistAndEmitLocked()`.
+- [x] **14-06** (`High`) — `PresetCatalogDiskStore.kt`: streaming `InputStream` berbatas byte ke `CubeLutParser`.
+- [x] **14-07** (`High`) — `BoundedLutCache.kt:10-41`: validasi `maxEntries > 0` & batas anggaran byte (`16–24 MB`).
+- [x] **15-01** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
+- [x] **15-02** (`High`) — `VideoTrimmer.kt`, `GalleryExifMetadataReader.kt`, `MediaStoreExifWriter.kt`, `MediaStoreSaver.kt`: hapus raw `Uri` dari log `Timber`.
 
 ### Batch 3 — `:engine` Camera2, GLES 3.2 & Video (`16`–`19`)
 - [ ] **16-01** (`High`) — `engine/consumer-rules.pro:1-9`: hapus 3 wildcard `-keep` berlebihan.

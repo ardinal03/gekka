@@ -4,11 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import com.aex.gekka.domain.model.GekkaConstants.Storage
 import timber.log.Timber
 import java.io.IOException
 
 /**
- * Single-responsibility helper extracting a full-resolution upright frame from a recorded MP4
+ * Single-responsibility helper extracting an upright frame from a recorded MP4
  * at the user's chosen playback timestamp and saving it cleanly into `DCIM/Gekka/`.
  */
 internal class VideoFrameExtractor(
@@ -18,14 +19,33 @@ internal class VideoFrameExtractor(
     private val appContext = context.applicationContext
 
     fun extractAndSaveFrame(videoUri: Uri, positionMs: Long): Uri? {
-        val retriever = MediaMetadataRetriever()
+        if (!videoUri.isAllowedMediaScheme()) return null
         var frame: Bitmap? = null
         return try {
-            retriever.setDataSource(appContext, videoUri)
-            val timeUs = (positionMs.coerceAtLeast(0L)) * 1_000L
-            frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-                ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            appContext.contentResolver.openFileDescriptor(videoUri, "r")?.use { pfd ->
+                MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(pfd.fileDescriptor)
+                    val safeMs = positionMs.coerceIn(0L, MAX_SAFE_POSITION_MS)
+                    val timeUs = safeMs * 1_000L
+                    val maxEdge = Storage.DEFAULT_DECODE_MAX_EDGE_PX
+                    frame = retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST,
+                        maxEdge,
+                        maxEdge
+                    ) ?: retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        maxEdge,
+                        maxEdge
+                    ) ?: retriever.getScaledFrameAtTime(
+                        0L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        maxEdge,
+                        maxEdge
+                    )
+                }
+            }
             val captured = frame ?: return null
             saver.saveJpeg(
                 bitmap = captured,
@@ -50,13 +70,10 @@ internal class VideoFrameExtractor(
             if (frame != null && !frame.isRecycled) {
                 frame.recycle()
             }
-            try {
-                retriever.release()
-            } catch (e: IOException) {
-                Timber.d(e, "Best-effort MediaMetadataRetriever release")
-            } catch (e: IllegalStateException) {
-                Timber.d(e, "Best-effort MediaMetadataRetriever release")
-            }
         }
+    }
+
+    private companion object {
+        private const val MAX_SAFE_POSITION_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
     }
 }

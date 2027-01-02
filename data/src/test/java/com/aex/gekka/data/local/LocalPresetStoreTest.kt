@@ -118,13 +118,14 @@ class LocalPresetStoreTest {
         }
 
     @Test
-    fun `recovers cleanly with default favorites when catalog JSON on disk is corrupted`() {
+    fun `recovers cleanly with default favorites when catalog JSON on disk is corrupted`() = runTest {
         val dir = tempFolder.newFolder("gekka_corrupt")
         File(dir, Storage.PRESET_CATALOG_FILE).writeText("{ corrupted_json !!!", Charsets.UTF_8)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "corrupt_ds.preferences_pb"), scope)
         try {
             val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            repo.awaitSettingsSync()
             assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
             assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
         } finally {
@@ -133,7 +134,7 @@ class LocalPresetStoreTest {
     }
 
     @Test(expected = CubeLutParseException::class)
-    fun `blocks oversized LUT stream to prevent OutOfMemoryError`() {
+    fun `blocks oversized LUT stream to prevent OutOfMemoryError`() = runTest {
         val dir = tempFolder.newFolder("gekka_oom")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "oom_ds.preferences_pb"), scope)
@@ -157,7 +158,7 @@ class LocalPresetStoreTest {
     }
 
     @Test
-    fun `imports 3D cube LUT into internal storage and cleans up file on delete`() {
+    fun `imports 3D cube LUT into internal storage and cleans up file on delete`() = runTest {
         val dir = tempFolder.newFolder("gekka_lut")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val dataStore = GekkaSettingsDataStore.createForFile(
@@ -210,7 +211,7 @@ class LocalPresetStoreTest {
     }
 
     @Test
-    fun `survives schema-drifted JSON with null entries and unknown enums without startup crash`() {
+    fun `survives schema-drifted JSON with null entries and unknown enums without startup crash`() = runTest {
         val dir = tempFolder.newFolder("gekka_drifted")
         File(dir, Storage.PRESET_CATALOG_FILE).writeText(
             """{"favorites":[null,"leica_natural"],"customPresets":[null,{"id":"c1","name":"Safe","category":"REMOVED_CAT","grade":{"contrast":null},"hardware":{"preferredExtension":"UNKNOWN_EXT"}}]}""",
@@ -220,6 +221,8 @@ class LocalPresetStoreTest {
         val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "drift_ds.preferences_pb"), scope)
         try {
             val repo = LocalPresetRepository(rootDir = dir, settingsDataStore = dataStore, ioScope = scope)
+            // Ensure async hydration completes before asserting
+            repo.toggleFavorite("non_existent_noop")
             assertTrue(repo.presets.value.any { it.id == "c1" && it.name == "Safe" })
             // Legacy favorite "leica_natural" migrates automatically to "docu_neutral"
             assertTrue(repo.presets.value.first { it.id == BuiltInPresets.DOCU_NEUTRAL.id }.isFavorite)
@@ -266,7 +269,7 @@ class LocalPresetStoreTest {
         }
 
     @Test
-    fun `loads and caches all 17 bundled 3D film LUT assets and protects bundled paths on custom delete`() {
+    fun `loads and caches all 17 bundled 3D film LUT assets and protects bundled paths on custom delete`() = runTest {
         val dir = tempFolder.newFolder("gekka_bundled_luts")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val dataStore = GekkaSettingsDataStore.createForFile(File(dir, "bundled_ds.preferences_pb"), scope)
@@ -315,6 +318,7 @@ class LocalPresetStoreTest {
                 ioScope = scope,
                 bundledLutOpener = { relPath -> File(assetsRoot, relPath).takeIf { it.isFile }?.inputStream() }
             )
+            reloaded.toggleFavorite("non_existent_noop")
             val reloadedDerived = reloaded.presets.value.first { it.id == derived.id }
             assertEquals(BuiltInPresets.GOLD_200.lutAssetPath, reloadedDerived.lutAssetPath)
             assertEquals(BuiltInPresets.GOLD_200.grade.glowStyle, reloadedDerived.grade.glowStyle)

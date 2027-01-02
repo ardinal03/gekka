@@ -11,71 +11,17 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.domain.model.OpticalFxState
 import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.preset.BuiltInPresets
-import kotlinx.serialization.Serializable
-
-/**
- * Nullable `kotlinx.serialization` DTOs with defaults so partial or schema-drifted JSON files
- * decode safely without injecting invalid defaults into domain models.
- */
-@Serializable
-internal data class PresetCatalogSnapshotDto(
-    val favorites: List<String?>? = null,
-    val customPresets: List<CameraPresetDto?>? = null
-)
-
-@Serializable
-internal data class CameraPresetDto(
-    val id: String? = null,
-    val name: String? = null,
-    val taglineId: String? = null,
-    val category: String? = null,
-    val grade: ColorGradeParamsDto? = null,
-    val hardware: HardwareRecipeDto? = null,
-    val defaultGrain: String? = null,
-    val defaultGlow: Boolean? = null,
-    val lutAssetPath: String? = null,
-    val isBuiltIn: Boolean? = null,
-    val isFavorite: Boolean? = null
-)
-
-@Serializable
-internal data class ColorGradeParamsDto(
-    val exposureBias: Float? = null,
-    val contrast: Float? = null,
-    val highlights: Float? = null,
-    val shadows: Float? = null,
-    val warmth: Float? = null,
-    val tint: Float? = null,
-    val saturation: Float? = null,
-    val vibrance: Float? = null,
-    val clarity: Float? = null,
-    val grainAmount: Float? = null,
-    val halationAmount: Float? = null,
-    val vignetteAmount: Float? = null,
-    val fadeBlack: Float? = null,
-    val defaultLutIntensity: Float? = null,
-    val glowStyle: String? = null,
-    val highlightRollOff: Float? = null,
-    val skinProtection: Float? = null,
-    val chromaticAberration: Float? = null
-)
-
-@Serializable
-internal data class HardwareRecipeDto(
-    val preferredLens: String? = null,
-    val preferredExtension: String? = null,
-    val cameraEvOffset: Int? = null,
-    val reduceEdgeSharpening: Boolean? = null,
-    val preferredVideoFps: Int? = null
-)
 
 /**
  * Maps between [CameraPreset] domain models and nullable [CameraPresetDto] persistence records,
- * sanitizing non-finite floats, unknown enums, duplicate/built-in IDs, and LUT asset paths.
+ * sanitizing non-finite floats, unknown enums, duplicate/built-in/Original IDs, and LUT paths.
  */
 internal object PresetCatalogDtoMapper {
 
-    private val builtInIds: Set<String> = BuiltInPresets.ALL.map { it.id }.toSet()
+    private const val MIN_CAMERA_EV_OFFSET = -12
+    private const val MAX_CAMERA_EV_OFFSET = 12
+    private val reservedIds: Set<String> =
+        BuiltInPresets.ALL.map { it.id }.toSet() + CameraPreset.ORIGINAL_ID
 
     fun sanitizePreset(
         dto: CameraPresetDto?,
@@ -83,11 +29,9 @@ internal object PresetCatalogDtoMapper {
         lutPathNormalizer: (String) -> String?
     ): CameraPreset? {
         val id = dto?.id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        if (id in builtInIds || !seenIds.add(id)) return null
+        if (id in reservedIds || !seenIds.add(id)) return null
         val name = dto.name?.trim()?.takeIf { it.isNotEmpty() } ?: Storage.DEFAULT_CUSTOM_PRESET_NAME
-        val category = dto.category?.let { raw ->
-            runCatching { PresetCategory.valueOf(raw) }.getOrDefault(PresetCategory.CUSTOM)
-        } ?: PresetCategory.CUSTOM
+        val category = parseEnumOrNull<PresetCategory>(dto.category) ?: PresetCategory.CUSTOM
         val g = dto.grade
         val grade = ColorGradeParams(
             exposureBias = g?.exposureBias.finiteOr(0f),
@@ -104,29 +48,21 @@ internal object PresetCatalogDtoMapper {
             vignetteAmount = g?.vignetteAmount.finiteOr(0f),
             fadeBlack = g?.fadeBlack.finiteOr(0f),
             defaultLutIntensity = g?.defaultLutIntensity.finiteOr(1.0f).coerceIn(0f, 1f),
-            glowStyle = g?.glowStyle?.let { raw ->
-                runCatching { GlowStyle.valueOf(raw) }.getOrNull()
-            } ?: GlowStyle.PRO_MIST,
+            glowStyle = parseEnumOrNull<GlowStyle>(g?.glowStyle) ?: GlowStyle.PRO_MIST,
             highlightRollOff = g?.highlightRollOff.finiteOr(0f),
             skinProtection = g?.skinProtection.finiteOr(0f),
             chromaticAberration = g?.chromaticAberration.finiteOr(0f)
-        )
+        ).clamped()
         val h = dto.hardware
         val hardware = HardwareRecipe(
-            preferredLens = h?.preferredLens?.let { raw ->
-                runCatching { LensType.valueOf(raw) }.getOrNull()
-            },
-            preferredExtension = h?.preferredExtension?.let { raw ->
-                runCatching { ExtensionMode.valueOf(raw) }.getOrDefault(ExtensionMode.AUTO)
-            } ?: ExtensionMode.AUTO,
-            cameraEvOffset = h?.cameraEvOffset ?: 0,
+            preferredLens = parseEnumOrNull<LensType>(h?.preferredLens),
+            preferredExtension = parseEnumOrNull<ExtensionMode>(h?.preferredExtension) ?: ExtensionMode.AUTO,
+            cameraEvOffset = (h?.cameraEvOffset ?: 0).coerceIn(MIN_CAMERA_EV_OFFSET, MAX_CAMERA_EV_OFFSET),
             reduceEdgeSharpening = h?.reduceEdgeSharpening ?: true,
             preferredVideoFps = h?.preferredVideoFps?.takeIf { it > 0 }
         )
         val normalizedLut = dto.lutAssetPath?.let(lutPathNormalizer)
-        val parsedGrain = dto.defaultGrain?.let { raw ->
-            runCatching { GrainLevel.valueOf(raw) }.getOrNull()
-        } ?: when {
+        val parsedGrain = parseEnumOrNull<GrainLevel>(dto.defaultGrain) ?: when {
             grade.grainAmount >= 0.13f -> GrainLevel.COARSE
             grade.grainAmount > 0.005f -> GrainLevel.SOFT
             else -> GrainLevel.OFF
@@ -188,6 +124,15 @@ internal object PresetCatalogDtoMapper {
         isBuiltIn = false,
         isFavorite = preset.isFavorite
     )
+
+    private inline fun <reified E : Enum<E>> parseEnumOrNull(raw: String?): E? {
+        if (raw == null) return null
+        return try {
+            enumValueOf<E>(raw)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
 
     private fun Float?.finiteOr(fallback: Float): Float =
         if (this != null && this.isFinite()) this else fallback

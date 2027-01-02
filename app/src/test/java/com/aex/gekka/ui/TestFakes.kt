@@ -81,13 +81,13 @@ class FakePresetRepository(
     var deleteResult: Boolean = true
     private var nextCustomSeq = 1
 
-    override fun toggleFavorite(presetId: String) {
+    override suspend fun toggleFavorite(presetId: String) {
         _presets.update { list ->
             list.map { p -> if (p.id == presetId) p.copy(isFavorite = !p.isFavorite) else p }
         }
     }
 
-    override fun saveCustomPreset(
+    override suspend fun saveCustomPreset(
         name: String,
         taglineId: String,
         grade: ColorGradeParams,
@@ -102,7 +102,7 @@ class FakePresetRepository(
         lutAssetPath = lutAssetPath
     )
 
-    override fun saveCustomPresetWithFx(
+    override suspend fun saveCustomPresetWithFx(
         name: String,
         taglineId: String,
         grade: ColorGradeParams,
@@ -126,7 +126,7 @@ class FakePresetRepository(
         return created
     }
 
-    override fun renameCustomPreset(presetId: String, newName: String): Boolean {
+    override suspend fun renameCustomPreset(presetId: String, newName: String): Boolean {
         if (!renameResult) return false
         val target = _presets.value.firstOrNull { it.id == presetId && !it.isBuiltIn } ?: return false
         _presets.update { list ->
@@ -135,7 +135,7 @@ class FakePresetRepository(
         return true
     }
 
-    override fun deleteCustomPreset(presetId: String): Boolean {
+    override suspend fun deleteCustomPreset(presetId: String): Boolean {
         if (!deleteResult) return false
         val existed = _presets.value.any { it.id == presetId && !it.isBuiltIn }
         if (!existed) return false
@@ -143,7 +143,7 @@ class FakePresetRepository(
         return true
     }
 
-    override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
+    override suspend fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
         saveCustomPreset(
             name = presetName ?: "Imported LUT",
             taglineId = "Custom LUT",
@@ -151,7 +151,7 @@ class FakePresetRepository(
             lutAssetPath = "luts/fake.cube"
         )
 
-    override fun loadLut(lutAssetPath: String): CubeLutData? = null
+    override suspend fun loadLut(lutAssetPath: String): CubeLutData? = null
 
     override fun updateSettings(transform: (AppSettings) -> AppSettings) {
         _settings.update(transform)
@@ -480,7 +480,7 @@ class FakeGalleryPreviewFacade(
     var originalPreviewLoader: suspend (MediaUri) -> Bitmap? = { null },
     var thumbnailLoader: suspend (MediaUri) -> Bitmap? = { null }
 ) : GalleryPreviewFacade {
-    override fun loadLut(path: String): CubeLutData? = lutLoader(path)
+    override suspend fun loadLut(path: String): CubeLutData? = lutLoader(path)
     override suspend fun loadOriginalPreview(uri: MediaUri): Bitmap? = originalPreviewLoader(uri)
     override suspend fun loadThumbnail(uri: MediaUri): Bitmap? = thumbnailLoader(uri)
     override suspend fun loadPhotoDateTakenMs(uri: MediaUri): Long? = null

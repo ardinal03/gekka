@@ -2,8 +2,9 @@ package com.aex.gekka.data.media
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.ExperimentalApi
@@ -17,25 +18,34 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 
 /**
  * MP4 video trimmer & optional audio stripper backed by Media3 [Transformer] with trim optimization
- * enabled (remuxing GOP-aligned segments without re-encoding when possible) and `MediaMetadataRetriever`
- * for lightweight timeline keyframe thumbnails.
+ * enabled, main-looper safe cancellation, and `IS_PENDING` cleanup.
  */
 class VideoTrimmer internal constructor(
     context: Context,
     private val saver: MediaStoreSaver,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val mainLooperDispatch: (() -> Unit) -> Unit = { block ->
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            Handler(Looper.getMainLooper()).post(block)
+        }
+    }
 ) {
     private val appContext = context.applicationContext
+    private val stripExtractor = VideoTimelineStripExtractor(appContext.contentResolver, ioDispatcher)
 
     @OptIn(UnstableApi::class, ExperimentalApi::class)
     suspend fun trimToGallery(
@@ -44,11 +54,15 @@ class VideoTrimmer internal constructor(
         endMs: Long,
         keepAudio: Boolean
     ): Uri? {
+        if (!sourceUri.isAllowedMediaScheme()) return null
         val safeStartMs = startMs.coerceIn(0L, MAX_SAFE_TRIM_MS)
         val safeEndMs = endMs.coerceIn(safeStartMs + 100L, MAX_SAFE_TRIM_MS + 100L)
 
-        val pendingUri = saver.createPendingVideoUri(presetSlug = "trim") ?: return null
-        val tempFile = File(appContext.cacheDir, "gekka_trim_${UUID.randomUUID()}.mp4")
+        val pendingUri = withContext(ioDispatcher) {
+            saver.createPendingVideoUri(presetSlug = "trim")
+        } ?: return null
+        val tempFile = File(appContext.cacheDir, "$TEMP_PREFIX${UUID.randomUUID()}$TEMP_EXT")
+        var committed = false
 
         return try {
             val mediaItem = MediaItem.Builder()
@@ -82,126 +96,120 @@ class VideoTrimmer internal constructor(
                                 exportResult: ExportResult,
                                 exportException: ExportException
                             ) {
-                                Timber.w(exportException, "Media3 Transformer trim failed for %s", sourceUri)
+                                Timber.w(exportException, "Media3 Transformer trim failed")
                                 if (cont.isActive) cont.resume(false)
                             }
                         })
                         .build()
 
                     cont.invokeOnCancellation {
-                        transformer.cancel()
+                        dispatchCancelOnMain(mainLooperDispatch, transformer::cancel)
                     }
                     transformer.start(editedMediaItem, tempFile.absolutePath)
                 }
             }
 
             if (!exported || !tempFile.isFile || tempFile.length() <= 0L) {
-                saver.discardPendingUri(pendingUri)
                 return null
             }
 
             val copied = withContext(ioDispatcher) {
-                runCatching {
-                    appContext.contentResolver.openOutputStream(pendingUri)?.use { out ->
-                        tempFile.inputStream().use { input ->
-                            input.copyTo(out)
-                        }
-                        out.flush()
-                        true
-                    } ?: false
-                }.onFailure { err ->
-                    Timber.w(err, "Failed to copy trimmed MP4 into MediaStore")
-                }.getOrDefault(false)
+                copyTempFileToPendingUri(tempFile, pendingUri)
             }
+            if (!copied) return null
 
-            if (!copied) {
-                saver.discardPendingUri(pendingUri)
-                return null
+            committed = withContext(ioDispatcher) {
+                saver.commitPendingVideo(pendingUri)
             }
-
-            if (saver.commitPendingVideo(pendingUri)) pendingUri else null
+            if (committed) pendingUri else null
         } catch (ce: CancellationException) {
-            withContext(NonCancellable) {
-                saver.discardPendingUri(pendingUri)
-            }
             throw ce
         } catch (e: IOException) {
             Timber.w(e, "IO failure trimming video to gallery")
-            saver.discardPendingUri(pendingUri)
             null
         } catch (e: SecurityException) {
             Timber.w(e, "Security failure trimming video to gallery")
-            saver.discardPendingUri(pendingUri)
             null
         } catch (e: IllegalArgumentException) {
             Timber.w(e, "Invalid argument trimming video to gallery")
-            saver.discardPendingUri(pendingUri)
             null
         } catch (e: IllegalStateException) {
             Timber.w(e, "Illegal state trimming video to gallery")
-            saver.discardPendingUri(pendingUri)
             null
         } finally {
-            runCatching {
-                if (tempFile.exists()) tempFile.delete()
-            }.onFailure { err ->
-                Timber.d(err, "Best-effort temp trim file cleanup")
-            }
-        }
-    }
-
-    /**
-     * Extracts [count] lightweight keyframe thumbnails (`<=160px`, `<120ms` total on 4K 60fps)
-     * for the `VideoTrimSheet` timeline strip.
-     */
-    fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
-        val safeCount = count.coerceIn(2, 12)
-        val safeDur = durationMs.coerceIn(500L, MAX_SAFE_TRIM_MS)
-        val pfd = runCatching {
-            appContext.contentResolver.openFileDescriptor(videoUri, "r")
-        }.getOrNull() ?: return emptyList()
-        val retriever = MediaMetadataRetriever()
-        val result = ArrayList<Bitmap>(safeCount)
-        return pfd.use { descriptor ->
-            try {
-                retriever.setDataSource(descriptor.fileDescriptor)
-                for (i in 0 until safeCount) {
-                    val frac = if (safeCount <= 1) 0f else i.toFloat() / (safeCount - 1).toFloat()
-                    val timeUs = (safeDur * frac).toLong() * 1_000L
-                    val bmp = retriever.getScaledFrameAtTime(
-                        timeUs,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        160,
-                        160
-                    )
-                    if (bmp != null) result += bmp
+            withContext(NonCancellable + ioDispatcher) {
+                if (!committed) {
+                    saver.discardPendingUri(pendingUri)
                 }
-                result
-            } catch (e: IOException) {
-                Timber.w(e, "IO failure extracting video timeline strip")
-                result
-            } catch (e: IllegalArgumentException) {
-                Timber.w(e, "Invalid argument extracting video timeline strip")
-                result
-            } catch (e: IllegalStateException) {
-                Timber.w(e, "Illegal state extracting video timeline strip")
-                result
-            } catch (e: OutOfMemoryError) {
-                Timber.w(e, "Out of memory extracting video timeline strip")
-                result
-            } finally {
-                try {
-                    retriever.release()
-                } catch (e: IOException) {
-                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
-                } catch (e: IllegalStateException) {
-                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
+                if (tempFile.exists() && !tempFile.delete()) {
+                    Timber.d("Best-effort temp trim file delete returned false")
                 }
             }
         }
     }
 
-    companion object {
+    suspend fun extractTimelineStrip(
+        videoUri: Uri,
+        durationMs: Long,
+        count: Int = 8
+    ): List<Bitmap> = stripExtractor.extract(videoUri, durationMs, count)
+
+    internal fun cleanupStaleTempFiles(olderThanMs: Long = DEFAULT_STALE_TEMP_AGE_MS) {
+        val cutoffMs = System.currentTimeMillis() - olderThanMs.coerceAtLeast(0L)
+        try {
+            appContext.cacheDir.listFiles()?.forEach { file ->
+                if (file.isFile &&
+                    file.name.startsWith(TEMP_PREFIX) &&
+                    file.name.endsWith(TEMP_EXT) &&
+                    file.lastModified() < cutoffMs
+                ) {
+                    file.delete()
+                }
+            }
+        } catch (e: SecurityException) {
+            Timber.d(e, "Best-effort stale trim temp cleanup")
+        }
+    }
+
+    private suspend fun copyTempFileToPendingUri(tempFile: File, pendingUri: Uri): Boolean = try {
+        appContext.contentResolver.openOutputStream(pendingUri)?.use { out ->
+            tempFile.inputStream().use { input ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                }
+            }
+            out.flush()
+            true
+        } ?: false
+    } catch (e: IOException) {
+        Timber.w(e, "Failed to copy trimmed MP4 into MediaStore")
+        false
+    } catch (e: SecurityException) {
+        Timber.w(e, "Security failure copying trimmed MP4 into MediaStore")
+        false
+    }
+
+    internal companion object {
+        private const val TEMP_PREFIX = "gekka_trim_"
+        private const val TEMP_EXT = ".mp4"
+        private const val DEFAULT_STALE_TEMP_AGE_MS = 10L * 60L * 1_000L
         private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
+
+        internal fun dispatchCancelOnMain(
+            dispatcher: (() -> Unit) -> Unit,
+            cancelAction: () -> Unit
+        ) {
+            dispatcher {
+                try {
+                    cancelAction()
+                } catch (e: IllegalStateException) {
+                    Timber.d(e, "Transformer cancel ignored")
+                }
+            }
+        }
     }
 }

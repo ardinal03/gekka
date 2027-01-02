@@ -111,7 +111,7 @@ class AndroidGalleryPreviewFacade @Inject constructor(
     private val videoTrimmer: VideoTrimmer
 ) : GalleryPreviewFacade {
 
-    override fun loadLut(path: String): CubeLutData? = presetRepository.loadLut(path)
+    override suspend fun loadLut(path: String): CubeLutData? = presetRepository.loadLut(path)
 
     override suspend fun loadOriginalPreview(uri: MediaUri): Bitmap? =
         galleryPreviewLoader.loadOriginalPreview(uri)

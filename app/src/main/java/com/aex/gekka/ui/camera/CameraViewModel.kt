@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aex.gekka.di.ApplicationScope
 import com.aex.gekka.di.CameraAudioFeedback
 import com.aex.gekka.di.ElapsedClock
 import com.aex.gekka.di.GalleryPreviewFacade
@@ -12,6 +11,7 @@ import com.aex.gekka.di.ThermalStateSource
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.camera.ExposureBiasPolicy
 import com.aex.gekka.domain.camera.PhotoSceneBoostPolicy
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.CameraPreset
 import com.aex.gekka.domain.model.CameraSessionState

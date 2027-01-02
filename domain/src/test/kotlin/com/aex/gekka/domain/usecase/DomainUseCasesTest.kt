@@ -40,13 +40,13 @@ class DomainUseCasesTest {
 
         var lastSavedPreset: CameraPreset? = null
 
-        override fun toggleFavorite(presetId: String) {
+        override suspend fun toggleFavorite(presetId: String) {
             _presets.value = _presets.value.map {
                 if (it.id == presetId) it.copy(isFavorite = !it.isFavorite) else it
             }
         }
 
-        override fun saveCustomPreset(
+        override suspend fun saveCustomPreset(
             name: String,
             taglineId: String,
             grade: ColorGradeParams,
@@ -61,7 +61,7 @@ class DomainUseCasesTest {
             lutAssetPath = lutAssetPath
         )
 
-        override fun saveCustomPresetWithFx(
+        override suspend fun saveCustomPresetWithFx(
             name: String,
             taglineId: String,
             grade: ColorGradeParams,
@@ -86,11 +86,11 @@ class DomainUseCasesTest {
             return created
         }
 
-        override fun renameCustomPreset(presetId: String, newName: String): Boolean = true
-        override fun deleteCustomPreset(presetId: String): Boolean = true
-        override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
+        override suspend fun renameCustomPreset(presetId: String, newName: String): Boolean = true
+        override suspend fun deleteCustomPreset(presetId: String): Boolean = true
+        override suspend fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
             error("unused")
-        override fun loadLut(lutAssetPath: String): CubeLutData? = null
+        override suspend fun loadLut(lutAssetPath: String): CubeLutData? = null
         override fun updateSettings(transform: (AppSettings) -> AppSettings) {
             _settings.value = transform(_settings.value)
         }
@@ -156,7 +156,7 @@ class DomainUseCasesTest {
     }
 
     @Test
-    fun `SaveCustomPresetUseCase bakes human slider tweaks into saved preset`() {
+    fun `SaveCustomPresetUseCase bakes human slider tweaks into saved preset`() = runTest {
         val repo = FakePresetRepository()
         val useCase = SaveCustomPresetUseCase(repo)
 
@@ -172,7 +172,7 @@ class DomainUseCasesTest {
     }
 
     @Test
-    fun `SaveCustomPresetUseCase preserves cube LUT intensity and Optical FX identically on reload`() {
+    fun `SaveCustomPresetUseCase preserves cube LUT intensity and Optical FX identically on reload`() = runTest {
         val repo = FakePresetRepository()
         val useCase = SaveCustomPresetUseCase(repo)
         val lutPreset = CameraPreset(
@@ -202,7 +202,7 @@ class DomainUseCasesTest {
     }
 
     @Test
-    fun `SaveCustomPresetUseCase at zero intensity saves neutral preset without LUT or Optical FX`() {
+    fun `SaveCustomPresetUseCase at zero intensity saves neutral preset without LUT or Optical FX`() = runTest {
         val repo = FakePresetRepository()
         val useCase = SaveCustomPresetUseCase(repo)
 

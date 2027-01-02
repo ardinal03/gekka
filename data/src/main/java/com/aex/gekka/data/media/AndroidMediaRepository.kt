@@ -134,8 +134,11 @@ internal class AndroidMediaRepository(
     override fun hasEnoughStorageBytes(minBytes: Long): Boolean =
         saver.hasEnoughStorageBytes(minBytes)
 
-    override fun cleanupStalePendingMedia() =
+    override suspend fun cleanupStalePendingMedia() = withContext(ioDispatcher) {
         saver.cleanupStalePendingMedia()
+        videoTrimmer?.cleanupStaleTempFiles()
+        Unit
+    }
 
     override suspend fun exportGradedPhoto(
         sourceUri: MediaUri,
@@ -150,19 +153,21 @@ internal class AndroidMediaRepository(
         val uri = sourceUri.value.toUri()
         val exifMetadata = reader.readSafeExifFromUri(uri)
         val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
+        var cropCompleted = false
         val cropped = try {
-            PhotoCropRenderer.applyIfNeeded(decoded, cropTransform)
-        } catch (ce: CancellationException) {
-            if (!decoded.isRecycled) decoded.recycle()
-            throw ce
+            PhotoCropRenderer.applyIfNeeded(decoded, cropTransform).also {
+                cropCompleted = true
+            }
         } catch (e: IllegalArgumentException) {
             Timber.w(e, "Invalid crop transform during export")
-            if (!decoded.isRecycled) decoded.recycle()
             return@withContext null
         } catch (e: OutOfMemoryError) {
             Timber.w(e, "Out of memory applying crop transform during export")
-            if (!decoded.isRecycled) decoded.recycle()
             return@withContext null
+        } finally {
+            if (!cropCompleted && !decoded.isRecycled) {
+                decoded.recycle()
+            }
         }
         if (cropped !== decoded && !decoded.isRecycled) {
             decoded.recycle()

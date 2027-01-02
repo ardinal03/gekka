@@ -65,11 +65,52 @@ class PresetCatalogDiskStoreTest {
     }
 
     @Test
-    fun `readSnapshot returns null on corrupt or truncated JSON without throwing`() {
+    fun `readSnapshot returns null and quarantines corrupt or truncated JSON without throwing`() {
         val dir = tempFolder.newFolder("disk_store_corrupt")
         val store = PresetCatalogDiskStore(rootDir = dir)
-        File(dir, Storage.PRESET_CATALOG_FILE).writeText("{ truncated_json", Charsets.UTF_8)
+        val catalogFile = File(dir, Storage.PRESET_CATALOG_FILE)
+        val corruptFile = File(dir, "${Storage.PRESET_CATALOG_FILE}.corrupt")
+        catalogFile.writeText("{ truncated_json", Charsets.UTF_8)
 
         assertNull(store.readSnapshot())
+        assertTrue(!catalogFile.exists())
+        assertTrue(corruptFile.exists())
+    }
+
+    @Test
+    fun `readSnapshot quarantines oversized catalog JSON over 2 MB`() {
+        val dir = tempFolder.newFolder("disk_store_oversize")
+        val store = PresetCatalogDiskStore(rootDir = dir)
+        val catalogFile = File(dir, Storage.PRESET_CATALOG_FILE)
+        val corruptFile = File(dir, "${Storage.PRESET_CATALOG_FILE}.corrupt")
+        catalogFile.writeText(" ".repeat(2 * 1024 * 1024 + 64), Charsets.UTF_8)
+
+        assertNull(store.readSnapshot())
+        assertTrue(!catalogFile.exists())
+        assertTrue(corruptFile.exists())
+    }
+
+    @Test
+    fun `storeValidatedCubeLut and loadCubeLut stream valid cube files`() {
+        val dir = tempFolder.newFolder("disk_store_lut_stream")
+        val store = PresetCatalogDiskStore(rootDir = dir)
+        val cube = """
+            TITLE "Streamed"
+            LUT_3D_SIZE 2
+            0 0 0
+            1 0 0
+            0 1 0
+            1 1 0
+            0 0 1
+            1 0 1
+            0 1 1
+            1 1 1
+        """.trimIndent()
+
+        val (parsed, fileName) = store.storeValidatedCubeLut(cube.byteInputStream())
+        assertEquals("Streamed", parsed.title)
+        val reloaded = store.loadCubeLut(fileName)
+        assertNotNull(reloaded)
+        assertEquals(2, reloaded?.size)
     }
 }

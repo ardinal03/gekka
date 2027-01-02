@@ -3,6 +3,7 @@ package com.aex.gekka.data.di
 import android.content.Context
 import com.aex.gekka.data.local.GekkaSettingsDataStore
 import com.aex.gekka.data.local.LocalPresetRepository
+import com.aex.gekka.data.local.PermissionStateDataStore
 import com.aex.gekka.data.media.AndroidMediaRepository
 import com.aex.gekka.data.media.BitmapGrader
 import com.aex.gekka.data.media.GalleryPhotoReader
@@ -11,10 +12,12 @@ import com.aex.gekka.data.media.MediaStoreSaver
 import com.aex.gekka.data.media.PresetThumbnailRenderer
 import com.aex.gekka.data.media.VideoFrameExtractor
 import com.aex.gekka.data.media.VideoTrimmer
+import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.DefaultDispatcher
 import com.aex.gekka.domain.di.IoDispatcher
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.repository.MediaRepository
+import com.aex.gekka.domain.repository.PermissionStateStore
 import com.aex.gekka.domain.repository.PresetRepository
 import dagger.Module
 import dagger.Provides
@@ -22,11 +25,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import timber.log.Timber
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import javax.inject.Singleton
 
 @Module
@@ -40,54 +43,70 @@ object DataModule {
 
     @Provides
     @Singleton
+    internal fun provideMediaStoreSaver(@ApplicationContext context: Context): MediaStoreSaver =
+        MediaStoreSaver(context.contentResolver)
+
+    @Provides
+    @Singleton
+    fun providePermissionStateStore(
+        @ApplicationContext context: Context,
+        @ApplicationScope appScope: CoroutineScope
+    ): PermissionStateStore = PermissionStateDataStore(context, appScope)
+
+    @Provides
+    @Singleton
     fun providePresetRepository(
         @ApplicationContext context: Context,
+        @ApplicationScope appScope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): PresetRepository {
         val settingsDataStore = GekkaSettingsDataStore.create(
             context = context,
-            scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+            scope = appScope
         )
         return LocalPresetRepository(
             rootDir = File(context.filesDir, Storage.PRESET_STORE_DIR),
             settingsDataStore = settingsDataStore,
-            ioScope = CoroutineScope(
-                SupervisorJob() + ioDispatcher + CoroutineExceptionHandler { _, err ->
-                    Timber.e(err, "Uncaught exception in LocalPresetRepository ioScope")
-                }
-            ),
+            ioScope = appScope,
+            ioDispatcher = ioDispatcher,
             bundledLutOpener = { assetPath ->
-                runCatching { context.assets.open(assetPath) }.getOrNull()
+                try {
+                    context.assets.open(assetPath)
+                } catch (_: FileNotFoundException) {
+                    null
+                } catch (e: IOException) {
+                    Timber.w(e, "Failed opening bundled LUT asset %s", assetPath)
+                    null
+                }
             }
         )
     }
 
     @Provides
     @Singleton
-    fun provideVideoTrimmer(
+    internal fun provideVideoTrimmer(
         @ApplicationContext context: Context,
+        saver: MediaStoreSaver,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): VideoTrimmer = VideoTrimmer(context, MediaStoreSaver(context.contentResolver), ioDispatcher)
+    ): VideoTrimmer = VideoTrimmer(context, saver, ioDispatcher)
 
     @Provides
     @Singleton
-    fun provideMediaRepository(
+    internal fun provideMediaRepository(
         @ApplicationContext context: Context,
+        saver: MediaStoreSaver,
         reader: GalleryPhotoReader,
         bitmapGrader: BitmapGrader,
         videoTrimmer: VideoTrimmer,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): MediaRepository {
-        val saver = MediaStoreSaver(context.contentResolver)
-        return AndroidMediaRepository(
-            saver = saver,
-            reader = reader,
-            bitmapGrader = bitmapGrader,
-            videoFrameExtractor = VideoFrameExtractor(context, saver),
-            videoTrimmer = videoTrimmer,
-            ioDispatcher = ioDispatcher
-        )
-    }
+    ): MediaRepository = AndroidMediaRepository(
+        saver = saver,
+        reader = reader,
+        bitmapGrader = bitmapGrader,
+        videoFrameExtractor = VideoFrameExtractor(context, saver),
+        videoTrimmer = videoTrimmer,
+        ioDispatcher = ioDispatcher
+    )
 
     @Provides
     @Singleton

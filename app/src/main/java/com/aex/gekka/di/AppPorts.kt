@@ -34,7 +34,7 @@ interface ContentUriResolver {
 }
 
 interface GalleryPreviewFacade {
-    fun loadLut(path: String): CubeLutData?
+    suspend fun loadLut(path: String): CubeLutData?
     suspend fun loadOriginalPreview(uri: MediaUri): Bitmap?
     suspend fun loadThumbnail(uri: MediaUri): Bitmap?
     suspend fun loadPhotoDateTakenMs(uri: MediaUri): Long?
