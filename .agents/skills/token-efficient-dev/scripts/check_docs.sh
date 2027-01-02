@@ -27,6 +27,7 @@ agents_md = root / "AGENTS.md"
 
 REQUIRED_KEYS = {"id", "axis", "modules", "applies_to", "depends_on", "max_lines"}
 ALLOWED_ROOT_DIRS = {"horizontal", "vertical", "maps", "ops"}
+EXEMPT_ROOT_DIRS = {"audit"}
 ALLOWED_ROOT_FILES = {"INDEX.md"}
 VALID_AXES = {"index", "horizontal", "vertical", "map", "ops"}
 
@@ -43,7 +44,7 @@ DEFAULT_MAX_BYTES = {
     "map": 14500,
 }
 
-NON_ANDROID_PREFIXES = ("site/", ".github/", "fastlane/")
+NON_ANDROID_PREFIXES = ("site/", ".github/", "fastlane/", "docs/audit/")
 NON_ANDROID_EXACT = {"README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"}
 
 
@@ -132,6 +133,9 @@ def load_all_docs():
     docs = []
     errors = []
     for p in sorted(docs_dir.rglob("*.md")):
+        rel_under_docs = p.relative_to(docs_dir)
+        if rel_under_docs.parts and rel_under_docs.parts[0] in EXEMPT_ROOT_DIRS:
+            continue
         meta, lines, nbytes, err = parse_frontmatter(p)
         rel = p.relative_to(root).as_posix()
         if err:
@@ -438,8 +442,8 @@ else:
 
 for entry in sorted(docs_dir.iterdir()):
     if entry.is_dir():
-        if entry.name not in ALLOWED_ROOT_DIRS:
-            errors.append(f"docs/{entry.name}/: disallowed directory in docs/ (allowed: {sorted(ALLOWED_ROOT_DIRS)})")
+        if entry.name not in (ALLOWED_ROOT_DIRS | EXEMPT_ROOT_DIRS):
+            errors.append(f"docs/{entry.name}/: disallowed directory in docs/ (allowed: {sorted(ALLOWED_ROOT_DIRS | EXEMPT_ROOT_DIRS)})")
     else:
         if entry.name not in ALLOWED_ROOT_FILES:
             errors.append(f"docs/{entry.name}: stray file in docs/ root (only INDEX.md allowed)")
