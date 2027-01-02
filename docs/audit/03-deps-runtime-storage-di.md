@@ -20,10 +20,10 @@
 | 03-05 | Medium | `data/src/main/java/com/aex/gekka/data/di/DataModule.kt:67-89` | DI | `MediaStoreSaver(context.contentResolver)` diinstansiasi dua kali (`provideVideoTrimmer` dan `provideMediaRepository`) alih-alih dibagi melalui satu provider `@Singleton`. | Sediakan satu `@Singleton` `@Provides` untuk `MediaStoreSaver` di `DataModule`. |
 | 03-06 | Low | `GekkaApplication.kt:28-50`, `app/build.gradle.kts:154`, UI screens & UiState | Runtime Hygiene (Baseline Terverifikasi) | Praktik baik yang sudah terverifikasi sebagai acuan Phase 1–4: `collectAsStateWithLifecycle()` dipakai di 4 layar utama (`CameraScreen`, `SettingsSheet`, `GalleryEditorScreen`, `PhotoEditorScreen`); `ImmutableList`/`persistentListOf` dipakai di UiState utama; `Timber.DebugTree()` & `StrictMode` hanya aktif pada `BuildConfig.DEBUG`; `LeakCanary` terisolasi di `debugImplementation`. | Pertahankan baseline ini pada seluruh slice Phase 1–4; pastikan tidak ada regresi ke `collectAsState()` atau `Timber.plant` di release. |
 
-## 3. Rekomendasi Penambahan & Rasionalisasi Library (Acuan Hardening)
-- **Baseline Profile (`androidx.baselineprofile` + `androidx.benchmark:benchmark-macro-junit4`)**: tambahkan modul `:baselineprofile` untuk menghasilkan `baseline-prof.txt` nyata (optimasi cold-start TTFF kamera/editor via `androidx-profileinstaller`), **atau** hapus sementara `androidx-profileinstaller` dari `app/build.gradle.kts` sampai modul `:baselineprofile` siap (terkait `03-04`).
-- **Hapus `androidx-datastore-preferences` dari `app/build.gradle.kts`**: setelah `PermissionStateHelper` / abstraksi persistence-nya dipindahkan ke `:data` agar seluruh penyimpanan lokal terpusat di `:data` (terkait `03-01`).
-- **Guardrail Runtime & Testing (Tidak Ditambahkan)**: `desugar_jdk_libs` (`minSdk 31` sudah mendukung penuh `java.time.*` & Java 17 APIs) serta MockK/Mockito (pertahankan pure-JVM fakes + `kotlinx-coroutines-test` + `turbine`).
+## 3. Keputusan Library & Rasionalisasi Dependency (Wajib — Acuan Hardening)
+- **Wajib — Tambah Baseline Profile (`androidx.baselineprofile` + `androidx.benchmark:benchmark-macro-junit4`)**: buat modul `:baselineprofile` untuk menghasilkan `baseline-prof.txt` nyata (optimasi cold-start TTFF kamera/editor via `androidx-profileinstaller`, terkait `03-04`).
+- **Wajib — Hapus `androidx-datastore-preferences` dari `app/build.gradle.kts`**: pindahkan `PermissionStateHelper` / abstraksi persistence-nya ke `:data` agar seluruh penyimpanan lokal terpusat di `:data` (terkait `03-01`).
+- **Guardrail Runtime & Testing (Dilarang)**: `desugar_jdk_libs` (`minSdk 31` sudah mendukung penuh `java.time.*` & Java 17 APIs) serta MockK/Mockito (pertahankan pure-JVM fakes + `kotlinx-coroutines-test` + `turbine`).
 
 ## 4. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`
