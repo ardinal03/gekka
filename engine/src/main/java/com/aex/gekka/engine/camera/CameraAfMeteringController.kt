@@ -157,7 +157,7 @@ internal class CameraAfMeteringController(
             val array = chars.sensorActiveArray ?: return@postIfAlive
             val clampedX = normalizedX.coerceIn(0f, 1f)
             val clampedY = normalizedY.coerceIn(0f, 1f)
-            val (mappedX, mappedY) = if (viewportWidth > 0 && viewportHeight > 0) {
+            val [mappedX, mappedY] = if (viewportWidth > 0 && viewportHeight > 0) {
                 val crop = AspectRatioCropMath.computeCenterCropScale(
                     sourceWidth = host.uprightPreviewWidth,
                     sourceHeight = host.uprightPreviewHeight,
@@ -214,7 +214,7 @@ internal class CameraAfMeteringController(
             val array = chars.sensorActiveArray ?: return@postIfAlive
             val clampedX = normalizedX.coerceIn(0f, 1f)
             val clampedY = normalizedY.coerceIn(0f, 1f)
-            val (mappedX, mappedY) = if (viewportWidth > 0 && viewportHeight > 0) {
+            val [mappedX, mappedY] = if (viewportWidth > 0 && viewportHeight > 0) {
                 val crop = AspectRatioCropMath.computeCenterCropScale(
                     sourceWidth = host.uprightPreviewWidth,
                     sourceHeight = host.uprightPreviewHeight,

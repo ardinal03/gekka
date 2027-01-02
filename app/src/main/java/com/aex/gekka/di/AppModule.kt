@@ -16,7 +16,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Singleton
 
@@ -54,7 +53,6 @@ object AppModule {
     fun provideBitmapGrader(processor: OffscreenBitmapProcessor): BitmapGrader =
         BitmapGrader(processor::render)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Provides
     @Singleton
     fun provideBackgroundDevelopQueue(

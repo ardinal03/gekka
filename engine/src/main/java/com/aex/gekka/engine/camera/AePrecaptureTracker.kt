@@ -39,7 +39,7 @@ internal class AePrecaptureTracker(
         isTotalResult: Boolean
     ): Boolean {
         val trigger = triggerFrameNumber
-        if (trigger < 0L || frameNumber < trigger) return false
+        if (trigger !in 0L..frameNumber) return false
 
         if (isTotalResult && frameNumber > lastCountedFrameNumber) {
             lastCountedFrameNumber = frameNumber

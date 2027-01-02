@@ -895,13 +895,11 @@ class CameraEngine(
                     }
                 )
                 lastExtRepeatingMs = SystemClock.elapsedRealtime()
-            } else if (stdSession != null) {
-                stdSession.setRepeatingRequest(
-                    builder.build(),
-                    previewCaptureCallback,
-                    localHandler
-                )
-            }
+            } else stdSession?.setRepeatingRequest(
+                builder.build(),
+                previewCaptureCallback,
+                localHandler
+            )
             lastAppliedRequestConfig = config
             _sessionState.value = CameraSessionState.Active(
                 activeLens = activeLens,
@@ -1010,7 +1008,7 @@ class CameraEngine(
         return raw.copy(
             zoomRatio = if (CaptureRequest.CONTROL_ZOOM_RATIO in allowed) raw.zoomRatio else 1.0f,
             exposureOffset = if (CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION in allowed) raw.exposureOffset else 0,
-            reduceEdgeSharpening = if (CaptureRequest.EDGE_MODE in allowed) raw.reduceEdgeSharpening else false,
+            reduceEdgeSharpening = CaptureRequest.EDGE_MODE in allowed && raw.reduceEdgeSharpening,
             flashMode = if (CaptureRequest.CONTROL_AE_MODE in allowed) raw.flashMode else FlashMode.OFF,
             proOverrides = if (CaptureRequest.COLOR_CORRECTION_GAINS in allowed) {
                 raw.proOverrides.copy(iso = null, shutterTimeNanos = null, manualFocusDiopters = null)

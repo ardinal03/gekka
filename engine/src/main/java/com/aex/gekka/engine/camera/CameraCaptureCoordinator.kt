@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Serializes still JPEG and RAW Organik burst captures, including AE precapture flash convergence.
@@ -177,7 +178,7 @@ internal class CameraCaptureCoordinator(
             CAPTURE_TIMEOUT_MS
         }
         try {
-            withTimeoutOrNull(timeoutMs) { deferred.await() }
+            withTimeoutOrNull(timeoutMs.milliseconds) { deferred.await() }
         } finally {
             if (pendingCapture === deferred) pendingCapture = null
             if (ranPrecapture) {
@@ -327,7 +328,7 @@ internal class CameraCaptureCoordinator(
             rawDeferred.complete(null)
         }
 
-        val frames = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) { rawDeferred.await() }
+        val frames = withTimeoutOrNull(CAPTURE_TIMEOUT_MS.milliseconds) { rawDeferred.await() }
         if (frames.isNullOrEmpty()) return@withLock null
         withContext(defaultDispatcher) {
             OrganicRawCaptureHelper.developOrganicFrames(
@@ -447,7 +448,7 @@ internal class CameraCaptureCoordinator(
         }
         if (!posted) return false
         try {
-            withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS) { precapture.await() }
+            withTimeoutOrNull(AE_PRECAPTURE_TIMEOUT_MS.milliseconds) { precapture.await() }
         } finally {
             if (pendingAePrecapture === precapture) {
                 pendingAePrecapture = null
