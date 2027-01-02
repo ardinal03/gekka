@@ -11,6 +11,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import timber.log.Timber
 import java.io.IOException
@@ -183,7 +184,14 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 ?: error("MediaStore OutputStream unavailable.")
 
             if (mimeType == Storage.MIME_JPEG) {
-                exifWriter.writeSafeNonGpsExif(uri = uri, exifMetadata = exifMetadata, timestampMs = timestampMs)
+                exifWriter.writeSafeNonGpsExif(
+                    uri = uri,
+                    exifMetadata = exifMetadata,
+                    timestampMs = timestampMs,
+                    stripGpsTags = { exif ->
+                        GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }
+                    }
+                )
             }
 
             val committed = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
@@ -277,6 +285,18 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
         private val SAFE_SLUG_REGEX = Regex("[^a-z0-9]+")
         private const val MAX_SLUG_LENGTH = 48
         private const val DEFAULT_STALE_PENDING_AGE_MS = 10L * 60L * 1_000L
+        private val GPS_EXIF_TAGS = arrayOf(
+            ExifInterface.TAG_GPS_LATITUDE,
+            ExifInterface.TAG_GPS_LATITUDE_REF,
+            ExifInterface.TAG_GPS_LONGITUDE,
+            ExifInterface.TAG_GPS_LONGITUDE_REF,
+            ExifInterface.TAG_GPS_ALTITUDE,
+            ExifInterface.TAG_GPS_ALTITUDE_REF,
+            ExifInterface.TAG_GPS_TIMESTAMP,
+            ExifInterface.TAG_GPS_DATESTAMP,
+            ExifInterface.TAG_GPS_PROCESSING_METHOD,
+            ExifInterface.TAG_GPS_AREA_INFORMATION
+        )
 
         fun buildFileName(prefix: String, slug: String, ext: String, timestampMs: Long): String {
             val stamp = SimpleDateFormat(Storage.FILE_TIMESTAMP_PATTERN, Locale.US).format(Date(timestampMs))

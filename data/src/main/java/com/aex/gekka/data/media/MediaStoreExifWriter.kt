@@ -20,7 +20,8 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
     fun writeSafeNonGpsExif(
         uri: Uri,
         exifMetadata: SafeExifMetadata?,
-        timestampMs: Long
+        timestampMs: Long,
+        stripGpsTags: (ExifInterface) -> Unit
     ) {
         try {
             contentResolver.openFileDescriptor(uri, "rw")?.use { pfd ->
@@ -47,7 +48,7 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
                 exifMetadata?.whiteBalance?.let { exif.setAttribute(ExifInterface.TAG_WHITE_BALANCE, it) }
                 exifMetadata?.flash?.let { exif.setAttribute(ExifInterface.TAG_FLASH, it) }
                 // Guarantee zero GPS location metadata on every saved file (privacy invariant).
-                GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }
+                stripGpsTags(exif)
                 exif.saveAttributes()
             }
         } catch (e: IOException) {
@@ -61,18 +62,4 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
         }
     }
 
-    private companion object {
-        private val GPS_EXIF_TAGS = arrayOf(
-            ExifInterface.TAG_GPS_LATITUDE,
-            ExifInterface.TAG_GPS_LATITUDE_REF,
-            ExifInterface.TAG_GPS_LONGITUDE,
-            ExifInterface.TAG_GPS_LONGITUDE_REF,
-            ExifInterface.TAG_GPS_ALTITUDE,
-            ExifInterface.TAG_GPS_ALTITUDE_REF,
-            ExifInterface.TAG_GPS_TIMESTAMP,
-            ExifInterface.TAG_GPS_DATESTAMP,
-            ExifInterface.TAG_GPS_PROCESSING_METHOD,
-            ExifInterface.TAG_GPS_AREA_INFORMATION
-        )
-    }
 }

@@ -1,6 +1,7 @@
 package com.aex.gekka.data.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GalleryPhotoReaderSampleSizeTest {
@@ -17,5 +18,13 @@ class GalleryPhotoReaderSampleSizeTest {
         assertEquals(2, GalleryPhotoReader.computeSampleSize(4080, 3060, 1280))
         assertEquals(4, GalleryPhotoReader.computeSampleSize(8160, 6120, 1280))
         assertEquals(8, GalleryPhotoReader.computeSampleSize(16320, 12240, 1280))
+    }
+
+    @Test
+    fun `computeSampleSize handles zero and tiny dimensions safely`() {
+        assertEquals(1, GalleryPhotoReader.computeSampleSize(0, 0, 1280))
+        assertEquals(1, GalleryPhotoReader.computeSampleSize(-100, -50, 0))
+        assertTrue(GalleryPhotoReader.computeSampleSize(-100, 640, 0) >= 1)
+        assertEquals(1, GalleryPhotoReader.computeSampleSize(640, 480, 1280))
     }
 }
