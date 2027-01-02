@@ -12,7 +12,7 @@ import com.aex.gekka.domain.preset.SliderMapper
 /**
  * Live OpenGL ES 3.2 renderer for Camera2 OES SurfaceTexture viewfinder & secondary MediaCodec surface.
  */
-class PresetGlRenderer {
+internal class PresetGlRenderer {
     private val oesProgram = GekkaShaderProgram(isExternalOes = true)
     private val halationPass = HalationBloomPass(isExternalOes = true)
     private var oesTextureId: Int = 0

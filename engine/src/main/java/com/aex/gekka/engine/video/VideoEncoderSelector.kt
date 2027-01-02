@@ -40,9 +40,7 @@ internal object VideoEncoderSelector {
                 }.getOrDefault(false)
             }
         }
-        return if (supported.isNotEmpty()) {
-            supported
-        } else {
+        return supported.ifEmpty {
             listOf(VideoQualityOption.FHD_1080_30)
         }
     }
@@ -68,7 +66,7 @@ internal object VideoEncoderSelector {
             return SelectedVideoProfile(reqW, reqH, reqFps, orientationHint)
         }
 
-        for ((w, h, fps) in candidates) {
+        for ([w, h, fps] in candidates) {
             val supported = hardwareCaps.any { caps ->
                 runCatching {
                     caps.areSizeAndRateSupported(w, h, fps.toDouble())
@@ -80,7 +78,7 @@ internal object VideoEncoderSelector {
         }
 
         // Secondary check ignoring framerate bounds in case vendor caps omit exact 30.0/60.0 rate
-        for ((w, h, fps) in candidates) {
+        for ([w, h, fps] in candidates) {
             val sizeSupported = hardwareCaps.any { caps ->
                 runCatching { caps.isSizeSupported(w, h) }.getOrDefault(false)
             }

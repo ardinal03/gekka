@@ -23,7 +23,7 @@ import kotlin.math.sin
  *   sizes and prevents tail truncation on Samsung AudioFlinger.
  * - Normalized to a clean, refined `-5.2 dBFS` (`0.55` FS) peak.
  */
-object GekkaShutterPcmSynthesizer {
+internal object GekkaShutterPcmSynthesizer {
 
     const val SAMPLE_RATE_HZ: Int = 48_000
     const val DURATION_MS: Int = 140
@@ -51,7 +51,7 @@ object GekkaShutterPcmSynthesizer {
 
         for (i in 0 until SAMPLE_COUNT) {
             val t = i * dt
-            if (t < PRIMARY_START_SEC || t > ACTIVE_END_SEC) {
+            if (t !in PRIMARY_START_SEC..ACTIVE_END_SEC) {
                 raw[i] = 0.0
                 continue
             }

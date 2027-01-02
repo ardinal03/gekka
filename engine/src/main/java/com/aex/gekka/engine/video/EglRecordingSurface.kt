@@ -8,7 +8,7 @@ import android.opengl.EGLSurface
 import android.view.Surface
 
 /**
- * Manages a secondary EGL14 window surface backed by a [MediaRecorder] input [Surface].
+ * Manages a secondary EGL14 window surface backed by a [android.media.MediaRecorder] input [Surface].
  * Tries ES3 recordable config first and falls back cleanly to ES2 recordable config for broad driver support.
  */
 internal class EglRecordingSurface(

@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
  * - Falls back to truncated silent recording if microphone is busy.
  * - Synchronously detaches the GL recording surface before stopping MediaRecorder.
  */
-class LiveLutVideoRecorder(
+public class LiveLutVideoRecorder(
     context: Context
 ) : VideoRecorderGateway {
 
@@ -71,7 +71,7 @@ class LiveLutVideoRecorder(
 
     override fun supportedVideoQualities(): List<VideoQualityOption> = cachedSupportedQualities
 
-    fun bindGlSurfaceHooks(
+    internal fun bindGlSurfaceHooks(
         onAttachBlocking: (Surface, Int, Int, Int) -> Boolean,
         onDetachBlocking: () -> Unit,
         onPauseChanged: (Boolean) -> Unit = {}
@@ -83,7 +83,7 @@ class LiveLutVideoRecorder(
         }
     }
 
-    fun unbindGlSurfaceHooks() {
+    internal fun unbindGlSurfaceHooks() {
         synchronized(hookLock) {
             surfaceAttachBlockingCallback = null
             surfaceDetachBlockingCallback = null
@@ -360,7 +360,7 @@ class LiveLutVideoRecorder(
         }
     }
 
-    companion object {
+    private companion object {
         private const val AUDIO_SAMPLE_RATE = 48_000
         private const val AUDIO_BITRATE = 192_000
     }

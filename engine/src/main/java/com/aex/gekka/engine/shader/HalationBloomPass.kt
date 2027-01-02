@@ -78,7 +78,7 @@ internal class HalationBloomPass(private val isExternalOes: Boolean) {
         restoreFboId: Int = 0
     ): Int {
         if (extractProgramId == 0 || blurProgramId == 0 || inputTextureId == 0) return 0
-        val (targetW, targetH) = computeBloomSize(viewportWidth, viewportHeight)
+        val [targetW, targetH] = computeBloomSize(viewportWidth, viewportHeight)
         if (!ensureBuffers(targetW, targetH)) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, restoreFboId)
             return 0

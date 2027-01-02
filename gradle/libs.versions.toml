@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.5.0"
+androidxAnnotation = "1.11.0"
 coreKtx = "1.20.0"
 lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.1"
@@ -27,6 +28,7 @@ detekt = "2.0.0-alpha.8"
 ktlint = "15.0.1"
 
 [libraries]
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "androidxAnnotation" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }

@@ -23,11 +23,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Uses a tiny `1x1` pbuffer + full-resolution FBO (`GL_FRAMEBUFFER`) color attachment so high-MP
  * S25 Ultra photos work up to `GL_MAX_TEXTURE_SIZE` without hitting driver `EGL_MAX_PBUFFER` limits.
  */
-class OffscreenBitmapProcessor {
+public class OffscreenBitmapProcessor {
 
     private val renderLock = Any()
 
-    fun render(
+    public fun render(
         source: Bitmap,
         grade: ResolvedShaderGrade,
         lutData: CubeLutData? = null
@@ -231,7 +231,7 @@ class OffscreenBitmapProcessor {
         return if (ok && numConfigs[0] > 0) configs[0] else null
     }
 
-    companion object {
+    private companion object {
         private val displayInitialized = AtomicBoolean(false)
 
         private fun ensureDisplayInitialized(display: EGLDisplay) {

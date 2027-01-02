@@ -12,7 +12,7 @@ import javax.inject.Singleton
  * and [LiveLutVideoRecorder] GL surface hooks across Activity pause/resume transitions.
  */
 @Singleton
-class ViewfinderSurfaceBridge @Inject constructor(
+public class ViewfinderSurfaceBridge @Inject constructor(
     private val cameraEngine: CameraEngine,
     private val videoRecorder: LiveLutVideoRecorder
 ) {
@@ -20,7 +20,7 @@ class ViewfinderSurfaceBridge @Inject constructor(
     private var activeViewfinder: GekkaViewfinderSurface? = null
     private var activeSurfaceTexture: SurfaceTexture? = null
 
-    fun createViewfinderSurface(context: Context): GekkaViewfinderSurface =
+    public fun createViewfinderSurface(context: Context): GekkaViewfinderSurface =
         GekkaViewfinderSurface(context).apply {
             val surfaceRef = this
             synchronized(surfaceLock) {

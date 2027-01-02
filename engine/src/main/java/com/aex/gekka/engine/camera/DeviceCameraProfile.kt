@@ -16,7 +16,7 @@ import timber.log.Timber
  * Discovers zoom ratio range, physical focal lengths, optical stabilization, ISO/EV bounds,
  * and supported Camera2 Extensions dynamically across S25 Ultra, Galaxy Flagships, & Standard Android.
  */
-class CameraCapabilityProber(private val cameraManager: CameraManager) {
+internal class CameraCapabilityProber(private val cameraManager: CameraManager) {
 
     fun probe(deviceIdentity: DeviceIdentity): DeviceCameraCapabilities = runCatching {
         val cameraIds = cameraManager.cameraIdList
@@ -95,7 +95,7 @@ class CameraCapabilityProber(private val cameraManager: CameraManager) {
         val hasRawCap = caps?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW) == true
         val rawSizes = backChars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             ?.getOutputSizes(ImageFormat.RAW_SENSOR)
-        val supportsRawSensor = hasRawCap && rawSizes != null && rawSizes.isNotEmpty()
+        val supportsRawSensor = hasRawCap && !rawSizes.isNullOrEmpty()
 
         val isoRangeRaw = backChars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val isoRange = if (isoRangeRaw != null) isoRangeRaw.lower..isoRangeRaw.upper else 50..3200

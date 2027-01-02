@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Feeds ONLY new camera frames with monotonic `CLOCK_MONOTONIC` PTS into [EglRecordingSurface].
  * - Delegates GL rendering and 3D flip animation to [ViewfinderGlRenderer] and [ViewfinderFlipAnimator].
  */
-class GekkaViewfinderSurface @JvmOverloads constructor(
+public class GekkaViewfinderSurface @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : GLSurfaceView(context, attrs) {
@@ -108,7 +108,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    fun setSurfaceCallbacks(
+    internal fun setSurfaceCallbacks(
         onReady: (SurfaceTexture, Int, Int) -> Unit,
         onDestroyed: (permanent: Boolean) -> Unit
     ) {
@@ -116,33 +116,33 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         onSurfaceTextureDestroyed = onDestroyed
     }
 
-    fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int, isFrontFacing: Boolean = false) {
+    internal fun updateCameraBufferSize(uprightWidth: Int, uprightHeight: Int, isFrontFacing: Boolean = false) {
         val w = uprightWidth.coerceAtLeast(1)
         val h = uprightHeight.coerceAtLeast(1)
         renderer.stageCameraBufferSize(w, h, isFrontFacing)
     }
 
-    fun updateMirrorFrontCamera(mirror: Boolean) {
+    public fun updateMirrorFrontCamera(mirror: Boolean) {
         renderer.mirrorFrontCamera = mirror
     }
 
-    fun setOnFlipSettledListener(listener: (() -> Unit)?) {
+    public fun setOnFlipSettledListener(listener: (() -> Unit)?) {
         renderer.onFlipSettled = listener
     }
 
-    fun nudgeFrameDrain() {
+    internal fun nudgeFrameDrain() {
         if (!isGlThreadPaused) {
             renderer.nudgeFrameDrain()
         }
     }
 
-    fun triggerCameraFlipAnimation() {
+    public fun triggerCameraFlipAnimation() {
         isResumeWarmupActive = false
         renderer.triggerFlipAnimation()
         requestRender()
     }
 
-    fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
+    public fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
         if (widthPx <= 0 || heightPx <= 0) return
         if (renderer.frameLeftPx == leftPx &&
             renderer.frameTopPx == topPx &&
@@ -160,7 +160,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun captureRawPreviewSnapshot(
+    public fun captureRawPreviewSnapshot(
         edgePx: Int = 144,
         onCaptured: (Bitmap?) -> Unit
     ) {
@@ -172,7 +172,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         requestRender()
     }
 
-    fun captureGradedVideoSnapshot(
+    public fun captureGradedVideoSnapshot(
         maxLongEdgePx: Int = 1920,
         onCaptured: (Bitmap?) -> Unit
     ) {
@@ -184,11 +184,11 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         requestRender()
     }
 
-    fun setRecordingPaused(paused: Boolean) {
+    internal fun setRecordingPaused(paused: Boolean) {
         renderer.setRecordingPaused(paused)
     }
 
-    fun updateGrade(grade: ResolvedShaderGrade) {
+    public fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
         if (!isResumeWarmupActive) {
@@ -196,7 +196,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
+    public fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
         val lutChanged = !hasUploadedInitialLut || lutData !== lastUploadedLut || pendingLutUpload
         val gradeChanged = renderer.activeGrade != grade
         if (!lutChanged && !gradeChanged) return
@@ -229,7 +229,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
+    public fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy
         if (!isResumeWarmupActive) {
@@ -237,7 +237,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun updateLut(lutData: CubeLutData?) {
+    public fun updateLut(lutData: CubeLutData?) {
         if (hasUploadedInitialLut && lutData === lastUploadedLut && !pendingLutUpload) return
         lastUploadedLut = lutData
         hasUploadedInitialLut = true
@@ -254,7 +254,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun attachRecordingSurfaceBlocking(
+    internal fun attachRecordingSurfaceBlocking(
         surface: Surface,
         width: Int,
         height: Int,
@@ -299,7 +299,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         return attached.get()
     }
 
-    fun detachRecordingSurfaceBlocking() {
+    internal fun detachRecordingSurfaceBlocking() {
         if (!hasActiveRecordingSurface && !pendingRecordingDetach) return
         hasActiveRecordingSurface = false
         if (isGlThreadPaused) {
@@ -323,7 +323,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun onHostStart() {
+    public fun onHostStart() {
         if (isGlThreadPaused) {
             isGlThreadPaused = false
             onResume()
@@ -331,7 +331,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         flushPendingGlUpdatesIfResumed()
     }
 
-    fun onHostResume() {
+    public fun onHostResume() {
         keepScreenOn = true
         isHostPausedState = false
         freshFramesSinceResume = 0
@@ -366,7 +366,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    fun onHostPause() {
+    public fun onHostPause() {
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true
@@ -380,7 +380,7 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         onSurfaceTextureDestroyed?.invoke(false)
     }
 
-    fun onHostStop() {
+    public fun onHostStop() {
         if (!isHostPausedState) {
             isHostPausedState = true
             isResumeWarmupActive = true

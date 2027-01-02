@@ -12,12 +12,12 @@ import timber.log.Timber
  * Lightweight Android 12+ [PowerManager.OnThermalStatusChangedListener] wrapper exposing
  * coarse device thermal state as a `:domain` [ThermalLevel] StateFlow.
  */
-class ThermalMonitor(context: Context) {
+public class ThermalMonitor(context: Context) {
 
     private val powerManager: PowerManager? =
         context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
     private val _thermalLevel = MutableStateFlow(ThermalLevel.NORMAL)
-    val thermalLevel: StateFlow<ThermalLevel> = _thermalLevel.asStateFlow()
+    public val thermalLevel: StateFlow<ThermalLevel> = _thermalLevel.asStateFlow()
 
     @Volatile
     private var registered = false
@@ -26,7 +26,7 @@ class ThermalMonitor(context: Context) {
         _thermalLevel.value = mapStatus(status)
     }
 
-    fun start() {
+    public fun start() {
         val pm = powerManager ?: return
         if (registered) return
         try {
@@ -38,7 +38,7 @@ class ThermalMonitor(context: Context) {
         }
     }
 
-    fun stop() {
+    public fun stop() {
         val pm = powerManager ?: return
         if (!registered) return
         try {

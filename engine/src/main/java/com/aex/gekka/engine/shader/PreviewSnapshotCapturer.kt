@@ -12,7 +12,7 @@ import java.nio.ByteOrder
  * raw ungraded OES camera frame on the active GL thread so `LookDrawer` preset cards can render
  * real visual previews with zero Camera2 stall and zero continuous GPU overhead.
  */
-class PreviewSnapshotCapturer {
+internal class PreviewSnapshotCapturer {
     private var fboId: Int = 0
     private var texId: Int = 0
     private var width: Int = 0

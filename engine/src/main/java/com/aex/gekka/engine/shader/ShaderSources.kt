@@ -6,7 +6,7 @@ package com.aex.gekka.engine.shader
  * compile against the exact same [GRADE_COMMON_GLSL] and multi-pass Halation math
  * for 100% WYSIWYG parity.
  */
-object ShaderSources {
+internal object ShaderSources {
 
     const val VERTEX_SHADER_QUAD = """#version 300 es
 layout(location = 0) in vec2 aPosition;

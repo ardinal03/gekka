@@ -49,7 +49,7 @@ import java.util.concurrent.Executor
  * - Extension-compliant stream sizes & `availableCaptureRequestKeys` filtering.
  * - Sensor-oriented tap-to-focus with automatic `CONTROL_AF_TRIGGER_CANCEL` recovery after 4s.
  */
-class CameraEngine(
+public class CameraEngine(
     private val cameraManager: CameraManager,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : CameraGateway {
@@ -197,15 +197,15 @@ class CameraEngine(
         return caps
     }
 
-    fun setPreviewBufferListener(listener: ((uprightWidth: Int, uprightHeight: Int, isFront: Boolean) -> Unit)?) {
+    internal fun setPreviewBufferListener(listener: ((uprightWidth: Int, uprightHeight: Int, isFront: Boolean) -> Unit)?) {
         onPreviewBufferConfigured = listener
     }
 
-    fun setSessionActiveListener(listener: (() -> Unit)?) {
+    internal fun setSessionActiveListener(listener: (() -> Unit)?) {
         onSessionActive = listener
     }
 
-    fun attachPreviewSurface(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
+    internal fun attachPreviewSurface(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
         threadController.postToCamera {
             val w = width.coerceAtLeast(320)
             val h = height.coerceAtLeast(240)
@@ -227,7 +227,7 @@ class CameraEngine(
         }
     }
 
-    fun detachPreviewSurface(expectedTexture: SurfaceTexture? = null) {
+    internal fun detachPreviewSurface(expectedTexture: SurfaceTexture? = null) {
         threadController.postIfAlive {
             if (expectedTexture != null && previewSurfaceTexture !== expectedTexture) {
                 return@postIfAlive
@@ -1121,7 +1121,7 @@ class CameraEngine(
             extension in cameraManager.getCameraExtensionCharacteristics(cameraId).supportedExtensions
         }.getOrDefault(false)
 
-    companion object {
+    private companion object {
         private const val EXT_CLOSE_WATCHDOG_MS = 650L
         private const val EXT_REPEATING_MIN_INTERVAL_MS = 70L
         private const val MAX_STILL_IMAGES = 2

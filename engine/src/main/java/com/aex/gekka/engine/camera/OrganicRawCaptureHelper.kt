@@ -18,7 +18,27 @@ internal data class CapturedRawFrame(
     val buffer: RawFrameBuffer,
     val result: TotalCaptureResult,
     val dngBytes: ByteArray? = null
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as CapturedRawFrame
+
+        if (buffer != other.buffer) return false
+        if (result != other.result) return false
+        if (!dngBytes.contentEquals(other.dngBytes)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result1 = buffer.hashCode()
+        result1 = 31 * result1 + result.hashCode()
+        result1 = 31 * result1 + (dngBytes?.contentHashCode() ?: 0)
+        return result1
+    }
+}
 
 internal object OrganicRawCaptureHelper {
 

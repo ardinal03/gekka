@@ -8,7 +8,7 @@ import java.nio.ByteBuffer
  * Uploads parsed [CubeLutData] into an OpenGL ES 3.0/3.2 GL_TEXTURE_3D with linear filtering,
  * bounds validation, unpack alignment restore, and GL error verification.
  */
-object LutTextureLoader {
+internal object LutTextureLoader {
 
     fun upload3dLut(lut: CubeLutData): Int {
         if (lut.size < 2) return 0

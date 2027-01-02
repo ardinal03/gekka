@@ -21,7 +21,41 @@ internal data class RawSensorMetadata(
     val lensShadingRows: Int,
     val digitalZoomCropFactor: Float,
     val jpegOrientationDegrees: Int
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+
+        other as RawSensorMetadata
+
+        if (cfaPattern != other.cfaPattern) return false
+        if (whiteLevel != other.whiteLevel) return false
+        if (lensShadingCols != other.lensShadingCols) return false
+        if (lensShadingRows != other.lensShadingRows) return false
+        if (digitalZoomCropFactor != other.digitalZoomCropFactor) return false
+        if (jpegOrientationDegrees != other.jpegOrientationDegrees) return false
+        if (!blackLevel.contentEquals(other.blackLevel)) return false
+        if (!wbGains.contentEquals(other.wbGains)) return false
+        if (!colorMatrixSrgb.contentEquals(other.colorMatrixSrgb)) return false
+        if (!lensShadingMap.contentEquals(other.lensShadingMap)) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = cfaPattern
+        result = 31 * result + whiteLevel.hashCode()
+        result = 31 * result + lensShadingCols
+        result = 31 * result + lensShadingRows
+        result = 31 * result + digitalZoomCropFactor.hashCode()
+        result = 31 * result + jpegOrientationDegrees
+        result = 31 * result + blackLevel.contentHashCode()
+        result = 31 * result + wbGains.contentHashCode()
+        result = 31 * result + colorMatrixSrgb.contentHashCode()
+        result = 31 * result + (lensShadingMap?.contentHashCode() ?: 0)
+        return result
+    }
+}
 
 internal object RawSensorMetadataExtractor {
 

@@ -24,34 +24,34 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-abstract class EngineBindingsModule {
+public abstract class EngineBindingsModule {
 
     @Binds
     @Singleton
-    abstract fun bindCameraGateway(impl: CameraEngine): CameraGateway
+    public abstract fun bindCameraGateway(impl: CameraEngine): CameraGateway
 
     @Binds
     @Singleton
-    abstract fun bindVideoRecorderGateway(impl: LiveLutVideoRecorder): VideoRecorderGateway
+    public abstract fun bindVideoRecorderGateway(impl: LiveLutVideoRecorder): VideoRecorderGateway
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
-object EngineModule {
+public object EngineModule {
 
     @Provides
     @Singleton
-    fun provideDeviceIdentity(getDeviceIdentity: GetDeviceIdentityUseCase): DeviceIdentity =
+    public fun provideDeviceIdentity(getDeviceIdentity: GetDeviceIdentityUseCase): DeviceIdentity =
         getDeviceIdentity(Build.MANUFACTURER, Build.MODEL)
 
     @Provides
     @Singleton
-    fun provideCameraManager(@ApplicationContext context: Context): CameraManager =
+    public fun provideCameraManager(@ApplicationContext context: Context): CameraManager =
         context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
 
     @Provides
     @Singleton
-    fun provideCameraEngine(
+    public fun provideCameraEngine(
         cameraManager: CameraManager,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher
     ): CameraEngine = CameraEngine(
@@ -61,21 +61,21 @@ object EngineModule {
 
     @Provides
     @Singleton
-    fun provideLiveLutVideoRecorder(@ApplicationContext context: Context): LiveLutVideoRecorder =
+    public fun provideLiveLutVideoRecorder(@ApplicationContext context: Context): LiveLutVideoRecorder =
         LiveLutVideoRecorder(context)
 
     @Provides
     @Singleton
-    fun provideThermalMonitor(@ApplicationContext context: Context): ThermalMonitor =
+    public fun provideThermalMonitor(@ApplicationContext context: Context): ThermalMonitor =
         ThermalMonitor(context)
 
     @Provides
     @Singleton
-    fun provideGekkaShutterSound(@ApplicationContext context: Context): GekkaShutterSound =
+    public fun provideGekkaShutterSound(@ApplicationContext context: Context): GekkaShutterSound =
         GekkaShutterSound(context)
 
     @Provides
     @Singleton
-    fun provideOffscreenBitmapProcessor(): OffscreenBitmapProcessor =
+    public fun provideOffscreenBitmapProcessor(): OffscreenBitmapProcessor =
         OffscreenBitmapProcessor()
 }

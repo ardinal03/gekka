@@ -238,7 +238,7 @@ internal object CaptureRequestConfigurator {
     ): MeteringRectangle {
         val sx = normalizedX.coerceIn(0f, 1f).let { if (isFrontFacing) 1f - it else it }
         val sy = normalizedY.coerceIn(0f, 1f)
-        val (sensorNormX, sensorNormY) = when (((sensorOrientationDegrees % 360) + 360) % 360) {
+        val [sensorNormX, sensorNormY] = when (((sensorOrientationDegrees % 360) + 360) % 360) {
             90 -> sy to (1f - sx)
             180 -> (1f - sx) to (1f - sy)
             270 -> (1f - sy) to sx

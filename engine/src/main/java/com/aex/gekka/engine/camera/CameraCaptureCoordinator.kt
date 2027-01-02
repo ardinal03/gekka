@@ -233,7 +233,7 @@ internal class CameraCaptureCoordinator(
                 while (pendingImages.isNotEmpty() && pendingResults.isNotEmpty() && collectedFrames.size < count) {
                     val img = pendingImages.removeAt(0)
                     val res = pendingResults.removeAt(0)
-                    try {
+                    img.use { img ->
                         val dngBytes = if (includeDng && !dngCaptured && collectedFrames.isEmpty()) {
                             dngCaptured = true
                             val physChars = RawSensorMetadataExtractor.resolveActivePhysicalCharacteristics(
@@ -250,8 +250,6 @@ internal class CameraCaptureCoordinator(
                         val buffer = OrganicRawCaptureHelper.copyRawImageToBuffer(img)
                         collectedFrames.add(CapturedRawFrame(buffer = buffer, result = res, dngBytes = dngBytes))
                         onBurstProgress(collectedFrames.size.toFloat() / count.toFloat())
-                    } finally {
-                        img.close()
                     }
                 }
                 if (collectedFrames.size >= count && !rawDeferred.isCompleted) {

@@ -11,7 +11,7 @@ import java.nio.FloatBuffer
 /**
  * Compiled GLSL ES 3.00 shader program wrapping Gekka's shared grading uniforms & fullscreen quad geometry.
  */
-class GekkaShaderProgram(private val isExternalOes: Boolean) {
+internal class GekkaShaderProgram(private val isExternalOes: Boolean) {
 
     private var programId: Int = 0
     private var dummyLutTexId: Int = 0
