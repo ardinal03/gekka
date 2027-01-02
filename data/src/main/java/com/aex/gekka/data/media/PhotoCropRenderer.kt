@@ -25,7 +25,7 @@ internal object PhotoCropRenderer {
 
         val rotatedW = if (swapsAxes) source.height else source.width
         val rotatedH = if (swapsAxes) source.width else source.height
-        val (outW, outH) = PhotoCropTransform.computeCenterCropBounds(
+        val [outW, outH] = PhotoCropTransform.computeCenterCropBounds(
             width = rotatedW,
             height = rotatedH,
             aspect = normalized.aspect

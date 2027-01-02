@@ -42,8 +42,7 @@ internal object PolaroidAndFilmFrameDrawer {
         canvas.drawRect(left - recessStroke * 0.5f, top - recessStroke * 0.5f, right + recessStroke * 0.5f, bottom + recessStroke * 0.5f, recessPaint)
         canvas.drawBitmap(source, left, top, null)
 
-        val chinTop = bottom
-        val chinCenterY = chinTop + layout.bottomBarHeight * 0.54f
+        val chinCenterY = bottom + layout.bottomBarHeight * 0.54f
         val textSize = max(SignatureFrame.MIN_TEXT_SIZE_PX * 0.85f, layout.bottomBarHeight * 0.145f)
         val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = GekkaPalette.FRAME_POLAROID_TEXT.toInt()

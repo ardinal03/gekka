@@ -80,7 +80,7 @@ internal class PresetCatalogDiskStore(
      * device profiles/backups) written durably via temp + fsync + rename.
      */
     fun storeValidatedCubeLut(inputStream: InputStream): Pair<CubeLutData, String> {
-        val rawText = readBoundedUtf8(inputStream, Lut.MAX_FILE_BYTES)
+        val rawText = readBoundedUtf8(inputStream)
         val parsed = CubeLutParser.parse(rawText)
         val fileName = "${Storage.LUT_FILE_PREFIX}${UUID.randomUUID().toString().take(8)}${Storage.LUT_FILE_EXT}"
         val lutFile = File(lutsDir, fileName)
@@ -94,14 +94,14 @@ internal class PresetCatalogDiskStore(
             val bundledAssetRelative = resolveBundledAssetRelativePath(lutAssetPath) ?: return null
             val stream = bundledLutOpener?.invoke(bundledAssetRelative) ?: return null
             return runCatching {
-                val rawText = readBoundedUtf8(stream, Lut.MAX_FILE_BYTES)
+                val rawText = readBoundedUtf8(stream)
                 CubeLutParser.parse(rawText)
             }.getOrNull()
         }
         val canonical = resolveOwnedLutFile(lutAssetPath) ?: return null
         if (!canonical.isFile || canonical.length() > Lut.MAX_FILE_BYTES) return null
         return runCatching {
-            val rawText = readBoundedUtf8(canonical.inputStream(), Lut.MAX_FILE_BYTES)
+            val rawText = readBoundedUtf8(canonical.inputStream())
             CubeLutParser.parse(rawText)
         }.getOrNull()
     }
@@ -191,7 +191,7 @@ internal class PresetCatalogDiskStore(
         }
     }
 
-    private fun readBoundedUtf8(inputStream: InputStream, maxBytes: Long): String {
+    private fun readBoundedUtf8(inputStream: InputStream): String {
         val out = ByteArrayOutputStream()
         val buffer = ByteArray(8 * 1024)
         var total = 0L
@@ -200,9 +200,9 @@ internal class PresetCatalogDiskStore(
                 val read = stream.read(buffer)
                 if (read <= 0) break
                 total += read
-                if (total > maxBytes) {
+                if (total > Lut.MAX_FILE_BYTES) {
                     throw CubeLutParseException(
-                        "LUT file exceeds maximum allowed size (${maxBytes / (1024 * 1024)} MB)."
+                        "LUT file exceeds maximum allowed size (${Lut.MAX_FILE_BYTES / (1024 * 1024)} MB)."
                     )
                 }
                 out.write(buffer, 0, read)

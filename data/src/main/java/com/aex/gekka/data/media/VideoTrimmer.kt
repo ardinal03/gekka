@@ -30,7 +30,7 @@ import kotlin.coroutines.resume
  * enabled (remuxing GOP-aligned segments without re-encoding when possible) and `MediaMetadataRetriever`
  * for lightweight timeline keyframe thumbnails.
  */
-public class VideoTrimmer internal constructor(
+class VideoTrimmer internal constructor(
     context: Context,
     private val saver: MediaStoreSaver,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -201,7 +201,7 @@ public class VideoTrimmer internal constructor(
         }
     }
 
-    public companion object {
+    companion object {
         private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
     }
 }

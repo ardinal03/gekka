@@ -42,7 +42,7 @@ internal class LocalPresetRepository(
     private val settingsDataStore: GekkaSettingsDataStore = GekkaSettingsDataStore.createForFile(
         File(rootDir, Storage.SETTINGS_DATASTORE_FILE)
     ),
-    private val ioScope: CoroutineScope = CoroutineScope(
+    ioScope: CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, err ->
             Timber.e(err, "Uncaught exception in LocalPresetRepository ioScope")
         }
@@ -199,7 +199,7 @@ internal class LocalPresetRepository(
     }
 
     override fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset {
-        val (parsed, lutPath) = diskStore.storeValidatedCubeLut(inputStream)
+        val [parsed, lutPath] = diskStore.storeValidatedCubeLut(inputStream)
         val resolvedName = presetName?.trim()?.takeIf { it.isNotEmpty() }
             ?: parsed.title?.takeIf { it.isNotEmpty() }
             ?: Storage.DEFAULT_CUSTOM_LUT_NAME

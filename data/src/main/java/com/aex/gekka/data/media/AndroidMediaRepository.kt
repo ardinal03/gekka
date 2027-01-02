@@ -58,7 +58,6 @@ internal class AndroidMediaRepository(
         frameConfig = frameConfig,
         deviceMarketingName = deviceMarketingName,
         aspectRatio = aspectRatio,
-        fullAspectOverride = null,
         dateStampText = dateStampText
     )
 

@@ -50,10 +50,7 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
             MediaStore.Images.Media.WIDTH,
             MediaStore.Images.Media.HEIGHT
         )
-        val queryArgs = buildGekkaQueryArgs(
-            sortColumn = MediaStore.Images.Media.DATE_ADDED,
-            limit = limit
-        )
+        val queryArgs = buildGekkaQueryArgs(limit = limit)
         val items = mutableListOf<IndexedGalleryItem>()
 
         try {
@@ -113,10 +110,7 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
             MediaStore.Video.Media.ORIENTATION,
             MediaStore.Video.Media.DURATION
         )
-        val queryArgs = buildGekkaQueryArgs(
-            sortColumn = MediaStore.Video.Media.DATE_ADDED,
-            limit = limit
-        )
+        val queryArgs = buildGekkaQueryArgs(limit = limit)
         val items = mutableListOf<IndexedGalleryItem>()
 
         try {
@@ -172,7 +166,7 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
         return items
     }
 
-    private fun buildGekkaQueryArgs(sortColumn: String, limit: Int): Bundle = Bundle().apply {
+    private fun buildGekkaQueryArgs(limit: Int): Bundle = Bundle().apply {
         putString(
             ContentResolver.QUERY_ARG_SQL_SELECTION,
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
@@ -185,7 +179,7 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
         )
         putStringArray(
             ContentResolver.QUERY_ARG_SORT_COLUMNS,
-            arrayOf(sortColumn)
+            arrayOf(MediaStore.MediaColumns.DATE_ADDED)
         )
         putInt(
             ContentResolver.QUERY_ARG_SORT_DIRECTION,

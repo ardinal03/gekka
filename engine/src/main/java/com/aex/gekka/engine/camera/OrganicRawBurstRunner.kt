@@ -111,7 +111,7 @@ internal class OrganicRawBurstRunner(
                             onDiscardImage = { stale -> safeClose { stale.close() } }
                         )
                     } ?: break
-                    val (img, res) = pair
+                    val [img, res] = pair
                     img.use { frameImage ->
                         val dngBytes = if (includeDng && !dngCaptured && collectedFrames.isEmpty()) {
                             dngCaptured = true

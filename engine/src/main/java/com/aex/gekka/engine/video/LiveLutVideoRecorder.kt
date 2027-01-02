@@ -361,14 +361,10 @@ public class LiveLutVideoRecorder(
                     activeUri = null
                     synchronized(hookLock) { surfaceDetachBlockingCallback }?.invoke()
                     synchronized(hookLock) { surfacePauseCallback }?.invoke(false)
-                    val stoppedCleanly = if (attemptCleanStop) {
-                        runCatching {
-                            expectedRecorder.stop()
-                            true
-                        }.getOrDefault(false)
-                    } else {
-                        false
-                    }
+                    val stoppedCleanly = attemptCleanStop && runCatching {
+                        expectedRecorder.stop()
+                        true
+                    }.getOrDefault(false)
                     abandonRecordingAudioFocusLocked()
                     safeCleanup { expectedRecorder.reset() }
                     safeCleanup { expectedRecorder.release() }

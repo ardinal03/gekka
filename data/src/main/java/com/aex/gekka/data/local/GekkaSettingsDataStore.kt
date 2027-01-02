@@ -51,10 +51,6 @@ internal class GekkaSettingsDataStore(
         return result
     }
 
-    suspend fun write(settings: AppSettings) {
-        dataStore.edit { prefs -> encode(prefs, settings) }
-    }
-
     private fun decode(prefs: Preferences): AppSettings {
         val frameStyle = runCatching {
             SignatureFrameStyle.valueOf(

@@ -39,13 +39,6 @@ public class GalleryPhotoReader(contentResolver: ContentResolver) {
     public fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo =
         metadataReader.readExternalMediaInfo(uri)
 
-    /**
-     * Reads true upright pixel dimensions for external photos (EXIF-adjusted `inJustDecodeBounds`)
-     * or videos (`MediaMetadataRetriever` rotation-adjusted) without allocating full bitmaps.
-     */
-    public fun readUprightDimensions(uri: Uri): Pair<Int, Int>? =
-        metadataReader.readUprightDimensions(uri)
-
     public fun readPhotoDateTakenMs(uri: Uri): Long? =
         metadataReader.readPhotoDateTakenMs(uri)
 
