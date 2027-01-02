@@ -124,25 +124,6 @@ internal class ViewfinderSurfaceLifecycleHelper(
         }
     }
 
-    fun updateLut(lutData: CubeLutData?) {
-        if (hasUploadedInitialLut && lutData === lastUploadedLut && !pendingLutUpload) return
-        lastUploadedLut = lutData
-        hasUploadedInitialLut = true
-        if (isGlThreadPaused) {
-            pendingLutUpload = true
-            return
-        }
-        pendingLutUpload = false
-        queueEvent(
-            Runnable {
-                renderer.applyLutOnGlThread(lutData)
-                if (!isResumeWarmupActive) {
-                    requestRender()
-                }
-            }
-        )
-    }
-
     fun attachRecordingSurfaceBlocking(
         surface: Surface,
         width: Int,

@@ -155,14 +155,6 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         lifecycleHelper.setRecordingPausedBlocking(paused)
     }
 
-    fun updateGrade(grade: ResolvedShaderGrade) {
-        if (renderer.activeGrade == grade) return
-        renderer.activeGrade = grade
-        if (!lifecycleHelper.isResumeWarmupActive) {
-            requestRender()
-        }
-    }
-
     fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
         lifecycleHelper.updateGradeAndLut(grade, lutData)
     }
@@ -173,10 +165,6 @@ class GekkaViewfinderSurface @JvmOverloads constructor(
         if (!lifecycleHelper.isResumeWarmupActive) {
             requestRender()
         }
-    }
-
-    fun updateLut(lutData: CubeLutData?) {
-        lifecycleHelper.updateLut(lutData)
     }
 
     internal fun attachRecordingSurfaceBlocking(

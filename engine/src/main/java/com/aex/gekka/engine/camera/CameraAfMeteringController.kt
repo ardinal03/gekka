@@ -370,7 +370,5 @@ internal class CameraAfMeteringController(
     private companion object {
         const val AF_LOCK_RESET_DELAY_MS = 4_000L
         const val AE_RELOCK_SETTLE_DELAY_MS = 250L
-        const val FACE_METERING_WEIGHT = 700
-        const val FACE_POLL_INTERVAL_MS = 250L
     }
 }
