@@ -13,8 +13,8 @@ Repositori ini menggunakan arsitektur Clean Architecture 4 modul Gradle (`settin
 ```mermaid
 flowchart TD
     app[":app (Android Application)\ncom.aex.gekka — 78 files"]
-    data[":data (Android Library)\ncom.aex.gekka.data — 16 files + 17 LUTs"]
-    engine[":engine (Android Library)\ncom.aex.gekka.engine — 35 files"]
+    data[":data (Android Library)\ncom.aex.gekka.data — 23 files + 17 LUTs"]
+    engine[":engine (Android Library)\ncom.aex.gekka.engine — 45 files"]
     domain[":domain (Pure Kotlin/JVM)\n35 files"]
 
     app -->|"implementation(project(...))"| domain
@@ -27,8 +27,8 @@ flowchart TD
 | Modul | Tipe Gradle | `project(...)` Dependencies | Jumlah File `src/main` | Catatan Struktur |
 | :--- | :--- | :--- | :--- | :--- |
 | `:domain` | `kotlin-jvm` | *(tidak ada)* | 35 `.kt` | 9 package (`camera`, `device`, `di`, `hints`, `model`, `preset`, `repository`, `usecase`, `util`) |
-| `:data` | `android-library` | `implementation(project(":domain"))` | 16 `.kt` + 17 `.cube` | 3 package (`di`, `local`, `media`) + `assets/luts/` |
-| `:engine` | `android-library` | `implementation(project(":domain"))` | 35 `.kt` | 4 package (`camera`, `di`, `shader`, `video`) |
+| `:data` | `android-library` | `implementation(project(":domain"))` | 23 `.kt` + 17 `.cube` | 3 package (`di`, `local`, `media`) + `assets/luts/` |
+| `:engine` | `android-library` | `implementation(project(":domain"))` | 45 `.kt` | 4 package (`camera`, `di`, `shader`, `video`) |
 | `:app` | `android-application` | `implementation(project(":domain"))`, `implementation(project(":data"))`, `implementation(project(":engine"))` | 78 `.kt` | 10 package non-kosong (`ui/navigation/` kosong / 0 file) + `res/` & `AndroidManifest.xml` |
 
 ### Ringkasan `AndroidManifest.xml` (`:app`)
@@ -115,11 +115,11 @@ Sumber: `gradle/libs.versions.toml` serta `build.gradle.kts` root dan per modul.
 - [x] Done — `docs/audit/14-data-local.md` — `data/src/main/java/com/aex/gekka/data/local` (5 file)
 - [x] Done — `docs/audit/15-data-media.md` — `data/src/main/java/com/aex/gekka/data/media` (17 file + `assets/luts/` 17 `.cube`)
 
-### Phase 3 — `:engine` (Camera2 HAL, GLES 3.2 & Video Pipeline, 4 slice — 35 file)
-- [ ] Pending — `docs/audit/16-engine-di.md` — `engine/src/main/java/com/aex/gekka/engine/di` (1 file)
-- [ ] Pending — `docs/audit/17-engine-camera.md` — `engine/src/main/java/com/aex/gekka/engine/camera` (16 file)
-- [ ] Pending — `docs/audit/18-engine-shader.md` — `engine/src/main/java/com/aex/gekka/engine/shader` (15 file)
-- [ ] Pending — `docs/audit/19-engine-video.md` — `engine/src/main/java/com/aex/gekka/engine/video` (3 file)
+### Phase 3 — `:engine` (Camera2 HAL, GLES 3.2 & Video Pipeline, 4 slice — 45 file)
+- [x] Done — `docs/audit/16-engine-di.md` — `engine/src/main/java/com/aex/gekka/engine/di` (1 file)
+- [x] Done — `docs/audit/17-engine-camera.md` — `engine/src/main/java/com/aex/gekka/engine/camera` (22 file)
+- [x] Done — `docs/audit/18-engine-shader.md` — `engine/src/main/java/com/aex/gekka/engine/shader` (19 file)
+- [x] Done — `docs/audit/19-engine-video.md` — `engine/src/main/java/com/aex/gekka/engine/video` (3 file)
 
 ### Phase 4 — `:app` (Entrypoints, DI, Theme & Compose UI, 10 slice — 78 file)
 > Catatan: `app/src/main/java/com/aex/gekka/ui/navigation` saat ini kosong (0 file).
