@@ -33,7 +33,7 @@ import java.util.concurrent.Executor
  * Coordinates [CameraThreadController], [CameraSessionController], [CameraAfMeteringController],
  * and [CameraCaptureCoordinator] under single-thread Camera2 ownership.
  */
-public class CameraEngine(
+class CameraEngine(
     cameraManager: CameraManager,
     defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : CameraGateway {

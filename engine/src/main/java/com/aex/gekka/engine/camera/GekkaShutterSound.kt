@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Regions with mandatory shutter audio (`MediaActionSound.mustPlayShutterSound()` on API 33+)
  *   always use the legally required [MediaActionSound.SHUTTER_CLICK].
  */
-public class GekkaShutterSound(context: Context) {
+class GekkaShutterSound(context: Context) {
 
     private val appContext = context.applicationContext
     private val audioManager =
@@ -64,7 +64,7 @@ public class GekkaShutterSound(context: Context) {
         audioExecutor.execute { preloadCrispShutterLocked() }
     }
 
-    public fun playShutterClick() {
+    fun playShutterClick() {
         if (released.get() || audioExecutor.isShutdown) return
         val mandatory = isMandatoryByRegion()
         val mode = runCatching { audioManager?.ringerMode }.getOrNull()
@@ -83,11 +83,11 @@ public class GekkaShutterSound(context: Context) {
         }
     }
 
-    public fun playVideoStart(): Unit = playVideoCueIfAllowed(MediaActionSound.START_VIDEO_RECORDING)
+    fun playVideoStart(): Unit = playVideoCueIfAllowed(MediaActionSound.START_VIDEO_RECORDING)
 
-    public fun playVideoStop(): Unit = playVideoCueIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
+    fun playVideoStop(): Unit = playVideoCueIfAllowed(MediaActionSound.STOP_VIDEO_RECORDING)
 
-    public fun release() {
+    fun release() {
         if (!released.compareAndSet(false, true)) return
         synchronized(soundLock) {
             try {
@@ -308,7 +308,7 @@ public class GekkaShutterSound(context: Context) {
         }
     }
 
-    public fun isMandatoryByRegion(): Boolean =
+    fun isMandatoryByRegion(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             runCatching { MediaActionSound.mustPlayShutterSound() }.getOrDefault(false)
 

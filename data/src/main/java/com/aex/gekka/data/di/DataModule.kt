@@ -31,16 +31,16 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-public object DataModule {
+object DataModule {
 
     @Provides
     @Singleton
-    public fun provideGalleryPhotoReader(@ApplicationContext context: Context): GalleryPhotoReader =
+    fun provideGalleryPhotoReader(@ApplicationContext context: Context): GalleryPhotoReader =
         GalleryPhotoReader(context.contentResolver)
 
     @Provides
     @Singleton
-    public fun providePresetRepository(
+    fun providePresetRepository(
         @ApplicationContext context: Context,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): PresetRepository {
@@ -64,14 +64,14 @@ public object DataModule {
 
     @Provides
     @Singleton
-    public fun provideVideoTrimmer(
+    fun provideVideoTrimmer(
         @ApplicationContext context: Context,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): VideoTrimmer = VideoTrimmer(context, MediaStoreSaver(context.contentResolver), ioDispatcher)
 
     @Provides
     @Singleton
-    public fun provideMediaRepository(
+    fun provideMediaRepository(
         @ApplicationContext context: Context,
         reader: GalleryPhotoReader,
         bitmapGrader: BitmapGrader,
@@ -91,7 +91,7 @@ public object DataModule {
 
     @Provides
     @Singleton
-    public fun provideGalleryPreviewLoader(
+    fun provideGalleryPreviewLoader(
         reader: GalleryPhotoReader,
         bitmapGrader: BitmapGrader,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
@@ -105,7 +105,7 @@ public object DataModule {
 
     @Provides
     @Singleton
-    public fun providePresetThumbnailRenderer(
+    fun providePresetThumbnailRenderer(
         bitmapGrader: BitmapGrader,
         presetRepository: PresetRepository,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,

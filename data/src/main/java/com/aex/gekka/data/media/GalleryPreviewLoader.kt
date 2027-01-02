@@ -18,23 +18,23 @@ import timber.log.Timber
  * Decodes fast downsampled (`<= 1280px`) EXIF-oriented previews and renders GPU-graded bitmaps
  * (+ optional Leica Signature Frame) for the in-app Gallery Re-Preset Editor.
  */
-public class GalleryPreviewLoader(
+class GalleryPreviewLoader(
     private val reader: GalleryPhotoReader,
     private val bitmapGrader: BitmapGrader,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
-    public suspend fun loadOriginalPreview(sourceUri: MediaUri, maxEdgePx: Int = PREVIEW_MAX_EDGE): Bitmap? =
+    suspend fun loadOriginalPreview(sourceUri: MediaUri, maxEdgePx: Int = PREVIEW_MAX_EDGE): Bitmap? =
         withContext(ioDispatcher) {
             reader.decodeOrientedBitmap(sourceUri.value.toUri(), maxEdgePx)
         }
 
-    public suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
+    suspend fun loadPhotoDateTakenMs(sourceUri: MediaUri): Long? =
         withContext(ioDispatcher) {
             reader.readPhotoDateTakenMs(sourceUri.value.toUri())
         }
 
-    public suspend fun renderGradedPreview(
+    suspend fun renderGradedPreview(
         original: Bitmap,
         grade: ResolvedShaderGrade,
         lutData: CubeLutData?,
@@ -117,7 +117,7 @@ public class GalleryPreviewLoader(
         }
     }
 
-    public companion object {
+    companion object {
         private const val PREVIEW_MAX_EDGE = 1280
     }
 }

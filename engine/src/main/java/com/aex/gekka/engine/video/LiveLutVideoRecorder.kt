@@ -29,7 +29,7 @@ import java.util.concurrent.RejectedExecutionException
  * - Falls back to truncated silent recording if microphone is busy.
  * - Synchronously detaches the GL recording surface before stopping MediaRecorder.
  */
-public class LiveLutVideoRecorder(
+class LiveLutVideoRecorder(
     context: Context
 ) : VideoRecorderGateway {
 

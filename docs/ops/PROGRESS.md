@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: Disabled explicitApi() in :data and :engine, stripped redundant public modifiers across 16 Kotlin files, updated horizontal docs, and verified with verify.sh --full.
 - **2027-01-02**: Removed redundant params in AndroidMediaRepository, GalleryMediaStoreQueries, and PresetCatalogDiskStore; cleaned up dead code/warnings in :data and :engine; verify.sh --full green.
 - **2027-01-02**: fix(engine): resolve camera2/shader/video races, leaks, JNI RuntimeException, and add unit tests; detekt + verify --full 0 warnings
 - **2027-01-02**: Audited :data: enabled explicitApi/-Werror/strict lint+detekt, split 5 large files into SRP internal collaborators, fixed FD/cancellation/LUT-delete bugs, added 3 pure-Kotlin/Turbine test suites, and synced data docs.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-01**: Phase 3 (`refactor/modern-libraries`): `kotlinx.serialization`, Media3 (`ExoPlayer`+`Transformer`), offline Coil 3, `GekkaIcons`, `collectAsStateWithLifecycle`, `derivedStateOf`, `ImmutableList`/`@Stable`, `profileinstaller`, Turbine.
 - **2027-01-01**: Phase 2 (refactor/error-handling-logging): Timber+LeakCanary+StrictMode (debug), SafeCatch CancellationException guard, logged 90+ silent catches, PermissionStateHelper DataStore migration, fixed !! & Thread.sleep.
 - **2027-01-01**: refactor(di): migrated to Dagger Hilt 2.61 + KSP 2.3.16 per-module DI, injected coroutine dispatchers, converted ViewModels to @HiltViewModel/@AssistedInject, deleted GekkaAppContainer, ADR-037 & 4-phase ROADMAP
-- **2027-01-01**: Shipped **RAW Organik (ADR-036)**: Mode Foto Organik (RAW_SENSOR 1/3/5-frame ISO/thermal burst + GLES 3.2 Malvar-He-Cutler & chroma-only denoise -> ShaderSources.kt JPEG), silent JPEG fallback, shutter ring & Lab DCIM/Gekka/RAW .DNG.

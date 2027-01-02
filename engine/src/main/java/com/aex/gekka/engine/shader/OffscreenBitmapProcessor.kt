@@ -23,12 +23,12 @@ import java.nio.ByteOrder
  * Uses a tiny `1x1` pbuffer + full-resolution FBO (`GL_FRAMEBUFFER`) color attachment so high-MP
  * S25 Ultra photos work up to `GL_MAX_TEXTURE_SIZE` without hitting driver `EGL_MAX_PBUFFER` limits.
  */
-public class OffscreenBitmapProcessor {
+class OffscreenBitmapProcessor {
 
     @GuardedBy("renderLock")
     private val renderLock = Any()
 
-    public fun render(
+    fun render(
         source: Bitmap,
         grade: ResolvedShaderGrade,
         lutData: CubeLutData? = null

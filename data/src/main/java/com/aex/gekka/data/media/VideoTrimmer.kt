@@ -38,7 +38,7 @@ class VideoTrimmer internal constructor(
     private val appContext = context.applicationContext
 
     @OptIn(UnstableApi::class, ExperimentalApi::class)
-    public suspend fun trimToGallery(
+    suspend fun trimToGallery(
         sourceUri: Uri,
         startMs: Long,
         endMs: Long,
@@ -154,7 +154,7 @@ class VideoTrimmer internal constructor(
      * Extracts [count] lightweight keyframe thumbnails (`<=160px`, `<120ms` total on 4K 60fps)
      * for the `VideoTrimSheet` timeline strip.
      */
-    public fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
+    fun extractTimelineStrip(videoUri: Uri, durationMs: Long, count: Int = 8): List<Bitmap> {
         val safeCount = count.coerceIn(2, 12)
         val safeDur = durationMs.coerceIn(500L, MAX_SAFE_TRIM_MS)
         val pfd = runCatching {

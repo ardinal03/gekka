@@ -13,36 +13,36 @@ import com.aex.gekka.domain.model.GekkaConstants.Storage
  * - Probes privacy-safe EXIF, dimensions, and picker-safe timestamps via [GalleryExifMetadataReader].
  * - Decodes 50MP/200MP S25 Ultra photos safely without OOM spikes via [GalleryBitmapDecoder].
  */
-public class GalleryPhotoReader(contentResolver: ContentResolver) {
+class GalleryPhotoReader(contentResolver: ContentResolver) {
 
     private val queries = GalleryMediaStoreQueries(contentResolver)
     private val metadataReader = GalleryExifMetadataReader(contentResolver)
     private val bitmapDecoder = GalleryBitmapDecoder(contentResolver, metadataReader)
 
-    public data class ExternalMediaInfo(
+    data class ExternalMediaInfo(
         val isVideo: Boolean,
         val width: Int,
         val height: Int,
         val durationMs: Long
     )
 
-    public fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> =
+    fun listAppOwnedPhotos(limit: Int = Storage.DEFAULT_GALLERY_LIMIT): List<GalleryPhotoItem> =
         queries.listAppOwnedPhotos(limit)
 
-    public fun deleteAppOwnedPhoto(uri: Uri): Boolean =
+    fun deleteAppOwnedPhoto(uri: Uri): Boolean =
         queries.deleteAppOwnedPhoto(uri)
 
     /**
      * Reads true MIME type (video vs image), upright pixel dimensions, and video duration for
      * external Photo Picker / Share URIs (including `content://media/picker/...` & WhatsApp URIs).
      */
-    public fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo =
+    fun readExternalMediaInfo(uri: Uri): ExternalMediaInfo =
         metadataReader.readExternalMediaInfo(uri)
 
-    public fun readPhotoDateTakenMs(uri: Uri): Long? =
+    fun readPhotoDateTakenMs(uri: Uri): Long? =
         metadataReader.readPhotoDateTakenMs(uri)
 
-    public fun decodeOrientedBitmap(
+    fun decodeOrientedBitmap(
         uri: Uri,
         maxEdgePx: Int = Storage.DEFAULT_DECODE_MAX_EDGE_PX
     ): Bitmap? = bitmapDecoder.decodeOrientedBitmap(uri, maxEdgePx)
@@ -59,7 +59,7 @@ public class GalleryPhotoReader(contentResolver: ContentResolver) {
         portraitTargetAspect: Float? = null
     ): Bitmap? = bitmapDecoder.decodeOrientedBytes(jpegBytes, maxEdgePx, portraitTargetAspect)
 
-    public companion object {
+    companion object {
         internal fun computeSampleSize(width: Int, height: Int, maxEdgePx: Int): Int =
             GalleryBitmapDecoder.computeSampleSize(width, height, maxEdgePx)
     }

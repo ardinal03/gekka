@@ -19,15 +19,15 @@ import kotlin.math.max
  * Renders an optional Leica/Hasselblad-inspired minimalist editorial frame around a graded photo.
  * Auto-scales typography on narrow/tall aspect ratios so left & right metadata never collide.
  */
-public object SignatureFrameRenderer {
+object SignatureFrameRenderer {
 
     @Volatile
-    public var customBoldTypeface: Typeface? = null
+    var customBoldTypeface: Typeface? = null
 
     @Volatile
-    public var customRegularTypeface: Typeface? = null
+    var customRegularTypeface: Typeface? = null
 
-    public fun applyIfEnabled(
+    fun applyIfEnabled(
         source: Bitmap,
         config: SignatureFrameConfig,
         deviceMarketingName: String,

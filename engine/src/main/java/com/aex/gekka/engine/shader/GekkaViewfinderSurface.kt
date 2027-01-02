@@ -16,7 +16,7 @@ import com.aex.gekka.domain.preset.CubeLutData
  * - Runs `RENDERMODE_WHEN_DIRTY` (1:1 camera frame pacing; 120Hz bursts during 3D flip).
  * - Applies true aspect-ratio center-crop matrices and feeds [com.aex.gekka.engine.video.EglRecordingSurface].
  */
-public class GekkaViewfinderSurface @JvmOverloads constructor(
+class GekkaViewfinderSurface @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : GLSurfaceView(context, attrs) {
@@ -89,11 +89,11 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         )
     }
 
-    public fun updateMirrorFrontCamera(mirror: Boolean) {
+    fun updateMirrorFrontCamera(mirror: Boolean) {
         renderer.mirrorFrontCamera = mirror
     }
 
-    public fun setOnFlipSettledListener(listener: (() -> Unit)?) {
+    fun setOnFlipSettledListener(listener: (() -> Unit)?) {
         renderer.onFlipSettled = listener
     }
 
@@ -103,13 +103,13 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    public fun triggerCameraFlipAnimation() {
+    fun triggerCameraFlipAnimation() {
         lifecycleHelper.isResumeWarmupActive = false
         renderer.triggerFlipAnimation()
         requestRender()
     }
 
-    public fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
+    fun updateFramingRect(leftPx: Int, topPx: Int, widthPx: Int, heightPx: Int) {
         if (widthPx <= 0 || heightPx <= 0) return
         if (renderer.frameLeftPx == leftPx &&
             renderer.frameTopPx == topPx &&
@@ -127,7 +127,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    public fun captureRawPreviewSnapshot(
+    fun captureRawPreviewSnapshot(
         edgePx: Int = 144,
         onCaptured: (Bitmap?) -> Unit
     ) {
@@ -139,7 +139,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         requestRender()
     }
 
-    public fun captureGradedVideoSnapshot(
+    fun captureGradedVideoSnapshot(
         maxLongEdgePx: Int = 1920,
         onCaptured: (Bitmap?) -> Unit
     ) {
@@ -155,7 +155,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         lifecycleHelper.setRecordingPausedBlocking(paused)
     }
 
-    public fun updateGrade(grade: ResolvedShaderGrade) {
+    fun updateGrade(grade: ResolvedShaderGrade) {
         if (renderer.activeGrade == grade) return
         renderer.activeGrade = grade
         if (!lifecycleHelper.isResumeWarmupActive) {
@@ -163,11 +163,11 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    public fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
+    fun updateGradeAndLut(grade: ResolvedShaderGrade, lutData: CubeLutData?) {
         lifecycleHelper.updateGradeAndLut(grade, lutData)
     }
 
-    public fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
+    fun updatePowerPolicy(policy: ViewfinderPowerPolicy) {
         if (renderer.powerPolicy == policy) return
         renderer.powerPolicy = policy
         if (!lifecycleHelper.isResumeWarmupActive) {
@@ -175,7 +175,7 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         }
     }
 
-    public fun updateLut(lutData: CubeLutData?) {
+    fun updateLut(lutData: CubeLutData?) {
         lifecycleHelper.updateLut(lutData)
     }
 
@@ -190,19 +190,19 @@ public class GekkaViewfinderSurface @JvmOverloads constructor(
         lifecycleHelper.detachRecordingSurfaceBlocking()
     }
 
-    public fun onHostStart() {
+    fun onHostStart() {
         lifecycleHelper.onHostStart()
     }
 
-    public fun onHostResume() {
+    fun onHostResume() {
         lifecycleHelper.onHostResume()
     }
 
-    public fun onHostPause() {
+    fun onHostPause() {
         lifecycleHelper.onHostPause()
     }
 
-    public fun onHostStop() {
+    fun onHostStop() {
         lifecycleHelper.onHostStop()
     }
 

@@ -15,7 +15,7 @@ max_lines: 180
 # Horizontal Layer — `:data` (Persistence, MediaStore & Renderers)
 
 > **Scope**: Concrete Android implementations of `PresetRepository` and `MediaRepository`, atomic local disk storage, `.cube` LUT file management, scoped `DCIM/Gekka` MediaStore IO, EXIF/sRGB decoding, and Canvas overlays. Symbol map: [maps/data.md](../maps/data.md).
-> **Build & Quality Gates**: `explicitApi()`, `allWarningsAsErrors = true`, `lint { warningsAsErrors = true }`, `data/detekt-data.yml` (`TooGenericExceptionCaught`, `SwallowedException`, `ForbiddenComment`, coroutine rules). Only `DataModule`, `BitmapGrader`, `GalleryPhotoReader` (+ `ExternalMediaInfo`), `GalleryPreviewLoader`, `PresetThumbnailRenderer`, `VideoTrimmer`, `DateStampRenderer`, and `SignatureFrameRenderer` are `public`; all internal collaborators are `internal`.
+> **Build & Quality Gates**: `allWarningsAsErrors = true`, `lint { warningsAsErrors = true }`, `data/detekt-data.yml` (`TooGenericExceptionCaught`, `SwallowedException`, `ForbiddenComment`, coroutine rules). Only `DataModule`, `BitmapGrader`, `GalleryPhotoReader` (+ `ExternalMediaInfo`), `GalleryPreviewLoader`, `PresetThumbnailRenderer`, `VideoTrimmer`, `DateStampRenderer`, and `SignatureFrameRenderer` are `public`; all internal collaborators are `internal`.
 
 ## 1. Settings & Preset Persistence (`data/local/`)
 
