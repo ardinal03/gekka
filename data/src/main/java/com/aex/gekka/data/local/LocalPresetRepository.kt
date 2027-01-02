@@ -23,8 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -87,7 +89,11 @@ internal class LocalPresetRepository(
             for (op in settingsQueue) {
                 when (op) {
                     is SettingsQueueOp.Transform -> {
-                        val persisted = runSuspendCatching { settingsDataStore.update(op.fn) }.getOrNull()
+                        val persisted = runSuspendCatching { settingsDataStore.update(op.fn) }
+                            .onFailure { err ->
+                                Timber.w(err, "Failed to persist settings update to DataStore")
+                            }
+                            .getOrNull()
                         synchronized(settingsLock) {
                             val remaining = pendingSettingsWrites.decrementAndGet().coerceAtLeast(0)
                             if (persisted != null && remaining == 0) {
@@ -253,8 +259,11 @@ internal class LocalPresetRepository(
         val persisted = try {
             diskStore.writeSnapshot(favoriteIds.toList(), customPresets.toList())
             true
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             Timber.w(e, "Failed to persist preset snapshot (keeping in-memory state)")
+            false
+        } catch (e: SerializationException) {
+            Timber.w(e, "Failed to serialize preset snapshot (keeping in-memory state)")
             false
         }
         emitPresetsLocked()

@@ -22,6 +22,7 @@ public object DateStampRenderer {
         val text = dateStampText?.trim()?.takeIf { it.isNotEmpty() } ?: return source
         val mutable = source.copy(Bitmap.Config.ARGB_8888, true) ?: return source
 
+        var succeeded = false
         return try {
             val minEdge = min(mutable.width, mutable.height).coerceAtLeast(1)
             val textSizePx = (minEdge * OpticalFx.DATE_STAMP_TEXT_SIZE_RATIO)
@@ -62,10 +63,10 @@ public object DateStampRenderer {
             canvas.drawText(text, x, y, outerHaloPaint)
             canvas.drawText(text, x, y, midAmberPaint)
             canvas.drawText(text, x, y, ledCorePaint)
+            succeeded = true
             mutable
-        } catch (t: Throwable) {
-            if (!mutable.isRecycled) mutable.recycle()
-            throw t
+        } finally {
+            if (!succeeded && !mutable.isRecycled) mutable.recycle()
         }
     }
 }

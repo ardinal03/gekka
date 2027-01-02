@@ -6,7 +6,7 @@ import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
-import com.aex.gekka.domain.util.rethrowIfCancellation
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
 /**
@@ -21,9 +21,15 @@ internal class PhotoExportPipeline(
     fun mirrorBitmapHorizontally(source: Bitmap): Bitmap {
         if (source.isRecycled) return source
         val matrix = Matrix().apply { postScale(-1f, 1f, source.width * 0.5f, source.height * 0.5f) }
-        val mirrored = runCatching {
+        val mirrored = try {
             Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-        }.getOrNull() ?: return source
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory mirroring selfie bitmap; keeping unmirrored")
+            return source
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid bounds mirroring selfie bitmap; keeping unmirrored")
+            return source
+        }
         if (mirrored !== source && !source.isRecycled) {
             source.recycle()
         }
@@ -66,9 +72,16 @@ internal class PhotoExportPipeline(
                 presetSlug = presetName,
                 exifMetadata = exifMetadata
             )?.let { MediaUri(it.toString()) }
-        } catch (e: Throwable) {
-            e.rethrowIfCancellation()
-            Timber.w(e, "Failed to grade and save photo")
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument grading/saving photo")
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state grading/saving photo")
+            null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory grading/saving photo")
             null
         } finally {
             if (finalBitmap != null && finalBitmap !== stamped && finalBitmap !== graded && finalBitmap !== decoded && !finalBitmap.isRecycled) {

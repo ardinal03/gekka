@@ -11,7 +11,11 @@ import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 internal data class PresetCatalogSnapshot(
@@ -109,7 +113,9 @@ internal class PresetCatalogDiskStore(
             if (canonical.isFile) {
                 canonical.delete()
             }
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Timber.d(e, "Best-effort cleanup of internal LUT file %s", lutAssetPath)
+        } catch (e: SecurityException) {
             Timber.d(e, "Best-effort cleanup of internal LUT file %s", lutAssetPath)
         }
     }
@@ -144,27 +150,32 @@ internal class PresetCatalogDiskStore(
 
     private fun writeAtomically(target: File, temp: File, content: String) {
         val bytes = content.toByteArray(Charsets.UTF_8)
+        var succeeded = false
         try {
             FileOutputStream(temp).use { fos ->
                 fos.write(bytes)
                 fos.flush()
                 fos.fd.sync()
             }
-            if (!temp.renameTo(target)) {
-                FileOutputStream(target).use { fos ->
-                    fos.write(bytes)
-                    fos.flush()
-                    fos.fd.sync()
-                }
-                temp.delete()
-            }
-        } catch (t: Throwable) {
             try {
-                if (temp.exists()) temp.delete()
-            } catch (cleanupErr: Exception) {
-                Timber.d(cleanupErr, "Best-effort temp file cleanup")
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
-            throw t
+            succeeded = true
+        } finally {
+            if (!succeeded) {
+                runCatching {
+                    if (temp.exists()) temp.delete()
+                }.onFailure { cleanupErr ->
+                    Timber.d(cleanupErr, "Best-effort temp file cleanup")
+                }
+            }
         }
     }
 
@@ -175,7 +186,7 @@ internal class PresetCatalogDiskStore(
                     file.delete()
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
             Timber.d(e, "Best-effort orphan temp file cleanup")
         }
     }

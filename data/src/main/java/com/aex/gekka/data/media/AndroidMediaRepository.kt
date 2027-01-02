@@ -11,7 +11,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.VideoTrimRequest
 import com.aex.gekka.domain.preset.CubeLutData
 import com.aex.gekka.domain.repository.MediaRepository
-import com.aex.gekka.domain.util.rethrowIfCancellation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,9 +102,15 @@ internal class AndroidMediaRepository(
                     exifMetadata = exifMetadata,
                     relativePath = MediaStoreSaver.GEKKA_ORIGINALS_RELATIVE_PATH
                 )
-            } catch (e: Throwable) {
-                e.rethrowIfCancellation()
+            } catch (ce: CancellationException) {
+                if (!prepared.isRecycled) prepared.recycle()
+                throw ce
+            } catch (e: IllegalArgumentException) {
                 Timber.w(e, "Best-effort original backup failed; continuing primary graded save")
+            } catch (e: IllegalStateException) {
+                Timber.w(e, "Best-effort original backup failed; continuing primary graded save")
+            } catch (e: OutOfMemoryError) {
+                Timber.w(e, "Best-effort original backup OOM; continuing primary graded save")
             }
         }
         exportPipeline.gradeFrameAndSave(
@@ -147,9 +153,15 @@ internal class AndroidMediaRepository(
         val decoded = reader.decodeOrientedBitmap(uri) ?: return@withContext null
         val cropped = try {
             PhotoCropRenderer.applyIfNeeded(decoded, cropTransform)
-        } catch (e: Throwable) {
-            e.rethrowIfCancellation()
-            Timber.w(e, "Failed to apply crop transform during export")
+        } catch (ce: CancellationException) {
+            if (!decoded.isRecycled) decoded.recycle()
+            throw ce
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid crop transform during export")
+            if (!decoded.isRecycled) decoded.recycle()
+            return@withContext null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory applying crop transform during export")
             if (!decoded.isRecycled) decoded.recycle()
             return@withContext null
         }

@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.ExperimentalApi
@@ -14,11 +13,15 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.resume
 
@@ -29,7 +32,8 @@ import kotlin.coroutines.resume
  */
 public class VideoTrimmer internal constructor(
     context: Context,
-    private val saver: MediaStoreSaver
+    private val saver: MediaStoreSaver,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val appContext = context.applicationContext
 
@@ -96,7 +100,7 @@ public class VideoTrimmer internal constructor(
                 return null
             }
 
-            val copied = withContext(Dispatchers.IO) {
+            val copied = withContext(ioDispatcher) {
                 runCatching {
                     appContext.contentResolver.openOutputStream(pendingUri)?.use { out ->
                         tempFile.inputStream().use { input ->
@@ -116,8 +120,25 @@ public class VideoTrimmer internal constructor(
             }
 
             if (saver.commitPendingVideo(pendingUri)) pendingUri else null
-        } catch (e: Throwable) {
-            Timber.w(e, "Failed to trim video to gallery")
+        } catch (ce: CancellationException) {
+            withContext(NonCancellable) {
+                saver.discardPendingUri(pendingUri)
+            }
+            throw ce
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure trimming video to gallery")
+            saver.discardPendingUri(pendingUri)
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure trimming video to gallery")
+            saver.discardPendingUri(pendingUri)
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument trimming video to gallery")
+            saver.discardPendingUri(pendingUri)
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state trimming video to gallery")
             saver.discardPendingUri(pendingUri)
             null
         } finally {
@@ -141,38 +162,42 @@ public class VideoTrimmer internal constructor(
         }.getOrNull() ?: return emptyList()
         val retriever = MediaMetadataRetriever()
         val result = ArrayList<Bitmap>(safeCount)
-        return try {
-            retriever.setDataSource(pfd.fileDescriptor)
-            for (i in 0 until safeCount) {
-                val frac = if (safeCount <= 1) 0f else i.toFloat() / (safeCount - 1).toFloat()
-                val timeUs = (safeDur * frac).toLong() * 1_000L
-                val bmp = retriever.getScaledFrameAtTime(
-                    timeUs,
-                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    160,
-                    160
-                )
-                if (bmp != null) result += bmp
-            }
-            result
-        } catch (e: Throwable) {
-            Timber.w(e, "Failed to extract video timeline strip")
-            result
-        } finally {
+        return pfd.use { descriptor ->
             try {
-                retriever.release()
-            } catch (e: Exception) {
-                Timber.d(e, "Best-effort MediaMetadataRetriever release")
+                retriever.setDataSource(descriptor.fileDescriptor)
+                for (i in 0 until safeCount) {
+                    val frac = if (safeCount <= 1) 0f else i.toFloat() / (safeCount - 1).toFloat()
+                    val timeUs = (safeDur * frac).toLong() * 1_000L
+                    val bmp = retriever.getScaledFrameAtTime(
+                        timeUs,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        160,
+                        160
+                    )
+                    if (bmp != null) result += bmp
+                }
+                result
+            } catch (e: IOException) {
+                Timber.w(e, "IO failure extracting video timeline strip")
+                result
+            } catch (e: IllegalArgumentException) {
+                Timber.w(e, "Invalid argument extracting video timeline strip")
+                result
+            } catch (e: IllegalStateException) {
+                Timber.w(e, "Illegal state extracting video timeline strip")
+                result
+            } catch (e: OutOfMemoryError) {
+                Timber.w(e, "Out of memory extracting video timeline strip")
+                result
+            } finally {
+                try {
+                    retriever.release()
+                } catch (e: IOException) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
+                } catch (e: IllegalStateException) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
+                }
             }
-            closeQuietly(pfd)
-        }
-    }
-
-    private fun closeQuietly(pfd: ParcelFileDescriptor) {
-        try {
-            pfd.close()
-        } catch (e: Exception) {
-            Timber.d(e, "Best-effort ParcelFileDescriptor close")
         }
     }
 

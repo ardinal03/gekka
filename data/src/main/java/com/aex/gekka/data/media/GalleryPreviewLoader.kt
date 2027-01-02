@@ -7,10 +7,12 @@ import com.aex.gekka.domain.model.PhotoCropTransform
 import com.aex.gekka.domain.model.ResolvedShaderGrade
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.CubeLutData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 /**
  * Decodes fast downsampled (`<= 1280px`) EXIF-oriented previews and renders GPU-graded bitmaps
@@ -46,12 +48,20 @@ public class GalleryPreviewLoader(
         var cropped: Bitmap? = null
         var graded: Bitmap? = null
         var stamped: Bitmap? = null
-        runCatching {
+        fun recycleIntermediates() {
+            val s = stamped
+            if (s != null && s !== graded && s !== cropped && s !== original && !s.isRecycled) s.recycle()
+            val g = graded
+            if (g != null && g !== cropped && g !== original && !g.isRecycled) g.recycle()
+            val c = cropped
+            if (c != null && c !== original && !c.isRecycled) c.recycle()
+        }
+        try {
             val safeCropped = PhotoCropRenderer.applyIfNeeded(original, cropTransform)
             cropped = safeCropped
             if (!isActive) {
-                if (safeCropped !== original && !safeCropped.isRecycled) safeCropped.recycle()
-                return@runCatching null
+                recycleIntermediates()
+                return@withContext null
             }
             val safeGraded = if (lutData == null && grade.isNeutralIdentity) {
                 safeCropped
@@ -63,8 +73,8 @@ public class GalleryPreviewLoader(
                 safeCropped.recycle()
             }
             if (!isActive) {
-                if (safeGraded !== original && !safeGraded.isRecycled) safeGraded.recycle()
-                return@runCatching null
+                recycleIntermediates()
+                return@withContext null
             }
             val safeStamped = DateStampRenderer.applyIfEnabled(safeGraded, dateStampText)
             stamped = safeStamped
@@ -72,8 +82,8 @@ public class GalleryPreviewLoader(
                 safeGraded.recycle()
             }
             if (!isActive) {
-                if (safeStamped !== original && !safeStamped.isRecycled) safeStamped.recycle()
-                return@runCatching null
+                recycleIntermediates()
+                return@withContext null
             }
             val framed = SignatureFrameRenderer.applyIfEnabled(
                 source = safeStamped,
@@ -86,17 +96,25 @@ public class GalleryPreviewLoader(
             }
             if (!isActive) {
                 if (framed !== original && !framed.isRecycled) framed.recycle()
-                return@runCatching null
+                return@withContext null
             }
             framed
-        }.onFailure {
-            val s = stamped
-            if (s != null && s !== graded && s !== cropped && s !== original && !s.isRecycled) s.recycle()
-            val g = graded
-            if (g != null && g !== cropped && g !== original && !g.isRecycled) g.recycle()
-            val c = cropped
-            if (c != null && c !== original && !c.isRecycled) c.recycle()
-        }.getOrNull()
+        } catch (ce: CancellationException) {
+            recycleIntermediates()
+            throw ce
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument while rendering graded preview")
+            recycleIntermediates()
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state while rendering graded preview")
+            recycleIntermediates()
+            null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory while rendering graded preview")
+            recycleIntermediates()
+            null
+        }
     }
 
     public companion object {

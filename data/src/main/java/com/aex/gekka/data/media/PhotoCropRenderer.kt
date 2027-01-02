@@ -43,6 +43,7 @@ internal object PhotoCropRenderer {
             hasAlpha = true,
             colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
         )
+        var succeeded = false
         return try {
             val canvas = Canvas(output)
             val matrix = Matrix().apply {
@@ -61,10 +62,10 @@ internal object PhotoCropRenderer {
             }
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             canvas.drawBitmap(source, matrix, paint)
+            succeeded = true
             output
-        } catch (t: Throwable) {
-            if (!output.isRecycled) output.recycle()
-            throw t
+        } finally {
+            if (!succeeded && !output.isRecycled) output.recycle()
         }
     }
 }

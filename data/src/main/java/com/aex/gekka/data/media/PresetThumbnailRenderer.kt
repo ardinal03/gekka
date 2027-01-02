@@ -50,13 +50,14 @@ public class PresetThumbnailRenderer(
             hasAlpha = true,
             colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
         )
+        var succeeded = false
         return try {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             Canvas(seed).drawBitmap(source, srcRect, dstRect, paint)
+            succeeded = true
             seed
-        } catch (t: Throwable) {
-            if (!seed.isRecycled) seed.recycle()
-            throw t
+        } finally {
+            if (!succeeded && !seed.isRecycled) seed.recycle()
         }
     }
 

@@ -65,8 +65,9 @@ public object DataModule {
     @Provides
     @Singleton
     public fun provideVideoTrimmer(
-        @ApplicationContext context: Context
-    ): VideoTrimmer = VideoTrimmer(context, MediaStoreSaver(context.contentResolver))
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher
+    ): VideoTrimmer = VideoTrimmer(context, MediaStoreSaver(context.contentResolver), ioDispatcher)
 
     @Provides
     @Singleton

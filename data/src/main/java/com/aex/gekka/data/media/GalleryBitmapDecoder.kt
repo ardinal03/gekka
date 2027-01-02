@@ -16,6 +16,7 @@ import com.aex.gekka.domain.camera.AspectRatioCropMath
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import kotlin.math.roundToInt
 
 /**
@@ -102,7 +103,9 @@ internal class GalleryBitmapDecoder(
             } finally {
                 try {
                     retriever.release()
-                } catch (e: Exception) {
+                } catch (e: IOException) {
+                    Timber.d(e, "Best-effort MediaMetadataRetriever release")
+                } catch (e: IllegalStateException) {
                     Timber.d(e, "Best-effort MediaMetadataRetriever release")
                 }
             }
@@ -149,6 +152,7 @@ internal class GalleryBitmapDecoder(
         val outW = (cropRect.width * scale).roundToInt().coerceAtLeast(1)
         val outH = (cropRect.height * scale).roundToInt().coerceAtLeast(1)
         var target: Bitmap? = null
+        var succeeded = false
         return try {
             val allocated = createBitmap(
                 width = outW,
@@ -166,11 +170,13 @@ internal class GalleryBitmapDecoder(
             }
             Canvas(allocated).drawBitmap(raw, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
             raw.recycle()
+            succeeded = true
             allocated
-        } catch (t: Throwable) {
-            target?.let { if (!it.isRecycled) it.recycle() }
-            if (!raw.isRecycled) raw.recycle()
-            throw t
+        } finally {
+            if (!succeeded) {
+                target?.let { if (!it.isRecycled) it.recycle() }
+                if (!raw.isRecycled) raw.recycle()
+            }
         }
     }
 
@@ -183,13 +189,14 @@ internal class GalleryBitmapDecoder(
         val matrix = buildExifMatrix(orientation = orientation, scale = scale)
         if (matrix.isIdentity) return raw
 
+        var succeeded = false
         return try {
             val transformed = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
             if (transformed !== raw && !raw.isRecycled) raw.recycle()
+            succeeded = true
             transformed
-        } catch (t: Throwable) {
-            if (!raw.isRecycled) raw.recycle()
-            throw t
+        } finally {
+            if (!succeeded && !raw.isRecycled) raw.recycle()
         }
     }
 

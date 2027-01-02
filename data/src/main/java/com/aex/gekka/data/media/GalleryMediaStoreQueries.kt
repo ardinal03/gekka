@@ -9,6 +9,7 @@ import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import com.aex.gekka.domain.model.MediaUri
 import timber.log.Timber
+import java.lang.SecurityException
 
 /**
  * Scoped MediaStore query and deletion helper for app-owned captures under `DCIM/Gekka/`.
@@ -91,7 +92,11 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
                     )
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
+            Timber.w(e, "MediaStore image query denied; returning %d items", items.size)
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "MediaStore image query failed; returning %d items", items.size)
+        } catch (e: IllegalStateException) {
             Timber.w(e, "MediaStore image query failed; returning %d items", items.size)
         }
         return items
@@ -157,7 +162,11 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
                     )
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
+            Timber.w(e, "MediaStore video query denied; returning %d items", items.size)
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "MediaStore video query failed; returning %d items", items.size)
+        } catch (e: IllegalStateException) {
             Timber.w(e, "MediaStore video query failed; returning %d items", items.size)
         }
         return items

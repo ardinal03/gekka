@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import timber.log.Timber
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -168,13 +169,24 @@ internal class GalleryExifMetadataReader(private val contentResolver: ContentRes
                 val uprightH = if (normRot == 90 || normRot == 270) rawW else rawH
                 Triple(uprightW, uprightH, dur)
             }
-        } catch (e: Throwable) {
-            Timber.w(e, "Failed to probe video metadata for %s", uri)
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure probing video metadata for %s", uri)
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure probing video metadata for %s", uri)
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument probing video metadata for %s", uri)
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state probing video metadata for %s", uri)
             null
         } finally {
             try {
                 retriever.release()
-            } catch (e: Exception) {
+            } catch (e: IOException) {
+                Timber.d(e, "Best-effort MediaMetadataRetriever release")
+            } catch (e: IllegalStateException) {
                 Timber.d(e, "Best-effort MediaMetadataRetriever release")
             }
         }

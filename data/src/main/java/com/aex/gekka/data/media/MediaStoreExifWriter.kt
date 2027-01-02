@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.aex.gekka.domain.model.GekkaConstants
 import timber.log.Timber
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,7 +50,13 @@ internal class MediaStoreExifWriter(private val contentResolver: ContentResolver
                 GPS_EXIF_TAGS.forEach { tag -> exif.setAttribute(tag, null) }
                 exif.saveAttributes()
             }
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+        } catch (e: SecurityException) {
+            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+        } catch (e: IllegalArgumentException) {
+            Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
+        } catch (e: UnsupportedOperationException) {
             Timber.d(e, "Best-effort EXIF preservation skipped for %s", uri)
         }
     }

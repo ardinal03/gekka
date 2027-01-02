@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import timber.log.Timber
+import java.io.IOException
 
 /**
  * Single-responsibility helper extracting a full-resolution upright frame from a recorded MP4
@@ -30,20 +31,30 @@ internal class VideoFrameExtractor(
                 bitmap = captured,
                 presetSlug = "frame"
             )
-        } catch (e: Throwable) {
-            Timber.w(e, "Failed to extract video frame at %d ms", positionMs)
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure extracting video frame at %d ms", positionMs)
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure extracting video frame at %d ms", positionMs)
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument extracting video frame at %d ms", positionMs)
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state extracting video frame at %d ms", positionMs)
+            null
+        } catch (e: OutOfMemoryError) {
+            Timber.w(e, "Out of memory extracting video frame at %d ms", positionMs)
             null
         } finally {
-            try {
-                if (frame != null && !frame.isRecycled) {
-                    frame.recycle()
-                }
-            } catch (e: Exception) {
-                Timber.d(e, "Best-effort frame bitmap recycle")
+            if (frame != null && !frame.isRecycled) {
+                frame.recycle()
             }
             try {
                 retriever.release()
-            } catch (e: Exception) {
+            } catch (e: IOException) {
+                Timber.d(e, "Best-effort MediaMetadataRetriever release")
+            } catch (e: IllegalStateException) {
                 Timber.d(e, "Best-effort MediaMetadataRetriever release")
             }
         }

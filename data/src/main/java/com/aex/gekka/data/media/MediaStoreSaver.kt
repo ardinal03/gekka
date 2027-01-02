@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import androidx.core.graphics.createBitmap
 import com.aex.gekka.domain.model.GekkaConstants.Storage
 import timber.log.Timber
+import java.io.IOException
 import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,13 +52,21 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
             }
             try {
                 contentResolver.delete(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-            } catch (e: Exception) {
+            } catch (e: SecurityException) {
+                Timber.d(e, "Best-effort stale image cleanup for %s", relativePath)
+            } catch (e: IllegalArgumentException) {
+                Timber.d(e, "Best-effort stale image cleanup for %s", relativePath)
+            } catch (e: IllegalStateException) {
                 Timber.d(e, "Best-effort stale image cleanup for %s", relativePath)
             }
             if (relativePath == GEKKA_RELATIVE_PATH) {
                 try {
                     contentResolver.delete(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, deleteArgs)
-                } catch (e: Exception) {
+                } catch (e: SecurityException) {
+                    Timber.d(e, "Best-effort stale video cleanup")
+                } catch (e: IllegalArgumentException) {
+                    Timber.d(e, "Best-effort stale video cleanup")
+                } catch (e: IllegalStateException) {
                     Timber.d(e, "Best-effort stale video cleanup")
                 }
             }
@@ -181,8 +190,20 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
             val updatedRows = contentResolver.update(uri, committed, null, null)
             if (updatedRows <= 0) error("Failed to commit IS_PENDING=0 for MediaStore image.")
             uri
-        } catch (e: Throwable) {
-            Timber.w(e, "Failed to save pending image (%s) to MediaStore", fileName)
+        } catch (e: IOException) {
+            Timber.w(e, "IO failure saving pending image (%s) to MediaStore", fileName)
+            discardPendingUri(uri)
+            null
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure saving pending image (%s) to MediaStore", fileName)
+            discardPendingUri(uri)
+            null
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument saving pending image (%s) to MediaStore", fileName)
+            discardPendingUri(uri)
+            null
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state saving pending image (%s) to MediaStore", fileName)
             discardPendingUri(uri)
             null
         }
@@ -220,8 +241,16 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
                 discardPendingUri(uri)
                 false
             }
-        } catch (e: Exception) {
-            Timber.w(e, "Failed to commit pending video %s", uri)
+        } catch (e: SecurityException) {
+            Timber.w(e, "Security failure committing pending video %s", uri)
+            discardPendingUri(uri)
+            false
+        } catch (e: IllegalArgumentException) {
+            Timber.w(e, "Invalid argument committing pending video %s", uri)
+            discardPendingUri(uri)
+            false
+        } catch (e: IllegalStateException) {
+            Timber.w(e, "Illegal state committing pending video %s", uri)
             discardPendingUri(uri)
             false
         }
@@ -230,7 +259,11 @@ internal class MediaStoreSaver(private val contentResolver: ContentResolver) {
     fun discardPendingUri(uri: Uri) {
         try {
             contentResolver.delete(uri, null, null)
-        } catch (e: Exception) {
+        } catch (e: SecurityException) {
+            Timber.d(e, "Best-effort pending URI delete for %s", uri)
+        } catch (e: IllegalArgumentException) {
+            Timber.d(e, "Best-effort pending URI delete for %s", uri)
+        } catch (e: IllegalStateException) {
             Timber.d(e, "Best-effort pending URI delete for %s", uri)
         }
     }

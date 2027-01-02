@@ -2,6 +2,7 @@ package com.aex.gekka.data.media
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ColorSpace
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.TextPaint
@@ -42,12 +43,20 @@ public object SignatureFrameRenderer {
             presetName = presetName
         )
 
-        val framed = createBitmap(layout.outputWidth, layout.outputHeight, Bitmap.Config.ARGB_8888)
+        val framed = createBitmap(
+            width = layout.outputWidth,
+            height = layout.outputHeight,
+            config = Bitmap.Config.ARGB_8888,
+            hasAlpha = true,
+            colorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
+        )
+        var succeeded = false
         return try {
             val canvas = Canvas(framed)
             when (config.style) {
                 SignatureFrameStyle.POLAROID -> {
                     PolaroidAndFilmFrameDrawer.drawPolaroid(canvas, source, layout, customRegularTypeface)
+                    succeeded = true
                     return framed
                 }
                 SignatureFrameStyle.FILM_35MM -> {
@@ -58,6 +67,7 @@ public object SignatureFrameRenderer {
                         boldTypeface = customBoldTypeface,
                         regularTypeface = customRegularTypeface
                     )
+                    succeeded = true
                     return framed
                 }
                 SignatureFrameStyle.CLEAN_WHITE,
@@ -179,10 +189,10 @@ public object SignatureFrameRenderer {
                 )
             }
 
+            succeeded = true
             framed
-        } catch (t: Throwable) {
-            if (!framed.isRecycled) framed.recycle()
-            throw t
+        } finally {
+            if (!succeeded && !framed.isRecycled) framed.recycle()
         }
     }
 }
