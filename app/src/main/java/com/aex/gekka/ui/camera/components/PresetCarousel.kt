@@ -30,7 +30,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,10 +73,10 @@ private val PRESET_THUMB_SHAPE = RoundedCornerShape(8.dp)
  */
 @Composable
 fun PresetCarousel(
-    presets: List<CameraPreset>,
+    presets: ImmutableList<CameraPreset>,
     activePresetId: String,
     onSelectPreset: (CameraPreset) -> Unit,
-    previewThumbnails: Map<String, Bitmap> = emptyMap()
+    previewThumbnails: ImmutableMap<String, Bitmap> = persistentMapOf()
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -95,9 +100,11 @@ fun PresetCarousel(
             initialFirstVisibleItemScrollOffset = initialOffset
         )
 
-        val listSignature = remember(presets) { presets.map { it.id } }
-        LaunchedEffect(listSignature) {
-            if (presets.isNotEmpty()) {
+        var didInitialScroll by remember { mutableStateOf(false) }
+        LaunchedEffect(presets) {
+            if (!didInitialScroll) {
+                didInitialScroll = true
+            } else if (presets.isNotEmpty()) {
                 listState.scrollToItem(initialIndex, initialOffset)
             }
         }

@@ -21,7 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -108,11 +110,26 @@ internal fun BoxScope.CameraViewfinderViewport(
     onDismissSmartHint: () -> Unit,
     onDismissSwipeWhisper: () -> Unit
 ) {
+    val latestFocusOffset by rememberUpdatedState(focusIndicatorOffset)
+    val latestIsAnyOverlayOpen by rememberUpdatedState(isAnyOverlayOpen)
+    val latestCurrentEvOffset by rememberUpdatedState(currentEvOffset)
+    val latestCurrentBaselineEv by rememberUpdatedState(currentBaselineEv)
+    val latestCurrentEvRange by rememberUpdatedState(currentEvRange)
+    val latestEvDragContinuous by rememberUpdatedState(evDragContinuousValue)
+    val latestOnFlipSettled by rememberUpdatedState(onFlipSettled)
+    val latestOnDismissAllOverlays by rememberUpdatedState(onDismissAllOverlays)
+    val latestOnTapToFocus by rememberUpdatedState(onTapToFocus)
+    val latestOnLongPressLockAeAf by rememberUpdatedState(onLongPressLockAeAf)
+    val latestOnPinchZoomBy by rememberUpdatedState(onPinchZoomBy)
+    val latestOnSetExposureOffsetSteps by rememberUpdatedState(onSetExposureOffsetSteps)
+    val latestOnCyclePresetBySwipe by rememberUpdatedState(onCyclePresetBySwipe)
+    val latestOnFlipCamera by rememberUpdatedState(onFlipCamera)
+
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             createViewfinderSurface(ctx).also { surface ->
-                surface.setOnFlipSettledListener(onFlipSettled)
+                surface.setOnFlipSettledListener { latestOnFlipSettled() }
                 viewfinderHolder[0] = surface
                 if (isHostResumed) {
                     surface.onHostResume()
@@ -120,11 +137,14 @@ internal fun BoxScope.CameraViewfinderViewport(
             }
         },
         update = { surface ->
+            surface.setOnFlipSettledListener { latestOnFlipSettled() }
             surface.updateGradeAndLut(preset.resolvedGrade, preset.activeLutData)
             surface.updatePowerPolicy(powerPolicy)
             surface.updateMirrorFrontCamera(overlay.mirrorFrontCamera)
         },
-        onRelease = {
+        onRelease = { surface ->
+            surface.setOnFlipSettledListener(null)
+            surface.onHostStop()
             viewfinderHolder[0] = null
         }
     )
@@ -154,12 +174,12 @@ internal fun BoxScope.CameraViewfinderViewport(
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         detectViewfinderGestures(
-                            isFocusReticleActive = { focusIndicatorOffset != null },
-                            isOverlayOpen = { isAnyOverlayOpen },
-                            onSwipeDownDismissOverlay = onDismissAllOverlays,
+                            isFocusReticleActive = { latestFocusOffset != null },
+                            isOverlayOpen = { latestIsAnyOverlayOpen },
+                            onSwipeDownDismissOverlay = { latestOnDismissAllOverlays() },
                             onTapFocus = { offset, boxSize ->
-                                if (isAnyOverlayOpen) {
-                                    onDismissAllOverlays()
+                                if (latestIsAnyOverlayOpen) {
+                                    latestOnDismissAllOverlays()
                                     return@detectViewfinderGestures
                                 }
                                 onFocusUpdated(offset)
@@ -168,13 +188,13 @@ internal fun BoxScope.CameraViewfinderViewport(
                                 onEvDragContinuousChanged(null)
                                 val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                 val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                onTapToFocus(nx, ny, boxSize.width, boxSize.height)
+                                latestOnTapToFocus(nx, ny, boxSize.width, boxSize.height)
                             },
                             onLongPressLock = { offset, boxSize ->
-                                if (isAnyOverlayOpen) return@detectViewfinderGestures
+                                if (latestIsAnyOverlayOpen) return@detectViewfinderGestures
                                 val nx = (offset.x / boxSize.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                                 val ny = (offset.y / boxSize.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                if (onLongPressLockAeAf(nx, ny, boxSize.width, boxSize.height)) {
+                                if (latestOnLongPressLockAeAf(nx, ny, boxSize.width, boxSize.height)) {
                                     gekkaHaptics.horizonSnap()
                                     onFocusUpdated(offset)
                                     onFocusTapSeqIncrement()
@@ -183,29 +203,31 @@ internal fun BoxScope.CameraViewfinderViewport(
                                 }
                             },
                             onPinchStart = { onPinchingZoomChanged(true) },
-                            onPinchZoom = onPinchZoomBy,
+                            onPinchZoom = { factor -> latestOnPinchZoomBy(factor) },
                             onPinchEnd = { onPinchingZoomChanged(false) },
                             onEvDragStart = {
                                 onDraggingEvChanged(true)
-                                onEvDragContinuousChanged(currentEvOffset.toFloat())
+                                onEvDragContinuousChanged(latestCurrentEvOffset.toFloat())
                                 onFocusActivityIncrement()
                                 onSetAeLockSuspendedForEvDrag(true)
                             },
                             onEvDragDeltaPx = { dy ->
-                                val span = (currentEvRange.last - currentEvRange.first).coerceAtLeast(1).toFloat()
+                                val evRange = latestCurrentEvRange
+                                val curEv = latestCurrentEvOffset
+                                val span = (evRange.last - evRange.first).coerceAtLeast(1).toFloat()
                                 val fullDragPx = 210.dp.toPx()
-                                val base = evDragContinuousValue ?: currentEvOffset.toFloat()
+                                val base = latestEvDragContinuous ?: curEv.toFloat()
                                 val nextContinuous = (base - (dy / fullDragPx) * span)
-                                    .coerceIn(currentEvRange.first.toFloat(), currentEvRange.last.toFloat())
+                                    .coerceIn(evRange.first.toFloat(), evRange.last.toFloat())
                                 onEvDragContinuousChanged(nextContinuous)
-                                val nextStep = nextContinuous.roundToInt().coerceIn(currentEvRange)
-                                if (nextStep != currentEvOffset) {
-                                    if (nextStep == currentBaselineEv) {
+                                val nextStep = nextContinuous.roundToInt().coerceIn(evRange)
+                                if (nextStep != curEv) {
+                                    if (nextStep == latestCurrentBaselineEv) {
                                         gekkaHaptics.horizonSnap()
                                     } else {
                                         gekkaHaptics.dialTick()
                                     }
-                                    onSetExposureOffsetSteps(nextStep)
+                                    latestOnSetExposureOffsetSteps(nextStep)
                                 }
                             },
                             onEvDragEnd = {
@@ -216,10 +238,10 @@ internal fun BoxScope.CameraViewfinderViewport(
                             },
                             onHorizontalSwipe = { dir ->
                                 gekkaHaptics.presetDetent()
-                                onCyclePresetBySwipe(dir)
+                                latestOnCyclePresetBySwipe(dir)
                             },
                             onVerticalSwipeFlip = {
-                                if (onFlipCamera()) {
+                                if (latestOnFlipCamera()) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onFocusUpdated(null)
                                     viewfinderHolder[0]?.triggerCameraFlipAnimation()

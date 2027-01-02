@@ -30,6 +30,7 @@ max_bytes: 6500
 - **Next Enhancements (12 Pooled)**: Non-root S25U hardware/computational backlog (`LONG EXP`, Extreme Zoom, `RAW Organik`, Auto-Macro & Pro Aids, Cinema Video, ZSL & `AEB HDR`, Ultra HDR Gainmap, Horizon Lock, 120/240fps, Low-Light+Torch, WB+Gray-Card, Custom LUT) -> [ROADMAP.md](./ROADMAP.md).
 
 ## Recent Changelog (FIFO Cap: Max 10 Entries — Older History in `git log`)
+- **2027-01-02**: Batch 5 hardening: Coil 3 video URI migration, GekkaMedia3GlEffect trim parity, Editor SRP split, ExoPlayer ON_STOP release, gesture fixes, R8 dry-run green
 - **2027-01-02**: Cleaned 10 :domain inspection findings (BackgroundDevelopQueue, PhotoSceneBoostPolicy, SliderMapper, Pair destructuring, dead symbols SETTINGS_DATASTORE_FILE/saveDirect/CaptureGradedPhotoUseCase) and synced domain docs.
 - **2027-01-02**: Batch 4 hardening (slices 20-25, 03-01, 26-01): PermissionStateStore migration, ProcessLifecycleOwner hardware teardown, ShareUriValidator, LocalContentColor typography, Settings guards & Robolectric tests; verify.sh --full GREEN
 - **2027-01-02**: Batch 3 (:engine) hardened: DI/R8, Camera2 HAL (CAM-01..10), GLES 3.2 + GekkaMedia3GlEffect, LiveLutVideoRecorder (GLV-01..10), 6 test suites, verify --full PASS.
@@ -39,4 +40,3 @@ max_bytes: 6500
 - **2027-01-02**: Audit docs 30-33 added (hardening roadmap, wajib library spec, test matrix, 224-finding tracker) & linked in 00-INDEX
 - **2027-01-02**: Disabled explicitApi() in :data and :engine, stripped redundant public modifiers across 16 Kotlin files, updated horizontal docs, and verified with verify.sh --full.
 - **2027-01-02**: Removed redundant params in AndroidMediaRepository, GalleryMediaStoreQueries, and PresetCatalogDiskStore; cleaned up dead code/warnings in :data and :engine; verify.sh --full green.
-- **2027-01-02**: fix(engine): resolve camera2/shader/video races, leaks, JNI RuntimeException, and add unit tests; detekt + verify --full 0 warnings

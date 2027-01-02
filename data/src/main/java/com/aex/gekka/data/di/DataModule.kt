@@ -6,6 +6,7 @@ import com.aex.gekka.data.local.LocalPresetRepository
 import com.aex.gekka.data.local.PermissionStateDataStore
 import com.aex.gekka.data.media.AndroidMediaRepository
 import com.aex.gekka.data.media.BitmapGrader
+import com.aex.gekka.data.media.VideoEffectFactory
 import com.aex.gekka.data.media.GalleryPhotoReader
 import com.aex.gekka.data.media.GalleryPreviewLoader
 import com.aex.gekka.data.media.MediaStoreSaver
@@ -87,8 +88,14 @@ object DataModule {
     internal fun provideVideoTrimmer(
         @ApplicationContext context: Context,
         saver: MediaStoreSaver,
-        @IoDispatcher ioDispatcher: CoroutineDispatcher
-    ): VideoTrimmer = VideoTrimmer(context, saver, ioDispatcher)
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+        videoEffectFactory: VideoEffectFactory
+    ): VideoTrimmer = VideoTrimmer(
+        context = context,
+        saver = saver,
+        ioDispatcher = ioDispatcher,
+        videoEffectFactory = videoEffectFactory
+    )
 
     @Provides
     @Singleton

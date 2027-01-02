@@ -52,6 +52,7 @@ import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.ui.resources.GekkaStringMapper
 import com.aex.gekka.ui.theme.GekkaColors
+import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
 
 private data class QuickTileSpec(
@@ -194,7 +195,7 @@ fun QuickControlTray(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 24.dp)
+                .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -315,7 +316,7 @@ private fun QuickTrayTile(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = null,
             tint = iconTint,
             modifier = Modifier.size(20.dp)
         )

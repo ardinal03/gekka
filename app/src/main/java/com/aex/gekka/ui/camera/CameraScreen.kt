@@ -1,8 +1,10 @@
 package com.aex.gekka.ui.camera
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,6 +60,7 @@ import com.aex.gekka.ui.camera.components.CameraTopOverlayBar
 import com.aex.gekka.ui.camera.components.CameraViewfinderViewport
 import com.aex.gekka.ui.camera.components.ProControlTab
 import com.aex.gekka.ui.camera.components.TopBarMenu
+import timber.log.Timber
 import com.aex.gekka.ui.settings.SettingsViewModel
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
@@ -103,8 +106,11 @@ fun CameraScreen(
     }
     var audioDeclinedThisSession by rememberSaveable { mutableStateOf(false) }
     var pendingVideoWithAudio by remember { mutableStateOf<Boolean?>(null) }
-    var isHostResumed by remember { mutableStateOf(true) }
+    var isHostResumed by remember {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
     var lastBackDuringRecMs by remember { mutableLongStateOf(0L) }
+    var lastHandledVolumeSeq by rememberSaveable { mutableLongStateOf(state.volumeShutterEventSeq) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -173,7 +179,7 @@ fun CameraScreen(
                     viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
                 } else {
                     PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
-                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    safeLaunchLauncher(audioPermissionLauncher, Manifest.permission.RECORD_AUDIO, "audio_permission")
                 }
             }
         }
@@ -188,8 +194,11 @@ fun CameraScreen(
     }
 
     LaunchedEffect(state.volumeShutterEventSeq) {
-        if (state.volumeShutterEventSeq > 0L && hasCameraPermission) {
+        if (state.volumeShutterEventSeq > lastHandledVolumeSeq && hasCameraPermission) {
+            lastHandledVolumeSeq = state.volumeShutterEventSeq
             latestTriggerPrimaryShutter()
+        } else if (state.volumeShutterEventSeq > lastHandledVolumeSeq) {
+            lastHandledVolumeSeq = state.volumeShutterEventSeq
         }
     }
 
@@ -231,7 +240,7 @@ fun CameraScreen(
     }
 
     val viewfinderHolder = remember { arrayOfNulls<GekkaViewfinderSurface>(1) }
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, viewModel) {
         val orientationTracker = DeviceOrientationTracker(context, viewModel::onDeviceRotationChanged)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -299,7 +308,7 @@ fun CameraScreen(
             isPermanentlyDenied = isCameraPermanentlyDenied,
             onRequestPermission = {
                 PermissionStateHelper.markRequested(context, Manifest.permission.CAMERA)
-                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                safeLaunchLauncher(cameraPermissionLauncher, Manifest.permission.CAMERA, "camera_permission")
             },
             onOpenSettings = { PermissionStateHelper.openAppSettings(context) }
         )
@@ -502,14 +511,23 @@ fun CameraScreen(
     val solidBlackVeil = remember {
         Brush.verticalGradient(listOf(GekkaColors.BackgroundPure, GekkaColors.BackgroundPure))
     }
-    val dynamicBottomVeil = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0.0f to Color.Transparent,
-            0.26f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimTopAlpha),
-            0.58f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimMidAlpha),
-            1.0f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimMaxAlpha)
+    val dynamicBottomVeil = remember(bottomScrimTopAlpha, bottomScrimMidAlpha, bottomScrimMaxAlpha) {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                0.26f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimTopAlpha),
+                0.58f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimMidAlpha),
+                1.0f to GekkaColors.BackgroundPure.copy(alpha = bottomScrimMaxAlpha)
+            )
         )
-    )
+    }
+    val latestIsAnyOverlayOpen by rememberUpdatedState(isAnyOverlayOpen)
+    val latestDismissOverlays by rememberUpdatedState {
+        expandedTopMenu = null
+        activeProTab = null
+        viewModel.closeQuickTray()
+        viewModel.closeLookDrawer()
+    }
 
     Box(
         modifier = Modifier
@@ -517,11 +535,8 @@ fun CameraScreen(
             .background(GekkaColors.BackgroundPure)
             .pointerInput(Unit) {
                 detectTapGestures {
-                    if (isAnyOverlayOpen) {
-                        expandedTopMenu = null
-                        activeProTab = null
-                        viewModel.closeQuickTray()
-                        viewModel.closeLookDrawer()
+                    if (latestIsAnyOverlayOpen) {
+                        latestDismissOverlays()
                     }
                 }
             }
@@ -651,7 +666,7 @@ fun CameraScreen(
                     PermissionStateHelper.openAppSettings(context)
                 } else {
                     PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
-                    micTogglePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    safeLaunchLauncher(micTogglePermissionLauncher, Manifest.permission.RECORD_AUDIO, "mic_permission")
                 }
             },
             onCycleSceneBoost = viewModel::cycleSceneBoost,
@@ -675,8 +690,10 @@ fun CameraScreen(
                     if (latestUri != null) {
                         onOpenGalleryEditor(latestUri)
                     } else if (state.pendingDevelopCount == 0) {
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        safeLaunchLauncher(
+                            photoPickerLauncher,
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                            "photo_picker"
                         )
                     }
                 }
@@ -684,8 +701,10 @@ fun CameraScreen(
             onGalleryLongClick = {
                 if (!state.isRecordingVideo && !state.isCapturing) {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                    safeLaunchLauncher(
+                        photoPickerLauncher,
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                        "photo_picker_long"
                     )
                 }
             },
@@ -733,5 +752,19 @@ fun CameraScreen(
             onConfirmSaveCustomPreset = viewModel::confirmSaveCustomPreset,
             onCloseSavePresetDialog = viewModel::closeSavePresetDialog
         )
+    }
+}
+
+private fun <T> safeLaunchLauncher(
+    launcher: ManagedActivityResultLauncher<T, *>,
+    input: T,
+    actionName: String
+) {
+    try {
+        launcher.launch(input)
+    } catch (e: ActivityNotFoundException) {
+        Timber.w(e, "No activity found to handle %s", actionName)
+    } catch (e: SecurityException) {
+        Timber.w(e, "Security exception launching %s", actionName)
     }
 }

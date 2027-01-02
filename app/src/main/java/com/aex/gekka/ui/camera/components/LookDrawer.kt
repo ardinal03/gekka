@@ -18,6 +18,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,7 +43,7 @@ import com.aex.gekka.ui.theme.GekkaExpressiveSlider
  */
 @Composable
 fun LookDrawer(
-    presets: List<CameraPreset>,
+    presets: ImmutableList<CameraPreset>,
     activePresetId: String,
     activeTab: PresetTab,
     tweak: SimpleTweak,
@@ -48,10 +52,10 @@ fun LookDrawer(
     onIntensityChange: (Float) -> Unit,
     onOpenTweakSheet: () -> Unit,
     onClose: () -> Unit = {},
-    previewThumbnails: Map<String, Bitmap> = emptyMap()
+    previewThumbnails: ImmutableMap<String, Bitmap> = persistentMapOf()
 ) {
-    val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
-    val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets) }
+    val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets).toImmutableList() }
+    val filteredPresets = remember(presets, activeTab) { activeTab.filterPresets(presets).toImmutableList() }
     val hasFineTweak = tweak.brightness != 0f || tweak.warmth != 0f || tweak.clarity != 0f
 
     Column(
@@ -60,11 +64,11 @@ fun LookDrawer(
             .padding(top = 2.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Subtle collapse handle for intuitive 1-tap dismissal
+        // Subtle collapse handle for intuitive 1-tap dismissal (48dp min touch target)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 24.dp)
+                .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

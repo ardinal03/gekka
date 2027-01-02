@@ -38,7 +38,7 @@ max_lines: 80
 | `media/MediaStoreSaver.kt` | `MediaStoreSaver` (`internal`) | Scoped `DCIM/Gekka` + `Originals` + `RAW` `IS_PENDING` writer (`savePendingImage`, `commitPendingVideo`) |
 | `media/VideoFrameExtractor.kt` | `VideoFrameExtractor` (`internal`) | Extracts full-resolution upright frame at playback timestamp via `MediaMetadataRetriever` |
 | `media/VideoTimelineStripExtractor.kt` | `VideoTimelineStripExtractor` (`internal`) | Extracts `<=160px` keyframe strip via `MediaMetadataRetriever.use` + `pfd.use` on `@IoDispatcher` |
-| `media/VideoTrimmer.kt` | `VideoTrimmer` | Public Media3 `Transformer` MP4 trimmer (main-looper `cancel()`, `IS_PENDING` `finally` cleanup, stale temp sweep) |
+| `media/VideoTrimmer.kt`, `media/VideoEffectFactory.kt` | `VideoTrimmer`, `VideoEffectFactory` | Media3 `Transformer` MP4 trimmer (`GekkaMedia3GlEffect` parity, progress/cancel, `IS_PENDING` cleanup) |
 | `media/GalleryMediaStoreQueries.kt` | `GalleryMediaStoreQueries` (`internal`) | Scoped `DCIM/Gekka` photo+MP4 query (`DATE_ADDED DESC`) & `deleteAppOwnedPhoto` |
 | `media/GalleryExifMetadataReader.kt` | `GalleryExifMetadataReader` (`internal`), `SafeExifMetadata` | EXIF/video metadata probing (`ParcelFileDescriptor.use`-safe) & picker-safe `DATE_TAKEN` |
 | `media/GalleryBitmapDecoder.kt` | `GalleryBitmapDecoder` (`internal`) | 50MP/200MP `computeSampleSize` & 8-way sRGB EXIF decode + aspect crop |

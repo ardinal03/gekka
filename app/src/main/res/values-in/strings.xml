@@ -13,6 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Izinkan Akses Kamera</string>
     <string name="permission_camera_body" formatted="false">Izinkan kamera agar Gekka bisa menampilkan filter secara langsung. 100% offline, tanpa akses galeri.</string>
+    <string name="permission_camera_retry_body">Akses kamera diperlukan untuk memotret. Izinkan Kamera di bawah atau buka Pengaturan jika dialog tidak muncul.</string>
     <string name="permission_camera_permanently_denied_body">Izin kamera diblokir di Pengaturan Android. Buka Pengaturan lalu aktifkan Kamera agar Gekka dapat digunakan.</string>
     <string name="permission_camera_button">Aktifkan Kamera</string>
     <string name="permission_camera_settings_button">Buka Pengaturan</string>

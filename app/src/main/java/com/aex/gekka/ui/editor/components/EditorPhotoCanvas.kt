@@ -145,7 +145,7 @@ fun EditorPhotoCanvas(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { containerSize = it }
-            .pointerInput(originalBitmap) {
+            .pointerInput(originalBitmap != null) {
                 if (originalBitmap == null) return@pointerInput
                 detectTapGestures(
                     onDoubleTap = { tap ->
@@ -296,22 +296,32 @@ fun EditorPhotoCanvas(
                 )
             }
             else -> {
-                val gradedImg = remember(displayGraded) { displayGraded.asImageBitmap() }
-                val originalImg = remember(originalBitmap) { originalBitmap?.asImageBitmap() }
+                val safeGraded = displayGraded.takeUnless { it.isRecycled }
+                val safeOriginal = originalBitmap?.takeUnless { it.isRecycled }
+                if (safeGraded == null) {
+                    Text(
+                        text = stringResource(R.string.editor_loading_photo),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = GekkaColors.TextSecondary
+                    )
+                    return@Box
+                }
+                val gradedImg = remember(safeGraded) { safeGraded.asImageBitmap() }
+                val originalImg = remember(safeOriginal) { safeOriginal?.asImageBitmap() }
 
-                val isFramedOutput = originalBitmap != null &&
+                val isFramedOutput = safeOriginal != null &&
                     signatureFrame.enabled &&
-                    (displayGraded.width != originalBitmap.width || displayGraded.height != originalBitmap.height)
+                    (safeGraded.width != safeOriginal.width || safeGraded.height != safeOriginal.height)
                 val frameLayout = remember(
                     isFramedOutput,
-                    originalBitmap?.width,
-                    originalBitmap?.height,
+                    safeOriginal?.width,
+                    safeOriginal?.height,
                     signatureFrame
                 ) {
                     if (isFramedOutput) {
                         SignatureFrameLayout.compute(
-                            photoWidth = originalBitmap.width,
-                            photoHeight = originalBitmap.height,
+                            photoWidth = safeOriginal.width,
+                            photoHeight = safeOriginal.height,
                             config = signatureFrame,
                             deviceMarketingName = "",
                             presetName = ""
@@ -320,18 +330,18 @@ fun EditorPhotoCanvas(
                         null
                     }
                 }
-                val innerPhotoRect = remember(photoRect, frameLayout, originalBitmap?.width, originalBitmap?.height) {
+                val innerPhotoRect = remember(photoRect, frameLayout, safeOriginal?.width, safeOriginal?.height) {
                     val bounds = photoRect
                     val layout = frameLayout
-                    if (bounds != null && layout != null && originalBitmap != null && layout.outputWidth > 0) {
+                    if (bounds != null && layout != null && safeOriginal != null && layout.outputWidth > 0) {
                         val scale = (bounds.right - bounds.left) / layout.outputWidth.toFloat()
                         val l = bounds.left + layout.photoOffsetX * scale
                         val t = bounds.top + layout.photoOffsetY * scale
                         FittedPhotoBounds(
                             left = l,
                             top = t,
-                            right = l + originalBitmap.width * scale,
-                            bottom = t + originalBitmap.height * scale
+                            right = l + safeOriginal.width * scale,
+                            bottom = t + safeOriginal.height * scale
                         )
                     } else {
                         bounds
@@ -352,7 +362,7 @@ fun EditorPhotoCanvas(
                     // Base layer: Edited (Graded) — full when idle, visible on RIGHT of splitXPx during touch
                     Image(
                         bitmap = gradedImg,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_gallery),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -459,14 +469,23 @@ fun EditorPhotoCanvas(
                     }
 
                     // Floating zero-background ASLI (left) & EDIT (right) labels cleanly inside top of photo
-                    val clampedSplitX = splitXPx.coerceIn(leftEdge, rightEdge)
                     val labelClearancePx = with(density) { 64.dp.toPx() }
                     val labelGapPx = with(density) { 10.dp.toPx() }
                     val labelTopPx = (topY + with(density) { 12.dp.toPx() })
                         .coerceAtLeast(with(density) { 10.dp.toPx() })
                         .roundToInt()
+                    val showOriginalBadge by remember(leftEdge, rightEdge, labelClearancePx) {
+                        androidx.compose.runtime.derivedStateOf {
+                            splitXPx.coerceIn(leftEdge, rightEdge) - leftEdge >= labelClearancePx
+                        }
+                    }
+                    val showEditedBadge by remember(leftEdge, rightEdge, labelClearancePx) {
+                        androidx.compose.runtime.derivedStateOf {
+                            rightEdge - splitXPx.coerceIn(leftEdge, rightEdge) >= labelClearancePx
+                        }
+                    }
 
-                    if (clampedSplitX - leftEdge >= labelClearancePx) {
+                    if (showOriginalBadge) {
                         Text(
                             text = stringResource(R.string.editor_badge_original),
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -479,8 +498,9 @@ fun EditorPhotoCanvas(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .offset {
+                                    val x = splitXPx.coerceIn(leftEdge, rightEdge)
                                     IntOffset(
-                                        x = (clampedSplitX - labelClearancePx).roundToInt().coerceAtLeast(leftEdge.roundToInt() + 12),
+                                        x = (x - labelClearancePx).roundToInt().coerceAtLeast(leftEdge.roundToInt() + 12),
                                         y = labelTopPx
                                     )
                                 }
@@ -488,7 +508,7 @@ fun EditorPhotoCanvas(
                         )
                     }
 
-                    if (rightEdge - clampedSplitX >= labelClearancePx) {
+                    if (showEditedBadge) {
                         Text(
                             text = stringResource(R.string.editor_badge_edited),
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -501,8 +521,9 @@ fun EditorPhotoCanvas(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .offset {
+                                    val x = splitXPx.coerceIn(leftEdge, rightEdge)
                                     IntOffset(
-                                        x = (clampedSplitX + labelGapPx).roundToInt(),
+                                        x = (x + labelGapPx).roundToInt(),
                                         y = labelTopPx
                                     )
                                 }

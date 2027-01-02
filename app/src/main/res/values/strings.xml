@@ -13,6 +13,7 @@
     <!-- Camera Permissions (Play Store Compliant — Camera Only) -->
     <string name="permission_camera_title">Allow Camera Access</string>
     <string name="permission_camera_body" formatted="false">Allow camera access so Gekka can preview color looks live. 100% offline, with no broad gallery access.</string>
+    <string name="permission_camera_retry_body">Camera access is required to shoot. Allow Camera below or open Android Settings if the prompt does not appear.</string>
     <string name="permission_camera_permanently_denied_body">Camera access is disabled in Android Settings. Open Settings to allow Camera so Gekka can preview looks live.</string>
     <string name="permission_camera_button">Enable Camera</string>
     <string name="permission_camera_settings_button">Open Settings</string>

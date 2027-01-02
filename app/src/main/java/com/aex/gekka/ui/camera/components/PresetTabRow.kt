@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,7 @@ import com.aex.gekka.ui.theme.GekkaDimens
  */
 @Composable
 fun PresetTabRow(
-    tabs: List<PresetTab>,
+    tabs: ImmutableList<PresetTab>,
     activeTab: PresetTab,
     onSelectTab: (PresetTab) -> Unit,
     modifier: Modifier = Modifier,

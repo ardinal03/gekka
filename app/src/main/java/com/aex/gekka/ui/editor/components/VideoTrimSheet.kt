@@ -56,6 +56,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -67,6 +68,10 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.video.videoFrameMillis
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.GalleryPhotoItem
 import com.aex.gekka.domain.model.MediaUri
@@ -90,8 +95,9 @@ fun VideoTrimSheet(
     video: GalleryPhotoItem,
     posterBitmap: Bitmap?,
     isSaving: Boolean,
-    loadTimelineStrip: suspend (MediaUri, Long) -> List<Bitmap>,
+    trimProgress: Float = 0f,
     onCancel: () -> Unit,
+    onCancelTrim: () -> Unit = {},
     onSave: (startMs: Long, endMs: Long, totalDurationMs: Long, keepAudio: Boolean) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -108,7 +114,7 @@ fun VideoTrimSheet(
     var videoLoadError by remember(video.uri.value) { mutableStateOf(false) }
     var playheadMs by remember(video.uri.value) { mutableLongStateOf(0L) }
     var firstFrameReady by remember(video.uri.value) { mutableStateOf(false) }
-    var stripBitmaps by remember(video.uri.value) { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var surfaceMounted by remember(video.uri.value) { mutableStateOf(true) }
 
     val playerHolder = remember(video.uri.value) { GalleryVideoPlayerController() }
     val latestStartMs by rememberUpdatedState(startMs)
@@ -123,19 +129,28 @@ fun VideoTrimSheet(
     val selectedDurationMs = (endMs - startMs).coerceAtLeast(0L)
 
     BackHandler(enabled = true) {
-        if (!isSaving) onCancel()
-    }
-
-    LaunchedEffect(video.uri.value, totalDurationMs) {
-        val loaded = loadTimelineStrip(video.uri, totalDurationMs)
-        stripBitmaps = loaded
+        if (isSaving) onCancelTrim() else onCancel()
     }
 
     DisposableEffect(lifecycleOwner, video.uri.value) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                playerHolder.pause()
-                isPlaying = false
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    playerHolder.pause()
+                    isPlaying = false
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    playerHolder.release()
+                    surfaceMounted = false
+                    firstFrameReady = false
+                    isPlaying = false
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (!surfaceMounted && !videoLoadError) {
+                        surfaceMounted = true
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -164,11 +179,7 @@ fun VideoTrimSheet(
         modifier = Modifier
             .fillMaxSize()
             .background(GekkaColors.BackgroundPure)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            )
+            .pointerInput(Unit) { detectTapGestures {} }
             .gekkaFullScreenInsets()
     ) {
         // Minimal editorial top bar (`Batal` | `Potong Video` | `Simpan`)
@@ -183,14 +194,14 @@ fun VideoTrimSheet(
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)
-                    .clickable(enabled = !isSaving, role = Role.Button, onClick = onCancel)
+                    .clickable(role = Role.Button, onClick = { if (isSaving) onCancelTrim() else onCancel() })
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Text(
                     text = stringResource(R.string.action_cancel),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (isSaving) GekkaColors.TextSecondary.copy(alpha = 0.4f) else GekkaColors.TextPrimary,
+                    color = GekkaColors.TextPrimary,
                     maxLines = 1
                 )
             }
@@ -205,11 +216,20 @@ fun VideoTrimSheet(
                     modifier = Modifier.defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget),
                     contentAlignment = Alignment.CenterEnd
                 ) {
-                    CircularProgressIndicator(
-                        color = GekkaColors.AccentAmber,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    if (trimProgress > 0f) {
+                        CircularProgressIndicator(
+                            progress = { trimProgress.coerceIn(0f, 1f) },
+                            color = GekkaColors.AccentAmber,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            color = GekkaColors.AccentAmber,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             } else {
                 val canSave = hasChanges && !isSaving && !videoLoadError
@@ -262,65 +282,70 @@ fun VideoTrimSheet(
                 },
             contentAlignment = Alignment.Center
         ) {
-            AndroidView(
-                factory = { ctx ->
-                    TextureView(ctx).apply {
-                        isOpaque = false
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            override fun onSurfaceTextureAvailable(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                playerHolder.startOnSurface(
-                                    context = ctx,
-                                    uri = video.uri.value.toUri(),
-                                    textureView = this@apply,
-                                    surfaceTexture = surfaceTexture,
-                                    viewWidth = width,
-                                    viewHeight = height,
-                                    posterHint = latestPoster,
-                                    muted = !latestKeepAudio,
-                                    startPaused = false,
-                                    resumePositionMs = latestStartMs.toInt(),
-                                    onPreparedDuration = { dur ->
-                                        if (dur > 0) {
-                                            val durL = dur.toLong()
-                                            if (endMs == totalDurationMs || endMs > durL) {
-                                                endMs = durL
+            if (surfaceMounted) {
+                AndroidView(
+                    factory = { ctx ->
+                        TextureView(ctx).apply {
+                            isOpaque = false
+                            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                override fun onSurfaceTextureAvailable(
+                                    surfaceTexture: SurfaceTexture,
+                                    width: Int,
+                                    height: Int
+                                ) {
+                                    playerHolder.startOnSurface(
+                                        context = ctx,
+                                        uri = video.uri.value.toUri(),
+                                        textureView = this@apply,
+                                        surfaceTexture = surfaceTexture,
+                                        viewWidth = width,
+                                        viewHeight = height,
+                                        posterHint = latestPoster,
+                                        muted = !latestKeepAudio,
+                                        startPaused = false,
+                                        resumePositionMs = latestStartMs.toInt(),
+                                        onPreparedDuration = { dur ->
+                                            if (dur > 0) {
+                                                val durL = dur.toLong()
+                                                if (endMs == totalDurationMs || endMs > durL) {
+                                                    endMs = durL
+                                                }
+                                                totalDurationMs = durL
                                             }
-                                            totalDurationMs = durL
+                                        },
+                                        onFirstFrameRendered = { firstFrameReady = true },
+                                        onPlaybackStarted = { isPlaying = true },
+                                        onFocusPaused = { isPlaying = false },
+                                        onError = {
+                                            isPlaying = false
+                                            videoLoadError = true
                                         }
-                                    },
-                                    onFirstFrameRendered = { firstFrameReady = true },
-                                    onPlaybackStarted = { isPlaying = true },
-                                    onFocusPaused = { isPlaying = false },
-                                    onError = {
-                                        isPlaying = false
-                                        videoLoadError = true
-                                    }
-                                )
-                            }
+                                    )
+                                }
 
-                            override fun onSurfaceTextureSizeChanged(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                playerHolder.updateTransform(this@apply, width, height, latestPoster)
-                            }
+                                override fun onSurfaceTextureSizeChanged(
+                                    surfaceTexture: SurfaceTexture,
+                                    width: Int,
+                                    height: Int
+                                ) {
+                                    playerHolder.updateTransform(this@apply, width, height, latestPoster)
+                                }
 
-                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-                                playerHolder.release()
-                                return true
-                            }
+                                override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                    playerHolder.release()
+                                    return true
+                                }
 
-                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                                override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                            }
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+                    },
+                    onRelease = {
+                        playerHolder.release()
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             if (videoLoadError) {
                 Text(
@@ -461,7 +486,7 @@ fun VideoTrimSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             VideoTrimTimelineScrubber(
-                stripBitmaps = stripBitmaps,
+                videoUri = video.uri,
                 totalDurationMs = totalDurationMs,
                 minSpanMs = minSpanMs,
                 startMs = startMs,
@@ -500,7 +525,7 @@ fun VideoTrimSheet(
 
 @Composable
 private fun VideoTrimTimelineScrubber(
-    stripBitmaps: List<Bitmap>,
+    videoUri: MediaUri,
     totalDurationMs: Long,
     minSpanMs: Long,
     startMs: Long,
@@ -600,23 +625,10 @@ private fun VideoTrimTimelineScrubber(
                 )
             }
     ) {
-        if (stripBitmaps.isNotEmpty()) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                stripBitmaps.forEach { bmp ->
-                    if (!bmp.isRecycled) {
-                        val img = remember(bmp) { bmp.asImageBitmap() }
-                        Image(
-                            bitmap = img,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                }
-            }
-        }
+        TrimTimelineStrip(
+            videoUri = videoUri,
+            totalDurationMs = totalDurationMs
+        )
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             val leftX = size.width * startFrac
@@ -665,3 +677,35 @@ private fun VideoTrimTimelineScrubber(
         }
     }
 }
+
+@Composable
+private fun TrimTimelineStrip(
+    videoUri: MediaUri,
+    totalDurationMs: Long
+) {
+    val context = LocalContext.current
+    val safeDuration = totalDurationMs.coerceAtLeast(1L)
+    Row(modifier = Modifier.fillMaxSize()) {
+        for (i in 0 until TIMELINE_STRIP_FRAME_COUNT) {
+            val frameMs = ((safeDuration * i) / TIMELINE_STRIP_FRAME_COUNT).coerceAtLeast(0L)
+            val request = remember(videoUri.value, frameMs, context) {
+                ImageRequest.Builder(context)
+                    .data(videoUri.value.toUri())
+                    .videoFrameMillis(frameMs)
+                    .size(160)
+                    .crossfade(false)
+                    .build()
+            }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+private const val TIMELINE_STRIP_FRAME_COUNT = 8

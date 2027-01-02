@@ -177,6 +177,7 @@ internal fun EditorAdjustPane(
 
             Spacer(modifier = Modifier.width(6.dp))
 
+            val resetInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(GekkaDimens.MinTouchTarget)
@@ -185,25 +186,20 @@ internal fun EditorAdjustPane(
                         scaleX = resetScale
                         scaleY = resetScale
                     }
-                    .then(
-                        if (isActiveModified) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onUpdateTweak { current ->
-                                        when (activeParam) {
-                                            AdjustParam.BRIGHTNESS -> current.copy(brightness = 0f)
-                                            AdjustParam.WARMTH -> current.copy(warmth = 0f)
-                                            AdjustParam.CLARITY -> current.copy(clarity = 0f)
-                                        }
-                                    }
+                    .clickable(
+                        enabled = isActiveModified,
+                        interactionSource = resetInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onUpdateTweak { current ->
+                                when (activeParam) {
+                                    AdjustParam.BRIGHTNESS -> current.copy(brightness = 0f)
+                                    AdjustParam.WARMTH -> current.copy(warmth = 0f)
+                                    AdjustParam.CLARITY -> current.copy(clarity = 0f)
                                 }
-                            )
-                        } else {
-                            Modifier
+                            }
                         }
                     ),
                 contentAlignment = Alignment.Center

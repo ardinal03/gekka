@@ -59,7 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.aex.gekka.domain.model.MediaUri
 import com.aex.gekka.R
 import com.aex.gekka.domain.model.CaptureMode
 import com.aex.gekka.ui.resources.GekkaStringMapper
@@ -281,6 +285,7 @@ fun BottomThumbBar(
     isFlippingCameraWhilePaused: Boolean = false,
     isTakingVideoSnapshot: Boolean = false,
     hasFrontCamera: Boolean,
+    lastSavedUri: MediaUri? = null,
     lastPhotoThumbnail: Bitmap?,
     onGalleryClick: () -> Unit,
     onGalleryLongClick: () -> Unit = onGalleryClick,
@@ -294,10 +299,10 @@ fun BottomThumbBar(
 ) {
     val secondaryEnabled = !isRecordingVideo && !isCapturing && !isCountdownActive
 
-    // Thumbnail pop-in spring whenever a newly captured photo arrives
+    // Thumbnail pop-in spring whenever a newly captured photo/video arrives
     val thumbPopScale = remember { Animatable(1f) }
-    LaunchedEffect(lastPhotoThumbnail) {
-        if (lastPhotoThumbnail != null) {
+    LaunchedEffect(lastSavedUri?.value, lastPhotoThumbnail) {
+        if (lastSavedUri != null || lastPhotoThumbnail != null) {
             thumbPopScale.snapTo(0.80f)
             thumbPopScale.animateTo(
                 targetValue = 1f,
@@ -382,7 +387,19 @@ fun BottomThumbBar(
             }
         } else {
             val validThumb = lastPhotoThumbnail?.takeIf { !it.isRecycled }
+            val thumbContext = androidx.compose.ui.platform.LocalContext.current
             val galleryLongClickLabel = stringResource(R.string.cd_gallery_long_press)
+            val thumbModel: Any? = when {
+                lastSavedUri != null -> remember(lastSavedUri.value, thumbContext) {
+                    ImageRequest.Builder(thumbContext)
+                        .data(lastSavedUri.value.toUri())
+                        .size(160)
+                        .crossfade(false)
+                        .build()
+                }
+                validThumb != null -> validThumb
+                else -> null
+            }
             Box(
                 modifier = Modifier
                     .size(54.dp)
@@ -409,9 +426,9 @@ fun BottomThumbBar(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (validThumb != null) {
+                if (thumbModel != null) {
                     AsyncImage(
-                        model = validThumb,
+                        model = thumbModel,
                         contentDescription = stringResource(R.string.cd_gallery),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

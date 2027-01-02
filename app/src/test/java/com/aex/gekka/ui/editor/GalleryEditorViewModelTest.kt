@@ -25,6 +25,7 @@ import com.aex.gekka.domain.usecase.SaveCustomPresetUseCase
 import com.aex.gekka.domain.usecase.ToggleFavoritePresetUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
 import com.aex.gekka.ui.FakeContentUriResolver
+import com.aex.gekka.ui.FakeElapsedClock
 import com.aex.gekka.ui.FakeGalleryPreviewFacade
 import com.aex.gekka.ui.FakeMediaRepository
 import com.aex.gekka.ui.FakePresetRepository
@@ -83,6 +84,7 @@ class GalleryEditorViewModelTest {
             }
         ),
         contentUriResolver = FakeContentUriResolver(openStream = openContentStream),
+        elapsedClock = FakeElapsedClock(),
         teardownScope = CoroutineScope(SupervisorJob() + dispatcher),
         ioDispatcher = dispatcher
     )
@@ -531,5 +533,22 @@ class GalleryEditorViewModelTest {
             assertEquals(MediaUri(restoredUri), vm.uiState.value.sourceUri)
             assertTrue(vm.uiState.value.isEditing)
             assertEquals(PresetTab.CCD_2000S, vm.uiState.value.activePresetTab)
+        }
+
+    @Test
+    fun `trimActiveVideo forwards cancelTrim and resets saving state`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaRepo = FakeMediaRepository()
+            val videoUri = MediaUri("content://media/external/video/media/77")
+            mediaRepo.galleryPhotos.add(
+                GalleryPhotoItem(77L, videoUri, "VID_77.mp4", 1000L, 1080, 1920, isVideo = true, durationMs = 5000L)
+            )
+            val vm = createViewModel(sourceUri = videoUri, mediaRepo = mediaRepo)
+            advanceUntilIdle()
+            vm.openVideoTrim()
+            assertTrue(vm.uiState.value.isTrimmingVideo)
+            vm.cancelTrim()
+            assertFalse(vm.uiState.value.isSavingTrim)
+            assertEquals(0f, vm.uiState.value.trimProgress, 0.001f)
         }
 }

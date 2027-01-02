@@ -90,4 +90,27 @@ class EditorHistoryManagerTest {
         assertEquals(0.1f, pop2!!.tweak.brightness, 0.0001f)
         assertFalse(history.canUndo)
     }
+
+    @Test
+    fun `different coalesce channels do not merge inside tweak window`() {
+        val history = EditorHistoryManager()
+        history.pushCoalescedTweak(
+            snapshot(brightness = 0.2f, hasAppliedEdit = true),
+            nowMs = 1_000L,
+            windowMs = 600L,
+            channel = CoalesceChannel.TWEAK
+        )
+        history.pushCoalescedTweak(
+            snapshot(brightness = 0.3f, hasAppliedEdit = true),
+            nowMs = 1_200L,
+            windowMs = 600L,
+            channel = CoalesceChannel.STRAIGHTEN
+        )
+
+        val pop1 = history.undo(snapshot(brightness = 0.4f, hasAppliedEdit = true))
+        val pop2 = history.undo(pop1!!)
+        assertEquals(0.3f, pop1.tweak.brightness, 0.0001f)
+        assertEquals(0.2f, pop2!!.tweak.brightness, 0.0001f)
+        assertFalse(history.canUndo)
+    }
 }

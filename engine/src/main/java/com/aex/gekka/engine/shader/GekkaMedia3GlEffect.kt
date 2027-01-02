@@ -30,6 +30,13 @@ class GekkaMedia3GlEffect(
         grade = grade,
         lutData = lutData
     )
+
+    companion object {
+        fun createEffect(
+            grade: ResolvedShaderGrade,
+            lutData: CubeLutData?
+        ): androidx.media3.common.Effect = GekkaMedia3GlEffect(grade, lutData)
+    }
 }
 
 @UnstableApi

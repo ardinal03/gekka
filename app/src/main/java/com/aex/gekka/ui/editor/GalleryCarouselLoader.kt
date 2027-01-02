@@ -15,8 +15,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 /**
@@ -29,23 +31,24 @@ internal class GalleryCarouselLoader(
     private val galleryPreviewFacade: GalleryPreviewFacade,
     private val contentUriResolver: ContentUriResolver,
     private val ioDispatcher: CoroutineDispatcher,
-    private val viewModelScope: CoroutineScope
+    private val viewModelScope: CoroutineScope,
+    private val externalIdCounter: AtomicLong = AtomicLong(-1L)
 ) {
 
     private var photoLoadJob: Job? = null
     private var galleryLoadJob: Job? = null
     private var carouselPreloadJob: Job? = null
-    private var nextExternalId: Long = -1L
+    private var seedPreviewJob: Job? = null
     private var galleryFocusSeq: Long = 0L
 
     fun nextFocusEpoch(): Long = ++galleryFocusSeq
     private val inFlightPreviews = mutableSetOf<String>()
-    private val inFlightThumbnails = mutableSetOf<String>()
 
     fun preloadInitialSeedPreview(uri: MediaUri) {
         val key = uri.value
         if (uiState.value.previewBitmaps.containsKey(key) || !inFlightPreviews.add(key)) return
-        viewModelScope.launch {
+        seedPreviewJob?.cancel()
+        seedPreviewJob = viewModelScope.launch {
             try {
                 val decoded = galleryPreviewFacade.loadOriginalPreview(uri)
                 if (decoded != null) {
@@ -89,7 +92,7 @@ internal class GalleryCarouselLoader(
                 val dateMs = galleryPreviewFacade.loadPhotoDateTakenMs(focusUri) ?: System.currentTimeMillis()
                 val meta = withContext(ioDispatcher) { contentUriResolver.resolveExternalMediaInfo(focusUri.value) }
                 val externalItem = GalleryPhotoItem(
-                    id = nextExternalId--,
+                    id = externalIdCounter.getAndDecrement(),
                     uri = focusUri,
                     displayName = contentUriResolver.resolveDisplayName(focusUri.value).orEmpty(),
                     dateTakenMs = dateMs,
@@ -119,27 +122,6 @@ internal class GalleryCarouselLoader(
         }
     }
 
-    fun ensureThumbnailLoaded(uri: MediaUri) {
-        val key = uri.value
-        if (uiState.value.thumbnailBitmaps.containsKey(key) || !inFlightThumbnails.add(key)) return
-        viewModelScope.launch {
-            try {
-                val thumb = withContext(ioDispatcher) { galleryPreviewFacade.loadThumbnail(uri) }
-                if (thumb != null) {
-                    uiState.update { state ->
-                        if (state.thumbnailBitmaps.containsKey(key)) {
-                            state
-                        } else {
-                            state.copy(thumbnailBitmaps = (state.thumbnailBitmaps + (key to thumb)).toImmutableMap())
-                        }
-                    }
-                }
-            } finally {
-                inFlightThumbnails.remove(key)
-            }
-        }
-    }
-
     fun preloadCarouselWindow(centerIndex: Int, debounceMs: Long = 0L) {
         carouselPreloadJob?.cancel()
         carouselPreloadJob = viewModelScope.launch {
@@ -150,19 +132,13 @@ internal class GalleryCarouselLoader(
             val keepUris = photos.mapIndexedNotNull { idx, item ->
                 if (abs(idx - centerIndex) <= CACHE_EVICT_RADIUS) item.uri.value else null
             }.toSet()
-            val keepThumbUris = photos.mapIndexedNotNull { idx, item ->
-                if (abs(idx - centerIndex) <= THUMB_EVICT_RADIUS) item.uri.value else null
-            }.toSet()
 
             uiState.update { state ->
                 val prunedPreviews = state.previewBitmaps.filterKeys { it in keepUris }.toImmutableMap()
-                val prunedThumbs = state.thumbnailBitmaps.filterKeys { it in keepThumbUris }.toImmutableMap()
-                if (prunedPreviews.size == state.previewBitmaps.size &&
-                    prunedThumbs.size == state.thumbnailBitmaps.size
-                ) {
+                if (prunedPreviews.size == state.previewBitmaps.size) {
                     state
                 } else {
-                    state.copy(previewBitmaps = prunedPreviews, thumbnailBitmaps = prunedThumbs)
+                    state.copy(previewBitmaps = prunedPreviews)
                 }
             }
 
@@ -244,10 +220,15 @@ internal class GalleryCarouselLoader(
                 }
             } else {
                 var needsRerender = false
-                uiState.update { current ->
+                val nextState = uiState.updateAndGet { current ->
                     needsRerender = current.hasAppliedEdit
+                    val updatedPreviews = if (current.isEditing) {
+                        mapOf(uri.value to loaded).toImmutableMap()
+                    } else {
+                        (current.previewBitmaps + (uri.value to loaded)).toImmutableMap()
+                    }
                     current.copy(
-                        previewBitmaps = (current.previewBitmaps + (uri.value to loaded)).toImmutableMap(),
+                        previewBitmaps = updatedPreviews,
                         originalBitmap = loaded,
                         gradedBitmap = if (current.hasAppliedEdit) current.gradedBitmap else loaded,
                         isLoadingPhoto = false,
@@ -257,7 +238,7 @@ internal class GalleryCarouselLoader(
                 if (needsRerender) {
                     onNeedsRerender()
                 }
-                if (uiState.value.isEditing) {
+                if (nextState.isEditing) {
                     onReadyForThumbnails()
                 }
             }
@@ -268,11 +249,11 @@ internal class GalleryCarouselLoader(
         photoLoadJob?.cancel()
         galleryLoadJob?.cancel()
         carouselPreloadJob?.cancel()
+        seedPreviewJob?.cancel()
     }
 
     internal companion object {
         const val MAX_GALLERY_ITEMS = 100
         private const val CACHE_EVICT_RADIUS = 6
-        private const val THUMB_EVICT_RADIUS = 20
     }
 }

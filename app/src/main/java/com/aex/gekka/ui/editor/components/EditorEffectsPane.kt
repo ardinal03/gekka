@@ -246,7 +246,7 @@ private fun EditorFxHardwareTile(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = label,
+            contentDescription = null,
             tint = iconTint,
             modifier = Modifier.size(19.dp)
         )
@@ -304,7 +304,7 @@ private fun FrameSegmentItem(
     )
     Row(
         modifier = modifier
-            .defaultMinSize(minWidth = 62.dp, minHeight = 40.dp)
+            .defaultMinSize(minWidth = 62.dp, minHeight = GekkaDimens.MinTouchTarget)
             .clip(RoundedCornerShape(7.dp))
             .background(pillBg)
             .clickable(

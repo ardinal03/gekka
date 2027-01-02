@@ -17,8 +17,10 @@ import com.aex.gekka.domain.usecase.StartVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.StopVideoRecordingUseCase
 import com.aex.gekka.domain.usecase.UpdateAppSettingsUseCase
 import com.aex.gekka.domain.util.rethrowIfCancellation
+import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -69,7 +71,9 @@ internal class CameraVideoController(
     }
 
     private var recordingTimerJob: Job? = null
+    private var startRecordingJob: Job? = null
     private val isStoppingVideo = AtomicBoolean(false)
+    private val isRecorderStarting = AtomicBoolean(false)
 
     @Volatile
     private var isTogglingVideoPause: Boolean = false
@@ -183,38 +187,44 @@ internal class CameraVideoController(
         val rotationDeg = host.deviceRotationDegrees
         val shouldUnmirrorFront = state.activeLens == LensType.FRONT && !state.mirrorFrontCamera
         viewModelScope.launch {
-            val savedUri = withContext(ioDispatcher) {
-                var oriented: Bitmap = rawBitmap
-                try {
-                    val rot = ((rotationDeg % 360) + 360) % 360
-                    if (rot != 0 || shouldUnmirrorFront) {
-                        val matrix = Matrix().apply {
-                            if (rot != 0) postRotate(rot.toFloat())
-                            if (shouldUnmirrorFront) {
-                                val rotW = if (rot == 90 || rot == 270) rawBitmap.height else rawBitmap.width
-                                val rotH = if (rot == 90 || rot == 270) rawBitmap.width else rawBitmap.height
-                                postScale(-1f, 1f, rotW * 0.5f, rotH * 0.5f)
+            val savedUri = try {
+                withContext(ioDispatcher) {
+                    var oriented: Bitmap = rawBitmap
+                    try {
+                        val rot = ((rotationDeg % 360) + 360) % 360
+                        if (rot != 0 || shouldUnmirrorFront) {
+                            val matrix = Matrix().apply {
+                                if (rot != 0) postRotate(rot.toFloat())
+                                if (shouldUnmirrorFront) {
+                                    val rotW = if (rot == 90 || rot == 270) rawBitmap.height else rawBitmap.width
+                                    val rotH = if (rot == 90 || rot == 270) rawBitmap.width else rawBitmap.height
+                                    postScale(-1f, 1f, rotW * 0.5f, rotH * 0.5f)
+                                }
                             }
+                            oriented = Bitmap.createBitmap(
+                                rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true
+                            )
                         }
-                        oriented = Bitmap.createBitmap(
-                            rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true
-                        )
+                        val stream = ByteArrayOutputStream(SNAPSHOT_STREAM_INITIAL_BYTES)
+                        val ok = oriented.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+                        if (!ok) return@withContext null
+                        saveVideoSnapshot(stream.toByteArray(), presetName)
+                    } catch (e: Throwable) {
+                        e.rethrowIfCancellation()
+                        Timber.w(e, "Failed to capture video snapshot")
+                        null
+                    } finally {
+                        if (oriented !== rawBitmap && !oriented.isRecycled) {
+                            oriented.recycle()
+                        }
+                        if (!rawBitmap.isRecycled) {
+                            rawBitmap.recycle()
+                        }
                     }
-                    val stream = ByteArrayOutputStream()
-                    val ok = oriented.compress(Bitmap.CompressFormat.JPEG, 95, stream)
-                    if (!ok) return@withContext null
-                    saveVideoSnapshot(stream.toByteArray(), presetName)
-                } catch (e: Throwable) {
-                    e.rethrowIfCancellation()
-                    Timber.w(e, "Failed to capture video snapshot")
-                    null
-                } finally {
-                    if (oriented !== rawBitmap && !oriented.isRecycled) {
-                        oriented.recycle()
-                    }
-                    if (!rawBitmap.isRecycled) {
-                        rawBitmap.recycle()
-                    }
+                }
+            } finally {
+                if (!rawBitmap.isRecycled) {
+                    rawBitmap.recycle()
                 }
             }
             uiState.update {
@@ -274,40 +284,50 @@ internal class CameraVideoController(
         if (!isStoppingVideo.compareAndSet(false, true)) return
         recordingTimerJob?.cancel()
         recordingTimerJob = null
+        val pendingStart = startRecordingJob
         uiState.update { it.copy(video = it.video.copy(isTransitioningVideo = true)) }
         val targetScope = if (useTeardownScope) teardownScope else viewModelScope
         targetScope.launch {
             try {
-                val savedUri = withContext(ioDispatcher + NonCancellable) { stopVideoRecording() }
-                if (uiState.value.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
-                    audioFeedback.playVideoStop()
+                if (isRecorderStarting.get() && pendingStart != null) {
+                    pendingStart.join()
                 }
-                uiState.update {
-                    it.copy(
-                        video = it.video.copy(
-                            isRecordingVideo = false,
-                            isRecordingVideoWithAudio = true,
-                            isVideoPaused = false,
-                            isFlippingCameraWhilePaused = false,
-                            isTakingVideoSnapshot = false,
-                            recordingSeconds = 0
-                        ),
-                        capture = it.capture.copy(lastSavedUri = savedUri ?: it.capture.lastSavedUri),
-                        overlay = it.overlay.copy(
-                            feedback = when {
-                                savedUri != null && interrupted -> CameraFeedback.VideoInterruptedSaved
-                                savedUri != null -> CameraFeedback.VideoSaved
-                                else -> CameraFeedback.VideoFailed
-                            },
-                            feedbackId = host.nextFeedbackId()
+                val savedUri = withContext(ioDispatcher + NonCancellable) {
+                    runSuspendCatching { stopVideoRecording() }
+                        .onFailure { Timber.w(it, "Failed to stop active video recording") }
+                        .getOrNull()
+                }
+                withContext(Dispatchers.Main.immediate + NonCancellable) {
+                    if (uiState.value.cameraSoundEnabled || audioFeedback.isMandatoryByRegion()) {
+                        audioFeedback.playVideoStop()
+                    }
+                    uiState.update {
+                        it.copy(
+                            video = it.video.copy(
+                                isRecordingVideo = false,
+                                isRecordingVideoWithAudio = true,
+                                isVideoPaused = false,
+                                isFlippingCameraWhilePaused = false,
+                                isTakingVideoSnapshot = false,
+                                recordingSeconds = 0
+                            ),
+                            capture = it.capture.copy(lastSavedUri = savedUri ?: it.capture.lastSavedUri),
+                            overlay = it.overlay.copy(
+                                feedback = when {
+                                    savedUri != null && interrupted -> CameraFeedback.VideoInterruptedSaved
+                                    savedUri != null -> CameraFeedback.VideoSaved
+                                    else -> CameraFeedback.VideoFailed
+                                },
+                                feedbackId = host.nextFeedbackId()
+                            )
                         )
-                    )
+                    }
+                    savedUri?.let { uri ->
+                        viewModelScope.launch { host.refreshLastPhotoThumbnail(uri) }
+                    }
+                    host.recomputePowerPolicy()
+                    host.syncCameraTargetVideoFps()
                 }
-                savedUri?.let { uri ->
-                    viewModelScope.launch { host.refreshLastPhotoThumbnail(uri) }
-                }
-                host.recomputePowerPolicy()
-                host.syncCameraTargetVideoFps()
             } finally {
                 isStoppingVideo.set(false)
                 uiState.update { it.copy(video = it.video.copy(isTransitioningVideo = false)) }
@@ -317,24 +337,36 @@ internal class CameraVideoController(
 
     fun releaseOnCleared(cameraSessionToken: Long) {
         recordingTimerJob?.cancel()
-        val wasRecording = uiState.value.isRecordingVideo && isStoppingVideo.compareAndSet(false, true)
+        val pendingStart = startRecordingJob
+        val needStop = (uiState.value.isRecordingVideo || isRecorderStarting.get()) &&
+            isStoppingVideo.compareAndSet(false, true)
         teardownScope.launch {
-            if (wasRecording) {
-                try {
-                    stopVideoRecording()
-                } finally {
+            try {
+                if (isRecorderStarting.get() && pendingStart != null) {
+                    pendingStart.cancel()
+                    runSuspendCatching { pendingStart.join() }
+                        .onFailure { Timber.w(it, "Failed awaiting startRecordingJob during releaseOnCleared") }
+                }
+                if (needStop) {
+                    withContext(ioDispatcher + NonCancellable) {
+                        runSuspendCatching { stopVideoRecording() }
+                            .onFailure { Timber.w(it, "Failed stopping video recording during releaseOnCleared") }
+                    }
+                }
+            } finally {
+                if (needStop) {
                     isStoppingVideo.set(false)
                 }
+                audioFeedback.release()
+                cameraGateway.releaseSession(cameraSessionToken)
             }
-            audioFeedback.release()
-            cameraGateway.releaseSession(cameraSessionToken)
         }
     }
 
     private fun startActiveRecordingAsync(hasAudioPermission: Boolean) {
-        if (uiState.value.isTransitioningVideo) return
+        if (uiState.value.isTransitioningVideo || !isRecorderStarting.compareAndSet(false, true)) return
         uiState.update { it.copy(video = it.video.copy(isTransitioningVideo = true)) }
-        viewModelScope.launch {
+        startRecordingJob = viewModelScope.launch {
             try {
                 val preset = uiState.value.activePreset
                 val quality = host.videoQualityOption
@@ -343,13 +375,16 @@ internal class CameraVideoController(
                 val requestedAudio = hasAudioPermission && userWantsAudio
                 cameraGateway.setTargetVideoFps(targetFps)
                 val startedUri = withContext(ioDispatcher) {
-                    startVideoRecording(
-                        presetName = preset.name,
-                        quality = quality,
-                        preferredPresetFps = null,
-                        withAudio = requestedAudio,
-                        rotationDegrees = host.deviceRotationDegrees
-                    )
+                    runSuspendCatching {
+                        startVideoRecording(
+                            presetName = preset.name,
+                            quality = quality,
+                            preferredPresetFps = null,
+                            withAudio = requestedAudio,
+                            rotationDegrees = host.deviceRotationDegrees
+                        )
+                    }.onFailure { Timber.w(it, "Failed to start video recording") }
+                        .getOrNull()
                 }
                 if (startedUri == null) {
                     uiState.update {
@@ -363,7 +398,10 @@ internal class CameraVideoController(
                     return@launch
                 }
                 if (host.pendingPauseStop) {
-                    withContext(ioDispatcher + NonCancellable) { stopVideoRecording() }
+                    withContext(ioDispatcher + NonCancellable) {
+                        runSuspendCatching { stopVideoRecording() }
+                            .onFailure { Timber.w(it, "Failed stopping video recording after pendingPauseStop") }
+                    }
                     return@launch
                 }
                 val recorderAudioState = (videoRecordingStateFlow.value as? VideoRecordingState.Recording)?.hasAudioTrack
@@ -415,6 +453,7 @@ internal class CameraVideoController(
                     }
                 }
             } finally {
+                isRecorderStarting.set(false)
                 uiState.update { it.copy(video = it.video.copy(isTransitioningVideo = false)) }
             }
         }
@@ -422,6 +461,7 @@ internal class CameraVideoController(
 
     private companion object {
         const val RECORDING_TIMER_TICK_MS = 200L
+        const val SNAPSHOT_STREAM_INITIAL_BYTES = 64 * 1024
         const val MIN_PHOTO_STORAGE_BYTES = 25L * 1024L * 1024L
         const val MIN_VIDEO_STORAGE_BYTES = 100L * 1024L * 1024L
     }

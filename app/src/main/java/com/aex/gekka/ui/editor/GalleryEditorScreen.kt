@@ -201,7 +201,6 @@ fun GalleryEditorScreen(
             pagerState = pagerState,
             previewBitmaps = state.previewBitmaps,
             failedPreviewUris = state.failedPreviewUris,
-            thumbnailBitmaps = state.thumbnailBitmaps,
             isLoadingGallery = state.isLoadingGallery,
             showChrome = showChrome && !isActivityExiting,
             isActivityExiting = isActivityExiting,
@@ -251,11 +250,9 @@ fun GalleryEditorScreen(
             GalleryPreviewBottomBar(
                 photos = state.galleryPhotos,
                 currentIndex = state.currentPhotoIndex,
-                thumbnailBitmaps = state.thumbnailBitmaps,
                 hasActiveItem = activePhoto != null,
                 canEdit = activePhoto != null,
                 canDelete = activePhoto != null,
-                onRequestThumbnail = viewModel::ensureThumbnailLoaded,
                 onSelectIndex = { idx ->
                     scope.launch { pagerState.scrollToPage(idx) }
                 },
@@ -270,10 +267,9 @@ fun GalleryEditorScreen(
                     } else if (!isLaunchingEditor) {
                         isLaunchingEditor = true
                         val fullBmp = state.previewBitmaps[photo.uri.value]
-                        val fallbackThumb = state.thumbnailBitmaps[photo.uri.value]
                         val intent = onOpenPhotoEditor(
                             photo.uri,
-                            fullBmp ?: fallbackThumb,
+                            fullBmp,
                             fullBmp != null
                         )
                         try {
@@ -302,11 +298,11 @@ fun GalleryEditorScreen(
         if (state.isTrimmingVideo && trimTarget != null && trimTarget.isVideo) {
             VideoTrimSheet(
                 video = trimTarget,
-                posterBitmap = state.previewBitmaps[trimTarget.uri.value]
-                    ?: state.thumbnailBitmaps[trimTarget.uri.value],
+                posterBitmap = state.previewBitmaps[trimTarget.uri.value],
                 isSaving = state.isSavingTrim,
-                loadTimelineStrip = viewModel::loadTrimTimelineStrip,
+                trimProgress = state.trimProgress,
                 onCancel = viewModel::closeVideoTrim,
+                onCancelTrim = viewModel::cancelTrim,
                 onSave = { startMs, endMs, totalDurMs, keepAudio ->
                     viewModel.trimActiveVideo(
                         startMs = startMs,

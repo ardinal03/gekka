@@ -203,13 +203,19 @@ internal class AndroidMediaRepository(
             ?.let { MediaUri(it.toString()) }
     }
 
-    override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? =
+    override suspend fun trimVideoToGallery(
+        request: VideoTrimRequest,
+        onProgress: (Float) -> Unit
+    ): MediaUri? =
         withContext(ioDispatcher) {
             videoTrimmer?.trimToGallery(
                 sourceUri = request.sourceUri.value.toUri(),
                 startMs = request.startMs,
                 endMs = request.endMs,
-                keepAudio = request.keepAudio
+                keepAudio = request.keepAudio,
+                grade = request.grade,
+                lutData = request.lutData,
+                onProgress = onProgress
             )?.let { MediaUri(it.toString()) }
         }
 

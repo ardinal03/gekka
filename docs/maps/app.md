@@ -65,14 +65,15 @@ max_lines: 140
 | :--- | :--- | :--- |
 | `GalleryEditorUiState.kt` | `GalleryEditorUiState`, `EditorFeedback` | `@Stable` Gallery Preview (`galleryFocusEpoch`, `ImmutableMap` bitmaps) & `@Immutable` feedback events |
 | `GalleryEditorViewModel.kt` | `GalleryEditorViewModel` | `DCIM/Gekka` coordinator, neutral `ORIGINAL` editing, export/trim & `SavedStateHandle` restoration |
-| `EditorHistoryManager.kt`, `EditorPreviewRenderer.kt`, `GalleryCarouselLoader.kt` | `EditorHistoryManager`, `EditorPreviewRenderer`, `GalleryCarouselLoader` | Extracted 30-step undo/redo stack, conflated preview/thumb renderer & sliding-window carousel loader |
+| `EditorHistoryManager.kt`, `EditorPreviewRenderer.kt`, `GalleryCarouselLoader.kt` | `EditorHistoryManager`, `EditorPreviewRenderer`, `GalleryCarouselLoader` | 30-step undo/redo (`CoalesceChannel`), conflated renderer & sliding-window loader |
+| `EditorExportCoordinator.kt`, `EditorVideoCoordinator.kt`, `EditorPresetCoordinator.kt` | `EditorExportCoordinator`, `EditorVideoCoordinator`, `EditorPresetCoordinator` | SRP coordinators for `@ApplicationScope` export, Media3 `GlEffect` trim & preset/LUT import |
 | `GalleryEditorScreen.kt` | `GalleryEditorScreen` | Full-screen Gallery Preview Carousel launching `EditorActivity` (`isLaunchingEditor` guard) |
 | `PhotoEditorScreen.kt` | `PhotoEditorScreen` | Dedicated Re-Preset Editor screen (`E0–E7`, `Buang Perubahan?` guard, post-save auto-return) |
 | `components/GalleryCircleRevealHost.kt` | `GalleryCircleRevealHost` | `54dp` circular thumbnail <-> full-screen morph with `PredictiveBackHandler` gesture progress |
 | `components/GalleryPreviewCarousel.kt` | `GalleryPreviewCarousel` | `HorizontalPager` for photos & inline MP4 videos with zoom & 1:1 pull-down-to-dismiss |
 | `components/GalleryVideoPlayerController.kt` | `GalleryVideoPlayerController` | `TextureView` + Media3 `ExoPlayer` controller (`ContentScale.Fit` matrix, exact seek, silent auto-play) |
 | `components/GalleryVideoPreviewPage.kt` | `GalleryVideoPreviewPage`, `formatVideoDuration` | Inline silent auto-play video preview with 0-frame poster snap, scrubber strip & 1-tap Frame Grab |
-| `components/VideoTrimSheet.kt` | `VideoTrimSheet` | Full-screen AMOLED Lossless Video Trim & Mute overlay with looping `TextureView`, 8-thumb strip & dual Warm Amber handles |
+| `components/VideoTrimSheet.kt` | `VideoTrimSheet` | Full-screen AMOLED video trim & mute overlay w/ Coil strip & dual handles |
 | `components/GalleryPreviewChrome.kt` | `GalleryPreviewTopBar`, `GalleryPreviewBottomBar` | One UI 7 × Leica FOTOS date/count header, 1-tap Photo Picker, parted filmstrip & 4-icon bar (`Share · Edit Pencil · Info · Delete`) |
 | `components/GalleryPhotoInfoSheet.kt` | `GalleryPhotoInfoSheet` | Flat Leica FOTOS photo & video metadata sheet |
 | `components/EditorTopBar.kt` | `EditorTopBar` | Floating `← · Undo · Redo` (left) \| `Kembalikan · Simpan Preset (when edited) · Simpan` (right, zero dropdowns) |
@@ -100,5 +101,5 @@ max_lines: 140
 | `test/.../ui/camera/SaveCustomPresetNameTest.kt` | Unit Tests | Mood-based custom preset name suggestions, 40-char cap & `CameraUiState` slice getters |
 | `test/.../ui/editor/GalleryVideoDurationFormatTest.kt` | Unit Tests | `formatVideoDuration` formatting across zero, negative, sub-minute & hour-plus clips |
 | `test/.../WholeAppIntegrityTest.kt`, `ShareEntryActivityTest.kt`, `PermissionAndBackupTest.kt` | Unit & Robolectric Tests | EN/ID parity, Manifest privacy, zero Log/GPS leaks, `ShareUriValidator`, `PermissionStateHelper` & backup rules |
-| `test/.../di/ProcessLifecycleTeardownTest.kt`, `ui/settings/SettingsAndThemeUiTest.kt` | Unit & Robolectric Tests | `ProcessHardwareLifecycleObserver`, `ApplicationScope` exception handler, `GekkaTypography` contrast & LUT path |
+| `test/.../di/ProcessLifecycleTeardownTest.kt`, `ui/settings/SettingsAndThemeUiTest.kt`, `ui/CameraAndEditorUiTest.kt` | Unit & Robolectric Tests | `ProcessHardwareLifecycleObserver`, `GekkaTypography`, `GalleryVideoPlayerController` & trim parity |
 | `androidTest/.../HiltTestRunner.kt`, `HiltDiGraphSmokeTest.kt`, `ComposeComponentsUiTest.kt` | Instrumented Tests | Hilt DI graph smoke test & Compose UI tests (`SaveCustomPresetDialog`, `PresetTabRow`, `RecordingTimerPill`, `SmartHintChip`) |

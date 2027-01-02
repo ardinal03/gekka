@@ -52,7 +52,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -173,13 +178,11 @@ fun GalleryPreviewTopBar(
  */
 @Composable
 fun GalleryPreviewBottomBar(
-    photos: List<GalleryPhotoItem>,
+    photos: ImmutableList<GalleryPhotoItem>,
     currentIndex: Int,
-    thumbnailBitmaps: Map<String, Bitmap>,
     hasActiveItem: Boolean,
     canEdit: Boolean,
     canDelete: Boolean,
-    onRequestThumbnail: (MediaUri) -> Unit,
     onSelectIndex: (Int) -> Unit,
     onScrubToIndex: (Int) -> Unit,
     onShare: () -> Unit,
@@ -284,11 +287,8 @@ fun GalleryPreviewBottomBar(
                         items = photos,
                         key = { _, item -> item.uri.value }
                     ) { index, item ->
-                        LaunchedEffect(item.uri.value) {
-                            onRequestThumbnail(item.uri)
-                        }
                         PartedFilmstripItem(
-                            bitmap = thumbnailBitmaps[item.uri.value],
+                            uri = item.uri,
                             isVideo = item.isVideo,
                             selected = index == currentIndex,
                             relativeSide = when {
@@ -357,12 +357,13 @@ fun GalleryPreviewBottomBar(
 
 @Composable
 private fun PartedFilmstripItem(
-    bitmap: Bitmap?,
+    uri: MediaUri,
     isVideo: Boolean,
     selected: Boolean,
     relativeSide: Int,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     val partShiftPx = with(density) { 8.dp.toPx() }
     val scaleX by animateFloatAsState(
@@ -417,14 +418,19 @@ private fun PartedFilmstripItem(
                 .background(Color.White.copy(alpha = 0.08f))
                 .border(if (selected) 1.dp else 0.dp, borderColor, FILMSTRIP_ITEM_SHAPE)
         ) {
-            if (bitmap != null && !bitmap.isRecycled) {
-                AsyncImage(
-                    model = bitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+            val request = remember(uri.value, context) {
+                ImageRequest.Builder(context)
+                    .data(uri.value.toUri())
+                    .size(160)
+                    .crossfade(false)
+                    .build()
             }
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
             if (isVideo) {
                 Box(
                     modifier = Modifier

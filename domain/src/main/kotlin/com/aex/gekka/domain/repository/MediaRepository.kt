@@ -73,7 +73,10 @@ interface MediaRepository {
         positionMs: Long
     ): MediaUri? = null
 
-    suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? = null
+    suspend fun trimVideoToGallery(
+        request: VideoTrimRequest,
+        onProgress: (Float) -> Unit = {}
+    ): MediaUri? = null
 
     fun createPendingVideoUri(presetSlug: String): MediaUri?
     fun commitPendingVideo(uri: MediaUri): Boolean

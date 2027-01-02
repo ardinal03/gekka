@@ -23,7 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,23 +65,19 @@ fun RecordingTimerPill(
 
     Row(
         modifier = Modifier
-            .drawBehind {
+            .drawWithCache {
                 val rx = (size.width / 2f).coerceAtLeast(1f)
                 val ry = (size.height / 2f).coerceAtLeast(1f)
-                scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.36f),
-                                0.60f to Color.Black.copy(alpha = 0.14f),
-                                1.0f to Color.Transparent
-                            ),
-                            center = center,
-                            radius = rx
-                        ),
-                        radius = rx,
-                        center = center
-                    )
+                val c = Offset(rx, ry)
+                val brush = Brush.radialGradient(
+                    colorStops = TIMER_PILL_SCRIM_STOPS,
+                    center = c,
+                    radius = rx
+                )
+                onDrawBehind {
+                    scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                        drawCircle(brush = brush, radius = rx, center = center)
+                    }
                 }
             }
             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -129,3 +125,9 @@ fun RecordingTimerPill(
         }
     }
 }
+
+private val TIMER_PILL_SCRIM_STOPS = arrayOf(
+    0.0f to Color.Black.copy(alpha = 0.36f),
+    0.60f to Color.Black.copy(alpha = 0.14f),
+    1.0f to Color.Transparent
+)

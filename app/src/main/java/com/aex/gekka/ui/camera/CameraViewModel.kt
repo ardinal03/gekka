@@ -726,11 +726,15 @@ class CameraViewModel @Inject constructor(
     fun toggleFavorite(presetId: String) = presetController.toggleFavorite(presetId)
 
     fun selectLens(lens: LensType) {
+        val current = _uiState.value
+        if (current.isCapturing || (current.isRecordingVideo && !current.isVideoPaused) || current.isTransitioningVideo) {
+            return
+        }
         if (lens != LensType.FRONT) lastBackLens = lens
         savedStateHandle[KEY_ACTIVE_LENS] = lens.name
         val shouldClearVideoTorch = lens == LensType.FRONT &&
-            _uiState.value.captureMode == CaptureMode.VIDEO &&
-            _uiState.value.flashMode != FlashMode.OFF
+            current.captureMode == CaptureMode.VIDEO &&
+            current.flashMode != FlashMode.OFF
         if (shouldClearVideoTorch) {
             cameraGateway.setFlashMode(FlashMode.OFF)
             savedStateHandle[KEY_FLASH_MODE] = FlashMode.OFF.name
@@ -768,14 +772,18 @@ class CameraViewModel @Inject constructor(
         val nearestLens = state.availableBackLenses.minByOrNull {
             kotlin.math.abs(it.nominalZoom - nextZoom)
         } ?: state.activeLens
-        val lensChanged = nearestLens != state.activeLens
-        lastBackLens = nearestLens
-        savedStateHandle[KEY_ACTIVE_LENS] = nearestLens.name
+        val isBusy = state.isCapturing || (state.isRecordingVideo && !state.isVideoPaused) || state.isTransitioningVideo
+        val lensChanged = nearestLens != state.activeLens && !isBusy
+        val effectiveLens = if (lensChanged) nearestLens else state.activeLens
+        if (lensChanged) {
+            lastBackLens = effectiveLens
+            savedStateHandle[KEY_ACTIVE_LENS] = effectiveLens.name
+        }
         _uiState.update {
             it.copy(
                 optics = it.optics.copy(
                     currentZoomRatio = nextZoom,
-                    activeLens = nearestLens
+                    activeLens = effectiveLens
                 )
             )
         }
@@ -1059,6 +1067,7 @@ class CameraViewModel @Inject constructor(
     fun applySmartHint() {
         val state = _uiState.value
         val hint = state.activeHint ?: return
+        val isBusy = state.isCapturing || (state.isRecordingVideo && !state.isVideoPaused) || state.isTransitioningVideo
         when (val action = hint.action) {
             SmartHintAction.EnableFlash -> {
                 if (state.isRecordingVideo || state.activeLens == LensType.FRONT) {
@@ -1068,15 +1077,19 @@ class CameraViewModel @Inject constructor(
                 setFlashMode(FlashMode.ON)
             }
             is SmartHintAction.ApplyPreset -> {
-                _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
-                    selectPreset(it, respectPreferredLens = true)
+                if (!isBusy) {
+                    _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
+                        selectPreset(it, respectPreferredLens = true)
+                    }
                 }
             }
-            is SmartHintAction.SwitchLens -> selectLens(action.lens)
+            is SmartHintAction.SwitchLens -> if (!isBusy) selectLens(action.lens)
             is SmartHintAction.SwitchLensAndPreset -> {
-                selectLens(action.lens)
-                _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
-                    selectPreset(it, respectPreferredLens = false)
+                if (!isBusy) {
+                    selectLens(action.lens)
+                    _uiState.value.presets.firstOrNull { it.id == action.presetId }?.let {
+                        selectPreset(it, respectPreferredLens = false)
+                    }
                 }
             }
             is SmartHintAction.EnableSceneBoost -> setSceneBoost(action.boost)
@@ -1287,7 +1300,7 @@ class CameraViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val thumb = runCatching { galleryPreviewFacade.loadThumbnail(targetUri) }.getOrNull()
+            val thumb = runSuspendCatching { galleryPreviewFacade.loadThumbnail(targetUri) }.getOrNull()
             if (!isActive) return@launch
             _uiState.update {
                 it.copy(

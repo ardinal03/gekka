@@ -276,7 +276,10 @@ internal class CameraPresetController(
     }
 
     fun toggleFavorite(presetId: String) {
-        viewModelScope.launch(ioDispatcher) { toggleFavoritePreset(presetId) }
+        viewModelScope.launch(ioDispatcher) {
+            runSuspendCatching { toggleFavoritePreset(presetId) }
+                .onFailure { timber.log.Timber.w(it, "Failed to toggle favorite preset") }
+        }
     }
 
     fun resetFineTweak() {
@@ -361,6 +364,18 @@ internal class CameraPresetController(
                     generatePresetThumbnailsForActiveTab()
                 }
                 updateAppSettings { it.copy(lastSelectedPresetId = saved.id) }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                timber.log.Timber.w(e, "Failed to save custom preset")
+                uiState.update {
+                    it.copy(
+                        overlay = it.overlay.copy(
+                            isSavePresetDialogOpen = false,
+                            feedback = CameraFeedback.CaptureFailed,
+                            feedbackId = host.nextFeedbackId()
+                        )
+                    )
+                }
             } finally {
                 isSavingCustomPreset = false
             }

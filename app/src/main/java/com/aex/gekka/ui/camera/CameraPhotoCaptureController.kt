@@ -188,7 +188,9 @@ internal class CameraPhotoCaptureController(
                 if (dngBytes != null) {
                     val dngPresetName = current.activePreset.name
                     viewModelScope.launch(ioDispatcher) {
-                        mediaRepository.saveOrganicDngBytes(dngBytes, dngPresetName)
+                        com.aex.gekka.domain.util.runSuspendCatching {
+                            mediaRepository.saveOrganicDngBytes(dngBytes, dngPresetName)
+                        }.onFailure { timber.log.Timber.w(it, "Failed to save organic DNG") }
                     }
                 }
                 val rawJpeg = organicResult?.jpegBytes ?: cameraGateway.captureJpegBytes()

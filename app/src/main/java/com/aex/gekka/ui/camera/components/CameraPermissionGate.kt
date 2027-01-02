@@ -65,10 +65,10 @@ fun CameraPermissionGate(
         Spacer(modifier = Modifier.height(GekkaDimens.SpaceSm))
         Text(
             text = stringResource(
-                if (isPermanentlyDenied) {
-                    R.string.permission_camera_permanently_denied_body
-                } else {
-                    R.string.permission_camera_body
+                when {
+                    isPermanentlyDenied -> R.string.permission_camera_permanently_denied_body
+                    showSettingsFallback -> R.string.permission_camera_retry_body
+                    else -> R.string.permission_camera_body
                 }
             ),
             style = MaterialTheme.typography.bodyMedium,

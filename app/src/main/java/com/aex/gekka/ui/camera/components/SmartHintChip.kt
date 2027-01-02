@@ -30,7 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,7 +40,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aex.gekka.R
@@ -87,13 +90,22 @@ fun SmartHintChip(
         )
     }
 
-    val dragAlpha = (1f - abs(dragX.value) / flyOutPx).coerceIn(0f, 1f)
+    val latestOnDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val dismissLabel = stringResource(R.string.cd_dismiss)
 
     Row(
         modifier = Modifier
             .graphicsLayer {
                 translationX = dragX.value
-                alpha = dragAlpha
+                alpha = (1f - abs(dragX.value) / flyOutPx).coerceIn(0f, 1f)
+            }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(dismissLabel) {
+                        latestOnDismiss()
+                        true
+                    }
+                )
             }
             .pointerInput(hint.type) {
                 detectHorizontalDragGestures(
@@ -102,7 +114,7 @@ fun SmartHintChip(
                             if (abs(dragX.value) >= dismissThresholdPx) {
                                 val target = if (dragX.value >= 0f) flyOutPx else -flyOutPx
                                 dragX.animateTo(target, animationSpec = tween(140))
-                                onDismiss()
+                                latestOnDismiss()
                             } else {
                                 dragX.animateTo(
                                     0f,
@@ -126,23 +138,19 @@ fun SmartHintChip(
                 )
             }
             .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
-            .drawBehind {
+            .drawWithCache {
                 val rx = (size.width / 2f).coerceAtLeast(1f)
                 val ry = (size.height / 2f).coerceAtLeast(1f)
-                scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.34f),
-                                0.60f to Color.Black.copy(alpha = 0.14f),
-                                1.0f to Color.Transparent
-                            ),
-                            center = center,
-                            radius = rx
-                        ),
-                        radius = rx,
-                        center = center
-                    )
+                val c = Offset(rx, ry)
+                val brush = Brush.radialGradient(
+                    colorStops = HINT_SCRIM_STOPS,
+                    center = c,
+                    radius = rx
+                )
+                onDrawBehind {
+                    scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                        drawCircle(brush = brush, radius = rx, center = center)
+                    }
                 }
             }
             .clip(RoundedCornerShape(10.dp))
@@ -184,3 +192,9 @@ fun SmartHintChip(
         }
     }
 }
+
+private val HINT_SCRIM_STOPS = arrayOf(
+    0.0f to Color.Black.copy(alpha = 0.34f),
+    0.60f to Color.Black.copy(alpha = 0.14f),
+    1.0f to Color.Transparent
+)

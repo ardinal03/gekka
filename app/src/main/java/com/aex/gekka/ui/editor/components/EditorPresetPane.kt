@@ -22,6 +22,12 @@ import com.aex.gekka.ui.camera.components.PresetCarousel
 import com.aex.gekka.ui.camera.components.PresetTabRow
 import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.GekkaExpressiveSlider
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+
+import kotlinx.collections.immutable.toImmutableList
 
 /**
  * Tab 1 (`Preset`) of the Gallery Re-Preset Editor Dock:
@@ -30,18 +36,18 @@ import com.aex.gekka.ui.theme.GekkaExpressiveSlider
  */
 @Composable
 internal fun EditorPresetPane(
-    presets: List<CameraPreset>,
+    presets: ImmutableList<CameraPreset>,
     activePresetId: String,
     activeTab: PresetTab,
     intensity: Float,
     onSelectTab: (PresetTab) -> Unit,
     onSelectPreset: (CameraPreset) -> Unit,
     onIntensityChange: (Float) -> Unit,
-    previewThumbnails: Map<String, Bitmap> = emptyMap()
+    previewThumbnails: ImmutableMap<String, Bitmap> = persistentMapOf()
 ) {
     val visibleTabs = remember(presets) { PresetTab.visibleTabs(presets) }
     val filteredPresets = remember(presets, activeTab) {
-        listOf(CameraPreset.ORIGINAL) + activeTab.filterPresets(presets)
+        (listOf(CameraPreset.ORIGINAL) + activeTab.filterPresets(presets)).toImmutableList()
     }
     val isOriginalActive = activePresetId == CameraPreset.ORIGINAL_ID
 
@@ -50,7 +56,7 @@ internal fun EditorPresetPane(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PresetTabRow(
-            tabs = visibleTabs,
+            tabs = visibleTabs.toImmutableList(),
             activeTab = activeTab,
             onSelectTab = onSelectTab,
             contentPadding = PaddingValues(horizontal = 8.dp),

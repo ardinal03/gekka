@@ -37,7 +37,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -64,10 +72,9 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun GalleryPreviewCarousel(
-    photos: List<GalleryPhotoItem>,
+    photos: ImmutableList<GalleryPhotoItem>,
     pagerState: PagerState,
-    previewBitmaps: Map<String, Bitmap>,
-    thumbnailBitmaps: Map<String, Bitmap>,
+    previewBitmaps: ImmutableMap<String, Bitmap>,
     isLoadingGallery: Boolean,
     showChrome: Boolean,
     isActivityExiting: Boolean,
@@ -77,7 +84,7 @@ fun GalleryPreviewCarousel(
     onDismissProgressChange: (Float) -> Unit,
     onDismissGesture: () -> Unit,
     modifier: Modifier = Modifier,
-    failedPreviewUris: Set<String> = emptySet(),
+    failedPreviewUris: ImmutableSet<String> = persistentSetOf(),
     activeSourceUri: MediaUri? = null,
     isTrimmingVideo: Boolean = false,
     isGrabbingVideoFrame: Boolean = false,
@@ -108,8 +115,12 @@ fun GalleryPreviewCarousel(
         onDismissProgressChange(dismissProgress)
     }
 
-    val liftScale = 1f - (dismissProgress * 0.20f)
-    val liftCornerDp = (dismissProgress * 28f).dp
+    val isPagerScrollEnabled by remember {
+        derivedStateOf { !activePageZoomed && dismissOffsetY.value < 1f }
+    }
+    val isVideoDismissing by remember {
+        derivedStateOf { dismissOffsetY.value > 2f }
+    }
 
     Box(
         modifier = modifier
@@ -226,21 +237,24 @@ fun GalleryPreviewCarousel(
                     state = pagerState,
                     beyondViewportPageCount = 1,
                     pageSpacing = 12.dp,
-                    userScrollEnabled = !activePageZoomed && dismissOffsetY.value < 1f,
+                    userScrollEnabled = isPagerScrollEnabled,
                     key = { index -> photos.getOrNull(index)?.uri?.value ?: "page_$index" },
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            val progress = (dismissOffsetY.value / maxDragPx).coerceIn(0f, 1f)
+                            val liftScale = 1f - (progress * 0.20f)
                             translationY = dismissOffsetY.value
                             scaleX = liftScale
                             scaleY = liftScale
+                            shape = RoundedCornerShape((progress * 28f).dp)
+                            clip = progress > 0.001f
                         }
-                        .clip(RoundedCornerShape(liftCornerDp))
                 ) { page ->
                     val item = photos.getOrNull(page) ?: return@HorizontalPager
                     val isCurrent = page == pagerState.currentPage ||
                         (!pagerState.isScrollInProgress && activeSourceUri == item.uri)
-                    val bitmap = previewBitmaps[item.uri.value] ?: thumbnailBitmaps[item.uri.value]
+                    val bitmap = previewBitmaps[item.uri.value]?.takeUnless { it.isRecycled }
 
                     if (item.isVideo) {
                         GalleryVideoPreviewPage(
@@ -248,7 +262,7 @@ fun GalleryPreviewCarousel(
                             posterBitmap = bitmap,
                             isCurrentPage = isCurrent,
                             isPagerScrolling = pagerState.isScrollInProgress,
-                            isDismissing = isActivityExiting || isTrimmingVideo || dismissOffsetY.value > 2f,
+                            isDismissing = isActivityExiting || isTrimmingVideo || isVideoDismissing,
                             showChrome = showChrome,
                             hasFilmstrip = photos.size > 1,
                             onSingleTap = onToggleChrome,
@@ -257,7 +271,9 @@ fun GalleryPreviewCarousel(
                         )
                     } else {
                         ZoomablePreviewPage(
-                            bitmap = bitmap,
+                            uri = item.uri,
+                            displayName = item.displayName,
+                            seedBitmap = bitmap,
                             loadFailed = item.uri.value in failedPreviewUris,
                             isCurrentPage = isCurrent,
                             zoomResetTrigger = if (isCurrent) zoomResetTrigger else 0,
@@ -275,13 +291,16 @@ fun GalleryPreviewCarousel(
 
 @Composable
 private fun ZoomablePreviewPage(
-    bitmap: Bitmap?,
+    uri: MediaUri,
+    displayName: String,
+    seedBitmap: Bitmap?,
     loadFailed: Boolean,
     isCurrentPage: Boolean,
     zoomResetTrigger: Int,
     onZoomStateChanged: (Boolean) -> Unit,
     onSingleTap: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scaleAnim = remember { Animatable(1f) }
     val offsetXAnim = remember { Animatable(0f) }
@@ -398,10 +417,23 @@ private fun ZoomablePreviewPage(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null && !bitmap.isRecycled) {
+        val validSeed = seedBitmap?.takeUnless { it.isRecycled }
+        if (loadFailed && validSeed == null) {
+            Text(
+                text = stringResource(R.string.editor_load_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = GekkaColors.TextSecondary
+            )
+        } else {
+            val model: Any = validSeed ?: remember(uri.value, context) {
+                ImageRequest.Builder(context)
+                    .data(uri.value.toUri())
+                    .crossfade(false)
+                    .build()
+            }
             AsyncImage(
-                model = bitmap,
-                contentDescription = null,
+                model = model,
+                contentDescription = displayName.ifBlank { stringResource(R.string.cd_gallery) },
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
@@ -411,18 +443,6 @@ private fun ZoomablePreviewPage(
                         translationX = offsetXAnim.value
                         translationY = offsetYAnim.value
                     }
-            )
-        } else if (loadFailed) {
-            Text(
-                text = stringResource(R.string.editor_load_failed),
-                style = MaterialTheme.typography.bodyMedium,
-                color = GekkaColors.TextSecondary
-            )
-        } else {
-            CircularProgressIndicator(
-                color = GekkaColors.AccentAmber,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(24.dp)
             )
         }
     }

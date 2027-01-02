@@ -62,6 +62,21 @@ class PresetThumbnailRenderer(
     }
 
     /**
+     * Creates the square seed bitmap and renders all [presets] entirely on [defaultDispatcher].
+     */
+    suspend fun renderEditorThumbnailsFromSource(
+        source: Bitmap,
+        presets: List<CameraPreset>
+    ): Map<String, Bitmap> = withContext(defaultDispatcher) {
+        val seed = createSquareSeed(source) ?: return@withContext emptyMap()
+        try {
+            renderThumbnails(seed, presets)
+        } finally {
+            if (!seed.isRecycled) seed.recycle()
+        }
+    }
+
+    /**
      * Grades a batch of presets against [seed] sequentially on a background thread using the
      * shared GPU shader pipeline + RAM-cached 3D `.cube` LUTs.
      */

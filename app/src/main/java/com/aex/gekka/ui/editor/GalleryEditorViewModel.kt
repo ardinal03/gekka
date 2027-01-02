@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aex.gekka.di.ContentUriResolver
+import com.aex.gekka.di.ElapsedClock
 import com.aex.gekka.di.GalleryPreviewFacade
 import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.IoDispatcher
@@ -46,13 +47,13 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.NonCancellable
-import com.aex.gekka.domain.model.ExternalMediaMeta
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -87,6 +88,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
     private val trimVideo: TrimVideoUseCase,
     private val galleryPreviewFacade: GalleryPreviewFacade,
     private val contentUriResolver: ContentUriResolver,
+    private val elapsedClock: ElapsedClock,
     @ApplicationScope private val teardownScope: CoroutineScope,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : ViewModel() {
@@ -114,9 +116,10 @@ class GalleryEditorViewModel @AssistedInject constructor(
     private var isDeletingPhoto: Boolean = false
     private var sourceDateTakenMs: Long? = null
     private val feedbackSeq = AtomicLong(0L)
-    private var nextExternalId: Long = -1L
+    private val externalIdCounter = AtomicLong(-1L)
+    private var externalLoadJob: Job? = null
+    private var infoJob: Job? = null
     private val historyManager = EditorHistoryManager()
-    private var isSavingCustomPreset: Boolean = false
     private var hasCustomizedOpticalFx: Boolean = false
 
     private val _uiState = MutableStateFlow(
@@ -144,7 +147,46 @@ class GalleryEditorViewModel @AssistedInject constructor(
         galleryPreviewFacade = galleryPreviewFacade,
         contentUriResolver = contentUriResolver,
         ioDispatcher = ioDispatcher,
-        viewModelScope = viewModelScope
+        viewModelScope = viewModelScope,
+        externalIdCounter = externalIdCounter
+    )
+
+    private val exportCoordinator = EditorExportCoordinator(
+        uiState = _uiState,
+        deviceIdentity = deviceIdentity,
+        mediaRepository = mediaRepository,
+        exportGradedPhoto = exportGradedPhoto,
+        teardownScope = teardownScope,
+        startInEditMode = startInEditMode,
+        getSourceDateTakenMs = { sourceDateTakenMs },
+        nextFeedbackId = feedbackSeq::incrementAndGet,
+        onRefreshGallery = ::refreshGekkaGalleryAfterExport
+    )
+
+    private val videoCoordinator = EditorVideoCoordinator(
+        uiState = _uiState,
+        mediaRepository = mediaRepository,
+        resolveShaderGrade = resolveShaderGrade,
+        trimVideo = trimVideo,
+        extractVideoFrame = extractVideoFrame,
+        galleryPreviewFacade = galleryPreviewFacade,
+        ioDispatcher = ioDispatcher,
+        viewModelScope = viewModelScope,
+        nextFeedbackId = feedbackSeq::incrementAndGet,
+        onRefreshGallery = { focusUri -> refreshGalleryFromDisk(focusUri = focusUri, showSavedFeedback = false) }
+    )
+
+    private val presetCoordinator = EditorPresetCoordinator(
+        uiState = _uiState,
+        saveCustomPreset = saveCustomPreset,
+        importCubeLut = importCubeLut,
+        contentUriResolver = contentUriResolver,
+        historyManager = historyManager,
+        previewRenderer = previewRenderer,
+        ioDispatcher = ioDispatcher,
+        viewModelScope = viewModelScope,
+        nextFeedbackId = feedbackSeq::incrementAndGet,
+        captureSnapshot = ::captureSnapshot
     )
 
     private fun buildInitialUiState(
@@ -188,8 +230,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
             activePresetTab = restoredPresetTab,
             galleryPhotos = persistentListOf(seedItem),
             currentPhotoIndex = 0,
-            isLoadingGallery = false,
-            thumbnailBitmaps = persistentMapOf(sourceUri.value to validThumb)
+            isLoadingGallery = false
         )
     }
 
@@ -222,7 +263,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
                     presetList.firstOrNull { it.id == currentActive.id } ?: CameraPreset.ORIGINAL
                 }
                 val didRestorePreset = restoredPreset != null && !restoredPreset.isOriginal
-                _uiState.update { state ->
+                val updatedState = _uiState.updateAndGet { state ->
                     val nextTab = if (state.activePresetTab == PresetTab.CUSTOM &&
                         PresetTab.CUSTOM !in PresetTab.visibleTabs(presetList)
                     ) {
@@ -230,7 +271,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
                     } else {
                         state.activePresetTab
                     }
-                    savedStateHandle[KEY_ACTIVE_PRESET_TAB] = nextTab.name
                     state.copy(
                         presets = presetList.toImmutableList(),
                         activePreset = resolvedActive,
@@ -238,7 +278,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         hasAppliedEdit = state.hasAppliedEdit || didRestorePreset
                     )
                 }
-                if (didRestorePreset && _uiState.value.originalBitmap != null) {
+                savedStateHandle[KEY_ACTIVE_PRESET_TAB] = updatedState.activePresetTab.name
+                if (didRestorePreset && updatedState.originalBitmap != null) {
                     previewRenderer.schedulePreviewRender(debounceMs = 0L)
                 }
             }
@@ -290,7 +331,7 @@ class GalleryEditorViewModel @AssistedInject constructor(
         if (index == state.currentPhotoIndex && state.sourceUri == item.uri) return
 
         val cached = state.previewBitmaps[item.uri.value]
-        val hasAnyFrame = cached != null || state.thumbnailBitmaps.containsKey(item.uri.value)
+        val hasAnyFrame = cached != null
         sourceDateTakenMs = item.dateTakenMs
         savedStateHandle[KEY_SOURCE_URI] = item.uri.value
         _uiState.update {
@@ -307,8 +348,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
         }
         carouselLoader.preloadCarouselWindow(index, debounceMs = if (hasAnyFrame) 55L else 0L)
     }
-
-    fun ensureThumbnailLoaded(uri: MediaUri) = carouselLoader.ensureThumbnailLoaded(uri)
 
     fun enterEditMode() {
         val state = _uiState.value
@@ -372,6 +411,10 @@ class GalleryEditorViewModel @AssistedInject constructor(
     fun loadNewSourcePhoto(newUri: MediaUri) {
         previewRenderer.cancelAll()
         carouselLoader.cancelAll()
+        videoCoordinator.cancelAll()
+        presetCoordinator.cancelAll()
+        externalLoadJob?.cancel()
+        infoJob?.cancel()
         historyManager.clear()
         hasCustomizedOpticalFx = false
         savedStateHandle[KEY_SOURCE_URI] = newUri.value
@@ -413,11 +456,11 @@ class GalleryEditorViewModel @AssistedInject constructor(
             return
         }
 
-        viewModelScope.launch {
+        externalLoadJob = viewModelScope.launch {
             val dateMs = galleryPreviewFacade.loadPhotoDateTakenMs(newUri) ?: System.currentTimeMillis()
             val meta = withContext(ioDispatcher) { contentUriResolver.resolveExternalMediaInfo(newUri.value) }
             val externalItem = GalleryPhotoItem(
-                id = nextExternalId--,
+                id = externalIdCounter.getAndDecrement(),
                 uri = newUri,
                 displayName = contentUriResolver.resolveDisplayName(newUri.value).orEmpty(),
                 dateTakenMs = dateMs,
@@ -636,7 +679,11 @@ class GalleryEditorViewModel @AssistedInject constructor(
         val currentState = _uiState.value
         val candidateTweak = transform(currentState.tweak).clamped()
         if (candidateTweak == currentState.tweak) return
-        historyManager.pushCoalescedTweak(captureSnapshot(_uiState.value), System.currentTimeMillis())
+        historyManager.pushCoalescedTweak(
+            snapshot = captureSnapshot(_uiState.value),
+            nowMs = elapsedClock.elapsedRealtimeMs(),
+            channel = CoalesceChannel.TWEAK
+        )
         var stillHasEdits = false
         _uiState.update { state ->
             val nextTweak = transform(state.tweak).clamped()
@@ -729,7 +776,11 @@ class GalleryEditorViewModel @AssistedInject constructor(
         val current = _uiState.value.cropTransform
         val next = current.copy(straightenDegrees = degrees).normalized()
         if (next == current) return
-        historyManager.pushCoalescedTweak(captureSnapshot(_uiState.value), System.currentTimeMillis())
+        historyManager.pushCoalescedTweak(
+            snapshot = captureSnapshot(_uiState.value),
+            nowMs = elapsedClock.elapsedRealtimeMs(),
+            channel = CoalesceChannel.STRAIGHTEN
+        )
         applyCropUpdate(next, debounceMs = 0L)
     }
 
@@ -846,7 +897,8 @@ class GalleryEditorViewModel @AssistedInject constructor(
     fun openInfoSheet() {
         val uri = _uiState.value.sourceUri
         _uiState.update { it.copy(isInfoSheetOpen = true, activePhotoSizeBytes = null) }
-        viewModelScope.launch {
+        infoJob?.cancel()
+        infoJob = viewModelScope.launch {
             val bytes = withContext(ioDispatcher) { contentUriResolver.resolveFileSizeBytes(uri.value) }
             if (_uiState.value.sourceUri == uri) {
                 _uiState.update { it.copy(activePhotoSizeBytes = bytes) }
@@ -908,7 +960,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
                         isLoadingPhoto = cached == null,
                         isInfoSheetOpen = false,
                         previewBitmaps = (st.previewBitmaps - active.uri.value).toImmutableMap(),
-                        thumbnailBitmaps = (st.thumbnailBitmaps - active.uri.value).toImmutableMap(),
                         feedback = when {
                             isExternal -> EditorFeedback.RemovedFromPreview
                             active.isVideo -> EditorFeedback.VideoDeleted
@@ -930,23 +981,12 @@ class GalleryEditorViewModel @AssistedInject constructor(
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
 
-    fun openVideoTrim() {
-        val state = _uiState.value
-        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
-        if (!active.isVideo || state.isSavingTrim) return
-        _uiState.update { it.copy(isTrimmingVideo = true) }
-    }
-
-    fun closeVideoTrim() {
-        if (_uiState.value.isSavingTrim) return
-        _uiState.update { it.copy(isTrimmingVideo = false) }
-    }
+    fun openVideoTrim() = videoCoordinator.openVideoTrim()
+    fun closeVideoTrim() = videoCoordinator.closeVideoTrim()
+    fun cancelTrim() = videoCoordinator.cancelTrim()
 
     suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
-        withContext(ioDispatcher) {
-            runSuspendCatching { galleryPreviewFacade.loadVideoTimelineStrip(videoUri, durationMs) }
-                .getOrDefault(emptyList())
-        }
+        videoCoordinator.loadTrimTimelineStrip(videoUri, durationMs)
 
     fun trimActiveVideo(
         startMs: Long,
@@ -954,226 +994,17 @@ class GalleryEditorViewModel @AssistedInject constructor(
         totalDurationMs: Long,
         keepAudio: Boolean,
         onSaved: (MediaUri) -> Unit = {}
-    ) {
-        val state = _uiState.value
-        if (state.isSavingTrim) return
-        val active = state.galleryPhotos.getOrNull(state.currentPhotoIndex) ?: return
-        if (!active.isVideo) return
-        if (!mediaRepository.hasEnoughStorageBytes(MIN_TRIM_STORAGE_BYTES)) {
-            _uiState.update {
-                it.copy(
-                    feedback = EditorFeedback.LowStorage,
-                    feedbackId = feedbackSeq.incrementAndGet()
-                )
-            }
-            return
-        }
-        _uiState.update { it.copy(isSavingTrim = true) }
-        viewModelScope.launch {
-            val savedUri = withContext(ioDispatcher) {
-                trimVideo(
-                    VideoTrimRequest(
-                        sourceUri = active.uri,
-                        startMs = startMs,
-                        endMs = endMs,
-                        totalDurationMs = totalDurationMs,
-                        keepAudio = keepAudio
-                    )
-                )
-            }
-            _uiState.update {
-                it.copy(
-                    isSavingTrim = false,
-                    isTrimmingVideo = if (savedUri != null) false else it.isTrimmingVideo,
-                    feedback = if (savedUri != null) {
-                        EditorFeedback.VideoTrimSaved
-                    } else {
-                        EditorFeedback.VideoTrimFailed
-                    },
-                    feedbackId = feedbackSeq.incrementAndGet()
-                )
-            }
-            if (savedUri != null) {
-                refreshGalleryFromDisk(focusUri = savedUri, showSavedFeedback = false)
-                onSaved(savedUri)
-            }
-        }
-    }
+    ) = videoCoordinator.trimActiveVideo(startMs, endMs, totalDurationMs, keepAudio, onSaved)
 
-    fun grabVideoFrame(videoUri: MediaUri, positionMs: Long) {
-        if (_uiState.value.isGrabbingVideoFrame) return
-        if (!mediaRepository.hasEnoughStorageBytes(MIN_EXPORT_STORAGE_BYTES)) {
-            _uiState.update {
-                it.copy(
-                    feedback = EditorFeedback.LowStorage,
-                    feedbackId = feedbackSeq.incrementAndGet()
-                )
-            }
-            return
-        }
-        _uiState.update { it.copy(isGrabbingVideoFrame = true) }
-        viewModelScope.launch {
-            val savedUri = withContext(ioDispatcher) {
-                extractVideoFrame(videoUri, positionMs)
-            }
-            _uiState.update {
-                it.copy(
-                    isGrabbingVideoFrame = false,
-                    feedback = if (savedUri != null) {
-                        EditorFeedback.VideoFrameSaved
-                    } else {
-                        EditorFeedback.VideoFrameFailed
-                    },
-                    feedbackId = feedbackSeq.incrementAndGet()
-                )
-            }
-            if (savedUri != null) {
-                // Keep user on their current video while refreshing the filmstrip so the grabbed frame appears cleanly
-                refreshGalleryFromDisk(focusUri = videoUri, showSavedFeedback = false)
-            }
-        }
-    }
+    fun grabVideoFrame(videoUri: MediaUri, positionMs: Long) =
+        videoCoordinator.grabVideoFrame(videoUri, positionMs)
 
-    fun confirmSaveCustomPreset(name: String) {
-        if (isSavingCustomPreset) return
-        isSavingCustomPreset = true
-        val state = _uiState.value
-        viewModelScope.launch {
-            try {
-                val saved = withContext(ioDispatcher) {
-                    saveCustomPreset(
-                        name = name,
-                        basePreset = state.activePreset,
-                        tweak = state.tweak,
-                        opticalFx = state.opticalFx
-                    )
-                }
-                historyManager.push(captureSnapshot(_uiState.value))
-                _uiState.update { current ->
-                    val updatedPresets = if (current.presets.any { p -> p.id == saved.id }) {
-                        current.presets.map { p -> if (p.id == saved.id) saved else p }
-                    } else {
-                        current.presets + saved
-                    }
-                    current.copy(
-                        presets = updatedPresets.toImmutableList(),
-                        activePreset = saved,
-                        activePresetTab = PresetTab.CUSTOM,
-                        tweak = SimpleTweak.DEFAULT,
-                        opticalFx = state.opticalFx,
-                        hasAppliedEdit = true,
-                        canUndo = historyManager.canUndo,
-                        canRedo = false,
-                        isSavePresetDialogOpen = false,
-                        isTweakSheetOpen = false,
-                        feedback = EditorFeedback.PresetSaved(saved.name),
-                        feedbackId = feedbackSeq.incrementAndGet()
-                    )
-                }
-                previewRenderer.generateEditorPresetThumbnailsForActiveTab()
-                previewRenderer.schedulePreviewRender(debounceMs = 0L)
-            } catch (e: Throwable) {
-                e.rethrowIfCancellation()
-                Timber.w(e, "Failed to save custom preset from editor")
-                _uiState.update {
-                    it.copy(
-                        isSavePresetDialogOpen = false,
-                        feedback = EditorFeedback.PresetSaveFailed,
-                        feedbackId = feedbackSeq.incrementAndGet()
-                    )
-                }
-            } finally {
-                isSavingCustomPreset = false
-            }
-        }
-    }
+    fun confirmSaveCustomPreset(name: String) = presetCoordinator.confirmSaveCustomPreset(name)
 
-    fun importCubeLutFromUri(uriString: String, displayName: String? = null) {
-        viewModelScope.launch {
-            val imported = withContext(ioDispatcher) {
-                runSuspendCatching {
-                    val stream = contentUriResolver.openInputStream(uriString) ?: return@runSuspendCatching null
-                    val resolvedName = displayName ?: contentUriResolver.resolveDisplayName(uriString)
-                    stream.use { importCubeLut(resolvedName, it) }
-                }.getOrNull()
-            }
-            if (imported != null) {
-                historyManager.push(captureSnapshot(_uiState.value))
-                _uiState.update {
-                    it.copy(
-                        activePreset = imported,
-                        activePresetTab = PresetTab.CUSTOM,
-                        tweak = SimpleTweak.DEFAULT,
-                        opticalFx = imported.defaultOpticalFx,
-                        hasAppliedEdit = true,
-                        canUndo = historyManager.canUndo,
-                        canRedo = false,
-                        feedback = EditorFeedback.LutImported(imported.name),
-                        feedbackId = feedbackSeq.incrementAndGet()
-                    )
-                }
-                previewRenderer.schedulePreviewRender(debounceMs = 0L)
-            } else {
-                _uiState.update {
-                    it.copy(
-                        feedback = EditorFeedback.LutImportFailed,
-                        feedbackId = feedbackSeq.incrementAndGet()
-                    )
-                }
-            }
-        }
-    }
+    fun importCubeLutFromUri(uriString: String, displayName: String? = null) =
+        presetCoordinator.importCubeLutFromUri(uriString, displayName)
 
-    fun exportToGallery() {
-        val state = _uiState.value
-        if (state.isExporting || state.originalBitmap == null) return
-        if (!mediaRepository.hasEnoughStorageBytes(MIN_EXPORT_STORAGE_BYTES)) {
-            _uiState.update {
-                it.copy(
-                    feedback = EditorFeedback.LowStorage,
-                    feedbackId = feedbackSeq.incrementAndGet()
-                )
-            }
-            return
-        }
-        // Flip isExporting synchronously on the calling thread to block rapid double-tap duplicates
-        _uiState.update { it.copy(isExporting = true) }
-        val exportScope = teardownScope
-        exportScope.launch {
-            try {
-                val dateStampText = if (state.opticalFx.dateStampEnabled) {
-                    DateStampFormatter.format(sourceDateTakenMs ?: System.currentTimeMillis())
-                } else {
-                    null
-                }
-                val exported = withContext(NonCancellable) {
-                    exportGradedPhoto(
-                        sourceUri = state.sourceUri,
-                        preset = state.activePreset,
-                        tweak = state.tweak,
-                        frameConfig = state.signatureFrame,
-                        deviceMarketingName = deviceIdentity.marketingName,
-                        opticalFx = state.opticalFx,
-                        dateStampText = dateStampText,
-                        cropTransform = state.cropTransform
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        hasAppliedEdit = if (exported != null) false else it.hasAppliedEdit,
-                        lastExportedUri = exported ?: it.lastExportedUri,
-                        feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed,
-                        feedbackId = feedbackSeq.incrementAndGet()
-                    )
-                }
-                if (exported != null && !startInEditMode) {
-                    refreshGekkaGalleryAfterExport()
-                }
-            } finally {
-                _uiState.update { it.copy(isExporting = false) }
-            }
-        }
-    }
+    fun exportToGallery() = exportCoordinator.exportToGallery()
 
     private fun refreshGekkaGalleryAfterExport() {
         viewModelScope.launch {
@@ -1190,12 +1021,16 @@ class GalleryEditorViewModel @AssistedInject constructor(
     override fun onCleared() {
         previewRenderer.cancelAll()
         carouselLoader.cancelAll()
+        videoCoordinator.cancelAll()
+        presetCoordinator.cancelAll()
+        externalLoadJob?.cancel()
+        infoJob?.cancel()
         _uiState.update {
             it.copy(
                 gradedBitmap = null,
                 originalBitmap = null,
                 previewBitmaps = persistentMapOf(),
-                thumbnailBitmaps = persistentMapOf()
+                presetThumbnails = persistentMapOf()
             )
         }
     }
@@ -1205,7 +1040,5 @@ class GalleryEditorViewModel @AssistedInject constructor(
         const val KEY_IS_EDIT_MODE = "editor_is_edit_mode"
         const val KEY_ACTIVE_PRESET_ID = "editor_active_preset_id"
         const val KEY_ACTIVE_PRESET_TAB = "editor_active_preset_tab"
-        const val MIN_EXPORT_STORAGE_BYTES = 25L * 1024L * 1024L
-        const val MIN_TRIM_STORAGE_BYTES = 50L * 1024L * 1024L
     }
 }

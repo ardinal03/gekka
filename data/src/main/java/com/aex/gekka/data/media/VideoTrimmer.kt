@@ -11,14 +11,22 @@ import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import com.aex.gekka.domain.model.ResolvedShaderGrade
+import com.aex.gekka.domain.preset.CubeLutData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -36,6 +44,7 @@ class VideoTrimmer internal constructor(
     context: Context,
     private val saver: MediaStoreSaver,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val videoEffectFactory: VideoEffectFactory? = null,
     private val mainLooperDispatch: (() -> Unit) -> Unit = { block ->
         if (Looper.myLooper() == Looper.getMainLooper()) {
             block()
@@ -52,7 +61,10 @@ class VideoTrimmer internal constructor(
         sourceUri: Uri,
         startMs: Long,
         endMs: Long,
-        keepAudio: Boolean
+        keepAudio: Boolean,
+        grade: ResolvedShaderGrade? = null,
+        lutData: CubeLutData? = null,
+        onProgress: (Float) -> Unit = {}
     ): Uri? {
         if (!sourceUri.isAllowedMediaScheme()) return null
         val safeStartMs = startMs.coerceIn(0L, MAX_SAFE_TRIM_MS)
@@ -75,19 +87,32 @@ class VideoTrimmer internal constructor(
                 )
                 .build()
 
+            val videoEffect = if (grade != null && videoEffectFactory != null) {
+                videoEffectFactory.create(grade, lutData)
+            } else {
+                null
+            }
             val editedMediaItem = EditedMediaItem.Builder(mediaItem)
                 .setRemoveAudio(!keepAudio)
+                .apply {
+                    if (videoEffect != null) {
+                        setEffects(Effects(emptyList(), listOf(videoEffect)))
+                    }
+                }
                 .build()
 
             val exported = withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine { cont ->
+                    var progressJob: kotlinx.coroutines.Job? = null
                     val transformer = Transformer.Builder(appContext)
-                        .experimentalSetTrimOptimizationEnabled(true)
+                        .experimentalSetTrimOptimizationEnabled(videoEffect == null)
                         .addListener(object : Transformer.Listener {
                             override fun onCompleted(
                                 composition: Composition,
                                 exportResult: ExportResult
                             ) {
+                                progressJob?.cancel()
+                                onProgress(1f)
                                 if (cont.isActive) cont.resume(true)
                             }
 
@@ -96,6 +121,7 @@ class VideoTrimmer internal constructor(
                                 exportResult: ExportResult,
                                 exportException: ExportException
                             ) {
+                                progressJob?.cancel()
                                 Timber.w(exportException, "Media3 Transformer trim failed")
                                 if (cont.isActive) cont.resume(false)
                             }
@@ -103,9 +129,20 @@ class VideoTrimmer internal constructor(
                         .build()
 
                     cont.invokeOnCancellation {
+                        progressJob?.cancel()
                         dispatchCancelOnMain(mainLooperDispatch, transformer::cancel)
                     }
                     transformer.start(editedMediaItem, tempFile.absolutePath)
+                    val progressHolder = ProgressHolder()
+                    progressJob = CoroutineScope(cont.context).launch {
+                        while (isActive && cont.isActive) {
+                            val state = transformer.getProgress(progressHolder)
+                            if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                                onProgress((progressHolder.progress / 100f).coerceIn(0f, 1f))
+                            }
+                            delay(PROGRESS_POLL_MS)
+                        }
+                    }
                 }
             }
 
@@ -198,6 +235,7 @@ class VideoTrimmer internal constructor(
         private const val TEMP_EXT = ".mp4"
         private const val DEFAULT_STALE_TEMP_AGE_MS = 10L * 60L * 1_000L
         private const val MAX_SAFE_TRIM_MS = (Long.MAX_VALUE / 1_000L) - 1_000L
+        private const val PROGRESS_POLL_MS = 80L
 
         internal fun dispatchCancelOnMain(
             dispatcher: (() -> Unit) -> Unit,

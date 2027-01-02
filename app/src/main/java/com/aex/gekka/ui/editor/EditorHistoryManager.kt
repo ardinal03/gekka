@@ -18,6 +18,11 @@ internal data class EditSnapshot(
     val hasCustomizedOpticalFx: Boolean
 )
 
+internal enum class CoalesceChannel {
+    TWEAK,
+    STRAIGHTEN
+}
+
 /**
  * Bounded undo/redo history stack for the Gallery Re-Preset Studio.
  */
@@ -27,7 +32,7 @@ internal class EditorHistoryManager(
 
     private val undoStack = ArrayDeque<EditSnapshot>()
     private val redoStack = ArrayDeque<EditSnapshot>()
-    private var lastTweakSnapshotMs: Long = 0L
+    private val lastChannelSnapshotMs = mutableMapOf<CoalesceChannel, Long>()
 
     val canUndo: Boolean
         get() = undoStack.isNotEmpty()
@@ -46,36 +51,38 @@ internal class EditorHistoryManager(
     fun pushCoalescedTweak(
         snapshot: EditSnapshot,
         nowMs: Long,
-        windowMs: Long = DEFAULT_TWEAK_WINDOW_MS
+        windowMs: Long = DEFAULT_TWEAK_WINDOW_MS,
+        channel: CoalesceChannel = CoalesceChannel.TWEAK
     ) {
-        if (nowMs - lastTweakSnapshotMs > windowMs) {
+        val lastMs = lastChannelSnapshotMs[channel] ?: Long.MIN_VALUE
+        if (lastMs == Long.MIN_VALUE || (nowMs - lastMs) > windowMs) {
             push(snapshot)
         }
-        lastTweakSnapshotMs = nowMs
+        lastChannelSnapshotMs[channel] = nowMs
     }
 
     fun resetTweakWindow() {
-        lastTweakSnapshotMs = 0L
+        lastChannelSnapshotMs.clear()
     }
 
     fun undo(currentSnapshot: EditSnapshot): EditSnapshot? {
         val previous = undoStack.removeLastOrNull() ?: return null
         redoStack.addLast(currentSnapshot)
-        lastTweakSnapshotMs = 0L
+        lastChannelSnapshotMs.clear()
         return previous
     }
 
     fun redo(currentSnapshot: EditSnapshot): EditSnapshot? {
         val next = redoStack.removeLastOrNull() ?: return null
         undoStack.addLast(currentSnapshot)
-        lastTweakSnapshotMs = 0L
+        lastChannelSnapshotMs.clear()
         return next
     }
 
     fun clear() {
         undoStack.clear()
         redoStack.clear()
-        lastTweakSnapshotMs = 0L
+        lastChannelSnapshotMs.clear()
     }
 
     companion object {

@@ -10,8 +10,8 @@
 | Fase | Slice | Dokumen Audit | Critical | High | Medium | Low | Total | Status Batch |
 | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **0** | `01` | [01-deps-gradle-toolchain.md](./01-deps-gradle-toolchain.md) | 0 | 2 | 2 | 2 | 6 | Batch 0 — Done (01-03/01-04 deferred) |
-| **0** | `02` | [02-deps-media-imaging.md](./02-deps-media-imaging.md) | 0 | 2 | 2 | 1 | 5 | Batch 0/2/5 — Pending |
-| **0** | `03` | [03-deps-runtime-storage-di.md](./03-deps-runtime-storage-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 0/4 — Pending |
+| **0** | `02` | [02-deps-media-imaging.md](./02-deps-media-imaging.md) | 0 | 2 | 2 | 1 | 5 | Batch 0/2/5 — Done |
+| **0** | `03` | [03-deps-runtime-storage-di.md](./03-deps-runtime-storage-di.md) | 0 | 2 | 3 | 1 | 6 | Batch 0/4 — Done |
 | **1** | `04`–`12` | `:domain` (`04-domain-model.md` .. `12-domain-usecase.md`) | 0 | 6 | 20 | 13 | 39 | Batch 1 — Done |
 | **2** | `13` | [13-data-di.md](./13-data-di.md) | 0 | 2 | 1 | 1 | 4 | Batch 2 — Done |
 | **2** | `14` | [14-data-local.md](./14-data-local.md) | 1 | 6 | 5 | 2 | 14 | Batch 2 — Done |
@@ -26,11 +26,11 @@
 | **4** | `23` | [23-app-ui-theme.md](./23-app-ui-theme.md) | 0 | 1 | 3 | 3 | 7 | Batch 4 — Done |
 | **4** | `24` | [24-app-ui-settings.md](./24-app-ui-settings.md) | 0 | 1 | 2 | 3 | 6 | Batch 4 — Done |
 | **4** | `25` | [25-app-ui-settings-components.md](./25-app-ui-settings-components.md) | 0 | 1 | 3 | 2 | 6 | Batch 4 — Done |
-| **4** | `26` | [26-app-ui-camera.md](./26-app-ui-camera.md) | 0 | 4 | 4 | 3 | 11 | Batch 5 — Pending |
-| **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Pending |
-| **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Pending |
-| **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Pending |
-| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **5 / 6 Batch** |
+| **4** | `26` | [26-app-ui-camera.md](./26-app-ui-camera.md) | 0 | 4 | 4 | 3 | 11 | Batch 5 — Done |
+| **4** | `27` | [27-app-ui-camera-components.md](./27-app-ui-camera-components.md) | 0 | 3 | 7 | 3 | 13 | Batch 5 — Done |
+| **4** | `28` | [28-app-ui-editor.md](./28-app-ui-editor.md) | 0 | 4 | 5 | 3 | 12 | Batch 5 — Done |
+| **4** | `29` | [29-app-ui-editor-components.md](./29-app-ui-editor-components.md) | 1 | 3 | 5 | 2 | 11 | Batch 5 — Done |
+| **Total** | **`01`–`29`** | **Seluruh Audit** | **2** | **56** | **104** | **62** | **224** | **6 / 6 Batch (All Done)** |
 
 ---
 
@@ -39,7 +39,7 @@
 ### Batch 0 — Build, Toolchain & Katalog Dependensi (`01`–`03`)
 - [x] **01-01** (`High`) — `app/build.gradle.kts`, `domain/build.gradle.kts`: aktifkan `allWarningsAsErrors.set(true)` & blok `lint` `:app`.
 - [x] **01-02** (`High`) — `app/proguard-rules.pro`: tambahkan `-assumenosideeffects` untuk menghapus `Timber.v/d/i` di release.
-- [ ] **02-01** (`High`) — `GalleryVideoPlayerController.kt`, `VideoTrimmer.kt`: perbaiki audio focus Media3 (`handleAudioFocus = true`) & kebersihan log `Uri`.
+- [x] **02-01** (`High`) — `GalleryVideoPlayerController.kt`, `VideoTrimmer.kt`: perbaiki audio focus Media3 (`handleAudioFocus = true`) & kebersihan log `Uri`.
 - [x] **02-02** (`High`) — `VideoTrimmer.kt`: dispatch `transformer.cancel()` ke `Main` looper (`DATA-01`).
 - [x] **03-01** (`High`) — `PermissionStateHelper.kt`: tambah `ReplaceFileCorruptionHandler` dan migrasikan store ke `:data`.
 - [x] **03-02** (`High`) — `DispatcherModule.kt`, `DataModule.kt`: ganti `CoroutineExceptionHandler` kosong dengan logging `Timber.e`.
@@ -90,21 +90,21 @@
 - [x] **25-01** (`High`) — `CustomPresetManagerSection.kt:190`: perbaiki cek `hasUserLut` (bukan `startsWith("luts/")`).
 
 ### Batch 5 — `:app` Camera & Editor UI, Coil 3 Video & Parity (`26`–`29`)
-- [ ] **29-01** (**`Critical`**) — `GekkaApplication`, `BottomThumbBar`, `GalleryPreviewCarousel`, `GalleryPreviewChrome`, `VideoTrimSheet`: pasang `coil-video:3.7.0` (`VideoFrameDecoder`) & migrasikan dari map `Bitmap` manual ke `Uri` `AsyncImage`.
+- [x] **29-01** (**`Critical`**) — `GekkaApplication`, `BottomThumbBar`, `GalleryPreviewCarousel`, `GalleryPreviewChrome`, `VideoTrimSheet`: pasang `coil-video:3.7.0` (`VideoFrameDecoder`) & migrasikan dari map `Bitmap` manual ke `Uri` `AsyncImage`.
 - [x] **26-01** (`High`) — `PermissionStateHelper.kt`: selesaikan migrasi ke `:data` + hapus `datastore-preferences` dari `:app`.
-- [ ] **26-02** (`High`) — `CameraVideoController.kt`: tangani exception pada `releaseOnCleared()`.
-- [ ] **26-03** (`High`) — `CameraVideoController.kt`, `CameraViewModel`: kunci race `startActiveRecordingAsync` vs stop.
-- [ ] **26-04** (`High`) — `CameraScreen.kt`: guard `ActivityNotFoundException` pada `photoPickerLauncher` & permission launcher.
-- [ ] **27-01** (`High`) — `CameraViewfinderViewport.kt:155-228`: gunakan `rememberUpdatedState` di `pointerInput(Unit)`.
-- [ ] **27-02** (`High`) — `CameraBottomDeck.kt:92-98`, `CameraScreen.kt:519`: gunakan `rememberUpdatedState` di `pointerInput(Unit)`.
-- [ ] **27-03** (`High`) — `CameraBottomDock.kt`, `CameraBottomDeck.kt`: migrasikan `BottomThumbBar` ke `Uri` Coil 3.
-- [ ] **28-01** (`High`) — `GalleryEditorViewModel.kt`: pecah God class 1.217 LOC menjadi komponen SRP `<= ~180 LOC`.
-- [ ] **28-02** (`High`) — `GalleryEditorViewModel.kt:1133-1207`: cegah `exportToGallery()` menahan seluruh `GalleryEditorUiState` + Bitmap di `@ApplicationScope`.
-- [ ] **28-03** (`High`) — `GalleryEditorViewModel.kt`: lacak & batalkan job loader aktif (`loadNewSourcePhoto`, `ensureThumbnailLoaded`, dll).
-- [ ] **28-04** (`High`) — `GalleryEditorViewModel.kt:939-1007`: integrasikan `GlEffect` `media3-effect:1.11.2` + progress & cancel pada trim video.
-- [ ] **29-02** (`High`) — `EditorPhotoCanvas.kt`: tambah guard `!bitmap.isRecycled` sebelum `.asImageBitmap()`.
-- [ ] **29-03** (`High`) — `GalleryVideoPreviewPage.kt`, `VideoTrimSheet.kt`: release `ExoPlayer` saat `ON_STOP` & `AndroidView.onRelease`.
-- [ ] **29-04** (`High`) — `EditorPhotoCanvas.kt`, `GalleryPreviewCarousel.kt`: pindahkan baca `splitXPx` dari komposisi ke draw/modifier phase.
+- [x] **26-02** (`High`) — `CameraVideoController.kt`: tangani exception pada `releaseOnCleared()`.
+- [x] **26-03** (`High`) — `CameraVideoController.kt`, `CameraViewModel`: kunci race `startActiveRecordingAsync` vs stop.
+- [x] **26-04** (`High`) — `CameraScreen.kt`: guard `ActivityNotFoundException` pada `photoPickerLauncher` & permission launcher.
+- [x] **27-01** (`High`) — `CameraViewfinderViewport.kt:155-228`: gunakan `rememberUpdatedState` di `pointerInput(Unit)`.
+- [x] **27-02** (`High`) — `CameraBottomDeck.kt:92-98`, `CameraScreen.kt:519`: gunakan `rememberUpdatedState` di `pointerInput(Unit)`.
+- [x] **27-03** (`High`) — `CameraBottomDock.kt`, `CameraBottomDeck.kt`: migrasikan `BottomThumbBar` ke `Uri` Coil 3.
+- [x] **28-01** (`High`) — `GalleryEditorViewModel.kt`: pecah God class 1.217 LOC menjadi komponen SRP `<= ~180 LOC`.
+- [x] **28-02** (`High`) — `GalleryEditorViewModel.kt:1133-1207`: cegah `exportToGallery()` menahan seluruh `GalleryEditorUiState` + Bitmap di `@ApplicationScope`.
+- [x] **28-03** (`High`) — `GalleryEditorViewModel.kt`: lacak & batalkan job loader aktif (`loadNewSourcePhoto`, `ensureThumbnailLoaded`, dll).
+- [x] **28-04** (`High`) — `GalleryEditorViewModel.kt:939-1007`: integrasikan `GlEffect` `media3-effect:1.11.2` + progress & cancel pada trim video.
+- [x] **29-02** (`High`) — `EditorPhotoCanvas.kt`: tambah guard `!bitmap.isRecycled` sebelum `.asImageBitmap()`.
+- [x] **29-03** (`High`) — `GalleryVideoPreviewPage.kt`, `VideoTrimSheet.kt`: release `ExoPlayer` saat `ON_STOP` & `AndroidView.onRelease`.
+- [x] **29-04** (`High`) — `EditorPhotoCanvas.kt`, `GalleryPreviewCarousel.kt`: pindahkan baca `splitXPx` dari komposisi ke draw/modifier phase.
 
 ---
 

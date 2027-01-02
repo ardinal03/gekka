@@ -172,7 +172,7 @@ private fun EditorBottomTabItem(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(17.dp)
             )

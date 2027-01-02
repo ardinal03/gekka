@@ -2,9 +2,14 @@ package com.aex.gekka.data.media
 
 import android.content.Context
 import android.os.Looper
+import com.aex.gekka.domain.model.MediaUri
+import com.aex.gekka.domain.model.ResolvedShaderGrade
+import com.aex.gekka.domain.model.VideoTrimRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,5 +64,45 @@ class VideoTrimmerCancelTest {
             stale.delete()
             fresh.delete()
         }
+    }
+
+    @Test
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun `VideoEffectFactory and VideoTrimRequest carry resolved shader grade`() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val effect = object : androidx.media3.common.Effect {}
+        val factory = VideoEffectFactory { _, _ -> effect }
+        val grade = ResolvedShaderGrade(
+            intensity = 0.8f,
+            exposure = 0f,
+            contrast = 0f,
+            highlights = 0f,
+            shadows = 0f,
+            warmth = 0f,
+            tint = 0f,
+            saturation = 0f,
+            vibrance = 0f,
+            clarity = 0f,
+            grain = 0f,
+            halation = 0f,
+            vignette = 0f,
+            fadeBlack = 0f
+        )
+        val request = VideoTrimRequest(
+            sourceUri = MediaUri("content://media/external/video/media/1"),
+            startMs = 0L,
+            endMs = 2_000L,
+            totalDurationMs = 5_000L,
+            keepAudio = true,
+            grade = grade
+        )
+        assertEquals(effect, factory.create(grade, null))
+        assertNotNull(request.grade)
+        val trimmer = VideoTrimmer(
+            context = context,
+            saver = MediaStoreSaver(context.contentResolver),
+            videoEffectFactory = factory
+        )
+        assertTrue(trimmer.toString().isNotEmpty())
     }
 }

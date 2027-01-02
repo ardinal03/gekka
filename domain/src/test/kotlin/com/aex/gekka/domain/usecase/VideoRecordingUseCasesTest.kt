@@ -84,7 +84,10 @@ class VideoRecordingUseCasesTest {
             return MediaUri("content://media/external/images/media/88")
         }
 
-        override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri {
+        override suspend fun trimVideoToGallery(
+            request: VideoTrimRequest,
+            onProgress: (Float) -> Unit
+        ): MediaUri {
             lastTrimRequest = request
             return MediaUri("content://media/external/video/media/99")
         }

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -85,14 +87,16 @@ internal fun CameraBottomDeck(
     onSelectMode: (CaptureMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val latestIsAnyOverlayOpen by androidx.compose.runtime.rememberUpdatedState(isAnyOverlayOpen)
+    val latestOnDismissAllOverlays by androidx.compose.runtime.rememberUpdatedState(onDismissAllOverlays)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(dynamicBottomVeil)
             .pointerInput(Unit) {
                 detectTapGestures {
-                    if (isAnyOverlayOpen) {
-                        onDismissAllOverlays()
+                    if (latestIsAnyOverlayOpen) {
+                        latestOnDismissAllOverlays()
                     }
                 }
             }
@@ -198,6 +202,7 @@ internal fun CameraBottomDeck(
             isFlippingCameraWhilePaused = video.isFlippingCameraWhilePaused,
             isTakingVideoSnapshot = video.isTakingVideoSnapshot,
             hasFrontCamera = optics.hasFrontCamera,
+            lastSavedUri = capture.lastSavedUri,
             lastPhotoThumbnail = capture.lastPhotoThumbnail,
             pendingDevelopCount = capture.pendingDevelopCount,
             organicBurstProgress = capture.organicBurstProgress,

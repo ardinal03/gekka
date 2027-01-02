@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -66,6 +67,7 @@ import com.aex.gekka.domain.model.LensType
 import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaHudFontFamily
 import com.aex.gekka.ui.theme.rememberGekkaHaptics
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -83,7 +85,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 @Composable
 fun AdaptiveLensPills(
-    lenses: List<LensType>,
+    lenses: ImmutableList<LensType>,
     activeLens: LensType,
     currentZoomRatio: Float,
     minZoomRatio: Float,
@@ -103,6 +105,7 @@ fun AdaptiveLensPills(
     val rowHeight = 48.dp
     val railHeight = (rowHeight * orderedLenses.size.coerceAtLeast(1)).coerceAtLeast(220.dp)
     val latestZoom by rememberUpdatedState(currentZoomRatio)
+    val latestOnZoomRatioChange by rememberUpdatedState(onZoomRatioChange)
     val safeMin = minZoomRatio.coerceAtLeast(0.5f)
     val safeMax = maxZoomRatio.coerceAtLeast(safeMin + 0.1f)
     val logMin = ln(safeMin.toDouble()).toFloat()
@@ -161,7 +164,7 @@ fun AdaptiveLensPills(
                                 gekkaHaptics.dialTick()
                             }
                             rulerActivitySeq++
-                            onZoomRatioChange(nextZoom)
+                            latestOnZoomRatioChange(nextZoom)
                         }
                     }
                 }
@@ -364,61 +367,68 @@ private fun VerticalPrecisionZoomRuler(
                 .fillMaxHeight()
                 .width(42.dp)
                 .padding(vertical = 18.dp, horizontal = 8.dp)
+                .drawWithCache {
+                    val tickCount = 32
+                    val rightX = size.width
+                    val stepY = size.height / tickCount
+                    val shadowOffset = 1.dp.toPx()
+                    val shadowColor = Color.Black.copy(alpha = 0.62f)
+                    val majorColor = GekkaColors.TextPrimary.copy(alpha = 0.88f)
+                    val minorColor = GekkaColors.TextPrimary.copy(alpha = 0.52f)
+                    val majorLen = 14.dp.toPx()
+                    val minorLen = 7.dp.toPx()
+                    val majorStroke = 1.6.dp.toPx()
+                    val minorStroke = 1.1.dp.toPx()
+                    val shadowPad = 1.dp.toPx()
+                    val stopX = 3.dp.toPx()
+                    val stopShadowR = 3.dp.toPx()
+                    val stopR = 2.1.dp.toPx()
+                    val stopYs = lenses.map { lens ->
+                        val stopFrac = ((ln(lens.nominalZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
+                            .coerceIn(0f, 1f)
+                        size.height * (1f - stopFrac)
+                    }
+                    onDrawBehind {
+                        for (i in 0..tickCount) {
+                            val y = i * stepY
+                            val isMajor = i % 4 == 0
+                            val tickLen = if (isMajor) majorLen else minorLen
+                            val strokePx = if (isMajor) majorStroke else minorStroke
+                            drawLine(
+                                color = shadowColor,
+                                start = Offset(rightX - tickLen, y + shadowOffset),
+                                end = Offset(rightX, y + shadowOffset),
+                                strokeWidth = strokePx + shadowPad,
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = if (isMajor) majorColor else minorColor,
+                                start = Offset(rightX - tickLen, y),
+                                end = Offset(rightX, y),
+                                strokeWidth = strokePx,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        stopYs.forEach { stopY ->
+                            drawCircle(
+                                color = shadowColor,
+                                radius = stopShadowR,
+                                center = Offset(stopX, stopY + shadowOffset * 0.5f)
+                            )
+                            drawCircle(
+                                color = GekkaColors.AccentAmber,
+                                radius = stopR,
+                                center = Offset(stopX, stopY)
+                            )
+                        }
+                    }
+                }
         ) {
-            val tickCount = 32
             val rightX = size.width
-            val stepY = size.height / tickCount
             val shadowOffset = 1.dp.toPx()
-            val shadowColor = Color.Black.copy(alpha = 0.62f)
-
-            for (i in 0..tickCount) {
-                val y = i * stepY
-                val isMajor = i % 4 == 0
-                val tickLen = if (isMajor) 14.dp.toPx() else 7.dp.toPx()
-                val strokePx = if (isMajor) 1.6.dp.toPx() else 1.1.dp.toPx()
-
-                // Dark shadow pass for daylight contrast over white walls/sky
-                drawLine(
-                    color = shadowColor,
-                    start = Offset(rightX - tickLen, y + shadowOffset),
-                    end = Offset(rightX, y + shadowOffset),
-                    strokeWidth = strokePx + 1.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = if (isMajor) {
-                        GekkaColors.TextPrimary.copy(alpha = 0.88f)
-                    } else {
-                        GekkaColors.TextPrimary.copy(alpha = 0.52f)
-                    },
-                    start = Offset(rightX - tickLen, y),
-                    end = Offset(rightX, y),
-                    strokeWidth = strokePx,
-                    cap = StrokeCap.Round
-                )
-            }
-
-            // Optical stop markers with crisp shadow ring
-            lenses.forEach { lens ->
-                val stopFrac = ((ln(lens.nominalZoom.coerceIn(safeMin, safeMax).toDouble()).toFloat() - logMin) / logSpan)
-                    .coerceIn(0f, 1f)
-                val stopY = size.height * (1f - stopFrac)
-                drawCircle(
-                    color = shadowColor,
-                    radius = 3.dp.toPx(),
-                    center = Offset(3.dp.toPx(), stopY + shadowOffset * 0.5f)
-                )
-                drawCircle(
-                    color = GekkaColors.AccentAmber,
-                    radius = 2.1.dp.toPx(),
-                    center = Offset(3.dp.toPx(), stopY)
-                )
-            }
-
-            // Active Warm Amber horizontal needle with crisp dark drop shadow
             val needleY = size.height * (1f - smoothFraction)
             drawLine(
-                color = Color.Black.copy(alpha = 0.75f),
+                color = RULER_NEEDLE_SHADOW,
                 start = Offset(0f, needleY + shadowOffset),
                 end = Offset(rightX, needleY + shadowOffset),
                 strokeWidth = 3.5.dp.toPx(),
@@ -434,3 +444,5 @@ private fun VerticalPrecisionZoomRuler(
         }
     }
 }
+
+private val RULER_NEEDLE_SHADOW = Color.Black.copy(alpha = 0.75f)

@@ -93,6 +93,8 @@ internal class EditorPreviewRenderer(
 
                 if (uiState.value.originalBitmap === original && uiState.value.hasAppliedEdit) {
                     uiState.update { it.copy(gradedBitmap = nextGraded) }
+                } else if (nextGraded !== original && !nextGraded.isRecycled) {
+                    nextGraded.recycle()
                 }
             }
         }

@@ -413,9 +413,14 @@ class FakeMediaRepository(
         return saved
     }
 
-    override suspend fun trimVideoToGallery(request: VideoTrimRequest): MediaUri? {
+    override suspend fun trimVideoToGallery(
+        request: VideoTrimRequest,
+        onProgress: (Float) -> Unit
+    ): MediaUri? {
         lastTrimRequest = request
+        onProgress(0.5f)
         val saved = nextTrimmedVideoUri ?: return null
+        onProgress(1f)
         galleryPhotos.add(
             0,
             GalleryPhotoItem(

@@ -220,7 +220,7 @@ private fun EditorTopTextAction(
 
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = GekkaDimens.MinTouchTarget)
+            .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

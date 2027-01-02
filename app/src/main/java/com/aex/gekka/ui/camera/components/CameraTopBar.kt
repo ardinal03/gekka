@@ -48,7 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -420,7 +421,7 @@ private fun TopTimerAction(
     ) {
         ShadowedTopIcon(
             icon = if (active) GekkaIcons.Timer else GekkaIcons.TimerOff,
-            contentDescription = stringResource(R.string.cd_timer_state, label),
+            contentDescription = if (active) null else stringResource(R.string.cd_timer_state, label),
             tint = tint,
             iconSize = 21.dp
         )
@@ -666,7 +667,8 @@ private fun InlineTopOption(
                 scaleX = scale
                 scaleY = scale
             }
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interaction,
                 indication = null,
                 role = Role.RadioButton,
@@ -814,26 +816,28 @@ fun FeedbackBanner(text: String) {
             ),
             color = GekkaColors.AccentAmber,
             modifier = Modifier
-                .drawBehind {
+                .drawWithCache {
                     val rx = (size.width / 2f).coerceAtLeast(1f)
                     val ry = (size.height / 2f).coerceAtLeast(1f)
-                    scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color.Black.copy(alpha = 0.34f),
-                                    0.60f to Color.Black.copy(alpha = 0.14f),
-                                    1.0f to Color.Transparent
-                                ),
-                                center = center,
-                                radius = rx
-                            ),
-                            radius = rx,
-                            center = center
-                        )
+                    val c = Offset(rx, ry)
+                    val brush = Brush.radialGradient(
+                        colorStops = TOP_BAR_BANNER_SCRIM_STOPS,
+                        center = c,
+                        radius = rx
+                    )
+                    onDrawBehind {
+                        scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+                            drawCircle(brush = brush, radius = rx, center = center)
+                        }
                     }
                 }
                 .padding(horizontal = 12.dp, vertical = 3.dp)
         )
     }
 }
+
+private val TOP_BAR_BANNER_SCRIM_STOPS = arrayOf(
+    0.0f to Color.Black.copy(alpha = 0.34f),
+    0.60f to Color.Black.copy(alpha = 0.14f),
+    1.0f to Color.Transparent
+)

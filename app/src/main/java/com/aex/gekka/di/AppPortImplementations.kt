@@ -217,14 +217,7 @@ class AndroidGalleryPreviewFacade @Inject constructor(
     override suspend fun renderEditorPresetThumbnails(
         fullBitmap: Bitmap,
         presets: List<CameraPreset>
-    ): Map<String, Bitmap> {
-        val seed = presetThumbnailRenderer.createSquareSeed(fullBitmap) ?: return emptyMap()
-        return try {
-            presetThumbnailRenderer.renderThumbnails(seed, presets)
-        } finally {
-            if (!seed.isRecycled) seed.recycle()
-        }
-    }
+    ): Map<String, Bitmap> = presetThumbnailRenderer.renderEditorThumbnailsFromSource(fullBitmap, presets)
 
     override suspend fun loadVideoTimelineStrip(uri: MediaUri, durationMs: Long): List<Bitmap> =
         videoTrimmer.extractTimelineStrip(uri.value.toUri(), durationMs)

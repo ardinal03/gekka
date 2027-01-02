@@ -514,12 +514,11 @@ private fun HorizonLevelIndicator(
         val indexOuter = 88.dp.toPx()
         val armStroke = armStrokeDp.toPx()
         val indexStroke = 1.0.dp.toPx()
-        val shadowColor = Color.Black.copy(alpha = 0.36f)
         val shadowPad = 1.1.dp.toPx()
 
         fun drawOpticalSegment(start: Offset, end: Offset, color: Color, strokeWidth: Float) {
             drawLine(
-                color = shadowColor,
+                color = HORIZON_SHADOW_COLOR,
                 start = start,
                 end = end,
                 strokeWidth = strokeWidth + shadowPad,
@@ -812,7 +811,7 @@ private fun VerticalEvSliderColumn(
                         IntOffset(0, (centerY - sunSize.toPx() / 2f).roundToInt())
                     }
                     .size(sunSize)
-                    .rotate(sunRotation)
+                    .graphicsLayer { rotationZ = sunRotation }
             )
         }
 
@@ -837,3 +836,5 @@ private fun VerticalEvSliderColumn(
         }
     }
 }
+
+private val HORIZON_SHADOW_COLOR = Color.Black.copy(alpha = 0.36f)

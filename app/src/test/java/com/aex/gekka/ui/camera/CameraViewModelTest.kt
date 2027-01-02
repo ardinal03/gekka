@@ -750,4 +750,24 @@ class CameraViewModelTest {
                 fixture.close()
             }
         }
+
+    @Test
+    fun `selectLens is ignored while recording active video`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fixture = Fixture()
+            try {
+                fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
+                fixture.viewModel.toggleVideoRecording(hasAudioPermission = true)
+                runCurrent()
+                assertTrue(fixture.viewModel.uiState.value.isRecordingVideo)
+
+                fixture.viewModel.selectLens(LensType.ULTRAWIDE)
+                assertEquals(LensType.WIDE, fixture.viewModel.uiState.value.activeLens)
+
+                fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
+                runCurrent()
+            } finally {
+                fixture.close()
+            }
+        }
 }

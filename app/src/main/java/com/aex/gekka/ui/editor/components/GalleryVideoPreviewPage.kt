@@ -52,6 +52,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.video.videoFrameMillis
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -147,6 +155,8 @@ fun GalleryVideoPreviewPage(
     }
 
     val latestCanHostVideo by rememberUpdatedState(canHostVideo)
+    var isScrubbing by remember(item.uri.value) { mutableStateOf(false) }
+    var videoLoadFailed by remember(item.uri.value) { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, item.uri.value) {
         val observer = LifecycleEventObserver { _, event ->
@@ -154,6 +164,17 @@ fun GalleryVideoPreviewPage(
                 Lifecycle.Event.ON_PAUSE -> if (surfaceMounted) {
                     playerHolder.pause()
                     isPlaying = false
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    playerHolder.release()
+                    surfaceMounted = false
+                    firstFrameReady = false
+                    isPlaying = false
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (latestCanHostVideo && !surfaceMounted && !videoLoadFailed) {
+                        surfaceMounted = true
+                    }
                 }
                 Lifecycle.Event.ON_RESUME -> if (surfaceMounted && !latestUserPaused && latestCanHostVideo) {
                     playerHolder.resume(muted = latestMuted)
@@ -169,8 +190,6 @@ fun GalleryVideoPreviewPage(
         }
     }
 
-    var isScrubbing by remember(item.uri.value) { mutableStateOf(false) }
-    var videoLoadFailed by remember(item.uri.value) { mutableStateOf(false) }
     LaunchedEffect(surfaceMounted, isPlaying, isScrubbing) {
         while (surfaceMounted && isPlaying && !isScrubbing) {
             val pos = playerHolder.currentPositionOrNull()
@@ -219,7 +238,10 @@ fun GalleryVideoPreviewPage(
                                     onPreparedDuration = { dur -> if (dur > 0) durationMs = dur },
                                     onFirstFrameRendered = { firstFrameReady = true },
                                     onPlaybackStarted = { isPlaying = true },
-                                    onFocusPaused = { isPlaying = false },
+                                    onFocusPaused = {
+                                        userPaused = true
+                                        isPlaying = false
+                                    },
                                     onError = {
                                         isPlaying = false
                                         surfaceMounted = false
@@ -246,6 +268,9 @@ fun GalleryVideoPreviewPage(
                         }
                     }
                 },
+                onRelease = {
+                    playerHolder.release()
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -253,6 +278,8 @@ fun GalleryVideoPreviewPage(
         // Poster frame remains layered above TextureView until first decoded frame renders,
         // and snaps to 100% opaque on the EXACT same composition frame on swipe/dismiss (0ms black gap).
         val effectivePosterAlpha = if (shouldRevealVideo) posterAlphaAnim.value else 1f
+        val validPoster = posterBitmap?.takeUnless { it.isRecycled }
+        val posterContext = LocalContext.current
         if (videoLoadFailed) {
             Text(
                 text = stringResource(R.string.video_playback_failed),
@@ -260,8 +287,8 @@ fun GalleryVideoPreviewPage(
                 color = GekkaColors.TextSecondary
             )
         } else if (effectivePosterAlpha > 0.01f) {
-            if (posterBitmap != null && !posterBitmap.isRecycled) {
-                val imageBitmap = remember(posterBitmap) { posterBitmap.asImageBitmap() }
+            if (validPoster != null) {
+                val imageBitmap = remember(validPoster) { validPoster.asImageBitmap() }
                 Image(
                     bitmap = imageBitmap,
                     contentDescription = item.displayName,
@@ -270,11 +297,21 @@ fun GalleryVideoPreviewPage(
                         .fillMaxSize()
                         .graphicsLayer { alpha = effectivePosterAlpha }
                 )
-            } else if (!surfaceMounted) {
-                CircularProgressIndicator(
-                    color = GekkaColors.AccentAmber,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(28.dp)
+            } else {
+                val posterRequest = remember(item.uri.value, posterContext) {
+                    ImageRequest.Builder(posterContext)
+                        .data(item.uri.value.toUri())
+                        .videoFrameMillis(0L)
+                        .crossfade(false)
+                        .build()
+                }
+                AsyncImage(
+                    model = posterRequest,
+                    contentDescription = item.displayName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = effectivePosterAlpha }
                 )
             }
         }
@@ -295,7 +332,16 @@ fun GalleryVideoPreviewPage(
                 isGrabbingFrame = isGrabbingFrame,
                 positionMs = positionMs,
                 durationMs = durationMs,
-                onScrubbingChanged = { isScrubbing = it },
+                onScrubbingChanged = { scrubbing ->
+                    isScrubbing = scrubbing
+                    playerHolder.setScrubbingMode(scrubbing)
+                    if (scrubbing && isPlaying) {
+                        playerHolder.pause()
+                    } else if (!scrubbing && !userPaused) {
+                        playerHolder.resume(muted = isMuted)
+                        isPlaying = true
+                    }
+                },
                 onTogglePlayPause = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     if (!surfaceMounted) {
@@ -501,6 +547,9 @@ private fun OneUiVideoScrubber(
 
     Canvas(
         modifier = modifier
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+            }
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     if (size.width > 0) latestOnScrub((pos.x / size.width.toFloat()).coerceIn(0f, 1f))

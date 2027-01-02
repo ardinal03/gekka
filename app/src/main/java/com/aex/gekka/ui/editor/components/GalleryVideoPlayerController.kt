@@ -4,9 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
@@ -30,8 +27,6 @@ import timber.log.Timber
 internal class GalleryVideoPlayerController {
     private var exoPlayer: ExoPlayer? = null
     private var videoSurface: Surface? = null
-    private var audioManager: AudioManager? = null
-    private var audioFocusRequest: AudioFocusRequest? = null
     private var onFocusLostPause: (() -> Unit)? = null
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
@@ -39,15 +34,6 @@ internal class GalleryVideoPlayerController {
     private var desiredMuted: Boolean = true
     private var desiredPaused: Boolean = false
     private var pendingSeekMs: Int? = null
-
-    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        if (focusChange == AudioManager.AUDIOFOCUS_LOSS ||
-            focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-        ) {
-            pause()
-            onFocusLostPause?.invoke()
-        }
-    }
 
     @OptIn(UnstableApi::class)
     fun startOnSurface(
@@ -68,7 +54,6 @@ internal class GalleryVideoPlayerController {
         onError: () -> Unit
     ) {
         release()
-        audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         onFocusLostPause = onFocusPaused
         desiredMuted = muted
         desiredPaused = startPaused
@@ -84,7 +69,7 @@ internal class GalleryVideoPlayerController {
         val player = ExoPlayer.Builder(context.applicationContext)
             .setHandleAudioBecomingNoisy(true)
             .setSeekParameters(SeekParameters.EXACT)
-            .setAudioAttributes(playerAudioAttrs, /* handleAudioFocus = */ false)
+            .setAudioAttributes(playerAudioAttrs, /* handleAudioFocus = */ true)
             .build()
         exoPlayer = player
 
@@ -112,6 +97,14 @@ internal class GalleryVideoPlayerController {
                     }
                 }
 
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    if (exoPlayer !== player) return
+                    if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                        desiredPaused = true
+                        onFocusLostPause?.invoke()
+                    }
+                }
+
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (exoPlayer !== player) return
                     if (playbackState == Player.STATE_READY && !isPrepared) {
@@ -119,7 +112,6 @@ internal class GalleryVideoPlayerController {
                         val liveMuted = desiredMuted
                         val livePaused = desiredPaused
                         player.volume = if (liveMuted) 0f else 1f
-                        if (!liveMuted && !livePaused) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
 
                         val rawDur = player.duration
                         val safeDur = if (rawDur != C.TIME_UNSET && rawDur > 0L) rawDur.toInt() else 0
@@ -139,7 +131,7 @@ internal class GalleryVideoPlayerController {
 
                 override fun onPlayerError(error: PlaybackException) {
                     if (exoPlayer !== player) return
-                    Timber.w(error, "ExoPlayer playback error for %s", uri)
+                    Timber.w(error, "ExoPlayer playback error")
                     release()
                     onError()
                 }
@@ -147,7 +139,7 @@ internal class GalleryVideoPlayerController {
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
         }.onFailure { err ->
-            Timber.w(err, "Failed to initialize ExoPlayer for %s", uri)
+            Timber.w(err, "Failed to initialize ExoPlayer")
             release()
             onError()
         }
@@ -193,7 +185,6 @@ internal class GalleryVideoPlayerController {
                 player.pause()
             }
         }
-        abandonPlaybackAudioFocus()
     }
 
     fun resume(muted: Boolean = true) {
@@ -203,10 +194,18 @@ internal class GalleryVideoPlayerController {
             val player = exoPlayer
             if (player != null && isPrepared) {
                 player.volume = if (muted) 0f else 1f
-                if (!muted) requestPlaybackAudioFocus() else abandonPlaybackAudioFocus()
                 player.playWhenReady = true
                 player.play()
             }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    fun setScrubbingMode(scrubbing: Boolean) {
+        runSafely {
+            exoPlayer?.setSeekParameters(
+                if (scrubbing) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT
+            )
         }
     }
 
@@ -223,11 +222,6 @@ internal class GalleryVideoPlayerController {
     fun setMuted(muted: Boolean) {
         desiredMuted = muted
         runSafely {
-            if (!muted && !desiredPaused) {
-                requestPlaybackAudioFocus()
-            } else {
-                abandonPlaybackAudioFocus()
-            }
             exoPlayer?.volume = if (muted) 0f else 1f
         }
     }
@@ -243,7 +237,6 @@ internal class GalleryVideoPlayerController {
 
     fun release() {
         isPrepared = false
-        abandonPlaybackAudioFocus()
         onFocusLostPause = null
         val player = exoPlayer
         exoPlayer = null
@@ -254,28 +247,6 @@ internal class GalleryVideoPlayerController {
         }
         videoSurface?.release()
         videoSurface = null
-    }
-
-    private fun requestPlaybackAudioFocus() {
-        val am = audioManager ?: return
-        if (audioFocusRequest != null) return
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .build()
-            )
-            .setOnAudioFocusChangeListener(audioFocusListener)
-            .build()
-        runSafely { am.requestAudioFocus(req) }
-        audioFocusRequest = req
-    }
-
-    private fun abandonPlaybackAudioFocus() {
-        val req = audioFocusRequest ?: return
-        audioFocusRequest = null
-        runSafely { audioManager?.abandonAudioFocusRequest(req) }
     }
 
     private inline fun runSafely(block: () -> Unit) {

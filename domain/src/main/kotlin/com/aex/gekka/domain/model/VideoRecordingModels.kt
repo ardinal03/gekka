@@ -1,5 +1,7 @@
 package com.aex.gekka.domain.model
 
+import com.aex.gekka.domain.preset.CubeLutData
+
 data class VideoRecordingConfig(
     val width: Int,
     val height: Int,
@@ -19,7 +21,9 @@ data class VideoTrimRequest(
     val startMs: Long,
     val endMs: Long,
     val totalDurationMs: Long,
-    val keepAudio: Boolean = true
+    val keepAudio: Boolean = true,
+    val grade: ResolvedShaderGrade? = null,
+    val lutData: CubeLutData? = null
 ) {
     init {
         require(startMs >= 0L) { "VideoTrimRequest startMs must be >= 0, was $startMs" }

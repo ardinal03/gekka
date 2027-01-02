@@ -1,6 +1,9 @@
 package com.aex.gekka.di
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import com.aex.gekka.data.media.BitmapGrader
+import com.aex.gekka.data.media.VideoEffectFactory
 import com.aex.gekka.domain.camera.BackgroundDevelopQueue
 import com.aex.gekka.domain.di.ApplicationScope
 import com.aex.gekka.domain.di.DefaultDispatcher
@@ -9,6 +12,7 @@ import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.model.VideoRecordingState
 import com.aex.gekka.domain.repository.CameraGateway
 import com.aex.gekka.domain.repository.VideoRecorderGateway
+import com.aex.gekka.engine.shader.GekkaMedia3GlEffect
 import com.aex.gekka.engine.shader.OffscreenBitmapProcessor
 import dagger.Binds
 import dagger.Module
@@ -53,6 +57,12 @@ object AppModule {
     @Singleton
     fun provideBitmapGrader(processor: OffscreenBitmapProcessor): BitmapGrader =
         BitmapGrader(processor::render)
+
+    @Provides
+    @Singleton
+    @OptIn(UnstableApi::class)
+    fun provideVideoEffectFactory(): VideoEffectFactory =
+        VideoEffectFactory { grade, lutData -> GekkaMedia3GlEffect.createEffect(grade, lutData) }
 
     @Provides
     @Singleton
