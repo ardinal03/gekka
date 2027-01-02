@@ -60,7 +60,7 @@ class GekkaApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
             if (::transitionCache.isInitialized) {
                 transitionCache.evictTransientBitmaps()
             }

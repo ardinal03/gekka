@@ -308,7 +308,7 @@ fun ViewfinderHudOverlays(
             contentAlignment = Alignment.TopCenter
         ) {
             presetSwipeBannerName?.let { name ->
-                val (swipeTitle, swipeSub) = GekkaStringMapper.splitTagline(presetSwipeTagline)
+                val [swipeTitle, swipeSub] = GekkaStringMapper.splitTagline(presetSwipeTagline)
                 val swipeDesc = swipeSub.ifEmpty { swipeTitle }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(

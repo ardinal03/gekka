@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -171,7 +172,7 @@ fun VideoTrimSheet(
                     playheadMs = latestStartMs
                 }
             }
-            delay(50L)
+            delay(50.milliseconds)
         }
     }
 
@@ -232,7 +233,7 @@ fun VideoTrimSheet(
                     }
                 }
             } else {
-                val canSave = hasChanges && !isSaving && !videoLoadError
+                val canSave = hasChanges && !videoLoadError
                 Box(
                     modifier = Modifier
                         .defaultMinSize(minWidth = GekkaDimens.MinTouchTarget, minHeight = GekkaDimens.MinTouchTarget)

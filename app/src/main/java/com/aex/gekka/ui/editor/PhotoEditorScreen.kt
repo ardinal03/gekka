@@ -53,6 +53,7 @@ import com.aex.gekka.ui.theme.GekkaColors
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import com.aex.gekka.ui.theme.gekkaBottomBarInsets
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /**
@@ -110,7 +111,7 @@ fun PhotoEditorScreen(
 
     LaunchedEffect(state.feedback, state.feedbackId) {
         if (state.feedback != null) {
-            delay(2_200L)
+            delay(2_200.milliseconds)
             viewModel.clearFeedback()
         }
     }

@@ -171,9 +171,6 @@ data class CameraUiState(
     val isAeAfLocked: Boolean get() = optics.isAeAfLocked
     val proModeEnabled: Boolean get() = optics.proModeEnabled
     val proOverrides: ProOverrides get() = optics.proOverrides
-    val isoRange: IntRange get() = optics.isoRange
-    val shutterRangeNanos: LongRange get() = optics.shutterRangeNanos
-    val maxFocusDiopters: Float get() = optics.maxFocusDiopters
 
     val captureMode: CaptureMode get() = capture.captureMode
     val flashMode: FlashMode get() = capture.flashMode
@@ -182,7 +179,6 @@ data class CameraUiState(
     val signatureFrame: SignatureFrameConfig get() = capture.signatureFrame
     val activeSceneBoost: PhotoSceneBoost get() = capture.activeSceneBoost
     val availableSceneBoosts: ImmutableList<PhotoSceneBoost> get() = capture.availableSceneBoosts
-    val organicBurstProgress: Float? get() = capture.organicBurstProgress
     val isSelfieScreenFlashActive: Boolean get() = capture.isSelfieScreenFlashActive
     val isCapturing: Boolean get() = capture.isCapturing
     val pendingDevelopCount: Int get() = capture.pendingDevelopCount
@@ -208,7 +204,6 @@ data class CameraUiState(
     val keepOriginalPhoto: Boolean get() = overlay.keepOriginalPhoto
     val saveOrganicDng: Boolean get() = overlay.saveOrganicDng
     val activeHint: SmartHint? get() = overlay.activeHint
-    val showStandardModeBanner: Boolean get() = overlay.showStandardModeBanner
     val showSwipeWhisper: Boolean get() = overlay.showSwipeWhisper
     val isQuickTrayOpen: Boolean get() = overlay.isQuickTrayOpen
     val isLookDrawerOpen: Boolean get() = overlay.isLookDrawerOpen

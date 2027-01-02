@@ -107,7 +107,7 @@ class PresetCatalogDiskStoreTest {
             1 1 1
         """.trimIndent()
 
-        val (parsed, fileName) = store.storeValidatedCubeLut(cube.byteInputStream())
+        val [parsed, fileName] = store.storeValidatedCubeLut(cube.byteInputStream())
         assertEquals("Streamed", parsed.title)
         val reloaded = store.loadCubeLut(fileName)
         assertNotNull(reloaded)

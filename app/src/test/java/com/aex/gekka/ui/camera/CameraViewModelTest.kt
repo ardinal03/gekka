@@ -52,7 +52,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -88,7 +87,6 @@ class CameraViewModelTest {
             onSaveOrganicDng = saveOrganicDngBytes
         }
         val thermalSource = FakeThermalStateSource()
-        val thermalFlow = thermalSource.mutableThermalLevel
         val audioFeedback = FakeCameraAudioFeedback(mandatory = initialMandatorySound)
         val elapsedClock = FakeElapsedClock(10_000L)
         val previewFacade = FakeGalleryPreviewFacade(lutLoader = loadLut)
@@ -594,7 +592,7 @@ class CameraViewModelTest {
             try {
                 runCurrent()
                 fixture.viewModel.setCaptureMode(CaptureMode.VIDEO)
-                fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.THREE_SEC)
+                fixture.viewModel.setTimerOption(TimerOption.THREE_SEC)
                 fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
                 runCurrent()
                 assertTrue(fixture.viewModel.uiState.value.countdownSeconds > 0)
@@ -606,7 +604,7 @@ class CameraViewModelTest {
                 assertEquals(0, fixture.videoGateway.stopCalls)
 
                 // Start immediately with timer OFF, pause, then flip Back -> Front while paused
-                fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.OFF)
+                fixture.viewModel.setTimerOption(TimerOption.OFF)
                 fixture.viewModel.toggleVideoRecording(hasAudioPermission = false)
                 runCurrent()
                 assertTrue(fixture.viewModel.uiState.value.isRecordingVideo)
@@ -664,13 +662,13 @@ class CameraViewModelTest {
                 }
             )
             try {
-                fixture.viewModel.setTimerOption(com.aex.gekka.domain.model.TimerOption.OFF)
+                fixture.viewModel.setTimerOption(TimerOption.OFF)
                 runCurrent()
                 assertTrue(
-                    com.aex.gekka.domain.model.PhotoSceneBoost.ORGANIC in
+                    PhotoSceneBoost.ORGANIC in
                         fixture.viewModel.uiState.value.availableSceneBoosts
                 )
-                fixture.viewModel.setSceneBoost(com.aex.gekka.domain.model.PhotoSceneBoost.ORGANIC)
+                fixture.viewModel.setSceneBoost(PhotoSceneBoost.ORGANIC)
                 assertTrue(fixture.cameraGateway.organicRawModeActive)
 
                 // 1. Dark scene (ISO 1600 -> 5 frames), organic returns JPEG + DNG

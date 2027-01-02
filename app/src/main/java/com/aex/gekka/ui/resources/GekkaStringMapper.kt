@@ -11,10 +11,8 @@ import com.aex.gekka.domain.model.DeviceTier
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.PhotoAspectRatio
 import com.aex.gekka.domain.model.PhotoSceneBoost
-import com.aex.gekka.domain.model.PresetCategory
 import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.SmartHintType
-import com.aex.gekka.domain.model.VideoQualityOption
 import com.aex.gekka.domain.preset.BuiltInPresets
 
 /**
@@ -40,14 +38,6 @@ object GekkaStringMapper {
     }
 
     @StringRes
-    fun categoryRes(category: PresetCategory): Int = when (category) {
-        PresetCategory.ANALOG -> R.string.category_analog
-        PresetCategory.CCD_2000S -> R.string.category_ccd_2000s
-        PresetCategory.MODERN -> R.string.category_modern
-        PresetCategory.CUSTOM -> R.string.category_custom
-    }
-
-    @StringRes
     fun presetTabRes(tab: PresetTab): Int = when (tab) {
         PresetTab.DAILY_PICKS -> R.string.tab_daily_picks
         PresetTab.ANALOG -> R.string.category_analog
@@ -61,14 +51,6 @@ object GekkaStringMapper {
         GrainLevel.OFF -> R.string.fx_grain_off
         GrainLevel.SOFT -> R.string.fx_grain_soft
         GrainLevel.COARSE -> R.string.fx_grain_coarse
-    }
-
-    @StringRes
-    fun videoQualityRes(option: VideoQualityOption): Int = when (option) {
-        VideoQualityOption.UHD_4K_30 -> R.string.video_quality_4k_30
-        VideoQualityOption.UHD_4K_60 -> R.string.video_quality_4k_60
-        VideoQualityOption.FHD_1080_30 -> R.string.video_quality_1080_30
-        VideoQualityOption.FHD_1080_60 -> R.string.video_quality_1080_60
     }
 
     @StringRes

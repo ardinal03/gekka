@@ -102,7 +102,7 @@ class EditorActivity : ComponentActivity() {
                                 externalSavedUriState.value = exportedUri
                             } else {
                                 val data = Intent().putExtra(EXTRA_EXPORTED_URI, exportedUri.value)
-                                setResult(Activity.RESULT_OK, data)
+                                setResult(RESULT_OK, data)
                                 finish()
                             }
                         },
@@ -116,7 +116,7 @@ class EditorActivity : ComponentActivity() {
                         )
                     }
 
-                    pendingReplacePhotoState.value?.let { (incomingUri, incomingExternal) ->
+                    pendingReplacePhotoState.value?.let { [incomingUri, incomingExternal] ->
                         GekkaEditorialDialog(
                             title = stringResource(R.string.editor_discard_title),
                             confirmLabel = stringResource(R.string.action_discard),

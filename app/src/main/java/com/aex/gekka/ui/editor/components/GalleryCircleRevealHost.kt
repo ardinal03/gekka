@@ -26,10 +26,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.coroutines.coroutineContext
 
 private val CircleExpandEasing = CubicBezierEasing(0.12f, 0.90f, 0.18f, 1.0f)
 private val CircleCollapseEasing = CubicBezierEasing(0.22f, 0.86f, 0.25f, 1.0f)
@@ -97,7 +97,7 @@ fun GalleryCircleRevealHost(
             )
             onFinishActivity()
         } catch (e: CancellationException) {
-            if (!coroutineContext.isActive) throw e
+            if (!currentCoroutineContext().isActive) throw e
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 200, easing = CircleExpandEasing)
@@ -154,11 +154,13 @@ fun GalleryCircleRevealHost(
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val innerModifier = if (useCircleMorph && w > 0f && h > 0f && p < 0.999f) {
-            val origin = originBoundsPx
-            val startScale = maxOf(origin.width() / w, origin.height() / (w * 0.78f)).coerceIn(0.14f, 0.28f)
+            val startScale = maxOf(
+                originBoundsPx.width() / w,
+                originBoundsPx.height() / (w * 0.78f)
+            ).coerceIn(0.14f, 0.28f)
             val currentScale = lerp(startScale, 1f, p)
-            val dx = origin.centerX() - (w / 2f)
-            val dy = origin.centerY() - (h / 2f)
+            val dx = originBoundsPx.centerX() - (w / 2f)
+            val dy = originBoundsPx.centerY() - (h / 2f)
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {

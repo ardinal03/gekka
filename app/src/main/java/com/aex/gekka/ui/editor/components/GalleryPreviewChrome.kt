@@ -1,6 +1,5 @@
 package com.aex.gekka.ui.editor.components
 
-import android.graphics.Bitmap
 import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState

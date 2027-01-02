@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Gekka Gallery Preview Carousel hosted by `GalleryActivity` (Samsung One UI 7 × Leica FOTOS):
@@ -105,7 +106,7 @@ fun GalleryEditorScreen(
 
     LaunchedEffect(state.feedback, state.feedbackId) {
         if (state.feedback != null) {
-            delay(2_200L)
+            delay(2_200.milliseconds)
             viewModel.clearFeedback()
         }
     }

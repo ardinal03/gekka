@@ -45,10 +45,10 @@ class PermissionAndBackupTest {
         val context = RuntimeEnvironment.getApplication()
         PermissionStateHelper.preload(context)
         assertTrue(fakeStore.preloaded)
-        assertFalse(PermissionStateHelper.wasRequested(context, android.Manifest.permission.CAMERA))
+        assertFalse(PermissionStateHelper.wasRequested(android.Manifest.permission.CAMERA))
 
-        PermissionStateHelper.markRequested(context, android.Manifest.permission.CAMERA)
-        assertTrue(PermissionStateHelper.wasRequested(context, android.Manifest.permission.CAMERA))
+        PermissionStateHelper.markRequested(android.Manifest.permission.CAMERA)
+        assertTrue(PermissionStateHelper.wasRequested(android.Manifest.permission.CAMERA))
     }
 
     @Test

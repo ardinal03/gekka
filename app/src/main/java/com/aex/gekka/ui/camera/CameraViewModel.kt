@@ -435,7 +435,7 @@ class CameraViewModel @Inject constructor(
         viewModelScope.launch {
             combine(observePresets(), observeAppSettings()) { presetList, settings ->
                 presetList to settings
-            }.collect { (presetList, settings) ->
+            }.collect { [presetList, settings] ->
                 signatureFrameConfig = settings.signatureFrame
                 val effectiveVideoQuality = resolveSupportedVideoQuality(
                     requested = settings.videoQuality,
@@ -980,10 +980,6 @@ class CameraViewModel @Inject constructor(
         _uiState.update { it.copy(capture = it.capture.copy(timerOption = option)) }
     }
 
-    fun toggleProModeQuick() {
-        updateAppSettings { it.copy(proModeEnabled = !it.proModeEnabled) }
-    }
-
     fun cycleSignatureFrameQuick() {
         updateAppSettings { settings ->
             val current = settings.signatureFrame
@@ -1041,8 +1037,6 @@ class CameraViewModel @Inject constructor(
     }
 
     fun resetFineTweak() = presetController.resetFineTweak()
-
-    fun resetTweak() = presetController.resetTweak()
 
     fun updateProOverrides(transform: (ProOverrides) -> ProOverrides) {
         var applied = ProOverrides()
@@ -1112,15 +1106,6 @@ class CameraViewModel @Inject constructor(
         _uiState.update { it.copy(volumeShutterEventSeq = ++volumeShutterSeq) }
     }
 
-    fun onVolumeShutterPressed(hasAudioPermission: Boolean) {
-        if (!canHandleVolumeShutter()) return
-        if (_uiState.value.captureMode == CaptureMode.PHOTO) {
-            onPhotoShutterClicked()
-        } else {
-            toggleVideoRecording(hasAudioPermission = hasAudioPermission)
-        }
-    }
-
     fun dismissSmartHint() {
         val hint = _uiState.value.activeHint ?: return
         evaluateSmartHint.dismiss(hint.id, elapsedClock.elapsedRealtimeMs())
@@ -1174,12 +1159,6 @@ class CameraViewModel @Inject constructor(
         cameraGateway.lockAeAf(normalizedX, normalizedY, viewportWidth, viewportHeight)
         _uiState.update { it.copy(optics = it.optics.copy(isAeAfLocked = true)) }
         return true
-    }
-
-    fun unlockAeAf() {
-        if (!_uiState.value.isAeAfLocked) return
-        cameraGateway.unlockAeAf()
-        _uiState.update { it.copy(optics = it.optics.copy(isAeAfLocked = false)) }
     }
 
     fun setAeLockSuspendedForEvDrag(suspended: Boolean) {

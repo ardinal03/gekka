@@ -267,12 +267,6 @@
     <string name="category_modern">Modern</string>
     <string name="category_custom">Custom</string>
 
-    <!-- Video Quality Options -->
-    <string name="video_quality_4k_30">4K 30fps</string>
-    <string name="video_quality_4k_60">4K 60fps</string>
-    <string name="video_quality_1080_30">1080p 30fps</string>
-    <string name="video_quality_1080_60">1080p 60fps</string>
-
     <!-- Smart Hints & Beginner Whispers -->
     <string name="whisper_swipe_presets">Swipe screen left or right to switch looks</string>
     <string name="hint_hold_steady_low_light">Low light — hold steady for a sharp shot</string>

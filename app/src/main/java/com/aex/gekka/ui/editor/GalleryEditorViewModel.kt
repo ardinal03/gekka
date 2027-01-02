@@ -21,8 +21,6 @@ import com.aex.gekka.domain.model.PresetTab
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.model.SignatureFrameStyle
 import com.aex.gekka.domain.model.SimpleTweak
-import com.aex.gekka.domain.model.VideoTrimRequest
-import com.aex.gekka.domain.preset.DateStampFormatter
 import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.usecase.DeleteGalleryPhotoUseCase
 import com.aex.gekka.domain.usecase.ExportGradedPhotoUseCase
@@ -56,7 +54,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -705,29 +702,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
         if (stillHasEdits) previewRenderer.schedulePreviewRender(debounceMs = 0L) else previewRenderer.cancelPreviewRender()
     }
 
-    fun resetTweak() {
-        historyManager.push(captureSnapshot(_uiState.value))
-        var stillHasEdits = false
-        _uiState.update { state ->
-            val nextTweak = state.tweak.copy(brightness = 0f, warmth = 0f, clarity = 0f)
-            stillHasEdits = hasNonDefaultEdits(
-                preset = state.activePreset,
-                tweak = nextTweak,
-                opticalFx = state.opticalFx,
-                signatureFrame = state.signatureFrame,
-                cropTransform = state.cropTransform
-            )
-            state.copy(
-                tweak = nextTweak,
-                hasAppliedEdit = stillHasEdits,
-                gradedBitmap = if (stillHasEdits) state.gradedBitmap else state.originalBitmap,
-                canUndo = historyManager.canUndo,
-                canRedo = false
-            )
-        }
-        if (stillHasEdits) previewRenderer.schedulePreviewRender(debounceMs = 0L) else previewRenderer.cancelPreviewRender()
-    }
-
     fun setSignatureFrame(enabled: Boolean, style: SignatureFrameStyle) {
         val current = _uiState.value.signatureFrame
         val next = current.copy(enabled = enabled, style = style)
@@ -757,19 +731,19 @@ class GalleryEditorViewModel @AssistedInject constructor(
         val current = _uiState.value.cropTransform
         if (current.aspect == aspect) return
         historyManager.push(captureSnapshot(_uiState.value))
-        applyCropUpdate(current.copy(aspect = aspect).normalized(), debounceMs = 0L)
+        applyCropUpdate(current.copy(aspect = aspect).normalized())
     }
 
     fun rotatePhotoClockwise() {
         val current = _uiState.value.cropTransform
         historyManager.push(captureSnapshot(_uiState.value))
-        applyCropUpdate(current.rotatedClockwise().normalized(), debounceMs = 0L)
+        applyCropUpdate(current.rotatedClockwise().normalized())
     }
 
     fun flipPhotoHorizontally() {
         val current = _uiState.value.cropTransform
         historyManager.push(captureSnapshot(_uiState.value))
-        applyCropUpdate(current.flippedHorizontally().normalized(), debounceMs = 0L)
+        applyCropUpdate(current.flippedHorizontally().normalized())
     }
 
     fun setStraightenDegrees(degrees: Float) {
@@ -781,17 +755,17 @@ class GalleryEditorViewModel @AssistedInject constructor(
             nowMs = elapsedClock.elapsedRealtimeMs(),
             channel = CoalesceChannel.STRAIGHTEN
         )
-        applyCropUpdate(next, debounceMs = 0L)
+        applyCropUpdate(next)
     }
 
     fun resetCropTransform() {
         val current = _uiState.value.cropTransform
         if (current.isIdentity) return
         historyManager.push(captureSnapshot(_uiState.value))
-        applyCropUpdate(PhotoCropTransform.IDENTITY, debounceMs = 0L)
+        applyCropUpdate(PhotoCropTransform.IDENTITY)
     }
 
-    private fun applyCropUpdate(nextCrop: PhotoCropTransform, debounceMs: Long) {
+    private fun applyCropUpdate(nextCrop: PhotoCropTransform) {
         val s = _uiState.value
         val stillHasEdits = hasNonDefaultEdits(
             preset = s.activePreset,
@@ -804,14 +778,14 @@ class GalleryEditorViewModel @AssistedInject constructor(
             state.copy(
                 cropTransform = nextCrop,
                 hasAppliedEdit = stillHasEdits,
-                isComparingOriginal = if (!nextCrop.isIdentity) false else state.isComparingOriginal,
+                isComparingOriginal = nextCrop.isIdentity && state.isComparingOriginal,
                 gradedBitmap = if (stillHasEdits) state.gradedBitmap else state.originalBitmap,
                 canUndo = historyManager.canUndo,
                 canRedo = false
             )
         }
         if (stillHasEdits) {
-            previewRenderer.schedulePreviewRender(debounceMs = debounceMs)
+            previewRenderer.schedulePreviewRender(debounceMs = 0L)
         } else {
             previewRenderer.cancelPreviewRender()
         }
@@ -975,8 +949,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
         }
     }
 
-    fun openTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = true) }
-    fun closeTweakSheet() = _uiState.update { it.copy(isTweakSheetOpen = false) }
     fun openSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = true) }
     fun closeSavePresetDialog() = _uiState.update { it.copy(isSavePresetDialogOpen = false) }
     fun clearFeedback() = _uiState.update { it.copy(feedback = null) }
@@ -984,9 +956,6 @@ class GalleryEditorViewModel @AssistedInject constructor(
     fun openVideoTrim() = videoCoordinator.openVideoTrim()
     fun closeVideoTrim() = videoCoordinator.closeVideoTrim()
     fun cancelTrim() = videoCoordinator.cancelTrim()
-
-    suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
-        videoCoordinator.loadTrimTimelineStrip(videoUri, durationMs)
 
     fun trimActiveVideo(
         startMs: Long,

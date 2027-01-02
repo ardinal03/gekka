@@ -43,6 +43,7 @@ import com.aex.gekka.ui.theme.GekkaDimens
 import com.aex.gekka.ui.theme.GekkaEditorialDialog
 import kotlinx.coroutines.delay
 import timber.log.Timber
+import kotlin.time.Duration.Companion.milliseconds
 
 private val CUBE_PICKER_MIME_TYPES = arrayOf("*/*")
 
@@ -80,7 +81,7 @@ fun SettingsSheet(
 
     LaunchedEffect(visible, state.feedback, state.feedbackId) {
         if (visible && state.feedback != null) {
-            delay(2_200L)
+            delay(2_200.milliseconds)
             viewModel.clearFeedback()
         }
     }

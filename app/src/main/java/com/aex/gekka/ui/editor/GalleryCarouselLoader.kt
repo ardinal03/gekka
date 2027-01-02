@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Manages gallery MediaStore listing, sliding-window preview/thumbnail preloading,
@@ -59,8 +60,8 @@ internal class GalleryCarouselLoader(
                             previewBitmaps = updatedMap,
                             originalBitmap = if (isCurrent) decoded else st.originalBitmap,
                             gradedBitmap = if (isCurrent && !st.hasAppliedEdit) decoded else st.gradedBitmap,
-                            isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
-                            loadFailed = if (isCurrent) false else st.loadFailed
+                            isLoadingPhoto = !isCurrent && st.isLoadingPhoto,
+                            loadFailed = !isCurrent && st.loadFailed
                         )
                     }
                 }
@@ -125,7 +126,7 @@ internal class GalleryCarouselLoader(
     fun preloadCarouselWindow(centerIndex: Int, debounceMs: Long = 0L) {
         carouselPreloadJob?.cancel()
         carouselPreloadJob = viewModelScope.launch {
-            if (debounceMs > 0L) delay(debounceMs)
+            if (debounceMs > 0L) delay(debounceMs.milliseconds)
             val photos = uiState.value.galleryPhotos
             if (photos.isEmpty()) return@launch
 
@@ -177,8 +178,8 @@ internal class GalleryCarouselLoader(
                                 failedPreviewUris = (st.failedPreviewUris - key).toImmutableSet(),
                                 originalBitmap = if (isCurrent) decoded else st.originalBitmap,
                                 gradedBitmap = if (isCurrent && !st.hasAppliedEdit) decoded else st.gradedBitmap,
-                                isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
-                                loadFailed = if (isCurrent) false else st.loadFailed
+                                isLoadingPhoto = !isCurrent && st.isLoadingPhoto,
+                                loadFailed = !isCurrent && st.loadFailed
                             )
                         }
                     } else {
@@ -186,8 +187,8 @@ internal class GalleryCarouselLoader(
                             val isCurrent = st.sourceUri == item.uri
                             st.copy(
                                 failedPreviewUris = (st.failedPreviewUris + key).toImmutableSet(),
-                                isLoadingPhoto = if (isCurrent) false else st.isLoadingPhoto,
-                                loadFailed = if (isCurrent) true else st.loadFailed
+                                isLoadingPhoto = !isCurrent && st.isLoadingPhoto,
+                                loadFailed = isCurrent || st.loadFailed
                             )
                         }
                     }

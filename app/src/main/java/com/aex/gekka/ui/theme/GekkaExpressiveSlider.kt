@@ -120,7 +120,7 @@ fun GekkaExpressiveSlider(
                         isDragging = true
                         latestOnDraggingChanged(true)
                         try {
-                            val (initial, initialFrac) = xToMappedValue(down.position.x)
+                            val [initial, initialFrac] = xToMappedValue(down.position.x)
                             var lastEmitted = initial
                             val initialBucket = (initialFrac * 4f).roundToInt()
                             if (initialBucket != lastHapticBucket) {
@@ -134,7 +134,7 @@ fun GekkaExpressiveSlider(
                                 val active = event.changes.firstOrNull { it.id == down.id && it.pressed }
                                 if (active == null) break
                                 active.consume()
-                                val (next, nextFrac) = xToMappedValue(active.position.x)
+                                val [next, nextFrac] = xToMappedValue(active.position.x)
                                 val changedSignificantly = abs(next - lastEmitted) > span * 0.0005f ||
                                     (next == 0f && lastEmitted != 0f) ||
                                     (next == valueRange.start && lastEmitted != valueRange.start) ||

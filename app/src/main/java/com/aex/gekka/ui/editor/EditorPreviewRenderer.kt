@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Conflated GPU/offscreen preview renderer and preset-thumbnail generator for [GalleryEditorViewModel].
@@ -59,7 +60,7 @@ internal class EditorPreviewRenderer(
         previewRenderDirty = true
         if (previewRenderJob?.isActive == true) return
         previewRenderJob = viewModelScope.launch {
-            if (debounceMs > 0L) delay(debounceMs)
+            if (debounceMs > 0L) delay(debounceMs.milliseconds)
             while (previewRenderDirty) {
                 previewRenderDirty = false
                 val state = uiState.value

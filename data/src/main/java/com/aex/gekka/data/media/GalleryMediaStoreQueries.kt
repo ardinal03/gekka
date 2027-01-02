@@ -37,12 +37,9 @@ internal class GalleryMediaStoreQueries(private val contentResolver: ContentReso
             .take(safeLimit)
     }
 
-    fun deleteAppOwnedPhoto(uri: Uri): Boolean {
-        if (!uri.isAllowedMediaScheme()) return false
-        return runCatching {
-            contentResolver.delete(uri, null, null) > 0
-        }.getOrDefault(false)
-    }
+    fun deleteAppOwnedPhoto(uri: Uri): Boolean = uri.isAllowedMediaScheme() && runCatching {
+        contentResolver.delete(uri, null, null) > 0
+    }.getOrDefault(false)
 
     private fun queryAppOwnedImages(limit: Int): List<IndexedGalleryItem> {
         val projection = arrayOf(

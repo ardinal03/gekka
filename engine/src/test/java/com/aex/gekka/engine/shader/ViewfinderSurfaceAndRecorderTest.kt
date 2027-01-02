@@ -158,6 +158,6 @@ class ViewfinderSurfaceAndRecorderTest {
         assertFalse(recorder.pauseRecording())
         recorder.stopRecording()
         recorder.release()
-        assertEquals(MediaUri("content://media/external/video/media/1").value.isNotEmpty(), true)
+        assertTrue(MediaUri("content://media/external/video/media/1").value.isNotEmpty())
     }
 }

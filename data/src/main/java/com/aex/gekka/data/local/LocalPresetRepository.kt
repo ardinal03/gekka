@@ -191,7 +191,7 @@ internal class LocalPresetRepository(
 
     override suspend fun importCubeLutAsPreset(presetName: String?, inputStream: InputStream): CameraPreset =
         withContext(ioDispatcher) {
-            val (parsed, lutPath) = diskStore.storeValidatedCubeLut(inputStream)
+            val [parsed, lutPath] = diskStore.storeValidatedCubeLut(inputStream)
             val resolvedName = presetName?.trim()?.takeIf { it.isNotEmpty() }
                 ?: parsed.title?.takeIf { it.isNotEmpty() }
                 ?: Storage.DEFAULT_CUSTOM_LUT_NAME
@@ -212,7 +212,7 @@ internal class LocalPresetRepository(
 
     override suspend fun loadLut(lutAssetPath: String): CubeLutData? = withContext(ioDispatcher) {
         lutCache.get(lutAssetPath)?.let { return@withContext it }
-        val (deferred, isLeader) = synchronized(lutFlightLock) {
+        val [deferred, isLeader] = synchronized(lutFlightLock) {
             val existing = inFlightLutLoads[lutAssetPath]
             if (existing != null) {
                 existing to false

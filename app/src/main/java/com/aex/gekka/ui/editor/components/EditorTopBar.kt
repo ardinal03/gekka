@@ -148,7 +148,6 @@ fun EditorTopBar(
                 label = stringResource(R.string.action_save),
                 color = GekkaColors.AccentAmber,
                 enabled = saveEnabled,
-                bold = true,
                 onClick = onSave
             )
         }
@@ -206,7 +205,6 @@ private fun EditorTopTextAction(
     label: String,
     color: Color,
     enabled: Boolean,
-    bold: Boolean,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -247,7 +245,7 @@ private fun EditorTopTextAction(
             text = label,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontSize = 14.sp,
-                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             ),
             color = color,
             maxLines = 1,

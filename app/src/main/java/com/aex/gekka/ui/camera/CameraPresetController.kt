@@ -294,21 +294,6 @@ internal class CameraPresetController(
         }
     }
 
-    fun resetTweak() {
-        uiState.update { state ->
-            val defaultFx = state.activePreset.defaultOpticalFx.copy(
-                dateStampEnabled = state.opticalFx.dateStampEnabled
-            )
-            state.copy(
-                preset = state.preset.copy(
-                    tweak = SimpleTweak.DEFAULT,
-                    opticalFx = defaultFx,
-                    resolvedGrade = resolveShaderGrade(state.activePreset, SimpleTweak.DEFAULT, defaultFx)
-                )
-            )
-        }
-    }
-
     fun updateTweak(transform: (SimpleTweak) -> SimpleTweak) {
         uiState.update { state ->
             val updated = transform(state.tweak).clamped()

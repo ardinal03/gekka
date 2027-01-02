@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -33,8 +34,8 @@ import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.util.UUID
-import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * MP4 video trimmer & optional audio stripper backed by Media3 [Transformer] with trim optimization
@@ -140,7 +141,7 @@ class VideoTrimmer internal constructor(
                             if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
                                 onProgress((progressHolder.progress / 100f).coerceIn(0f, 1f))
                             }
-                            delay(PROGRESS_POLL_MS)
+                            delay(PROGRESS_POLL_MS.milliseconds)
                         }
                     }
                 }
@@ -213,7 +214,7 @@ class VideoTrimmer internal constructor(
             tempFile.inputStream().use { input ->
                 val buffer = ByteArray(16 * 1024)
                 while (true) {
-                    coroutineContext.ensureActive()
+                    currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
                     if (read <= 0) break
                     out.write(buffer, 0, read)

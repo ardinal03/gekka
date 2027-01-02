@@ -169,7 +169,6 @@ class ShareEntryActivityTest {
 
         companion object {
             @JvmField
-            @Suppress("unused")
             val CREATOR: Parcelable.Creator<ThrowingParcelable> = object : Parcelable.Creator<ThrowingParcelable> {
                 override fun createFromParcel(source: Parcel): ThrowingParcelable {
                     throw BadParcelableException("corrupt parcel")

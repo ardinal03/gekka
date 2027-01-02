@@ -30,8 +30,8 @@ class ProcessLifecycleTeardownTest {
         val observer = ProcessHardwareLifecycleObserver(shutterSound, recorder)
 
         val owner = object : LifecycleOwner {
-            private val registry = LifecycleRegistry(this)
-            override val lifecycle: Lifecycle get() = registry
+            override val lifecycle: Lifecycle
+                field = LifecycleRegistry(this)
         }
 
         observer.onStart(owner)

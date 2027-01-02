@@ -222,15 +222,13 @@ class GekkaHaptics(
             )
         }
 
-        private fun supportsPrimitive(vib: Vibrator?, primitiveId: Int): Boolean {
-            if (vib == null) return false
-            return try {
+        private fun supportsPrimitive(vib: Vibrator?, primitiveId: Int): Boolean =
+            vib != null && try {
                 vib.areAllPrimitivesSupported(primitiveId)
             } catch (e: Throwable) {
                 Timber.d(e, "Primitive support query failed")
                 false
             }
-        }
 
         private val TOUCH_USAGE: Int
             get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

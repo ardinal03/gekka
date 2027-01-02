@@ -87,7 +87,7 @@ fun PresetCarousel(
         val stridePx = (cardWidthPx + gapPx).coerceAtLeast(1)
 
         val activeIndex = presets.indexOfFirst { it.id == activePresetId }
-        val (initialIndex, initialOffset) = if (presets.isEmpty() || activeIndex < 0) {
+        val [initialIndex, initialOffset] = if (presets.isEmpty() || activeIndex < 0) {
             0 to 0
         } else {
             val targetScrollPx = (activeIndex * stridePx - (viewportWidthPx - cardWidthPx) / 2 + padPx)

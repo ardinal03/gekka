@@ -42,17 +42,17 @@ internal object PermissionStateHelper {
     fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-    fun wasRequested(context: Context, permission: String): Boolean =
+    fun wasRequested(permission: String): Boolean =
         store?.wasRequested(permission) ?: (fallbackCache[permission] == true)
 
-    fun markRequested(context: Context, permission: String) {
+    fun markRequested(permission: String) {
         fallbackCache[permission] = true
         store?.markRequested(permission)
     }
 
     fun isPermanentlyDenied(context: Context, permission: String): Boolean {
         if (isGranted(context, permission)) return false
-        if (!wasRequested(context, permission)) return false
+        if (!wasRequested(permission)) return false
         val activity = context.findActivity() ?: return true
         return !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
     }

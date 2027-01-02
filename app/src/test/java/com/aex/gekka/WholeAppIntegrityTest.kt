@@ -45,7 +45,7 @@ class WholeAppIntegrityTest {
         assertEquals("DCIM/Gekka", idStrings["editor_info_location_gekka"])
 
         val placeholderRegex = Regex("%\\d+\\$(?:\\.\\d+)?[sdf]")
-        for ((key, enVal) in enStrings) {
+        for ([key, enVal] in enStrings) {
             val idVal = idStrings.getValue(key)
             assertTrue("Blank EN string for $key", enVal.isNotBlank())
             assertTrue("Blank ID string for $key", idVal.isNotBlank())
@@ -57,7 +57,7 @@ class WholeAppIntegrityTest {
         val enPlurals = parsePlurals(enFile)
         val idPlurals = parsePlurals(idFile)
         assertEquals("Plurals key parity mismatch", enPlurals.keys, idPlurals.keys)
-        for ((key, enItems) in enPlurals) {
+        for ([key, enItems] in enPlurals) {
             assertTrue("EN plural '$key' must define 'other'", enItems.containsKey("other"))
             assertTrue("ID plural '$key' must define 'other'", idPlurals.getValue(key).containsKey("other"))
         }

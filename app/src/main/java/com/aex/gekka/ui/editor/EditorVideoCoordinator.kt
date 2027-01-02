@@ -1,6 +1,5 @@
 package com.aex.gekka.ui.editor
 
-import android.graphics.Bitmap
 import com.aex.gekka.di.GalleryPreviewFacade
 import com.aex.gekka.domain.model.GrainLevel
 import com.aex.gekka.domain.model.MediaUri
@@ -9,7 +8,6 @@ import com.aex.gekka.domain.repository.MediaRepository
 import com.aex.gekka.domain.usecase.ExtractVideoFrameUseCase
 import com.aex.gekka.domain.usecase.ResolveShaderGradeUseCase
 import com.aex.gekka.domain.usecase.TrimVideoUseCase
-import com.aex.gekka.domain.util.runSuspendCatching
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,7 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Coordinates video trim (with Media3 [GekkaMedia3GlEffect] parity, progress & cancellation)
+ * Coordinates video trim (with Media3 `GekkaMedia3GlEffect` parity, progress & cancellation)
  * and 1-tap video frame extraction for [GalleryEditorViewModel].
  */
 internal class EditorVideoCoordinator(
@@ -45,7 +43,7 @@ internal class EditorVideoCoordinator(
     }
 
     fun closeVideoTrim() {
-        if (_isSavingTrim()) return
+        if (isSavingTrim()) return
         uiState.update { it.copy(isTrimmingVideo = false, trimProgress = 0f) }
     }
 
@@ -54,12 +52,6 @@ internal class EditorVideoCoordinator(
         trimJob = null
         uiState.update { it.copy(isSavingTrim = false, trimProgress = 0f) }
     }
-
-    suspend fun loadTrimTimelineStrip(videoUri: MediaUri, durationMs: Long): List<Bitmap> =
-        withContext(ioDispatcher) {
-            runSuspendCatching { galleryPreviewFacade.loadVideoTimelineStrip(videoUri, durationMs) }
-                .getOrDefault(emptyList())
-        }
 
     fun trimActiveVideo(
         startMs: Long,
@@ -126,7 +118,7 @@ internal class EditorVideoCoordinator(
                     it.copy(
                         isSavingTrim = false,
                         trimProgress = 0f,
-                        isTrimmingVideo = if (savedUri != null) false else it.isTrimmingVideo,
+                        isTrimmingVideo = savedUri == null && it.isTrimmingVideo,
                         feedback = if (savedUri != null) {
                             EditorFeedback.VideoTrimSaved
                         } else {
@@ -189,7 +181,7 @@ internal class EditorVideoCoordinator(
         frameGrabJob = null
     }
 
-    private fun _isSavingTrim(): Boolean = uiState.value.isSavingTrim
+    private fun isSavingTrim(): Boolean = uiState.value.isSavingTrim
 
     private companion object {
         const val MIN_EXPORT_STORAGE_BYTES = 25L * 1024L * 1024L

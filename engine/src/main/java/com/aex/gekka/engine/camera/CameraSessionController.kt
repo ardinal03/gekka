@@ -257,8 +257,8 @@ internal class CameraSessionController(
                             if (wasNullDevice) {
                                 safeClose { camera.close() }
                             }
-                            val isTransient = error == CameraDevice.StateCallback.ERROR_CAMERA_IN_USE ||
-                                error == CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE
+                            val isTransient = error == ERROR_CAMERA_IN_USE ||
+                                error == ERROR_MAX_CAMERAS_IN_USE
                             if (isTransient && isSurfaceAttached && transientRetryCount < MAX_TRANSIENT_RETRIES) {
                                 transientRetryCount++
                                 onSessionStateChanged(CameraSessionState.Opening)

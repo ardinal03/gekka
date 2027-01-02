@@ -27,6 +27,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 
 class LocalPresetRepositoryTest {
 
@@ -88,7 +89,6 @@ class LocalPresetRepositoryTest {
 
     @Test
     fun `resyncs settings StateFlow when DataStore write fails`() = runTest {
-        val dir = tempFolder.newFolder("resync_settings")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val failingDataStore = object : DataStore<Preferences> {
             private val flow = MutableStateFlow(emptyPreferences())
@@ -118,7 +118,7 @@ class LocalPresetRepositoryTest {
             assertEquals(BuiltInPresets.ALL.size, repo.presets.value.size)
 
             val job = async {
-                delay(10)
+                delay(10.milliseconds)
                 repo.saveCustomPreset("AsyncReady", "", ColorGradeParams())
             }
             assertNotNull(job.await())

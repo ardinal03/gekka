@@ -87,8 +87,8 @@ internal fun CameraBottomDeck(
     onSelectMode: (CaptureMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val latestIsAnyOverlayOpen by androidx.compose.runtime.rememberUpdatedState(isAnyOverlayOpen)
-    val latestOnDismissAllOverlays by androidx.compose.runtime.rememberUpdatedState(onDismissAllOverlays)
+    val latestIsAnyOverlayOpen by rememberUpdatedState(isAnyOverlayOpen)
+    val latestOnDismissAllOverlays by rememberUpdatedState(onDismissAllOverlays)
     Column(
         modifier = modifier
             .fillMaxWidth()

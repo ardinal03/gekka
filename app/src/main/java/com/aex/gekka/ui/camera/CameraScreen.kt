@@ -98,7 +98,7 @@ fun CameraScreen(
     }
     var hasDeniedCameraOnce by rememberSaveable {
         mutableStateOf(
-            !hasCameraPermission && PermissionStateHelper.wasRequested(context, Manifest.permission.CAMERA)
+            !hasCameraPermission && PermissionStateHelper.wasRequested(Manifest.permission.CAMERA)
         )
     }
     var isCameraPermanentlyDenied by remember {
@@ -178,7 +178,7 @@ fun CameraScreen(
                 if (hasAudio || audioDeclinedThisSession || permanentlyDenied) {
                     viewModel.toggleVideoRecording(hasAudioPermission = hasAudio)
                 } else {
-                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
+                    PermissionStateHelper.markRequested(Manifest.permission.RECORD_AUDIO)
                     safeLaunchLauncher(audioPermissionLauncher, Manifest.permission.RECORD_AUDIO, "audio_permission")
                 }
             }
@@ -307,7 +307,7 @@ fun CameraScreen(
             showSettingsFallback = hasDeniedCameraOnce,
             isPermanentlyDenied = isCameraPermanentlyDenied,
             onRequestPermission = {
-                PermissionStateHelper.markRequested(context, Manifest.permission.CAMERA)
+                PermissionStateHelper.markRequested(Manifest.permission.CAMERA)
                 safeLaunchLauncher(cameraPermissionLauncher, Manifest.permission.CAMERA, "camera_permission")
             },
             onOpenSettings = { PermissionStateHelper.openAppSettings(context) }
@@ -665,7 +665,7 @@ fun CameraScreen(
                 ) {
                     PermissionStateHelper.openAppSettings(context)
                 } else {
-                    PermissionStateHelper.markRequested(context, Manifest.permission.RECORD_AUDIO)
+                    PermissionStateHelper.markRequested(Manifest.permission.RECORD_AUDIO)
                     safeLaunchLauncher(micTogglePermissionLauncher, Manifest.permission.RECORD_AUDIO, "mic_permission")
                 }
             },

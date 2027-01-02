@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.aex.gekka.ui.theme.GekkaIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,7 +150,7 @@ fun GalleryVideoPreviewPage(
                 isMuted = true
             }
         } else if (!surfaceMounted && (!userPaused || positionMs > 0)) {
-            delay(if (userPaused) 40L else 180L)
+            delay(if (userPaused) 40.milliseconds else 180.milliseconds)
             surfaceMounted = true
         }
     }
@@ -201,7 +202,7 @@ fun GalleryVideoPreviewPage(
             }
             val realDur = playerHolder.durationOrNull()
             if (realDur != null && realDur > 0) durationMs = realDur
-            delay(90L)
+            delay(90.milliseconds)
         }
     }
 
@@ -581,20 +582,19 @@ private fun OneUiVideoScrubber(
         val thumbRadius = thumbRadiusDp.toPx()
         val trackWidth = trackStrokeDp.toPx()
         val pad = 7.dp.toPx()
-        val trackStart = pad
-        val trackEnd = (size.width - pad).coerceAtLeast(trackStart)
-        val activeX = trackStart + (trackEnd - trackStart) * clamped
+        val trackEnd = (size.width - pad).coerceAtLeast(pad)
+        val activeX = pad + (trackEnd - pad) * clamped
 
         drawLine(
             color = Color.White.copy(alpha = 0.28f),
-            start = Offset(trackStart, centerY),
+            start = Offset(pad, centerY),
             end = Offset(trackEnd, centerY),
             strokeWidth = trackWidth,
             cap = StrokeCap.Round
         )
         drawLine(
             color = if (isDragging) GekkaColors.AccentAmber else Color.White.copy(alpha = 0.94f),
-            start = Offset(trackStart, centerY),
+            start = Offset(pad, centerY),
             end = Offset(activeX, centerY),
             strokeWidth = trackWidth,
             cap = StrokeCap.Round

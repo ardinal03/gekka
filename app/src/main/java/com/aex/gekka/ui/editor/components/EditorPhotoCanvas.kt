@@ -55,12 +55,13 @@ import com.aex.gekka.R
 import com.aex.gekka.domain.model.SignatureFrameConfig
 import com.aex.gekka.domain.preset.SignatureFrameLayout
 import com.aex.gekka.ui.theme.GekkaColors
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Full-size interactive Editor Photo Canvas:
@@ -98,7 +99,7 @@ fun EditorPhotoCanvas(
 
     val latestOnCompareChange by rememberUpdatedState(onCompareChange)
     val latestOnZoomStateChanged by rememberUpdatedState(onZoomStateChanged)
-    val latestAllowSplitCompare by rememberUpdatedState(allowSplitCompare)
+    val latestAllowSplitCompareState = rememberUpdatedState(allowSplitCompare)
 
     val badgeShadow = remember {
         Shadow(color = Color.Black.copy(alpha = 0.92f), offset = Offset(0f, 1.5f), blurRadius = 8f)
@@ -187,10 +188,10 @@ fun EditorPhotoCanvas(
                     val downPos = down.position
                     var holdJob: Job? = null
 
-                    if (!zoomOrPanActive && latestAllowSplitCompare) {
+                    if (!zoomOrPanActive && latestAllowSplitCompareState.value) {
                         holdJob = scope.launch {
-                            delay(SPLIT_HOLD_DELAY_MS)
-                            if (!zoomOrPanActive && !splitActive && latestAllowSplitCompare) {
+                            delay(SPLIT_HOLD_DELAY_MS.milliseconds)
+                            if (!zoomOrPanActive && !splitActive && latestAllowSplitCompareState.value) {
                                 val bounds = latestPhotoRect
                                 val lo = bounds?.left ?: 0f
                                 val hi = bounds?.right ?: size.width.toFloat().coerceAtLeast(1f)
@@ -249,7 +250,7 @@ fun EditorPhotoCanvas(
                                 }
                             } else {
                                 val activePointer = event.changes.first { it.pressed }
-                                if (!splitActive && latestAllowSplitCompare) {
+                                if (!splitActive && latestAllowSplitCompareState.value) {
                                     val dx = abs(activePointer.position.x - downPos.x)
                                     val dy = abs(activePointer.position.y - downPos.y)
                                     if (dx > touchSlop && dx >= dy) {
@@ -331,12 +332,10 @@ fun EditorPhotoCanvas(
                     }
                 }
                 val innerPhotoRect = remember(photoRect, frameLayout, safeOriginal?.width, safeOriginal?.height) {
-                    val bounds = photoRect
-                    val layout = frameLayout
-                    if (bounds != null && layout != null && safeOriginal != null && layout.outputWidth > 0) {
-                        val scale = (bounds.right - bounds.left) / layout.outputWidth.toFloat()
-                        val l = bounds.left + layout.photoOffsetX * scale
-                        val t = bounds.top + layout.photoOffsetY * scale
+                    if (photoRect != null && frameLayout != null && safeOriginal != null && frameLayout.outputWidth > 0) {
+                        val scale = (photoRect.right - photoRect.left) / frameLayout.outputWidth.toFloat()
+                        val l = photoRect.left + frameLayout.photoOffsetX * scale
+                        val t = photoRect.top + frameLayout.photoOffsetY * scale
                         FittedPhotoBounds(
                             left = l,
                             top = t,
@@ -344,7 +343,7 @@ fun EditorPhotoCanvas(
                             bottom = t + safeOriginal.height * scale
                         )
                     } else {
-                        bounds
+                        photoRect
                     }
                 }
 
@@ -370,19 +369,18 @@ fun EditorPhotoCanvas(
                     // Top layer: Original (Asli) aligned pixel-for-pixel to the inner photo rect so the
                     // Signature Frame stays 100% continuous around BOTH ASLI (left) and EDIT (right).
                     if (isComparingOriginal && originalImg != null) {
-                        val activeInner = innerPhotoRect
-                        if (frameLayout != null && activeInner != null) {
-                            val innerW = with(density) { (activeInner.right - activeInner.left).toDp() }
-                            val innerH = with(density) { (activeInner.bottom - activeInner.top).toDp() }
+                        if (frameLayout != null && innerPhotoRect != null) {
+                            val innerW = with(density) { (innerPhotoRect.right - innerPhotoRect.left).toDp() }
+                            val innerH = with(density) { (innerPhotoRect.bottom - innerPhotoRect.top).toDp() }
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .drawWithContent {
                                         clipRect(
-                                            left = activeInner.left.coerceIn(0f, size.width),
-                                            top = activeInner.top.coerceIn(0f, size.height),
-                                            right = splitXPx.coerceIn(activeInner.left, activeInner.right),
-                                            bottom = activeInner.bottom.coerceIn(0f, size.height)
+                                            left = innerPhotoRect.left.coerceIn(0f, size.width),
+                                            top = innerPhotoRect.top.coerceIn(0f, size.height),
+                                            right = splitXPx.coerceIn(innerPhotoRect.left, innerPhotoRect.right),
+                                            bottom = innerPhotoRect.bottom.coerceIn(0f, size.height)
                                         ) {
                                             this@drawWithContent.drawContent()
                                         }
@@ -396,8 +394,8 @@ fun EditorPhotoCanvas(
                                         .align(Alignment.TopStart)
                                         .offset {
                                             IntOffset(
-                                                activeInner.left.roundToInt(),
-                                                activeInner.top.roundToInt()
+                                                innerPhotoRect.left.roundToInt(),
+                                                innerPhotoRect.top.roundToInt()
                                             )
                                         }
                                         .size(width = innerW, height = innerH)
@@ -427,11 +425,10 @@ fun EditorPhotoCanvas(
 
                 // Razor Leica vertical split divider + grip handle strictly bounded to inner photo area
                 if (isComparingOriginal) {
-                    val bounds = innerPhotoRect
-                    val topY = bounds?.top ?: 0f
-                    val bottomY = bounds?.bottom ?: containerSize.height.toFloat()
-                    val leftEdge = bounds?.left ?: 0f
-                    val rightEdge = bounds?.right ?: containerSize.width.toFloat()
+                    val topY = innerPhotoRect?.top ?: 0f
+                    val bottomY = innerPhotoRect?.bottom ?: containerSize.height.toFloat()
+                    val leftEdge = innerPhotoRect?.left ?: 0f
+                    val rightEdge = innerPhotoRect?.right ?: containerSize.width.toFloat()
 
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val x = splitXPx.coerceIn(leftEdge, rightEdge)

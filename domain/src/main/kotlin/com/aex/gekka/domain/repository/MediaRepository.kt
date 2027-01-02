@@ -13,6 +13,7 @@ import com.aex.gekka.domain.preset.CubeLutData
  * Domain-owned contract for Samsung Gallery reads and graded photo/video persistence in DCIM/Gekka.
  * Implemented by `:data` (`AndroidMediaRepository`) + `:engine` (`OffscreenBitmapProcessor`).
  */
+@Suppress("SameReturnValue")
 interface MediaRepository {
     suspend fun listRecentPhotos(limit: Int = 60): List<GalleryPhotoItem>
 

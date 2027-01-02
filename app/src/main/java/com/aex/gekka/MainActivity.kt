@@ -131,12 +131,8 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        if (consumedVolumeKeys.remove(keyCode)) {
-            return true
-        }
-        return super.onKeyUp(keyCode, event)
-    }
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean =
+        consumedVolumeKeys.remove(keyCode) || super.onKeyUp(keyCode, event)
 
     companion object {
         const val ACTION_SHORTCUT_VIDEO = "com.aex.gekka.action.SHORTCUT_VIDEO"

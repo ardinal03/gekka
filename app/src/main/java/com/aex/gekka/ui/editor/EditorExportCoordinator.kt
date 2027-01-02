@@ -89,7 +89,7 @@ internal class EditorExportCoordinator(
                 }
                 uiState.update {
                     it.copy(
-                        hasAppliedEdit = if (exported != null) false else it.hasAppliedEdit,
+                        hasAppliedEdit = exported == null && it.hasAppliedEdit,
                         lastExportedUri = exported ?: it.lastExportedUri,
                         feedback = if (exported != null) EditorFeedback.ExportSaved else EditorFeedback.ExportFailed,
                         feedbackId = nextFeedbackId()

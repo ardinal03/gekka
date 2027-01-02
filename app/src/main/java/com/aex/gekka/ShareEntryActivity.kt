@@ -127,8 +127,8 @@ class ShareEntryActivity : ComponentActivity() {
     private fun extractIncomingUri(src: Intent?): Uri? {
         if (src == null) return null
         val candidate = when (src.action) {
-            Intent.ACTION_EDIT -> src.data ?: getParcelableUri(src, Intent.EXTRA_STREAM)
-            Intent.ACTION_SEND -> getParcelableUri(src, Intent.EXTRA_STREAM) ?: src.data
+            Intent.ACTION_EDIT -> src.data ?: getParcelableUri(src)
+            Intent.ACTION_SEND -> getParcelableUri(src) ?: src.data
             else -> null
         } ?: try {
             src.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
@@ -139,12 +139,12 @@ class ShareEntryActivity : ComponentActivity() {
         return candidate?.takeIf { it.scheme.equals("content", ignoreCase = true) }
     }
 
-    private fun getParcelableUri(src: Intent, key: String): Uri? = try {
+    private fun getParcelableUri(src: Intent): Uri? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            src.getParcelableExtra(key, Uri::class.java)
+            src.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
-            src.getParcelableExtra(key)
+            src.getParcelableExtra(Intent.EXTRA_STREAM)
         }
     } catch (e: BadParcelableException) {
         Timber.w(e, "Malformed parcelable extra in incoming share intent")
