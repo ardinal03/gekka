@@ -23,7 +23,8 @@
 ## 3. Keputusan Library & Rasionalisasi Dependency (Wajib — Acuan Hardening)
 - **Wajib — Tambah Baseline Profile (`androidx.baselineprofile` + `androidx.benchmark:benchmark-macro-junit4`)**: buat modul `:baselineprofile` untuk menghasilkan `baseline-prof.txt` nyata (optimasi cold-start TTFF kamera/editor via `androidx-profileinstaller`, terkait `03-04`).
 - **Wajib — Hapus `androidx-datastore-preferences` dari `app/build.gradle.kts`**: pindahkan `PermissionStateHelper` / abstraksi persistence-nya ke `:data` agar seluruh penyimpanan lokal terpusat di `:data` (terkait `03-01`).
-- **Guardrail Runtime & Testing (Dilarang)**: `desugar_jdk_libs` (`minSdk 31` sudah mendukung penuh `java.time.*` & Java 17 APIs) serta MockK/Mockito (pertahankan pure-JVM fakes + `kotlinx-coroutines-test` + `turbine`).
+- **Wajib — Tambah `org.robolectric:robolectric:4.14.1` (`testImplementation` di `:engine`)**: aktifkan pengujian regresi JVM cepat tanpa emulator untuk kelas `:engine` yang terikat framework Android (`Handler`/`Looper`/`Rect`/`Rational`/`MediaCodecInfo`, mencakup `CAM-01`..`CAM-10` dan `GLV-01`/`GLV-05`/`GLV-10`) tanpa dampak ukuran APK.
+- **Guardrail Runtime & Testing (Dilarang)**: `desugar_jdk_libs` (`minSdk 31` sudah mendukung penuh `java.time.*` & Java 17 APIs) serta MockK/Mockito (pertahankan pure-JVM fakes + `kotlinx-coroutines-test` + `turbine` + `robolectric`).
 
 ## 4. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`

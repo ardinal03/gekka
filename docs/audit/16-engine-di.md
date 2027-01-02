@@ -22,6 +22,7 @@
 
 ## 4. Catatan Library / Integrasi
 - **Wajib (`02-deps-media-imaging.md`)**: Tambahkan `androidx.media3:media3-effect:1.11.2` ke `engine/build.gradle.kts` pada fase hardening untuk mengekspor factory `GlEffect` / `BaseGlShaderProgram` shared `ShaderSources` ke `VideoTrimmer` (`:data`).
+- **Wajib (`03-deps-runtime-storage-di.md`)**: Tambahkan `testImplementation("org.robolectric:robolectric:4.14.1")` di `engine/build.gradle.kts` (0 dampak ukuran APK) untuk pengujian regresi JVM kelas `:engine` yang terikat `Handler`/`Looper`/`Rect`/`MediaCodecInfo`.
 
 ## 5. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`

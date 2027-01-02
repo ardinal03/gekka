@@ -36,6 +36,7 @@
 ## 4. Catatan Library / Integrasi
 - **Pure Android SDK Camera2 + Extensions dipertahankan** (tanpa migrasi CameraX) karena Gekka membutuhkan `STATISTICS_LENS_SHADING_CORRECTION_MAP`, pairing 5-frame `RAW_SENSOR` + `TotalCaptureResult`, `DngCreator`, kontrol eksplisit Preview Stabilization vs OIS, dan pipeline `SurfaceTexture` -> GLES 3.2 live-LUT.
 - **Upgrade SDK Native (0 dependency baru)**: Gunakan `AudioTrack.MODE_STATIC` untuk PCM shutter 13,440 byte di `GekkaShutterSound` dan `CameraManager.AvailabilityCallback` untuk pemulihan preemption transien.
+- **Wajib (`03-deps-runtime-storage-di.md`, `testImplementation`)**: Tambahkan `org.robolectric:robolectric:4.14.1` di `engine/build.gradle.kts` untuk menguji regresi `CameraSessionController`, `StillJpegCaptureRunner`, `CameraAfMeteringController`, dan `CaptureRequestConfigurator` (`CAM-01`..`CAM-10`) di JVM.
 
 ## 5. Rencana Verifikasi
 - Target gate setelah hardening: `bash .agents/skills/token-efficient-dev/scripts/verify.sh --full`
