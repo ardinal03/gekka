@@ -18,7 +18,6 @@ object GekkaConstants {
         const val PRESET_CATALOG_FILE = "gekka_presets.json"
         const val PRESET_CATALOG_TEMP_FILE = "gekka_presets.json.tmp"
         const val SETTINGS_DATASTORE_NAME = "gekka_settings"
-        const val SETTINGS_DATASTORE_FILE = "gekka_settings.preferences_pb"
         const val LUTS_SUBDIR = "luts"
         const val PHOTO_PREFIX = "GEKKA"
         const val ORIGINAL_SUFFIX = "orig"

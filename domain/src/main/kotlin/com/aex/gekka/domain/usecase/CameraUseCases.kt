@@ -51,11 +51,13 @@ class ApplyPresetToCameraUseCase @Inject constructor(
         extensionOverride: com.aex.gekka.domain.model.ExtensionMode? = null
     ): AppliedCameraRecipe {
         val caps = cameraGateway.capabilities.value
-        val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
+        val resolvedHardware = LensSelectionPolicy.resolveHardwareRecipe(
             recipe = if (respectPreferredLens) preset.hardware else preset.hardware.copy(preferredLens = null),
             currentLens = currentLens,
             capabilities = caps
         )
+        val resolvedLens = resolvedHardware.first
+        val resolvedExt = resolvedHardware.second
         if (resolvedLens != currentLens) {
             cameraGateway.setLens(resolvedLens)
         }
@@ -119,33 +121,6 @@ class DevelopCapturedJpegUseCase @Inject constructor(
             dateStampText = dateStampText,
             mirrorHorizontal = mirrorHorizontal,
             saveOriginalCopy = saveOriginalCopy
-        )
-    }
-}
-
-class CaptureGradedPhotoUseCase @Inject constructor(
-    private val cameraGateway: CameraGateway,
-    private val developCapturedJpeg: DevelopCapturedJpegUseCase
-) {
-    suspend operator fun invoke(
-        preset: CameraPreset,
-        tweak: SimpleTweak,
-        frameConfig: SignatureFrameConfig,
-        deviceMarketingName: String,
-        aspectRatio: PhotoAspectRatio = PhotoAspectRatio.RATIO_3_4,
-        opticalFx: OpticalFxState = preset.defaultOpticalFx,
-        dateStampText: String? = null
-    ): MediaUri? {
-        val rawJpeg = cameraGateway.captureJpegBytes() ?: return null
-        return developCapturedJpeg(
-            rawJpegBytes = rawJpeg,
-            preset = preset,
-            tweak = tweak,
-            frameConfig = frameConfig,
-            deviceMarketingName = deviceMarketingName,
-            aspectRatio = aspectRatio,
-            opticalFx = opticalFx,
-            dateStampText = dateStampText
         )
     }
 }

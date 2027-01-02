@@ -56,7 +56,7 @@ class LensSelectionPolicyTest {
             supportedExtensions = persistentSetOf(ExtensionMode.AUTO, ExtensionMode.HDR)
         )
 
-        val (resolvedLens, resolvedExt) = LensSelectionPolicy.resolveHardwareRecipe(
+        val resolved = LensSelectionPolicy.resolveHardwareRecipe(
             recipe = HardwareRecipe(
                 preferredLens = LensType.PERISCOPE_5X,
                 preferredExtension = ExtensionMode.NIGHT
@@ -65,8 +65,8 @@ class LensSelectionPolicyTest {
             capabilities = caps
         )
         // Recipe requests 5x + NIGHT -> Flip falls back gracefully to closest lens & AUTO
-        assertEquals(flipLenses.last(), resolvedLens)
-        assertEquals(ExtensionMode.AUTO, resolvedExt)
+        assertEquals(flipLenses.last(), resolved.first)
+        assertEquals(ExtensionMode.AUTO, resolved.second)
     }
 
     @Test

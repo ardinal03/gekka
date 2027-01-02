@@ -34,10 +34,9 @@ data class DevelopResult(
  * - Uses [runSuspendCatching] so fatal JVM [Error]s propagate rather than being swallowed.
  * - Synchronizes in-flight counter & `_pendingCount` under [countLock] so progress rings never race.
  */
-@OptIn(DelicateCoroutinesApi::class)
 class BackgroundDevelopQueue(
     private val scope: CoroutineScope,
-    private val maxPendingJobs: Int = DEFAULT_MAX_PENDING_JOBS,
+    maxPendingJobs: Int = DEFAULT_MAX_PENDING_JOBS,
     private val workerDispatcher: CoroutineDispatcher
 ) {
     private val safeMaxJobs = maxPendingJobs.coerceIn(1, MAX_PENDING_JOBS_CAP)
@@ -53,6 +52,7 @@ class BackgroundDevelopQueue(
     )
     val results: SharedFlow<DevelopResult> = _results.asSharedFlow()
 
+    @OptIn(DelicateCoroutinesApi::class)
     fun tryEnqueue(developBlock: suspend () -> MediaUri?): Boolean {
         synchronized(countLock) {
             if (!scope.isActive || inFlightCount >= safeMaxJobs) return false

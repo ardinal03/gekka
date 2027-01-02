@@ -73,20 +73,6 @@ class SaveCustomPresetUseCase @Inject constructor(private val repository: Preset
             lutAssetPath = if (isZeroStrength) null else basePreset.lutAssetPath
         )
     }
-
-    suspend fun saveDirect(
-        name: String,
-        taglineId: String,
-        grade: ColorGradeParams,
-        hardware: HardwareRecipe = HardwareRecipe(),
-        lutAssetPath: String? = null
-    ): CameraPreset = repository.saveCustomPreset(
-        name = sanitizeUserText(name, MAX_PRESET_NAME_LENGTH),
-        taglineId = sanitizeUserText(taglineId, MAX_TAGLINE_LENGTH),
-        grade = grade,
-        hardware = hardware,
-        lutAssetPath = lutAssetPath
-    )
 }
 
 class RenameCustomPresetUseCase @Inject constructor(private val repository: PresetRepository) {

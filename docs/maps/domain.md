@@ -51,7 +51,7 @@ max_lines: 120
 | `hints/SmartHintRules.kt` | `SmartHintRules` | Stateless scene-heuristic detector for viewfinder Smart Hints |
 | `usecase/PresetUseCases.kt` | `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase`, `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase` | Preset CRUD, favorites, exact LUT/FX baking, `.cube` import & shader grade resolution |
 | `usecase/CoreUseCases.kt` | `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase` | Device tier, settings, Smart Hint & gallery export interactors |
-| `usecase/CameraUseCases.kt` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase` | Applies preset recipes (`baselineEvSteps`) & develops/captures sRGB graded JPEG to `DCIM/Gekka` |
+| `usecase/CameraUseCases.kt` | `AppliedCameraRecipe`, `ApplyPresetToCameraUseCase`, `DevelopCapturedJpegUseCase` | Applies preset recipes (`baselineEvSteps`) & develops sRGB graded JPEG to `DCIM/Gekka` |
 | `usecase/VideoRecordingUseCases.kt` | `StartVideoRecordingUseCase`, `PauseVideoRecordingUseCase`, `ResumeVideoRecordingUseCase`, `StopVideoRecordingUseCase`, `SaveVideoSnapshotUseCase`, `ExtractVideoFrameUseCase`, `TrimVideoUseCase` | Scoped `DCIM/Gekka` MP4 start/pause/resume/stop lifecycle, live-LUT snapshot, frame grab & lossless video trim |
 
 ## Unit Tests (`domain/src/test/kotlin/com/aex/gekka/domain/`)

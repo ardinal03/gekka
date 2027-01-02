@@ -73,13 +73,14 @@ object PhotoSceneBoostPolicy {
         flashMode: FlashMode,
         metrics: SceneMetrics
     ): Boolean {
-        if (activeLens != LensType.FRONT || captureMode != CaptureMode.PHOTO) return false
-        return when (flashMode) {
-            FlashMode.ON -> true
-            FlashMode.AUTO ->
-                metrics.iso >= HintConfig.SELFIE_FLASH_AUTO_ISO ||
-                    metrics.aeBrightness < HintConfig.SELFIE_FLASH_AUTO_BRIGHTNESS
-            FlashMode.OFF -> false
-        }
+        return activeLens == LensType.FRONT &&
+            captureMode == CaptureMode.PHOTO &&
+            when (flashMode) {
+                FlashMode.ON -> true
+                FlashMode.AUTO ->
+                    metrics.iso >= HintConfig.SELFIE_FLASH_AUTO_ISO ||
+                        metrics.aeBrightness < HintConfig.SELFIE_FLASH_AUTO_BRIGHTNESS
+                FlashMode.OFF -> false
+            }
     }
 }

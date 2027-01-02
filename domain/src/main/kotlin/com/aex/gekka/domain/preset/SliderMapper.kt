@@ -34,29 +34,25 @@ object SliderMapper {
     ): ResolvedShaderGrade {
         val safeTweak = tweak.clamped()
 
-        val finalExposure = (base.exposureBias.finiteOr(0f) + safeTweak.brightness * Slider.EXPOSURE_SCALE)
+        val finalExposure = (base.exposureBias.finiteOrZero() + safeTweak.brightness * Slider.EXPOSURE_SCALE)
             .safeClamp(Slider.EXPOSURE_MIN, Slider.EXPOSURE_MAX, 0f)
         val shadowRecoveryDelta = if (safeTweak.brightness > 0f) {
             safeTweak.brightness * Slider.SHADOW_RECOVERY_SCALE
         } else {
             0f
         }
-        val finalShadows = (base.shadows.finiteOr(0f) + shadowRecoveryDelta)
+        val finalShadows = (base.shadows.finiteOrZero() + shadowRecoveryDelta)
             .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
-        val finalWarmth = (base.warmth.finiteOr(0f) + safeTweak.warmth * Slider.WARMTH_SCALE)
+        val finalWarmth = (base.warmth.finiteOrZero() + safeTweak.warmth * Slider.WARMTH_SCALE)
             .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
-        val finalClarity = (base.clarity.finiteOr(0f) + safeTweak.clarity * Slider.CLARITY_SCALE)
+        val finalClarity = (base.clarity.finiteOrZero() + safeTweak.clarity * Slider.CLARITY_SCALE)
             .safeClamp(Slider.UNIT_SIGNED_MIN, Slider.UNIT_SIGNED_MAX, 0f)
 
-        val resolvedGrain = if (opticalFx != null) {
-            opticalFx.grain.shaderAmount
-        } else {
-            base.grainAmount
-        }.safeClamp(0.0f, Slider.GRAIN_MAX, 0f)
+        val resolvedGrain = (opticalFx?.grain?.shaderAmount ?: base.grainAmount).safeClamp(0.0f, Slider.GRAIN_MAX, 0f)
 
         val resolvedHalation = if (opticalFx != null) {
             if (opticalFx.glowEnabled) {
-                maxOf(base.halationAmount.finiteOr(0f), OpticalFx.DEFAULT_GLOW_HALATION)
+                maxOf(base.halationAmount.finiteOrZero(), OpticalFx.DEFAULT_GLOW_HALATION)
             } else {
                 0.0f
             }
@@ -104,7 +100,7 @@ object SliderMapper {
         )
     }
 
-    private fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
+    private fun Float.finiteOrZero(): Float = if (isFinite()) this else 0f
 
     private fun Float.safeClamp(min: Float, max: Float, fallback: Float): Float =
         if (isFinite()) coerceIn(min, max) else fallback

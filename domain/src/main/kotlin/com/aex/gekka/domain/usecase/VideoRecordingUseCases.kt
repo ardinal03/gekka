@@ -72,12 +72,14 @@ class StopVideoRecordingUseCase @Inject constructor(
     private val videoRecorder: VideoRecorderGateway
 ) {
     operator fun invoke(): MediaUri? {
-        val (uri, succeeded) = try {
+        val stopResult = try {
             videoRecorder.stopRecording()
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             return null
         }
+        val uri = stopResult.first
+        val succeeded = stopResult.second
         if (uri == null) return null
         if (!succeeded) {
             safeDiscardPendingVideo(mediaRepository, uri)
@@ -128,14 +130,18 @@ class ExtractVideoFrameUseCase @Inject constructor(
 class TrimVideoUseCase @Inject constructor(
     private val mediaRepository: MediaRepository
 ) {
-    suspend operator fun invoke(request: VideoTrimRequest): MediaUri? {
+    suspend operator fun invoke(
+        request: VideoTrimRequest,
+        onProgress: (Float) -> Unit = {}
+    ): MediaUri? {
         val safeTotal = request.totalDurationMs.coerceAtLeast(0L)
         val safeStart = request.startMs.coerceAtLeast(0L)
         val safeEnd = if (safeTotal > 0L) request.endMs.coerceAtMost(safeTotal) else request.endMs
         val minSpan = if (safeTotal in 1L until MIN_TRIM_SPAN_MS) safeTotal else MIN_TRIM_SPAN_MS
         if (safeEnd <= safeStart || (safeEnd - safeStart) < minSpan) return null
         return mediaRepository.trimVideoToGallery(
-            request.copy(startMs = safeStart, endMs = safeEnd, totalDurationMs = safeTotal)
+            request = request.copy(startMs = safeStart, endMs = safeEnd, totalDurationMs = safeTotal),
+            onProgress = onProgress
         )
     }
 

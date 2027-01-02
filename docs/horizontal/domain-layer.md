@@ -57,5 +57,5 @@ max_lines: 180
 ## 4. Use Cases (`domain/usecase/`)
 - **`PresetUseCases.kt`**: `ObservePresetsUseCase`, `ToggleFavoritePresetUseCase`, `SaveCustomPresetUseCase` (persists exact shader params + `defaultLutIntensity`; neutralizes `ColorGradeParams()`/`OpticalFxState.OFF`/`lutAssetPath = null` when `effectiveIntensity <= 0.001f`), `RenameCustomPresetUseCase`, `DeleteCustomPresetUseCase`, `ImportCubeLutUseCase`, `ResolveShaderGradeUseCase`.
 - **`CoreUseCases.kt`**: `GetDeviceIdentityUseCase`, `ObserveAppSettingsUseCase`, `UpdateAppSettingsUseCase`, `EvaluateSmartHintUseCase`, `ListGalleryPhotosUseCase`, `ExportGradedPhotoUseCase`.
-- **`CameraUseCases.kt`**: `ApplyPresetToCameraUseCase` (returns `AppliedCameraRecipe` incl. `baselineEvSteps`), `DevelopCapturedJpegUseCase`, `CaptureGradedPhotoUseCase`.
+- **`CameraUseCases.kt`**: `ApplyPresetToCameraUseCase` (returns `AppliedCameraRecipe` incl. `baselineEvSteps`), `DevelopCapturedJpegUseCase`.
 - **`VideoRecordingUseCases.kt`**: `StartVideoRecordingUseCase`, `StopVideoRecordingUseCase` (returns `null` & discards MediaStore entry if `commitPendingVideo()` returns `false`).
